@@ -23,7 +23,7 @@ public:
     enum GunField { MuzzleSize, MuzzleTime, MuzzleLight, ProjectileSize, ProjectileLength,
         TrailLength, TrailTime, TrailSegments, ImpactSize, ImpactTime, SparkCount, Hue, RecoilDistance };
     enum ShieldField { IdleLight, CellSize, SweepPeriod, SweepLight, HitLight, HitRadius,
-        HitTime, BreakLight, BreakTime, RechargeLight, RechargeTime, ShieldHue };
+        HitTime, BreakLight, BreakTime, RechargeLight, RechargeTime, ShieldHue, SweepTime };
     enum GlobalField { Brightness, ViewDistance, BoxBudget, CameraKick };
     using Field = ConfigurationField;
     CombatEffectSettings();
@@ -129,5 +129,6 @@ private:
         glm::quat orientation = {1,0,0,0});
     void drawBurst(const Burst& burst);
     void drawProjectile(std::size_t gun, glm::vec3 position, glm::vec3 direction, float age = 0);
-    void drawShield(const ShieldEffectBody& body, glm::vec3 viewer, bool includeIdle);
+    void drawShield(const ShieldEffectBody& body, glm::vec3 viewer, bool includeIdle,
+        std::size_t boxBudget);
 };

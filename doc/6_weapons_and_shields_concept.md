@@ -19,6 +19,13 @@ projectile shapes/trails, hull sparks, and shield idle/hit/break/recharge
 effects with an animated preview. Art sliders never modify the budgets or
 travel/collision rules below. See the [controls](1_howto.md#controls).
 
+Idle shields are faint, with a short eased sweep every 10 seconds by default.
+**SWEEP SECONDS** controls travel time independently of **SWEEP PERIOD SEC**
+(the interval between starts). Recovery uses one subdued, eased pulse rather
+than stacking glows between simulation updates. Under the effects box budget,
+shield cells are sampled across the whole lit surface and shared between visible
+ships, avoiding a half-drawn shell on large ships.
+
 - Each weapon owns exactly one fixed projectile profile. Players equip and buy
   weapons, not separate ammunition/projectile variants.
 - Physical and energy shots share collision and damage resolution. Thermal and

@@ -146,6 +146,117 @@ go_bandit([]() {
             effects.settings.reset(S::Global);
             AssertThat(effects.build({0,0,4000}).empty(),IsTrue());
         });
+        it("shares a tight shield budget across both ends of every large shell",[]() {
+            CombatEffects effects;
+            effects.settings.set(S::Global,S::BoxBudget,256);
+            effects.settings.set(S::HullShield,S::IdleLight,0.1f);
+            effects.settings.set(S::HullShield,S::SweepLight,0);
+            auto surface = std::make_shared<std::vector<ShieldEffectPoint>>();
+            for (int i = 0; i < 2048; ++i)
+                surface->push_back({{i/16.0f-64,0,0},{0,1,0},1});
+            ShieldEffectBody left, right;
+            left.id = {1,1}; left.type = ShieldType::Hull; left.fraction = 1;
+            left.radius = 64; left.surface = surface;
+            left.transform.setPosition({-200,0,0});
+            right = left; right.id = {2,1};
+            right.transform.setPosition({200,0,0});
+            effects.shields({left,right});
+            const auto& boxes = effects.build({0,0,100});
+            AssertThat(boxes.size(),Equals(std::size_t(256)));
+            for (float center : {-200.0f,200.0f}) {
+                bool start = false, end = false;
+                std::size_t count = 0;
+                for (const auto& box : boxes) {
+                    const float x = box.position.x-center;
+                    if (std::abs(x) > 65) continue;
+                    ++count;
+                    start |= x < -55;
+                    end |= x > 55;
+                }
+                AssertThat(count,Equals(std::size_t(128)));
+                AssertThat(start && end,IsTrue());
+            }
+        });
+        it("does not restart recovery on unchanged presentation frames or stack interrupted recovery",[]() {
+            CombatEffects regular, repeated;
+            auto body = CombatEffects::previewShield(S::SphereShield);
+            body.fraction = 0;
+            for (auto* effects : {&regular,&repeated}) {
+                effects->settings.set(S::SphereShield,S::IdleLight,0);
+                effects->settings.set(S::SphereShield,S::SweepLight,0);
+                effects->shields({body});
+            }
+            for (int tick = 1; tick <= 6; ++tick) {
+                body.fraction = tick*0.05f;
+                regular.shields({body});
+                repeated.shields({body});
+                repeated.shields({body});
+                regular.advance(0.1f);
+                repeated.advance(0.1f);
+                const auto a = regular.build({0,0,10});
+                const auto& b = repeated.build({0,0,10});
+                AssertThat(b.size(),Equals(a.size()));
+                for (std::size_t i = 0; i < a.size(); ++i)
+                    AssertThat(b[i].color == a[i].color,IsTrue());
+            }
+            repeated.advance(0.1f);
+            AssertThat(repeated.build({0,0,10}).empty(),IsTrue());
+            CombatEffects fresh;
+            fresh.settings = repeated.settings;
+            body.fraction = 0.2f;
+            repeated.shields({body});
+            fresh.shields({body});
+            body.fraction = 0.25f;
+            repeated.shields({body});
+            fresh.shields({body});
+            body.fraction = 0.15f;
+            repeated.shields({body});
+            body.fraction = 0.3f;
+            repeated.shields({body});
+            repeated.advance(0.3f); fresh.advance(0.3f);
+            const auto a = fresh.build({0,0,10});
+            const auto& b = repeated.build({0,0,10});
+            AssertThat(a.empty(),IsFalse());
+            AssertThat(b.size(),Equals(a.size()));
+            for (std::size_t i = 0; i < a.size(); ++i)
+                AssertThat(b[i].color == a[i].color,IsTrue());
+        });
+        it("eases short idle sweeps and leaves a long quiet interval between them",[]() {
+            CombatEffects effects;
+            effects.settings.set(S::HullShield,S::IdleLight,0);
+            effects.settings.set(S::HullShield,S::SweepTime,1);
+            auto surface = std::make_shared<std::vector<ShieldEffectPoint>>();
+            for (int i = 0; i <= 260; ++i)
+                surface->push_back({{i/100.0f-1.3f,0,0},{0,0,1},0.01f});
+            ShieldEffectBody body;
+            body.id = {0,1}; body.type = ShieldType::Hull; body.fraction = 1;
+            body.surface = surface;
+            effects.shields({body});
+            const auto center = [&]() {
+                const auto& boxes = effects.build({0,0,10});
+                AssertThat(boxes.empty(),IsFalse());
+                float sum = 0;
+                for (const auto& box : boxes) sum += box.position.x;
+                return sum/boxes.size();
+            };
+            const float start = center();
+            effects.advance(0.25f);
+            const float early = center();
+            effects.advance(0.25f);
+            const float middle = center();
+            effects.advance(0.25f);
+            const float late = center();
+            effects.advance(0.24f);
+            const float end = center();
+            AssertThat(early-start < middle-early,IsTrue());
+            AssertThat(end-late < late-middle,IsTrue());
+            effects.advance(0.21f);
+            AssertThat(effects.build({0,0,10}).empty(),IsTrue());
+            effects.advance(8.3f);
+            AssertThat(effects.build({0,0,10}).empty(),IsTrue());
+            effects.advance(1);
+            AssertThat(effects.build({0,0,10}).empty(),IsFalse());
+        });
         it("keeps recoil and camera kick presentation-only, bounded and adjustable",[]() {
             CombatEffects effects;
             effects.fire(2,{0,0,0},{0,0,-1},1,voxellancer::protocol::EntityId{1,1});
