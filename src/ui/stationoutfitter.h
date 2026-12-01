@@ -73,6 +73,8 @@ private:
     std::unique_ptr<ScreenQuad> m_quad;
     glow::ref_ptr<glow::Program> m_panel, m_wire, m_backgroundProgram;
     std::array<glow::ref_ptr<glow::Texture>, 5> m_backgrounds;
+    std::size_t m_scene = static_cast<std::size_t>(-1);
+    double m_sceneStart = 0.0;
     glow::ref_ptr<glow::Buffer> m_buffer;
     glow::ref_ptr<glow::VertexArrayObject> m_array;
     std::vector<glm::vec2> m_lines;
@@ -87,7 +89,9 @@ private:
         voxellancer::protocol::RewardChoice choice = voxellancer::protocol::RewardChoice::None,
         std::uint8_t shield = 0);
     void rectangle(glm::vec4 bounds, glm::vec3 color, float opacity = 1.0f);
-    void background(std::size_t index, glm::vec4 bounds);
+    void background(std::size_t index, glm::vec4 bounds, float zoom = 1.0f,
+        glm::vec2 focus = glm::vec2(0.5f),
+        glm::vec2 anchor = glm::vec2(0.5f));
     void text(const std::string& value, glm::vec2 position,
         float height = 0.018f, glm::vec3 color = glm::vec3(0.85f,0.93f,1),
         float width = 0.85f);

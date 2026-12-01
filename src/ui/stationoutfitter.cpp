@@ -750,10 +750,26 @@ void StationOutfitter::rectangle(glm::vec4 b, glm::vec3 color, float opacity) {
     m_quad->draw();
 }
 
-void StationOutfitter::background(std::size_t index, glm::vec4 b) {
+void StationOutfitter::background(std::size_t index, glm::vec4 b, float zoom, glm::vec2 focus,
+    glm::vec2 anchor) {
     m_backgroundProgram->use();
     m_backgroundProgram->setUniform("panelBounds",glm::vec4(b.x*2-1,1-(b.y+b.w)*2,b.z*2,b.w*2));
     m_backgroundProgram->setUniform("background",0);
+    // Crop to cover the panel instead of stretching, so voxel blocks stay square.
+    GLFWwindow* window = glfwGetCurrentContext();
+    int w = 0, h = 0;
+    glfwGetWindowSize(window,&w,&h);
+    glm::vec2 scale(1.0f);
+    if (w > 0 && h > 0 && b.z > 0 && b.w > 0) {
+        const float panelAspect = (b.z*w)/(b.w*h), imageAspect = 688.0f/384.0f;
+        if (panelAspect < imageAspect) scale.x = panelAspect/imageAspect;
+        else scale.y = imageAspect/panelAspect;
+    }
+    scale /= zoom;
+    // The focus point lands on the anchor (screen UV), so it can sit outside the menu panels.
+    const glm::vec2 center = glm::clamp(focus+(0.5f-anchor)*scale,scale*0.5f,1.0f-scale*0.5f);
+    m_backgroundProgram->setUniform("uvScale",scale);
+    m_backgroundProgram->setUniform("uvCenter",center);
     glActiveTexture(GL_TEXTURE0);
     m_backgrounds.at(index)->bind();
     m_quad->draw();
@@ -826,8 +842,8 @@ glm::vec2 StationOutfitter::nodePosition(const RouteNode& node) const {
 }
 
 void StationOutfitter::drawRoute() {
-    rectangle({0.065f,0.26f,0.57f,0.55f},Surface*0.65f,0.86f);
-    rectangle({0.66f,0.26f,0.275f,0.55f},Surface*0.65f,0.86f);
+    rectangle({0.065f,0.26f,0.57f,0.55f},Surface*0.65f,0.70f);
+    rectangle({0.66f,0.26f,0.275f,0.55f},Surface*0.65f,0.70f);
     text("1 PATROL / 2 CROSSFIRE / 3 BLOCKADE / BASE SERVICES / SIGNAL ?",
         {0.085f,0.78f},0.012f,Muted,0.53f);
     for (int pass = 0; pass < 2; ++pass) {
@@ -1103,7 +1119,7 @@ void StationOutfitter::drawDeveloper() {
             {0.085f,0.81f},0.013f,Muted,0.83f);
     } else {
         background(1,{0.065f,0.26f,0.53f,0.55f});
-        rectangle({0.065f,0.26f,0.53f,0.55f},Panel,0.75f);
+        rectangle({0.065f,0.26f,0.53f,0.55f},Panel,0.30f);
         drawShip();
         text(m_mount >= 0 ? "MOUNT "+std::to_string(m_mount+1)+" SELECTED" : "NO WEAPON MOUNTS",
             {0.085f,0.76f},0.017f,Accent,0.49f);
@@ -1122,10 +1138,14 @@ void StationOutfitter::drawDeveloper() {
     }
 }
 
+
 void StationOutfitter::draw() {
     const bool flight = m_status.phase == ContractPhase::Mission && m_status.alive &&
         Property<bool>("vfx.drawhud").get();
-    if (!visible() && !flight) return;
+    if (!visible() && !flight) {
+        m_scene = static_cast<std::size_t>(-1);
+        return;
+    }
     GLint program, array, buffer, sourceRgb, destinationRgb, sourceAlpha, destinationAlpha;
     GLint activeTexture, texture;
     glGetIntegerv(GL_CURRENT_PROGRAM, &program);
@@ -1151,19 +1171,44 @@ void StationOutfitter::draw() {
     } else if (flight) {
         drawFlightResources();
     } else {
-    rectangle({0.035f,0.085f,0.93f,0.87f},Panel);
-    rectangle({0.035f,0.085f,0.004f,0.87f},Accent);
-    rectangle({0.065f,0.23f,0.87f,0.002f},Surface*2.0f);
-    rectangle({0.035f,0.918f,0.93f,0.037f},Surface,0.75f);
     const bool summary = m_status.phase == ContractPhase::Complete || m_status.phase == ContractPhase::Defeat;
     const bool rewards = m_status.phase == ContractPhase::Reward;
-    if (!summary && !rewards && !m_defense) {
-        const std::size_t image = m_map ? 4 : m_market ? 2 : m_bar ? 3 : m_equipment ? 1 : 0;
-        background(image, image == 0 ? glm::vec4(0.075f,0.28f,0.85f,0.43f)
-                                     : glm::vec4(0.065f,0.26f,0.87f,0.55f));
-        if (image != 0 && image != 3)
-            rectangle({0.065f,0.26f,0.87f,0.55f},Panel,0.35f);
+    // Full-screen voxel scene per section; panels below only dim what the text needs.
+    const std::size_t scene = summary || rewards ? 0 : m_map ? 4 : m_market ? 2 : m_bar ? 3 :
+        (m_equipment || m_defense) ? 1 : 0;
+    // Per scene (overview, armory, market, bar, hangar): focus point in image UV, where it
+    // lands on screen once the menu is open, and a colour tint that keeps text readable.
+    static const glm::vec2 focus[]{{0.50f,0.50f},{0.50f,0.58f},{0.36f,0.55f},{0.66f,0.58f},{0.62f,0.50f}};
+    static const glm::vec2 anchor[]{{0.50f,0.52f},{0.33f,0.56f},{0.50f,0.52f},{0.50f,0.52f},{0.78f,0.52f}};
+    static const glm::vec3 tint[]{{0.03f,0.08f,0.20f},{0.0f,0.10f,0.13f},{0.14f,0.07f,0.0f},
+        {0.12f,0.05f,0.02f},{0.0f,0.07f,0.16f}};
+    const double now = glfwGetTime();
+    if (m_scene != scene) { m_scene = scene; m_sceneStart = now; }
+    // The scene first zooms toward its focus point alone, then the menu opens.
+    const float zoomTime = 1.1f, zoomDepth = 1.4f;
+    const float t = glm::clamp(static_cast<float>(now-m_sceneStart)/zoomTime,0.0f,1.0f);
+    const float eased = t*t*(3.0f-2.0f*t);
+    background(scene,{0.0f,0.0f,1.0f,1.0f},1.0f+(zoomDepth-1.0f)*eased,focus[scene],
+        glm::mix(glm::vec2(0.5f),anchor[scene],eased));
+    if (t < 1.0f) {
+        glUseProgram(program); glBindVertexArray(array); glBindBuffer(GL_ARRAY_BUFFER,buffer);
+        glBindTexture(GL_TEXTURE_2D,texture); glActiveTexture(activeTexture);
+        glBlendFuncSeparate(sourceRgb,destinationRgb,sourceAlpha,destinationAlpha);
+        if (!depth) glDisable(GL_DEPTH_TEST); else glEnable(GL_DEPTH_TEST);
+        if (!blend) glDisable(GL_BLEND);
+        if (cull) glEnable(GL_CULL_FACE);
+        return;
     }
+    rectangle({0.0f,0.0f,1.0f,1.0f},tint[scene],0.38f);
+    rectangle({0.035f,0.085f,0.93f,0.145f},Panel,0.88f);
+    rectangle({0.035f,0.085f,0.004f,0.145f},Accent);
+    rectangle({0.065f,0.23f,0.87f,0.002f},Surface*2.0f);
+    rectangle({0.035f,0.918f,0.93f,0.037f},Panel,0.88f);
+    if (summary || rewards || m_defense)
+        rectangle({0.035f,0.235f,0.93f,0.68f},Panel,0.82f);
+    else if (m_bar)
+        rectangle({0.065f,0.26f,0.87f,0.55f},Panel,0.40f);
+    
 
     text(summary ? "RUN "+std::to_string(m_status.run)+" / DEBRIEF" : rewards ? "CHOOSE YOUR SALVAGE" :
         m_map ? "HANGAR / SECTOR ROUTE" : m_defense ? "SHIELDS / REACTOR" :
@@ -1188,8 +1233,8 @@ void StationOutfitter::draw() {
         : m_equipment ? "SELECT A WEAPON MOUNT, THEN CHOOSE A STORED WEAPON"
         : "SELECT A STATION SECTION OR USE ITS HOTKEY.",{0.065f,0.145f},0.016f,Muted,0.56f);
     if (!m_map && !summary && !rewards && !m_defense && (m_equipment || m_market)) {
-        rectangle({0.065f,0.26f,m_equipment ? 0.54f : 0.405f,0.55f},Surface*0.65f,0.84f);
-        rectangle({m_equipment ? 0.615f : 0.475f,0.26f,m_equipment ? 0.32f : 0.46f,0.55f},Surface*0.65f,0.84f);
+        rectangle({0.065f,0.26f,m_equipment ? 0.54f : 0.405f,0.55f},Surface*0.65f,m_equipment ? 0.45f : 0.72f);
+        rectangle({m_equipment ? 0.615f : 0.475f,0.26f,m_equipment ? 0.32f : 0.46f,0.55f},Surface*0.65f,0.72f);
     }
     if (summary) drawSummary();
     else if (rewards) drawRewards();
@@ -1272,7 +1317,7 @@ void StationOutfitter::draw() {
             rectangle({button.bounds.x,button.bounds.y,0.003f,button.bounds.w},border);
             rectangle({button.bounds.x+button.bounds.z-0.003f,button.bounds.y,0.003f,button.bounds.w},border);
             rectangle(button.bounds+glm::vec4(0.003f,0.004f,-0.006f,-0.008f),Panel,
-                selected ? 0.08f : 0.30f);
+                selected ? 0.0f : 0.12f);
             rectangle({button.bounds.x+0.003f,button.bounds.y+0.12f,
                 button.bounds.z-0.006f,0.076f},Panel,0.90f);
             rectangle({button.bounds.x+0.012f,button.bounds.y+0.13f,0.005f,0.055f},color);

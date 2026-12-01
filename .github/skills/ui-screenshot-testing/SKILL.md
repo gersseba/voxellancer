@@ -21,9 +21,8 @@ OS screenshots (`screencapture`) are not usable: they need permissions the sandb
 
 1. **Add temporary hooks** (all inert unless `VL_SHOT_DIR` is set):
    - `src/ui/stationoutfitter.cpp`: define `std::string g_shotPath;`. At the end of
-     `draw()`, when `visible()` or in flight, count frames; every 90th frame (e.g.
-     `frame % 90 == 60`) set `g_shotPath = dir + "/s<N>.ppm"` and increment `N`; at
-     `frame % 90 == 80` call `activate(<tab id>)` from a list (tab ids 60-65:
+     `draw()`, when `visible()` or in flight, pace by `glfwGetTime()` (not frame counts, which stall when the window is
+     occluded): every 3 s set `g_shotPath = dir + "/s<N>.ppm"` and increment `N`; 0.3 s later call `activate(<tab id>)` from a list (tab ids 60-65:
      overview, armory, market, shields, route, bar) so each tab is shown in turn.
    - `src/main.cpp` mainloop, after `game->draw()` and **before**
      `glfwSwapBuffers`: if `g_shotPath` is non-empty, `glBindFramebuffer(GL_READ_FRAMEBUFFER,0)`,

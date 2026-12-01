@@ -37,6 +37,21 @@ jobs:
           path: .ci/vcpkg
           fetch-depth: 0
 
+      - name: Bootstrap vcpkg
+        shell: bash
+        run: |
+          set -euo pipefail
+          VCPKG_ROOT="$GITHUB_WORKSPACE/.ci/vcpkg"
+          source "$VCPKG_ROOT/scripts/vcpkg-tool-metadata.txt"
+          # A fresh URL avoids cached, expired release-asset redirects.
+          curl --fail --location --retry 3 --retry-all-errors --retry-delay 2 \
+            --output "$VCPKG_ROOT/vcpkg" \
+            "https://github.com/microsoft/vcpkg-tool/releases/download/$VCPKG_TOOL_RELEASE_TAG/vcpkg-glibc?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          printf '%s  %s\n' "$VCPKG_GLIBC_SHA" "$VCPKG_ROOT/vcpkg" | sha512sum --check
+          chmod +x "$VCPKG_ROOT/vcpkg"
+          touch "$VCPKG_ROOT/vcpkg.disable-metrics"
+          "$VCPKG_ROOT/vcpkg" version --disable-metrics
+
       - name: Build browser game
         shell: bash
         run: |
@@ -45,7 +60,6 @@ jobs:
           "$GITHUB_WORKSPACE/.ci/emsdk/emsdk" activate 7.0.1
           source "$GITHUB_WORKSPACE/.ci/emsdk/emsdk_env.sh"
           export VCPKG_ROOT="$GITHUB_WORKSPACE/.ci/vcpkg"
-          "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
           emcmake cmake -S web -B build/web -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
             -DVCPKG_CHAINLOAD_TOOLCHAIN_FILE="$EMSDK/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake" \
