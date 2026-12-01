@@ -3,6 +3,21 @@ How to play
 
 You can fly around, fight and destroy other ships or do missions.
 
+## Flight plane
+
+The shared flight plane is XZ at world Y = 0, with +Y up. Ships spawn on
+that plane and level, preserving their heading rather than facing a fixed
+direction. Combat still takes place freely in three dimensions.
+Idle and travelling AI gradually return to the plane using their engines;
+patrol and formation destinations use the plane. Combat AI is not leveled
+or pulled back until it has left combat.
+
+Your ship gently levels pitch and roll when you release rotation controls:
+rotation starts slowly, builds speed, then eases to a stop as it reaches level.
+Keyboard/gamepad rotation, mouse steering enabled with Space, and steering
+by holding the right mouse button suspend leveling, including when the mouse
+is centered. Your altitude is never automatically corrected.
+
 ## Controls
 For weapon balancing, **F2** opens the developer armory; **T** opens live stat
 sliders. All ten guns are available for free fitting. From Contracts this
@@ -63,36 +78,54 @@ Click a connected node or use the arrow keys to select it, then **TRAVEL / Enter
 confirms your destination. Every surviving co-op pilot must confirm; changing the shared
 destination resets all readiness. **Esc** returns to the base from its map.
 
-Attack nodes contain a Raider Patrol (100 credits), Debris Crossfire (150), or
-Fortified Blockade (200), with different enemies, formations, and destructible
+The route has ten intermediate depths and a finale at depth 11, with bases
+available at depths 2, 4, 7 and 9. Attack nodes contain a Raider Patrol
+(100 base credits), Debris Crossfire (150), or Fortified Blockade (200),
+with different enemies, formations, and destructible
 cover. Each sortie announces its name and objective across the HUD for a few
 seconds. Each sortie randomly picks one of the cover layouts suited to the
 level (open space, an asteroid field, an asteroid belt, a debris cluster, or a
 huge derelict hulk), and its asteroids and wreckage are generated fresh; use
 them to break line of fire. Enemies start out of range and hold position until you
 close to about 900 units (1.5× the Pulse Repeater's range) or hit one, then the
-whole squad engages. Enemy counts scale with surviving pilots. Clear the hostiles to choose
-one personal reward: the listed credits, a disclosed random gun, or a run-only
-upgrade. Click a card's **CLAIM** button, use **1 / 2 / 3**, or select with
+whole squad engages. Enemy threat and counts increase with depth and surviving
+pilots, not your current build. All fresh loadouts support five-second firing bursts.
+Victory banks 50 + 10 x depth credits and displays three random personal loot
+cards. Surviving attached gun mounts have a 12% recovery chance per equipped
+gun; intact shield/energy generators each have a 15% chance. Destroyed modules
+cannot yield equipment. Recovered generators grant up to two shield/reactor
+stacks; generic salvage grants one. Upgrade and credit salvage fills the remaining choices;
+a credit card is always available. Click **CLAIM**, use **1 / 2 / 3**, or select with
 **Left/Right** and press **Enter**. Upgrades add 15% gun damage or 20% shield
-capacity per stack against base values, including later refits. Capacity
+capacity, or 25% weapon-energy capacity and regeneration per stack against base
+values, including later refits. Each category allows six stacks. Capacity
 upgrades retain the current charge fraction. All survivors must choose before
-returning to the **map**. Payload stacks also add 15% reactor regeneration
-after the normal pause; shield stacks reduce gun energy cost by 10% each
+returning to the **map**. Shield stacks reduce gun energy cost by 10% each
 (up to 40%) while shields are at least 90% charged.
 Base nodes offer a shop, free shield and energy refills,
-and paid hull repair (the repair button). Repair restores HP on surviving
-blocks only; lost blocks and mounts stay lost. **?** nodes offer derelict salvage
+and paid repairs (the repair button). Only missing voxels persist across combat
+missions until repaired at a base. Surviving voxels recover all HP for free after
+each fight; partial HP damage is not saved in checkpoints or charged for repairs.
+Repair rebuilds missing hull, engines and generators, and restores destroyed
+mounts with their last fitted weapons. Each missing hull voxel costs
+**1 CR**; an armed mount instead costs **half
+its weapon's buy price**, rounded down. Empty mounts use the hull voxel price.
+The displayed quote covers all repairs; unaffordable repairs change nothing.
+**?** nodes offer derelict salvage
 or an optional fight. The map previews the signal, known opposition, and reward.
 In **Distress Call**, a friendly **WINGMAN** fights alongside you. Clear the
-raiders to finish; if the wingman survives, the credit choice pays **200 CR**
-instead of **125 CR**. Losing the wingman forfeits only that bonus. The wingman
+raiders to finish; a surviving wingman adds **75 CR** to the encounter's credit
+offer, on top of depth scaling. Losing it forfeits only that bonus. The wingman
 leaves after the fight and never replaces or revives a player.
 Follow the links toward the final attack; visited nodes cannot be
-replayed. In Fortified Blockade and the Iron Regent finale, **P** marks the
-shield projector and **o** marks a gun mount. Weaken the shield, then aim
-manually at a module: destroying a gun mount removes its weapon, and destroying
-the projector also shuts off the shield. Clearing the finale and choosing salvage opens the victory
+replayed. At close range **G** marks a shield generator, **E** an energy
+generator and **o** a gun
+mount. Weaken the shield, then aim manually at a module: destroying a gun mount
+removes its weapon; each destroyed generator removes its equal share of both
+shield capacity and charge. Destroy all generators to disable the shield.
+Each destroyed energy generator removes an equal share of weapon capacity and
+regeneration. Losing every reactor disables firing. Generators and gun mounts
+occupy separate voxels. Clearing the finale and choosing salvage opens the victory
 debrief. Solo death or a party wipe opens the defeat debrief. **NEW RUN / Enter**
 resets ships, credits, inventory, equipment, upgrades, statistics, and the map
 without reconnecting; every connected co-op pilot must confirm. Settings persist.
@@ -100,15 +133,23 @@ There are **no revives**: dead pilots spectate for the rest of the run, includin
 base visits. They receive no rewards and cannot shop or confirm travel, but
 can join everyone in the next fresh run.
 
-At bases, the overview highlights sections on hover: **A/E** opens Armory,
+At bases, a tab bar (Overview, Armory, Market, Shields, Route, Bar) switches
+sections with one click, the credit balance sits in the header, and primary
+actions (buy, fit, repair, travel) are filled in the accent colour. The overview highlights sections on hover: **A/E** opens Armory,
 **M** opens Market, **B** opens Bar, and **H** opens Hangar. Gambling in the
-bar is not implemented. In the market, click **BUY** or press **Enter** to
+bar is not implemented. The Armory ship screen shows missing voxels as **red
+ghost outlines**, with a missing-voxel count; repaired voxels return to the
+normal hull outline. Missing weapon mounts cannot be fitted until rebuilt.
+In the market, click **BUY** or press **Enter** to
 store the current personal random gun offer. Select a stored weapon and click
 **SELL** or press **S** to sell one for half its catalog price, rounded down.
 Fitted weapons cannot be sold. **N** opens shield builds. Use **1/2/3**, **Left/Right**, or click to select
 Balanced Mk2, Bulwark, or Flux, then **Enter / Buy and Equip** to purchase.
-Balanced costs 100 credits; Bulwark and Flux cost 150. The old shield is replaced
-without a refund; **N** or **Esc** returns to the base. Only one gun may be
+Balanced costs 100 credits; Bulwark and Flux cost 150.
+**4/5/6** buy reactor/payload/shield upgrades in this panel,
+for 75 + 25 x existing stacks credits. TP shows build strength; a starter has
+6 TP, with an intended late-run build of 18-24 TP.
+The old shield is replaced without a refund; **N** or **Esc** returns to the base. Only one gun may be
 bought per base visit (100–200 credits); reaching another base
 refreshes the offer. Fighting alone does not reopen a sold offer.
 In the armory, click a numbered mount on the hollow ship, select a stored
@@ -129,8 +170,8 @@ The starter ship has five weapon mounts, two fitted with Pulse I guns. The
 reactor recharges while you fire, so both guns can fire nonstop. An identical
 starter shield breaks after about five seconds of that fire when all shots hit.
 The flight HUD shows **shield HP** on the left and **weapon energy** on the
-right, including shield recharge countdowns. Contract guns share 100 energy,
-recovering 40/s at all times. Stronger guns and extra mounts can spend faster
+right, including shield recharge countdowns. The starter has 100 energy,
+recovering 40/s at all times; reactor upgrades improve both. Stronger guns and extra mounts can spend faster
 than that; an unaffordable gun does not fire until the reserve recovers.
 Scatter spends once for the whole volley. Active shields recharge after their
 build's hit delay. Broken shields require at least five seconds without damage

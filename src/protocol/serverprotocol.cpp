@@ -251,7 +251,7 @@ bool validateEquipmentStates(
     for (const EntityEquipmentState& state : equipment) {
         const auto kind = static_cast<std::uint8_t>(state.kind);
         if (kind < static_cast<std::uint8_t>(EquipmentSlotKind::Engine) ||
-            kind > static_cast<std::uint8_t>(EquipmentSlotKind::Shield) ||
+            kind > static_cast<std::uint8_t>(EquipmentSlotKind::EnergyGenerator) ||
             state.equipmentKey.size() > MaxEquipmentKeyBytes ||
             !equipmentSlots.emplace(
                 kind,
@@ -317,7 +317,7 @@ DecodeError readEquipmentStates(
         const std::size_t keyLength = data[offset + 15];
         offset += EntityEquipmentStateHeaderSize;
         if (kind < static_cast<std::uint8_t>(EquipmentSlotKind::Engine) ||
-            kind > static_cast<std::uint8_t>(EquipmentSlotKind::Shield) ||
+            kind > static_cast<std::uint8_t>(EquipmentSlotKind::EnergyGenerator) ||
             keyLength > MaxEquipmentKeyBytes) {
             return DecodeError::InvalidValue;
         }
@@ -595,7 +595,7 @@ DecodeError decodeEntityId(
 bool encodeContractAction(const ContractAction& action, ContractActionPacket& packet) {
     const auto kind = static_cast<std::uint8_t>(action.kind);
     const auto choice = static_cast<std::uint8_t>(action.choice);
-    if (action.sequence == 0 || kind < 1 || kind > 11 ||
+    if (action.sequence == 0 || kind < 1 || kind > 14 ||
         action.weapon > ContractWeaponKinds ||
         ((kind == 6 || kind == 11) ? action.weapon == 0 : action.weapon != 0) ||
         glm::any(glm::lessThan(action.cell, glm::ivec3(0))) ||
@@ -666,16 +666,20 @@ bool encodeContractStatus(const ContractStatus& status, ContractStatusPacket& pa
         status.livingPlayers > status.players || status.pendingRewards > status.livingPlayers ||
         status.damageUpgrades > MaxRunUpgradeStacks || status.shieldUpgrades > MaxRunUpgradeStacks ||
         status.rewardWeapon > ContractWeaponKinds || status.rewardUpgrade > 2 ||
+        status.energyUpgrades > MaxRunUpgradeStacks ||
+        !std::isfinite(status.threatPoints) || status.threatPoints < 0 ||
+        !std::isfinite(status.encounterThreat) || status.encounterThreat < 0 ||
         (!status.viewActor.valid() && status.viewActor.index != 0) ||
         (status.phase == ContractPhase::Reward &&
-            (status.rewardWeapon == 0 || status.rewardUpgrade == 0 || status.reward == 0))) {
+            status.reward == 0)) {
         return false;
     }
     unsigned inventoryCount = 0;
     for (auto count : status.inventory) inventoryCount += count;
     if (inventoryCount > ContractInventoryCapacity) return false;
     if (status.route.size() > MaxRouteNodes) return false;
-    const auto nodeMask = (1u << status.route.size()) - 1;
+    const auto nodeMask = status.route.size() == 32 ? std::numeric_limits<std::uint32_t>::max() :
+        (1u << status.route.size()) - 1;
     if (status.visitedNodes & ~nodeMask) return false;
     if (status.route.empty()) {
         if (status.currentNode != NoRouteNode || status.selectedNode != NoRouteNode ||
@@ -689,7 +693,7 @@ bool encodeContractStatus(const ContractStatus& status, ContractStatusPacket& pa
         for (std::size_t i = 0; i < status.route.size(); ++i) {
             const auto& node = status.route[i];
             const auto kind = static_cast<std::uint8_t>(node.kind);
-            if (kind < 1 || kind > 3 || node.row > 6 || node.lane > 2 ||
+            if (kind < 1 || kind > 3 || node.row > FinaleRow || node.lane > 2 ||
                 (node.kind == RouteNodeKind::Base ? node.level != 0 :
                     node.level < 1 || node.level > (node.kind == RouteNodeKind::Attack ? FlagshipLevel : 3)) ||
                 (node.links & ~nodeMask)) return false;
@@ -779,6 +783,25 @@ bool encodeContractStatus(const ContractStatus& status, ContractStatusPacket& pa
     writeFloat(resources+29,status.weaponEnergyRechargeRemaining);
     writeU32(resources+33,status.repairPrice);
     writeU32(resources+37,status.missingHullBlocks);
+    auto* loot = packet.data() + ContractLootOffset;
+    for (std::size_t i = 0; i < status.loot.size(); ++i) {
+        const auto& offer = status.loot[i];
+        const bool shield = offer.kind == LootKind::Shield || offer.kind == LootKind::ShieldGenerator;
+        if (offer.kind > LootKind::EnergyGenerator || offer.item > ContractWeaponKinds ||
+            (offer.kind == LootKind::Weapon && offer.item == 0) ||
+            (shield && offer.item > ContractShieldKinds) ||
+            (offer.kind == LootKind::Credits && offer.amount == 0) ||
+            (offer.kind != LootKind::Weapon && !shield && offer.item != 0) ||
+            (offer.kind != LootKind::Credits && offer.amount != 0) ||
+            (status.phase == ContractPhase::Reward && offer.kind == LootKind::None))
+            return false;
+        loot[i * 6] = static_cast<std::uint8_t>(offer.kind);
+        loot[i * 6 + 1] = offer.item;
+        writeU32(loot+i*6+2, offer.amount);
+    }
+    loot[18] = status.energyUpgrades;
+    writeFloat(loot+19, status.threatPoints);
+    writeFloat(loot+23, status.encounterThreat);
     return true;
 }
 
@@ -857,6 +880,12 @@ DecodeError decodeContractStatus(
     decoded.weaponEnergyRechargeRemaining = readFloat(resources+29);
     decoded.repairPrice = readU32(resources+33);
     decoded.missingHullBlocks = readU32(resources+37);
+    const auto* loot = data + ContractLootOffset;
+    for (std::size_t i = 0; i < decoded.loot.size(); ++i)
+        decoded.loot[i] = {static_cast<LootKind>(loot[i * 6]), loot[i * 6 + 1], readU32(loot+i*6+2)};
+    decoded.energyUpgrades = loot[18];
+    decoded.threatPoints = readFloat(loot+19);
+    decoded.encounterThreat = readFloat(loot+23);
     ContractStatusPacket check{};
     if (data[13] > 1 || data[14] > 1 || data[15] > 1 || data[39] > 1 ||
         run[36] > 1 || run[37] > 1 ||

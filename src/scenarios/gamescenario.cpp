@@ -80,7 +80,8 @@ void GameScenario::createArmada() {
         Ship *follower = i < 6
             ? worldObjectBuilder("mox").buildShip()
             : worldObjectBuilder("smallpolice").buildShip();
-        follower->transform().setPosition(glm::vec3(700, 50* (-memberCount / 2.0f + i), 0));
+        follower->transform().setPosition(glm::vec3(700 + 100 * (i % 6 - 2.5f),
+            0, 120 + 100 * (i / 6)));
         follower->info().setName("member");
         follower->info().setShowOnHud(true);
         follower->info().setCanLockOn(true);
@@ -150,7 +151,7 @@ void GameScenario::spawnPirateFleet() {
     for (int i = 0; i < lmember_count; i++) {
         Ship *follower = worldObjectBuilder("piratelight").buildShip();
         follower->character()->setFaction(m_world->factionMatrix().pirateFaction());
-        follower->transform().setPosition(glm::vec3(100 * (-lmember_count / 2.0f + i), 200, -1000));
+        follower->transform().setPosition(glm::vec3(100 * (-lmember_count / 2.0f + i), 0, -900));
         follower->info().setName("pirate light");
         follower->info().setShowOnHud(true);
         follower->info().setCanLockOn(true);
@@ -176,7 +177,7 @@ void GameScenario::spawnPirateFleet() {
     for (int i = 0; i < lmember_count2; i++) {
         Ship *follower = worldObjectBuilder("pirategunboat").buildShip();
         follower->character()->setFaction(m_world->factionMatrix().pirateFaction());
-        follower->transform().setPosition(glm::vec3(200 * (-lmember_count / 2.0f + i), -200, -1000));
+        follower->transform().setPosition(glm::vec3(200 * (-lmember_count2 / 2.0f + i), 0, -1250));
         follower->info().setName("pirate gunboat");
         follower->info().setShowOnHud(true);
         follower->info().setCanLockOn(true);

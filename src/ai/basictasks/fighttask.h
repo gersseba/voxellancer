@@ -47,6 +47,7 @@ public:
     void setEngagementRange(float range);
     float engagementRange() const;
     bool engaged() const;
+    bool inCombat() const override;
     void engage();
 
 protected:

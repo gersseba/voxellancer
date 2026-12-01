@@ -79,6 +79,31 @@ go_bandit([]() {
             }
             AssertThrows(std::invalid_argument,CombatEffects::sphereSurface({},0));
         });
+        it("renders shield cells at hull-voxel size without oversized sphere cells",[]() {
+            CombatEffects effects;
+            AssertThat(effects.settings.value(S::HullShield,S::CellSize),Equals(1.0f));
+            AssertThat(effects.settings.value(S::SphereShield,S::CellSize),Equals(1.0f));
+            effects.settings.set(S::SphereShield,S::IdleLight,0.1f);
+            effects.settings.set(S::SphereShield,S::SweepLight,0);
+            effects.settings.set(S::SphereShield,S::CellSize,2);
+            ShieldEffectBody body;
+            body.id = {1,1};
+            body.type = ShieldType::Sphere;
+            body.fraction = 1;
+            body.radius = 50;
+            body.surface = std::make_shared<std::vector<ShieldEffectPoint>>(
+                std::vector<ShieldEffectPoint>{{{0,0,0},{0,0,1},50}});
+            effects.shields({body});
+
+            const auto& boxes = effects.build({0,0,10});
+            AssertThat(boxes.empty(),IsFalse());
+            bool hullVoxelSized = false;
+            for (const auto& box : boxes) {
+                AssertThat(glm::all(glm::lessThanEqual(box.extent,glm::vec3(1.0f))),IsTrue());
+                hullVoxelSized |= glm::any(glm::equal(box.extent,glm::vec3(1.0f)));
+            }
+            AssertThat(hullVoxelSized,IsTrue());
+        });
         it("maps a geometric shield hit onto the nearest large shell cell",[]() {
             CombatEffects effects;
             effects.settings.set(S::SphereShield,S::IdleLight,0);
@@ -221,41 +246,47 @@ go_bandit([]() {
             for (std::size_t i = 0; i < a.size(); ++i)
                 AssertThat(b[i].color == a[i].color,IsTrue());
         });
-        it("eases short idle sweeps and leaves a long quiet interval between them",[]() {
-            CombatEffects effects;
-            effects.settings.set(S::HullShield,S::IdleLight,0);
-            effects.settings.set(S::HullShield,S::SweepTime,1);
-            auto surface = std::make_shared<std::vector<ShieldEffectPoint>>();
-            for (int i = 0; i <= 260; ++i)
-                surface->push_back({{i/100.0f-1.3f,0,0},{0,0,1},0.01f});
-            ShieldEffectBody body;
-            body.id = {0,1}; body.type = ShieldType::Hull; body.fraction = 1;
-            body.surface = surface;
-            effects.shields({body});
-            const auto center = [&]() {
-                const auto& boxes = effects.build({0,0,10});
-                AssertThat(boxes.empty(),IsFalse());
-                float sum = 0;
-                for (const auto& box : boxes) sum += box.position.x;
-                return sum/boxes.size();
+        it("runs shield sweeps at repeatable but randomized intervals",[]() {
+            const auto collectSweepStarts = [](CombatEffects& effects) {
+                std::vector<float> starts;
+                bool wasVisible = false;
+                for (int tick = 0; tick < 1200; ++tick) {
+                    effects.advance(0.01f);
+                    const bool visible = !effects.build({0,0,10}).empty();
+                    if (visible && !wasVisible) starts.push_back((tick+1)*0.01f);
+                    wasVisible = visible;
+                }
+                return starts;
             };
-            const float start = center();
-            effects.advance(0.25f);
-            const float early = center();
-            effects.advance(0.25f);
-            const float middle = center();
-            effects.advance(0.25f);
-            const float late = center();
-            effects.advance(0.24f);
-            const float end = center();
-            AssertThat(early-start < middle-early,IsTrue());
-            AssertThat(end-late < late-middle,IsTrue());
-            effects.advance(0.21f);
-            AssertThat(effects.build({0,0,10}).empty(),IsTrue());
-            effects.advance(8.3f);
-            AssertThat(effects.build({0,0,10}).empty(),IsTrue());
-            effects.advance(1);
-            AssertThat(effects.build({0,0,10}).empty(),IsFalse());
+            const auto makeEffects = []() {
+                CombatEffects effects;
+                effects.settings.set(S::HullShield,S::IdleLight,0);
+                effects.settings.set(S::HullShield,S::SweepPeriod,1);
+                effects.settings.set(S::HullShield,S::SweepTime,0.3f);
+                auto surface = std::make_shared<std::vector<ShieldEffectPoint>>();
+                for (int i = 0; i <= 260; ++i)
+                    surface->push_back({{i/100.0f-1.3f,0,0},{0,0,1},0.01f});
+                ShieldEffectBody body;
+                body.id = {0,1}; body.type = ShieldType::Hull; body.fraction = 1;
+                body.radius = 1.3f;
+                body.surface = surface;
+                effects.shields({body});
+                return effects;
+            };
+
+            auto first = makeEffects();
+            auto second = makeEffects();
+            const auto firstStarts = collectSweepStarts(first);
+            const auto secondStarts = collectSweepStarts(second);
+            AssertThat(firstStarts.size() >= std::size_t(4),IsTrue());
+            AssertThat(secondStarts.size(),Equals(firstStarts.size()));
+            for (std::size_t i = 0; i < firstStarts.size(); ++i)
+                AssertThat(secondStarts[i],Equals(firstStarts[i]));
+            bool variedIntervals = false;
+            for (std::size_t i = 2; i < firstStarts.size(); ++i)
+                variedIntervals |= std::abs((firstStarts[i]-firstStarts[i-1]) -
+                    (firstStarts[i-1]-firstStarts[i-2])) > 0.05f;
+            AssertThat(variedIntervals,IsTrue());
         });
         it("keeps recoil and camera kick presentation-only, bounded and adjustable",[]() {
             CombatEffects effects;

@@ -5,6 +5,8 @@
 #include "voxel/specialvoxels/cockpitvoxel.h"
 #include "voxel/specialvoxels/fuelvoxel.h"
 #include "voxel/specialvoxels/crucialvoxel.h"
+#include "voxel/specialvoxels/shieldgeneratorvoxel.h"
+#include "voxel/specialvoxels/energygeneratorvoxel.h"
 
 
 ColorCoder::ColorCoder():
@@ -12,7 +14,8 @@ ColorCoder::ColorCoder():
     m_hardpointPrefix("voxels.hardpoint.prefix"),
     m_cockpitPrefix("voxels.cockpit.prefix"),
     m_fuelPrefix("voxels.fuel.prefix"),
-    m_crucialPrefix("voxels.crucial.prefix")
+    m_crucialPrefix("voxels.crucial.prefix"),
+    m_shieldGeneratorPrefix("voxels.shieldGenerator.prefix")
 {
 }
 
@@ -20,6 +23,8 @@ Voxel* ColorCoder::newCodedVoxel(const Voxel& voxel) {
     uint32_t color = voxel.visuals().color();
     uint32_t prefixBits = (color & 0xFFFF00) >> 8;
     int index = color & 0x0000FF;
+    if (prefixBits == Property<uint32_t>("voxels.energyGenerator.prefix"))
+        return new EnergyGeneratorVoxel(voxel.cell(), index);
     if (prefixBits == Property<uint32_t>("voxels.armor.prefix")) {
         auto* armor = new Voxel(voxel.cell(), Property<uint32_t>("voxels.armor.color"),
             Property<float>("voxels.armor.density"), Property<float>("voxels.armor.hp"));
@@ -41,6 +46,9 @@ Voxel* ColorCoder::newCodedVoxel(const Voxel& voxel) {
     }
     if(prefixBits == m_crucialPrefix) {
         return new CrucialVoxel(voxel.cell(), index);
+    }
+    if (prefixBits == m_shieldGeneratorPrefix) {
+        return new ShieldGeneratorVoxel(voxel.cell(), index);
     }
 
     return new Voxel(voxel);

@@ -42,6 +42,8 @@ public:
 
     BoardComputer* boardComputer();
     void setAiUpdatePhase(std::uint32_t phase);
+    void setPlayerControlled(bool controlled);
+    void setAutoLevelSuspended(bool suspended);
     SquadLogic* squadLogic();
 
     ShipType shipType() const;
@@ -61,6 +63,8 @@ protected:
     std::uint32_t m_aiUpdatePhase;
     ShipType m_shipType;
     ShieldType m_shieldType;
+    bool m_playerControlled = false;
+    bool m_autoLevelSuspended = false;
 
     std::unique_ptr<SquadLogic> m_squadLogic;
 

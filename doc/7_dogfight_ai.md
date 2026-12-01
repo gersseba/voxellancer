@@ -119,7 +119,7 @@ addFightTaskTarget(task, opponent)
 
 [AiComparisonScenario](../src/scenarios/aicomparisonscenario.cpp) creates
 **32 combatants** with one designated opponent each. All use the same full,
-unshielded `contractraider` hull, engines, three Pulse I guns, unlimited NPC
+shielded `contractraider` hull, engines, three Pulse I guns, unlimited NPC
 energy, and no upgrades or player protection.
 
 Every adjacent pair of duels mirrors starting positions, orientations, and
@@ -242,8 +242,9 @@ configurations in the [duel matrix](#sixteen-controlled-duels).
 | 13-14 | Accuracy 0 vs. 1 | 2 / 34 | 27 / 52 | No-jitter aim won both |
 | 15-16 | Accuracy 0.5 vs. 1 | 22 / 59 | 24 / 58 | One win each |
 
-Use these numbers as a reference for **unshielded Pulse I raiders**, not as
-target win rates or hit rates for other loadouts. Zero lead and zero tracking
+These historical numbers were measured with **unshielded Pulse I raiders**;
+current raiders have shields, so rerun the comparison rather than treating them
+as current results. Zero lead and zero tracking
 made the pilots ineffective in these crossing starts. Midpoint tracking kept
 up about as well as instant tracking here, so `0.5` should not be read as
 "half as effective." The Interceptor won more flight duels despite landing

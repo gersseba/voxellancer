@@ -60,7 +60,7 @@ void FrozenGameScenario::populateWorld() {
     std::shared_ptr<Squad> squadB = std::make_shared<Squad>();
 
     Ship *leader = worldObjectBuilder("eagle").buildShip();
-    leader->transform().setPosition(glm::vec3(0, 200, -100));
+    leader->transform().setPosition(glm::vec3(0, 0, -400));
     leader->info().setName("leader");
     leader->info().setShowOnHud(true);
     leader->info().setCanLockOn(true);
@@ -70,7 +70,7 @@ void FrozenGameScenario::populateWorld() {
     int lmember_count = 2;
     for (int i = 0; i < lmember_count; i++) {
         Ship *follower = worldObjectBuilder("basicship").buildShip();
-        follower->transform().setPosition(glm::vec3(100 * (-lmember_count / 2.0f + i), 200, 0));
+        follower->transform().setPosition(glm::vec3(100 * (-lmember_count / 2.0f + i), 0, -300));
         follower->info().setName("member");
         follower->info().setShowOnHud(true);
         follower->info().setCanLockOn(true);

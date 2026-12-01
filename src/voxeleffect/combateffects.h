@@ -105,6 +105,10 @@ private:
     struct ShieldState {
         ShieldEffectBody body;
         bool rising = false;
+        std::uint32_t sweepRandomState = 1;
+        float sweepWait = 0;
+        float sweepElapsed = 0;
+        bool sweeping = false;
     };
     struct Sample { glm::vec3 position; float time; };
     struct Trail {

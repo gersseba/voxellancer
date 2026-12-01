@@ -61,6 +61,11 @@ FightTask::FightTask(
 }
 
 void FightTask::update(float deltaSec) {
+    if (!m_task->inCombat()) {
+        m_task->update(deltaSec);
+        boardComputer()->setEngineState(EngineState());
+        return;
+    }
     if (!m_engaged && !shouldEngage()) {
         WorldObject* nearest = nullptr;
         float nearestDistance = std::numeric_limits<float>::max();
@@ -119,6 +124,10 @@ float FightTask::engagementRange() const {
 
 bool FightTask::engaged() const {
     return m_engaged;
+}
+
+bool FightTask::inCombat() const {
+    return m_engaged && m_task->inCombat();
 }
 
 void FightTask::engage() {

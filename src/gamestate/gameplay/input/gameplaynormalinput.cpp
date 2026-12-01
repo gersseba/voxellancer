@@ -219,11 +219,15 @@ void GamePlayNormalInput::applyUpdates() {
     if (glm::length(m_rotateUpdate) > 1.0f) {
         m_rotateUpdate = safeNormalize(m_rotateUpdate, glm::vec3(0.0f));
     }
+    const bool suspendAutoLevel = m_mouseControl ||
+        (glfwGetMouseButton(glfwGetCurrentContext(), GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS &&
+            m_currentTimePressed > m_maxClickTime);
 #ifndef VOXELLANCER_HEADLESS_SERVER
     m_gamePlay.running().submitRemoteInput(
         m_moveUpdate,
         m_rotateUpdate,
-        firePrimary
+        firePrimary,
+        suspendAutoLevel
     );
 #endif
 
@@ -232,7 +236,8 @@ void GamePlayNormalInput::applyUpdates() {
     m_moveUpdate = glm::vec3(0);
 
     World::instance()->player().rotate(
-        remotePreviewActive ? glm::vec3(0.0f) : m_rotateUpdate);
+        remotePreviewActive ? glm::vec3(0.0f) : m_rotateUpdate,
+        remotePreviewActive || suspendAutoLevel);
     m_rotateUpdate = glm::vec3(0);
 }
 

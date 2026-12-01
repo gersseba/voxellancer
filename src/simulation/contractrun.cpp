@@ -1,15 +1,18 @@
 #include "contractrun.h"
 #include "contractlevel.h"
+#include "contractthreat.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
-#include <iomanip>
 #include <iostream>
 #include <limits>
 #include <locale>
 #include <memory>
+#include <numeric>
+#include <set>
+#include <sstream>
 #include <stdexcept>
 #include <utility>
 
@@ -43,12 +46,10 @@
 using namespace voxellancer::protocol;
 
 namespace {
-    constexpr char CheckpointHeader[] = "VOXELLANCER SOLO CHECKPOINT 1";
-    // Checkpoint 1 uses the contract-status layout shared by protocols 30 and 31.
-    // A changed status layout requires a new checkpoint format and migration.
+    constexpr char CheckpointHeader[] = "VOXELLANCER SOLO CHECKPOINT 4";
     constexpr std::uint8_t CheckpointStatusVersion = 0;
-    static_assert(ContractRouteOffset == 183 && ContractRunOffset == 326 &&
-        ContractResourceOffset == 366 && ContractStatusPacketSize == 407,
+    static_assert(ContractRouteOffset == 183 && ContractRunOffset == 446 &&
+        ContractResourceOffset == 486 && ContractStatusPacketSize == 554,
         "Checkpoint status layout changed; add a checkpoint format migration.");
 
     std::uint64_t playerKey(EntityId actor) {
@@ -57,6 +58,74 @@ namespace {
 
     glm::vec3 berth(std::size_t index) {
         return glm::vec3(static_cast<float>(index) * 70.0f, 0.0f, 0.0f);
+    }
+
+    std::unique_ptr<Ship> enemyBuild(World& world, unsigned variant, float target) {
+        const auto key = "contractenemy" + std::to_string(variant) + ".";
+        auto object = std::unique_ptr<Ship>(WorldObjectBuilder(
+            Property<std::string>::get(key + "ship"), world).buildShip());
+        auto& components = object->components();
+        std::vector<std::shared_ptr<Hardpoint>> mounts(
+            components.hardpoints().begin(), components.hardpoints().end());
+        std::sort(mounts.begin(), mounts.end(), [](const auto& a, const auto& b) {
+            const auto x = a->voxel()->cell(), y = b->voxel()->cell();
+            return x.x != y.x ? x.x < y.x : x.y != y.y ? x.y < y.y : x.z < y.z;
+        });
+        std::vector<std::string> weapons;
+        std::istringstream stream(Property<std::string>::get(key + "weapons"));
+        for (std::string name; std::getline(stream, name, ',');) weapons.push_back(name);
+        if (weapons.empty() || weapons.size() > mounts.size())
+            throw std::invalid_argument("Contract enemy loadout does not fit its hull.");
+        for (std::size_t i = 0; i < mounts.size(); ++i) {
+            if (i < weapons.size()) mounts[i]->setMountable(weapons[i], true);
+            mounts[i]->setWeapon(i < weapons.size() ?
+                std::shared_ptr<Weapon>(WeaponBuilder(weapons[i]).build()) : nullptr);
+        }
+        if (components.shieldSlots().size() != 1)
+            throw std::invalid_argument("Contract enemy needs exactly one shield slot.");
+        auto shield = std::shared_ptr<Shield>(ShieldBuilder("thinshield").build());
+        components.shieldSlots().front()->setShield(shield);
+        const float hp = Property<float>::get(key + "shield");
+        const float recovery = Property<float>::get(key + "recovery");
+        float drain = 0;
+        for (const auto& gun : ContractThreat::guns(*object)) drain += gun.energy / gun.cooldown;
+        const float regeneration = drain * Property<float>::get(key + "energyDuty");
+        const float capacity = std::max(40.0f, ContractThreat::burstCapacity(
+            ContractThreat::guns(*object), regeneration, 0));
+        auto scale = [&](float multiplier) {
+            object->info().setWeaponDamageMultiplier(multiplier);
+            shield->setMaxHP(hp * multiplier);
+            shield->setRegeneration(recovery * multiplier);
+            components.configureWeaponEnergy(capacity, regeneration * multiplier, 0);
+        };
+        scale(1);
+        if (target > ContractThreat::points(*object)) {
+            float low = 1, high = 20;
+            scale(high);
+            if (ContractThreat::points(*object) < target)
+                throw std::invalid_argument("Contract threat exceeds the authored scaling range.");
+            for (unsigned iteration = 0; iteration < 20; ++iteration) {
+                const float middle = (low + high) * 0.5f;
+                scale(middle);
+                if (ContractThreat::points(*object) < target) low = middle;
+                else high = middle;
+            }
+            scale(low);
+        }
+        shield->refill();
+        if (ContractThreat::firingFraction(ContractThreat::guns(*object),
+                components.weaponEnergyCapacity(), components.weaponEnergyRegeneration(),
+                components.weaponEnergyDelay(), ContractThreat::BurstSeconds) < 0.999f)
+            throw std::logic_error("Enemy loadout cannot sustain a five-second burst.");
+        return object;
+    }
+
+    void grantCredits(std::uint32_t& credits, std::uint32_t& earned, std::uint32_t amount) {
+        if (credits > std::numeric_limits<std::uint32_t>::max() - amount ||
+            earned > std::numeric_limits<std::uint32_t>::max() - amount)
+            throw std::overflow_error("Contract reward credits overflow.");
+        credits += amount;
+        earned += amount;
     }
 }
 
@@ -67,6 +136,7 @@ std::vector<EntityId> ContractRun::createPlayers(World& world, std::size_t count
     std::vector<Ship*> ships;
     for (std::size_t index = 0; index < count; ++index) {
         Ship* ship = WorldObjectBuilder("contractship", world).buildShip();
+        ship->setPlayerControlled(true);
         ship->transform().setPosition(berth(index));
         ship->info().setName("Pilot " + std::to_string(index + 1));
         world.god().scheduleSpawn(ship);
@@ -85,13 +155,18 @@ std::vector<EntityId> ContractRun::createPlayers(World& world, std::size_t count
 }
 
 ContractRun::ContractRun(World& world, const std::vector<EntityId>& players,
-    std::filesystem::path checkpoint, bool allowClientShieldShape):
+    std::filesystem::path checkpoint, bool allowClientShieldShape,
+    std::optional<std::uint32_t> seed):
     m_world(world),
     m_checkpoint(std::move(checkpoint)),
     m_allowClientShieldShape(allowClientShieldShape),
     m_damageBonus(Property<float>("contracts.damageRewardBonus")),
     m_shieldBonus(Property<float>("contracts.shieldRewardBonus"))
 {
+    if (seed) {
+        m_offerRandom.seed(*seed);
+        m_lootRandom.seed(*seed ^ 0x9E3779B9u);
+    }
     if (players.empty() || players.size() > 4 ||
         !std::isfinite(m_damageBonus) || m_damageBonus <= 0 ||
         !std::isfinite(m_shieldBonus) || m_shieldBonus <= 0) {
@@ -122,6 +197,11 @@ ContractRun::ContractRun(World& world, const std::vector<EntityId>& players,
         generateRoute();
         if (!m_checkpoint.empty()) saveCheckpoint();
     }
+    m_world.god().setSalvageTracking(true);
+}
+
+ContractRun::~ContractRun() {
+    m_world.god().setSalvageTracking(false);
 }
 
 void ContractRun::saveCheckpoint() const {
@@ -146,17 +226,21 @@ void ContractRun::saveCheckpoint() const {
         out.imbue(std::locale::classic());
         out << CheckpointHeader << '\n';
         out.write(reinterpret_cast<const char*>(packet.data()), packet.size());
-        out << '\n' << m_offerRandom << '\n'
-            << std::setprecision(std::numeric_limits<float>::max_digits10);
+        out << '\n' << m_offerRandom << '\n' << m_lootRandom << '\n';
         out << std::count_if(ship->voxelMap().begin(), ship->voxelMap().end(),
             [](const auto& entry) { return entry.second->hp() > 0; }) << '\n';
         for (const auto& entry : ship->voxelMap()) {
             const auto& voxel = *entry.second;
             if (voxel.hp() > 0) {
                 const auto cell = voxel.cell();
-                out << cell.x << ' ' << cell.y << ' ' << cell.z << ' ' << voxel.hp() << '\n';
+                out << cell.x << ' ' << cell.y << ' ' << cell.z << '\n';
             }
         }
+        const auto loadout = repairLoadout(player);
+        out << loadout.size() << '\n';
+        for (const auto& mount : loadout)
+            out << mount.cell.x << ' ' << mount.cell.y << ' ' << mount.cell.z << ' '
+                << static_cast<unsigned>(mount.weapon) << '\n';
         out.close();
         if (!out) throw std::runtime_error("Could not write " + temporary.string());
         std::filesystem::rename(temporary, m_checkpoint);
@@ -193,10 +277,20 @@ bool ContractRun::loadCheckpoint() {
     std::string header;
     ContractStatusPacket packet{};
     ContractStatus state;
-    if (!std::getline(in, header) || header != CheckpointHeader ||
-        !in.read(reinterpret_cast<char*>(packet.data()), packet.size()) ||
-        (packet[0] != CheckpointStatusVersion && packet[0] != 30 && packet[0] != 31))
+    if (!std::getline(in, header))
         throw invalid();
+    if (header == "VOXELLANCER SOLO CHECKPOINT 1") {
+        std::array<std::uint8_t, 407> old{};
+        if (!in.read(reinterpret_cast<char*>(old.data()), old.size()) ||
+            (old[0] != 0 && old[0] != 30 && old[0] != 31)) throw invalid();
+        std::copy(old.begin(), old.begin() + 326, packet.begin());
+        std::copy(old.begin() + 326, old.end(), packet.begin() + ContractRunOffset);
+    } else if ((header != CheckpointHeader && header != "VOXELLANCER SOLO CHECKPOINT 3" &&
+        header != "VOXELLANCER SOLO CHECKPOINT 2") ||
+        !in.read(reinterpret_cast<char*>(packet.data()), packet.size()) ||
+        packet[0] != CheckpointStatusVersion) {
+        throw invalid();
+    }
     packet[0] = ProtocolVersion;
     if (decodeContractStatus(packet.data(), packet.size(), state) != DecodeError::None ||
         state.phase != ContractPhase::Station || !state.alive || state.players != 1 ||
@@ -208,23 +302,60 @@ bool ContractRun::loadCheckpoint() {
         throw invalid();
     std::mt19937 random;
     if (!(in >> random)) throw invalid();
+    std::mt19937 lootRandom = random;
+    if (header != "VOXELLANCER SOLO CHECKPOINT 1" && !(in >> lootRandom)) throw invalid();
 
     auto& player = m_players.begin()->second;
     auto* ship = m_world.worldObject(player.actor);
-    std::map<Voxel*, float> hull;
+    std::set<Voxel*> hull;
     std::size_t voxelCount;
     if (!(in >> voxelCount) || voxelCount == 0 || voxelCount > ship->voxelMap().size())
         throw invalid();
     for (std::size_t i = 0; i < voxelCount; ++i) {
         glm::ivec3 cell;
-        float hp;
-        if (!(in >> cell.x >> cell.y >> cell.z >> hp) ||
+        if (!(in >> cell.x >> cell.y >> cell.z) ||
             glm::any(glm::lessThan(cell, glm::ivec3(0))) ||
             glm::any(glm::greaterThan(cell, glm::ivec3(255))))
             throw invalid();
         auto* voxel = ship->voxel(cell);
-        if (!voxel || !std::isfinite(hp) || hp <= 0 || hp > voxel->maxHP() ||
-            !hull.emplace(voxel, hp).second) throw invalid();
+        if (!voxel || !hull.insert(voxel).second) throw invalid();
+        if (header != CheckpointHeader) {
+            float hp;
+            if (!(in >> hp) || !std::isfinite(hp) || hp <= 0 || hp > voxel->maxHP())
+                throw invalid();
+        }
+    }
+    auto loadout = player.repairLoadout;
+    if (header == CheckpointHeader || header == "VOXELLANCER SOLO CHECKPOINT 3") {
+        std::size_t mountCount;
+        if (!(in >> mountCount) || mountCount != loadout.size()) throw invalid();
+        std::vector<glm::ivec3> seen;
+        for (std::size_t i = 0; i < mountCount; ++i) {
+            glm::ivec3 cell;
+            unsigned weapon;
+            if (!(in >> cell.x >> cell.y >> cell.z >> weapon) || weapon > WeaponCatalogSize ||
+                std::find(seen.begin(), seen.end(), cell) != seen.end()) throw invalid();
+            const auto mount = std::find_if(loadout.begin(), loadout.end(),
+                [&](const auto& entry) { return entry.cell == cell; });
+            if (mount == loadout.end()) throw invalid();
+            const auto slot = std::find_if(ship->components().hardpoints().begin(),
+                ship->components().hardpoints().end(),
+                [&](const auto& entry) { return entry->voxel()->cell() == cell; });
+            if (slot == ship->components().hardpoints().end() ||
+                (weapon && !(*slot)->mountable(catalogWeapon(weapon).key))) throw invalid();
+            mount->weapon = static_cast<std::uint8_t>(weapon);
+            seen.push_back(cell);
+        }
+        for (const auto& mount : state.mounts) {
+            const auto saved = std::find_if(loadout.begin(), loadout.end(),
+                [&](const auto& entry) { return entry.cell == mount.cell; });
+            if (saved == loadout.end() || saved->weapon != mount.weapon) throw invalid();
+        }
+    } else {
+        // Old saves did not record destroyed mounts; use their authored starting weapons.
+        for (const auto& mount : state.mounts)
+            for (auto& saved : loadout)
+                if (saved.cell == mount.cell) saved.weapon = mount.weapon;
     }
     in >> std::ws;
     if (!in.eof() || (ship->crucialVoxel() && !hull.count(ship->crucialVoxel())))
@@ -253,9 +384,8 @@ bool ContractRun::loadCheckpoint() {
     std::vector<Voxel*> lost;
     for (const auto& entry : ship->voxelMap()) {
         auto* voxel = entry.second;
-        const auto saved = hull.find(voxel);
-        if (saved == hull.end()) lost.push_back(voxel);
-        else voxel->applyDamage(voxel->maxHP() - saved->second);
+        if (!hull.count(voxel)) lost.push_back(voxel);
+        else voxel->restoreHP();
     }
     for (auto* voxel : lost) ship->removeVoxel(voxel);
     for (const auto& slot : components.hardpoints()) {
@@ -271,10 +401,12 @@ bool ContractRun::loadCheckpoint() {
     player.offer = state.offer;
     player.shieldBuild = state.shieldBuild;
     player.inventory = state.inventory;
+    player.repairLoadout = std::move(loadout);
     player.creditsEarned = state.creditsEarned;
     player.weaponsFound = state.weaponsFound;
     player.damageUpgrades = state.damageUpgrades;
     player.shieldUpgrades = state.shieldUpgrades;
+    player.energyUpgrades = state.energyUpgrades;
     player.rewardWeapon = state.rewardWeapon;
     player.rewardUpgrade = state.rewardUpgrade;
     applyUpgrades(player);
@@ -292,6 +424,7 @@ bool ContractRun::loadCheckpoint() {
     m_basesVisited = state.basesVisited;
     m_previousElapsedTicks = state.elapsedTicks;
     m_offerRandom = random;
+    m_lootRandom = lootRandom;
     return true;
 }
 
@@ -354,6 +487,12 @@ ContractStatus ContractRun::statusForPlayer(const PlayerState& personal) const {
     state.rewardUpgrade = personal.rewardUpgrade;
     state.damageUpgrades = personal.damageUpgrades;
     state.shieldUpgrades = personal.shieldUpgrades;
+    state.energyUpgrades = personal.energyUpgrades;
+    state.loot = personal.loot;
+    state.encounterThreat = m_encounterThreat;
+    state.energyUpgrades = personal.energyUpgrades;
+    state.loot = personal.loot;
+    state.encounterThreat = m_encounterThreat;
     state.creditsEarned = personal.creditsEarned;
     state.weaponsFound = personal.weaponsFound;
     state.attacksCleared = m_attacksCleared;
@@ -394,6 +533,8 @@ ContractStatus ContractRun::statusForPlayer(const PlayerState& personal) const {
     auto* object = m_world.worldObject(personal.actor);
     state.invulnerable = personal.protection;
     if (object) {
+        state.threatPoints = ContractThreat::points(*object);
+        state.threatPoints = ContractThreat::points(*object);
         const auto blocks = object->voxelMap().size();
         if (personal.originalHullBlocks > blocks)
             state.missingHullBlocks = static_cast<std::uint32_t>(personal.originalHullBlocks - blocks);
@@ -433,7 +574,10 @@ void ContractRun::act(EntityId actor, const ContractAction& action) {
         action.kind != ContractActionKind::ClaimReward &&
         action.kind != ContractActionKind::NewRun &&
         action.kind != ContractActionKind::RepairHull &&
-        action.kind != ContractActionKind::SellGun) {
+        action.kind != ContractActionKind::SellGun &&
+        action.kind != ContractActionKind::UpgradeEnergy &&
+        action.kind != ContractActionKind::UpgradePayload &&
+        action.kind != ContractActionKind::UpgradeShield) {
         throw std::invalid_argument("Unknown contract action.");
     }
     if ((action.shieldShape != ShieldType::None && action.shieldShape != ShieldType::Hull &&
@@ -535,6 +679,12 @@ void ContractRun::act(EntityId actor, const ContractAction& action) {
             return;
         }
         player.result = action.kind == ContractActionKind::RepairHull ? repair(player)
+            : action.kind == ContractActionKind::UpgradeEnergy ||
+                action.kind == ContractActionKind::UpgradePayload ||
+                action.kind == ContractActionKind::UpgradeShield ? upgrade(player, action.kind)
+            : action.kind == ContractActionKind::UpgradeEnergy ||
+                action.kind == ContractActionKind::UpgradePayload ||
+                action.kind == ContractActionKind::UpgradeShield ? upgrade(player, action.kind)
             : action.kind == ContractActionKind::EquipGun
             ? equip(player, action)
             : action.kind == ContractActionKind::SellGun
@@ -561,11 +711,11 @@ void ContractRun::generateRoute() {
     const bool distressFirst = std::bernoulli_distribution{}(m_offerRandom);
     const auto firstSignal = distressFirst ? distress : otherSignal;
     const auto secondSignal = distressFirst ? otherSignal : distress;
-    for (std::uint8_t row = 1; row <= 5; ++row) {
+    for (std::uint8_t row = 1; row < FinaleRow; ++row) {
         const int baseLane = std::uniform_int_distribution<int>(0, 2)(m_offerRandom);
         for (std::uint8_t lane = 0; lane < 3; ++lane) {
             auto kind = RouteNodeKind::Attack;
-            if (row == 2 || row == 4) {
+            if (row == 2 || row == 4 || row == 7 || row == 9) {
                 if (lane == baseLane) kind = RouteNodeKind::Base;
                 else if (lane == (baseLane + 1) % 3) kind = RouteNodeKind::Encounter;
             }
@@ -575,12 +725,12 @@ void ContractRun::generateRoute() {
             m_route.push_back({kind, static_cast<std::uint8_t>(level), row, lane, 0});
         }
     }
-    m_route.push_back({RouteNodeKind::Attack, FlagshipLevel, 6, 1, 0});
+    m_route.push_back({RouteNodeKind::Attack, FlagshipLevel, FinaleRow, 1, 0});
     for (auto& node : m_route) {
         for (std::size_t next = 0; next < m_route.size(); ++next) {
             const auto& candidate = m_route[next];
             if (candidate.row == node.row + 1 &&
-                (node.row == 0 || candidate.row == 6 ||
+                (node.row == 0 || candidate.row == FinaleRow ||
                     std::abs(static_cast<int>(node.lane) - static_cast<int>(candidate.lane)) <= 1))
                 node.links |= 1u << next;
         }
@@ -599,20 +749,52 @@ void ContractRun::chooseNext() {
 
 std::uint32_t ContractRun::repairPrice(const PlayerState& player) const {
     const auto* ship = m_world.worldObject(player.actor);
-    double missingHP = 0;
-    for (const auto& entry : ship->voxelMap()) {
-        const auto& voxel = *entry.second;
-        if (voxel.hp() > 0) missingHP += voxel.maxHP() - voxel.hp();
+    const auto loadout = repairLoadout(player);
+    const auto hullPrice = Property<int>::get("contracts.hullVoxelRepairPrice", 1);
+    if (hullPrice <= 0) throw std::invalid_argument("Hull voxel repair price must be positive.");
+    std::uint64_t price = 0;
+    for (const auto cell : player.hullCells) {
+        const auto* voxel = ship->voxel(cell);
+        if (voxel) continue;
+        const auto mount = std::find_if(loadout.begin(), loadout.end(),
+            [&](const auto& entry) { return entry.cell == cell; });
+        price += mount != loadout.end() && mount->weapon
+            ? catalogWeapon(mount->weapon).price / 2 : static_cast<std::uint32_t>(hullPrice);
     }
-    return missingHP > 0 ? static_cast<std::uint32_t>(std::ceil(missingHP / 100.0)) : 0;
+    if (price > std::numeric_limits<std::uint32_t>::max())
+        throw std::overflow_error("Contract repair price exceeds the credit limit.");
+    return static_cast<std::uint32_t>(price);
+}
+
+std::vector<ContractMount> ContractRun::repairLoadout(const PlayerState& player) const {
+    auto loadout = player.repairLoadout;
+    for (const auto& slot : m_world.worldObject(player.actor)->components().hardpoints())
+        for (auto& mount : loadout)
+            if (mount.cell == slot->voxel()->cell())
+                mount.weapon = slot->weapon() ? catalogWeaponId(slot->weapon()->equipmentKey()) : 0;
+    return loadout;
 }
 
 ContractResult ContractRun::repair(PlayerState& player) {
     const auto price = repairPrice(player);
     if (price == 0) return ContractResult::HullIntact;
     if (player.credits < price) return ContractResult::InsufficientCredits;
-    for (const auto& entry : m_world.worldObject(player.actor)->voxelMap())
+    auto* ship = m_world.worldObject(player.actor);
+    const auto loadout = repairLoadout(player);
+    WorldObjectBuilder(ship->info().definitionKey(), m_world).restoreMissingVoxels(*ship);
+    for (const auto& slot : ship->components().hardpoints()) {
+        const auto mount = std::find_if(loadout.begin(), loadout.end(),
+            [&](const auto& entry) { return entry.cell == slot->voxel()->cell(); });
+        if (mount == loadout.end()) throw std::logic_error("Rebuilt mount has no saved loadout.");
+        if (!slot->weapon() && mount->weapon)
+            slot->setWeapon(std::shared_ptr<Weapon>(WeaponBuilder(catalogWeapon(mount->weapon).key).build()));
+    }
+    for (const auto& entry : ship->voxelMap())
         entry.second->restoreHP();
+    player.repairLoadout = loadout;
+    ship->components().refillWeaponEnergy();
+    for (const auto& slot : ship->components().shieldSlots())
+        if (slot->shield()) slot->shield()->refill();
     player.credits -= price;
     return ContractResult::Accepted;
 }
@@ -690,8 +872,14 @@ ContractResult ContractRun::sell(PlayerState& player, std::uint8_t weapon) {
 }
 
 void ContractRun::refreshOffer(PlayerState& player) {
-    if (player.originalHullBlocks == 0)
-        player.originalHullBlocks = m_world.worldObject(player.actor)->voxelMap().size();
+    if (player.originalHullBlocks == 0) {
+        auto* ship = m_world.worldObject(player.actor);
+        player.originalHullBlocks = ship->voxelMap().size();
+        for (const auto& entry : ship->voxelMap()) player.hullCells.push_back(entry.first);
+        for (const auto& slot : ship->components().hardpoints())
+            player.repairLoadout.push_back({slot->voxel()->cell(), slot->weapon()
+                ? catalogWeaponId(slot->weapon()->equipmentKey()) : std::uint8_t(0)});
+    }
     player.offer = static_cast<std::uint8_t>(
         std::uniform_int_distribution<int>(1, WeaponCatalogSize)(m_offerRandom));
     player.gun = false;
@@ -719,6 +907,7 @@ ContractResult ContractRun::equip(PlayerState& player, const ContractAction& act
     (*slot)->setWeapon(weapon);
     --player.inventory[action.weapon - 1];
     if (previous) ++player.inventory[previous - 1];
+    player.repairLoadout = repairLoadout(player);
     return ContractResult::Accepted;
 }
 
@@ -743,9 +932,14 @@ void ContractRun::applyRequestedShieldShape(ShieldType shape) {
 }
 
 void ContractRun::deploy() {
+    for (auto& entry : m_players)
+        if (alive(entry.second)) entry.second.repairLoadout = repairLoadout(entry.second);
     const auto& node = m_route[m_selectedNode];
     const auto level = node.kind == RouteNodeKind::Encounter ? contractSignal(node.level) : contractLevel(node.level);
-    m_reward = level.reward;
+    m_salvage.clear();
+    m_world.god().drainSalvage();
+    m_encounterThreat = 0;
+    m_reward = level.reward + 25 * (node.row - 1);
     if (level.enemiesPerPlayer == 0) {
         finishEncounter(true);
         return;
@@ -763,7 +957,11 @@ void ContractRun::deploy() {
         entry.second.ready = false;
     }
     const bool finale = node.kind == RouteNodeKind::Attack && node.level == FlagshipLevel;
-    const std::size_t count = finale ? 1 + targets.size() : targets.size() * level.enemiesPerPlayer;
+    const float budget = ContractThreat::budget(node.row, node.level > 1, finale);
+    const unsigned perPilot = static_cast<unsigned>(glm::clamp(
+        std::ceil(budget / (6.0f + node.row * 0.35f)), 1.0f, 4.0f));
+    const std::size_t count = perPilot * targets.size();
+    const float target = budget / perPilot;
     Ship* wingman = nullptr;
     if (level.rescueBonus) {
         wingman = WorldObjectBuilder(DistressWingmanDefinition, m_world).buildShip();
@@ -773,29 +971,56 @@ void ContractRun::deploy() {
         obstacles.push_back({wingman->position(), shipRadius(*wingman) + 40.0f});
     }
     std::vector<Ship*> enemies;
+    std::vector<unsigned> eligible;
+    for (unsigned variant = 1; variant <= 6; ++variant) {
+        auto candidate = enemyBuild(m_world, variant, 0);
+        if (ContractThreat::points(*candidate) <= target) eligible.push_back(variant);
+    }
+    if (eligible.empty())
+        throw std::logic_error("No authored enemy fits the encounter threat budget.");
     for (std::size_t index = 0; index < count; ++index) {
         const bool flagship = finale && index == 0;
-        const auto definition = finale && !flagship ? "contractraider" : level.enemy;
-        Ship* enemy = WorldObjectBuilder(definition, m_world).buildShip();
+        const auto variant = eligible[std::uniform_int_distribution<std::size_t>(
+            0, eligible.size() - 1)(m_offerRandom)];
+        auto built = enemyBuild(m_world, variant, target);
+        Ship* enemy = built.get();
+        if (flagship) enemy->transform().setScale(enemy->transform().scale() * 2.0f);
+        m_encounterThreat += ContractThreat::points(*enemy);
         glm::vec3 position(static_cast<float>(index) * 70.0f, 0.0f, -depth);
         if (level.formation == 2)
             position = glm::vec3(index % 2 ? 150.0f : -150.0f,
-                (index / 2) * 30.0f, -depth - (index / 2) * 60.0f);
+                0.0f, -depth - (index / 2) * 60.0f);
         if (level.formation == 3)
-            position = glm::vec3(static_cast<float>(index) * 90.0f, 30.0f, -depth - 100.0f);
+            position = glm::vec3(static_cast<float>(index) * 90.0f, 0.0f, -depth - 100.0f);
         if (finale) position = flagship ? glm::vec3(35.0f, 0.0f, -depth - 110.0f) :
-            glm::vec3(index % 2 ? -115.0f : 135.0f, 35.0f * (index / 2), -depth - 30.0f);
+            glm::vec3(index % 2 ? -115.0f : 135.0f, 0.0f, -depth - 30.0f - 70.0f * (index / 2));
+        const float radius = shipRadius(*enemy) + 60.0f;
+        for (std::size_t pass = 0; pass <= obstacles.size(); ++pass) {
+            bool relocated = false;
+            for (const auto& obstacle : obstacles) {
+                const float separation = radius + obstacle.radius;
+                if (glm::distance(position,obstacle.position) < separation) {
+                    position.z = std::min(position.z,obstacle.position.z-separation-1.0f);
+                    relocated = true;
+                }
+            }
+            if (!relocated) break;
+            if (pass == obstacles.size())
+                throw std::logic_error("Could not separate the contract formation.");
+        }
         enemy->transform().setPosition(position);
         enemy->info().setName(finale && !flagship ? "REGENT ESCORT" : level.name);
         auto task = flagship
             ? std::make_shared<FightTask>(enemy->boardComputer(), targets,
                 AiArchetype::Cruiser, ShootingSkill{0.80f,0.55f,0.60f})
-            : std::make_shared<FightTask>(enemy->boardComputer(), targets, AiArchetype::Interceptor);
+            : std::make_shared<FightTask>(enemy->boardComputer(), targets,
+                enemy->shipType() == ShipType::Cruiser ? AiArchetype::Cruiser : AiArchetype::Interceptor);
         task->setEngagementRange(engagement);
         enemy->character()->setTask(task);
         m_world.god().scheduleSpawn(enemy);
+        built.release();
         enemies.push_back(enemy);
-        obstacles.push_back({position, shipRadius(*enemy) + 60.0f});
+        obstacles.push_back({position, radius});
     }
     // Kept apart from m_offerRandom so cover never shifts reward or route rolls.
     const std::uint64_t coverSeed = mix(m_world.simulationTickIndex() ^ mix(m_selectedNode + 1));
@@ -828,14 +1053,6 @@ void ContractRun::deploy() {
             throw std::runtime_error("Could not spawn a contract enemy.");
         }
         m_enemies.push_back(*id);
-        const int group = Property<int>::get(enemy->info().definitionKey() + ".general.shieldProjectorGroup", -1);
-        if (group >= 0) {
-            const auto& mounts = enemy->components().hardpoints();
-            const auto projector = std::find_if(mounts.begin(), mounts.end(),
-                [group](const auto& mount) { return mount->group() == group; });
-            if (projector == mounts.end()) throw std::logic_error("Contract shield projector has no matching mount.");
-            m_projectors.emplace_back(*id, (*projector)->voxel()->cell());
-        }
     }
     m_phase = ContractPhase::Mission;
     m_remainingEnemies = m_enemies.size();
@@ -851,6 +1068,7 @@ std::uint32_t ContractRun::encounterReward() const {
 
 void ContractRun::update() {
     if (m_phase == ContractPhase::Complete || m_phase == ContractPhase::Defeat) return;
+    collectSalvage();
     for (auto& entry : m_players) {
         if (!alive(entry.second)) {
             entry.second.alive = false;
@@ -858,14 +1076,6 @@ void ContractRun::update() {
         }
     }
     if (inMission()) {
-        m_projectors.erase(std::remove_if(m_projectors.begin(), m_projectors.end(),
-            [this](const auto& projector) {
-                auto* enemy = m_world.worldObject(projector.first);
-                if (!enemy) return true;
-                if (enemy->voxel(projector.second)) return false;
-                for (auto& slot : enemy->components().shieldSlots()) slot->setShield(nullptr);
-                return true;
-            }), m_projectors.end());
         alertSquad();
         const auto remaining = static_cast<std::size_t>(std::count_if(m_enemies.begin(), m_enemies.end(),
             [this](EntityId enemy) { return m_world.worldObject(enemy) != nullptr; }));
@@ -908,6 +1118,7 @@ void ContractRun::finishEncounter(bool success) {
     if (success) {
         if (m_route[m_currentNode].kind == RouteNodeKind::Attack) ++m_attacksCleared;
     } else m_endTick = m_world.simulationTickIndex();
+    collectSalvage();
     clearEncounter();
     std::size_t index = 0;
     for (auto& entry : m_players) {
@@ -916,16 +1127,13 @@ void ContractRun::finishEncounter(bool success) {
         player.rewardClaimed = false;
         player.result = success ? ContractResult::MissionCompleted : ContractResult::RunDefeated;
         if (success) {
-            player.rewardWeapon = static_cast<std::uint8_t>(
-                std::uniform_int_distribution<int>(2, WeaponCatalogSize)(m_offerRandom));
-            player.rewardUpgrade = player.rewardUpgrade
-                ? 3 - player.rewardUpgrade : static_cast<std::uint8_t>(
-                    std::uniform_int_distribution<int>(1, 2)(m_offerRandom));
-            if (player.damageUpgrades == MaxRunUpgradeStacks) player.rewardUpgrade = 2;
-            if (player.shieldUpgrades == MaxRunUpgradeStacks) player.rewardUpgrade = 1;
+            if (alive(player))
+                grantCredits(player.credits, player.creditsEarned, 50 + 10 * m_route[m_currentNode].row);
+            offerLoot(player);
         }
         auto* ship = m_world.worldObject(player.actor);
         if (ship) {
+            for (const auto& entry : ship->voxelMap()) entry.second->restoreHP();
             ship->updateTransformAndGeode(
                 berth(index++), glm::quat(1.0f, 0.0f, 0.0f, 0.0f));
             ship->physics().setSpeed(Speed());
@@ -938,7 +1146,6 @@ void ContractRun::clearEncounter(bool removePlayers) {
     m_enemies.clear();
     m_wingman = {};
     m_rescueBonus = 0;
-    m_projectors.clear();
     m_world.god().spawn();
     for (WorldObject* object : m_world.worldObjects()) {
         const auto id = m_world.entityId(object);
@@ -956,8 +1163,14 @@ void ContractRun::applyUpgrades(PlayerState& player) {
     if (!ship) throw std::logic_error("Cannot upgrade a missing contract ship.");
     ship->info().setWeaponDamageMultiplier(1.0f + player.damageUpgrades * m_damageBonus);
     ship->components().setWeaponEnergyUpgradeBonuses(
-        1.0f + player.damageUpgrades * PayloadRegenBonusPerStack,
+        1.0f + player.energyUpgrades * 0.25f,
         std::min(MaxShieldedEnergyDiscount, player.shieldUpgrades * ShieldedEnergyDiscountPerStack));
+    const auto key = ship->info().definitionKey() + ".general.";
+    ship->components().configureWeaponEnergy(
+        Property<float>::get(key + "weaponEnergyCapacity", 100.0f) *
+            (1.0f + player.energyUpgrades * 0.25f),
+        Property<float>::get(key + "weaponEnergyRegeneration", 40.0f),
+        Property<float>::get(key + "weaponEnergyDelay", 0.0f));
     for (auto& slot : ship->components().shieldSlots()) {
         auto shield = slot->shield();
         if (!shield) continue;
@@ -970,25 +1183,108 @@ void ContractRun::applyUpgrades(PlayerState& player) {
 
 ContractResult ContractRun::claimReward(PlayerState& player, RewardChoice choice) {
     if (player.rewardClaimed) return ContractResult::RewardAlreadyClaimed;
-    if (choice == RewardChoice::Credits) {
-        if (player.credits > std::numeric_limits<std::uint32_t>::max() - m_reward ||
-            player.creditsEarned > std::numeric_limits<std::uint32_t>::max() - m_reward)
-            throw std::overflow_error("Contract reward credits overflow.");
-        player.credits += m_reward;
-        player.creditsEarned += m_reward;
-    } else if (choice == RewardChoice::Weapon) {
+    const auto index = static_cast<std::uint8_t>(choice);
+    if (index < 1 || index > player.loot.size()) return ContractResult::InvalidReward;
+    const auto& offer = player.loot[index - 1];
+    if (offer.kind == LootKind::Credits) {
+        grantCredits(player.credits, player.creditsEarned, offer.amount);
+    } else if (offer.kind == LootKind::Weapon) {
         unsigned count = 0;
         for (auto quantity : player.inventory) count += quantity;
         if (count >= ContractInventoryCapacity) return ContractResult::InventoryFull;
-        ++player.inventory[player.rewardWeapon - 1];
+        ++player.inventory.at(offer.item - 1);
         ++player.weaponsFound;
-    } else if (choice == RewardChoice::Upgrade) {
-        auto& stacks = player.rewardUpgrade == 1 ? player.damageUpgrades : player.shieldUpgrades;
+    } else if ((offer.kind == LootKind::Shield || offer.kind == LootKind::ShieldGenerator) && offer.item) {
+        player.shieldBuild = offer.item;
+        player.shield = true;
+        for (auto& slot : m_world.worldObject(player.actor)->components().shieldSlots())
+            slot->setShield(std::shared_ptr<Shield>(ShieldBuilder(catalogShield(offer.item).key).build()));
+        applyUpgrades(player);
+    } else if (offer.kind == LootKind::Energy || offer.kind == LootKind::Payload ||
+        offer.kind == LootKind::Shield || offer.kind == LootKind::EnergyGenerator ||
+        offer.kind == LootKind::ShieldGenerator) {
+        auto& stacks = (offer.kind == LootKind::Energy || offer.kind == LootKind::EnergyGenerator) ? player.energyUpgrades :
+            offer.kind == LootKind::Payload ? player.damageUpgrades : player.shieldUpgrades;
         if (stacks >= MaxRunUpgradeStacks) return ContractResult::InvalidReward;
-        ++stacks;
+        const unsigned gain = offer.kind == LootKind::EnergyGenerator ||
+            offer.kind == LootKind::ShieldGenerator ? 2 : 1;
+        stacks += static_cast<std::uint8_t>(std::min(gain,unsigned(MaxRunUpgradeStacks-stacks)));
         applyUpgrades(player);
     } else return ContractResult::InvalidReward;
     player.rewardClaimed = true;
+    return ContractResult::Accepted;
+}
+
+void ContractRun::collectSalvage() {
+    const float weaponChance = Property<float>::get("contracts.weaponSalvageChance", 0.12f);
+    const float generatorChance = Property<float>::get("contracts.generatorSalvageChance", 0.15f);
+    if (!std::isfinite(weaponChance) || weaponChance < 0 || weaponChance > 1 ||
+        !std::isfinite(generatorChance) || generatorChance < 0 || generatorChance > 1)
+        throw std::invalid_argument("Contract salvage chance must be a probability.");
+    auto records = m_world.god().drainSalvage();
+    std::sort(records.begin(),records.end(),[](const auto& a, const auto& b) {
+        return playerKey(a.actor) < playerKey(b.actor);
+    });
+    for (const auto& record : records) {
+        if (!isEnemy(record.actor)) continue;
+        for (const auto weapon : record.weapons)
+            if (std::bernoulli_distribution(weaponChance)(m_lootRandom))
+                m_salvage.push_back({LootKind::Weapon, weapon, 0});
+        for (const auto shield : record.shields)
+            if (std::bernoulli_distribution(generatorChance)(m_lootRandom))
+                m_salvage.push_back({LootKind::ShieldGenerator, shield, 0});
+        for (std::size_t i = 0; i < record.energyGenerators; ++i)
+            if (std::bernoulli_distribution(generatorChance)(m_lootRandom))
+                m_salvage.push_back({LootKind::EnergyGenerator, 0, 0});
+    }
+}
+
+void ContractRun::offerLoot(PlayerState& player) {
+    const ContractLoot cash{LootKind::Credits,0,m_reward +
+        static_cast<std::uint32_t>(std::uniform_int_distribution<int>(0,2)(m_lootRandom))*50};
+    std::vector<ContractLoot> pool{cash};
+    if (player.damageUpgrades < MaxRunUpgradeStacks) pool.push_back({LootKind::Payload, 0, 0});
+    if (player.shieldUpgrades < MaxRunUpgradeStacks) pool.push_back({LootKind::Shield, 0, 0});
+    if (player.energyUpgrades < MaxRunUpgradeStacks) pool.push_back({LootKind::Energy, 0, 0});
+    for (const auto& drop : m_salvage) {
+        if (drop.kind == LootKind::Weapon &&
+            std::accumulate(player.inventory.begin(), player.inventory.end(), 0u) >= ContractInventoryCapacity)
+            continue;
+        if ((drop.kind == LootKind::Energy || drop.kind == LootKind::EnergyGenerator) &&
+            player.energyUpgrades == MaxRunUpgradeStacks) continue;
+        if ((drop.kind == LootKind::Shield || drop.kind == LootKind::ShieldGenerator) && drop.item == 0 &&
+            player.shieldUpgrades == MaxRunUpgradeStacks) continue;
+        if (std::none_of(pool.begin(), pool.end(), [&](const auto& offer) {
+                return offer.kind == drop.kind && offer.item == drop.item && offer.amount == drop.amount;
+            })) pool.push_back(drop);
+    }
+    for (unsigned extra = 1; pool.size() < player.loot.size(); ++extra) {
+        const auto amount = m_reward + 50 * extra;
+        if (amount != cash.amount) pool.push_back({LootKind::Credits, 0, amount});
+    }
+    std::shuffle(pool.begin(), pool.end(), m_lootRandom);
+    std::copy_n(pool.begin(), player.loot.size(), player.loot.begin());
+    if (std::none_of(player.loot.begin(),player.loot.end(),[](const auto& item) {
+            return item.kind == LootKind::Credits;
+        })) player.loot.back() = cash;
+    std::shuffle(player.loot.begin(),player.loot.end(),m_lootRandom);
+    player.rewardWeapon = player.rewardUpgrade = 0;
+    for (const auto& offer : player.loot) {
+        if (offer.kind == LootKind::Weapon) player.rewardWeapon = offer.item;
+        if (offer.kind == LootKind::Payload) player.rewardUpgrade = 1;
+        if (offer.kind == LootKind::Shield && !offer.item) player.rewardUpgrade = 2;
+    }
+}
+
+ContractResult ContractRun::upgrade(PlayerState& player, ContractActionKind kind) {
+    auto& stacks = kind == ContractActionKind::UpgradeEnergy ? player.energyUpgrades :
+        kind == ContractActionKind::UpgradePayload ? player.damageUpgrades : player.shieldUpgrades;
+    if (stacks >= MaxRunUpgradeStacks) return ContractResult::InvalidReward;
+    const std::uint32_t price = 75 + stacks * 25;
+    if (player.credits < price) return ContractResult::InsufficientCredits;
+    player.credits -= price;
+    ++stacks;
+    applyUpgrades(player);
     return ContractResult::Accepted;
 }
 
@@ -1021,6 +1317,9 @@ void ContractRun::startNewRun() {
     m_currentNode = 0;
     m_visitedNodes = 1;
     m_reward = 0;
+    m_encounterThreat = 0;
+    m_salvage.clear();
+    m_world.god().drainSalvage();
     m_attacksCleared = m_enemiesDefeated = 0;
     m_basesVisited = 1;
     m_remainingEnemies = 0;

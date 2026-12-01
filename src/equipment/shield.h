@@ -22,6 +22,7 @@ public:
 
     float maxHP() const;
     void setMaxHP(float maxHP);
+    void setCapacityFraction(float fraction);
 
     int maxHits() const;
     void setMaxHits(int maxHits);
@@ -55,6 +56,8 @@ protected:
     float m_hp;
     float m_regeneration;
     float m_maxHP;
+    float m_fullMaxHP = 0;
+    float m_capacityFraction = 1;
     ShieldSlot* m_shieldSlot;
     unsigned int m_hitCount;
     int m_maxHits;

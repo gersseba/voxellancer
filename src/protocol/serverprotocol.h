@@ -16,17 +16,19 @@
 namespace voxellancer {
 namespace protocol {
 
-constexpr std::uint8_t ProtocolVersion = 34;
+constexpr std::uint8_t ProtocolVersion = 37;
 constexpr std::size_t ContractActionPacketSize = 23;
 constexpr std::size_t MaxContractMounts = 32;
 constexpr std::size_t ContractWeaponKinds = 6;
 constexpr std::size_t ContractInventoryCapacity = 64;
-constexpr std::size_t MaxRouteNodes = 17;
+constexpr std::size_t MaxRouteNodes = 32;
+constexpr std::uint8_t FinaleRow = 11;
 constexpr std::uint8_t NoRouteNode = 255;
 constexpr std::size_t ContractRouteOffset = 55 + MaxContractMounts * 4;
 constexpr std::size_t ContractRunOffset = ContractRouteOffset + 7 + MaxRouteNodes * 8;
 constexpr std::size_t ContractResourceOffset = ContractRunOffset + 40;
-constexpr std::size_t ContractStatusPacketSize = ContractResourceOffset + 41;
+constexpr std::size_t ContractLootOffset = ContractResourceOffset + 41;
+constexpr std::size_t ContractStatusPacketSize = ContractLootOffset + 27;
 constexpr std::uint8_t ContractShieldKinds = 3;
 constexpr std::uint8_t MaxRunUpgradeStacks = 6;
 constexpr std::size_t EntityIdPacketSize = 10;
@@ -75,11 +77,20 @@ struct LobbyStatus {
 enum class ContractPhase : std::uint8_t {
     Station = 1, Mission = 2, Route = 3, Complete = 4, Defeat = 5, Reward = 6
 };
-enum class RewardChoice : std::uint8_t { None, Credits, Weapon, Upgrade };
+enum class RewardChoice : std::uint8_t { None, First, Second, Third };
+enum class LootKind : std::uint8_t {
+    None, Credits, Weapon, Shield, Energy, Payload, ShieldGenerator, EnergyGenerator
+};
+struct ContractLoot {
+    LootKind kind = LootKind::None;
+    std::uint8_t item = 0;
+    std::uint32_t amount = 0;
+};
 enum class ContractActionKind : std::uint8_t {
     Ready = 1, BuyGun = 2, BuyShield = 3,
     EnableInvulnerability = 4, DisableInvulnerability = 5, EquipGun = 6, SelectNode = 7,
-    ClaimReward = 8, NewRun = 9, RepairHull = 10, SellGun = 11
+    ClaimReward = 8, NewRun = 9, RepairHull = 10, SellGun = 11,
+    UpgradeEnergy = 12, UpgradePayload = 13, UpgradeShield = 14
 };
 enum class ContractResult : std::uint8_t {
     None, Accepted, WrongPhase, InsufficientCredits, AlreadyOwned,
@@ -150,6 +161,10 @@ struct ContractStatus {
     float weaponEnergy = 0, weaponEnergyCapacity = 0, weaponEnergyRegeneration = 0;
     float weaponEnergyRechargeRemaining = 0;
     std::uint32_t repairPrice = 0, missingHullBlocks = 0;
+    std::array<ContractLoot, 3> loot{};
+    std::uint8_t energyUpgrades = 0;
+    float threatPoints = 0;
+    float encounterThreat = 0;
 };
 
 struct EntitySnapshot {
@@ -236,7 +251,9 @@ struct EntityVoxelState {
 enum class EquipmentSlotKind : std::uint8_t {
     Engine = 1,
     Weapon = 2,
-    Shield = 3
+    Shield = 3,
+    ShieldGenerator = 4,
+    EnergyGenerator = 5
 };
 
 struct EntityEquipmentState {
@@ -298,10 +315,12 @@ private:
 enum InputButton : std::uint16_t {
     FirePrimary = 1u << 0,
     FireSecondary = 1u << 1,
-    FireWithLead = 1u << 2
+    FireWithLead = 1u << 2,
+    SuspendAutoLevel = 1u << 3
 };
 
-constexpr std::uint16_t ValidInputButtons = FirePrimary | FireSecondary | FireWithLead;
+constexpr std::uint16_t ValidInputButtons =
+    FirePrimary | FireSecondary | FireWithLead | SuspendAutoLevel;
 
 struct InputCommand {
     std::uint64_t sequence = 0;

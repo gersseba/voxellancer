@@ -21,6 +21,7 @@ public:
 
     virtual void update(float deltaSec) = 0;
     virtual bool isFinished();
+    virtual bool inCombat() const { return false; }
 
 
 protected:

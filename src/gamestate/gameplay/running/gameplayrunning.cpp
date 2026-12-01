@@ -252,16 +252,18 @@ std::uint64_t GamePlayRunning::contractActionSequence() const {
 void GamePlayRunning::submitRemoteInput(
     const glm::vec3& movement,
     const glm::vec3& aim,
-    bool firePrimary
+    bool firePrimary,
+    bool suspendAutoLevel
 ) {
     if (m_localScenarioActive) return;
-    queueRemoteInput(movement, aim, firePrimary);
+    queueRemoteInput(movement, aim, firePrimary, suspendAutoLevel);
 }
 
 void GamePlayRunning::queueRemoteInput(
     const glm::vec3& movement,
     const glm::vec3& aim,
-    bool firePrimary
+    bool firePrimary,
+    bool suspendAutoLevel
 ) {
     if (!m_remotePreview || !m_remotePreview->actor() ||
         m_remotePreview->snapshotSequence() == 0) {
@@ -289,6 +291,8 @@ void GamePlayRunning::queueRemoteInput(
     command.aimX = quantizeInputAxis(docked ? 0.0f : aim.x);
     command.aimY = quantizeInputAxis(docked ? 0.0f : aim.y);
     command.roll = quantizeInputAxis(docked ? 0.0f : aim.z);
+    if (suspendAutoLevel || docked)
+        command.buttons |= voxellancer::protocol::SuspendAutoLevel;
     if (firePrimary && !docked) {
         Ship* ship = World::instance()->player().ship();
         if (ship == nullptr) {

@@ -20,8 +20,11 @@
 #include "equipment/shieldcatalog.h"
 #include "property/property.h"
 #include "resource/ddstexture.h"
+#include "resource/clustercache.h"
 #include "simulation/contractlevel.h"
+#include "simulation/contractthreat.h"
 #include "ui/uifont.h"
+#include "ui/shippreview.h"
 #include "utils/simulationtickrunner.h"
 #include "equipment/hardpoint.h"
 #include "equipment/weapon.h"
@@ -41,6 +44,7 @@ using namespace voxellancer::protocol;
 namespace {
     const glm::vec3 Accent(0.30f,0.83f,0.90f), Muted(0.48f,0.63f,0.71f);
     const glm::vec3 Panel(0.035f,0.065f,0.10f), Surface(0.055f,0.105f,0.15f);
+    const glm::vec3 Missing(1.0f,0.22f,0.20f);
     bool contains(glm::vec4 r, glm::vec2 p) {
         return p.x >= r.x && p.x <= r.x+r.z && p.y >= r.y && p.y <= r.y+r.w;
     }
@@ -64,7 +68,7 @@ namespace {
         case ContractResult::InventoryFull: return "INVENTORY FULL - 64 STORED WEAPONS MAXIMUM";
         case ContractResult::InvalidSlot: return "MOUNT NO LONGER EXISTS - SELECT ANOTHER";
         case ContractResult::InvalidRoute: return "CHOOSE A CONNECTED DESTINATION";
-        case ContractResult::HullIntact: return "NO SURVIVING HULL BLOCKS NEED REPAIR";
+        case ContractResult::HullIntact: return "STRUCTURE INTACT - NO MISSING VOXELS TO REBUILD";
         case ContractResult::RewardAlreadyClaimed: return "YOUR REWARD HAS ALREADY BEEN CLAIMED";
         case ContractResult::InvalidReward: return "THIS REWARD IS UNAVAILABLE - CHOOSE ANOTHER";
         case ContractResult::RunDefeated: return "ALL PILOTS LOST - RUN ENDED";
@@ -205,6 +209,18 @@ void StationOutfitter::update(const std::optional<ContractStatus>& state,
         m_message = resultText(state->result);
     }
     m_voxels = ship ? ship->voxels : std::vector<EntityVoxelState>{};
+    m_missingCells.clear();
+    if (ship && !m_developer && !ship->definitionKey.empty()) {
+        if (m_hullDefinition != ship->definitionKey) {
+            VoxelCluster hull(1);
+            ClusterCache::instance()->fillCluster(&hull, "data/voxelcluster/" +
+                Property<std::string>::get(ship->definitionKey + ".general.voxelcluster"));
+            m_hullCells.clear();
+            for (const auto& entry : hull.voxelMap()) m_hullCells.push_back(entry.first);
+            m_hullDefinition = ship->definitionKey;
+        }
+        m_missingCells = missingShipVoxels(m_hullCells,m_voxels);
+    }
     if (m_mount >= static_cast<int>(m_status.mounts.size())) m_mount = -1;
     if (!m_developer && m_weapon > 0 && !m_status.inventory[m_weapon-1]) m_weapon = 0;
     if (!m_voxels.empty()) {
@@ -212,6 +228,10 @@ void StationOutfitter::update(const std::optional<ContractStatus>& state,
         for (const auto& voxel : m_voxels) {
             lower = glm::min(lower, glm::vec3(voxel.cell));
             upper = glm::max(upper, glm::vec3(voxel.cell));
+        }
+        for (const auto cell : m_missingCells) {
+            lower = glm::min(lower, glm::vec3(cell));
+            upper = glm::max(upper, glm::vec3(cell));
         }
         m_center = (lower + upper) * 0.5f;
         m_scale = std::min(0.32f, 0.42f/m_aspect) /
@@ -254,7 +274,12 @@ void StationOutfitter::layout() {
         return;
     }
     const bool idle = m_pending == 0;
-    m_buttons.push_back({{0.87f,0.12f,0.065f,0.04f},"HIDE",1,true});
+    m_buttons.push_back({{0.87f,0.10f,0.065f,0.04f},"HIDE",1,true});
+    if (m_status.phase == ContractPhase::Station) {
+        const char* tabs[]{"OVERVIEW","ARMORY","MARKET","SHIELDS","ROUTE","BAR"};
+        for (int i = 0; i < 6; ++i)
+            m_buttons.push_back({{0.065f+i*0.142f,0.176f,0.13f,0.046f},tabs[i],60+i,true});
+    }
     if (m_status.phase == ContractPhase::Complete || m_status.phase == ContractPhase::Defeat) {
         m_buttons.push_back({{0.61f,0.855f,0.32f,0.06f},
             m_status.ready ? "WAITING FOR PARTY" : "NEW RUN - ENTER",23,idle && !m_status.ready});
@@ -264,10 +289,10 @@ void StationOutfitter::layout() {
         for (int i = 0; i < 3; ++i)
             m_buttons.push_back({{0.085f+i*0.29f,0.72f,0.25f,0.065f},
                 !m_status.alive ? "SPECTATING" : m_status.rewardClaimed ? "CHOICE LOCKED" :
-                    i == 1 && count >= ContractInventoryCapacity ? "INVENTORY FULL" :
+                    m_status.loot[i].kind == LootKind::Weapon && count >= ContractInventoryCapacity ? "INVENTORY FULL" :
                     "CLAIM - "+std::to_string(i+1),20+i,
                 idle && m_status.alive && !m_status.rewardClaimed &&
-                    (i != 1 || count < ContractInventoryCapacity)});
+                    (m_status.loot[i].kind != LootKind::Weapon || count < ContractInventoryCapacity)});
     } else if (m_map) {
         std::string destination = "TRAVEL - ENTER";
         if (m_status.selectedNode < m_status.route.size()) {
@@ -296,8 +321,16 @@ void StationOutfitter::layout() {
                     m_status.phase != ContractPhase::Complete});
         }
     } else if (m_defense) {
+        const std::uint8_t stacks[]{m_status.energyUpgrades, m_status.damageUpgrades, m_status.shieldUpgrades};
+        const char* names[]{"4 REACTOR", "5 PAYLOAD", "6 SHIELD"};
+        for (int i = 0; i < 3; ++i) {
+            const auto price = 75 + stacks[i] * 25;
+            m_buttons.push_back({{0.085f+i*0.29f,0.73f,0.25f,0.05f},
+                std::string(names[i])+" + / "+std::to_string(price)+" CR",35+i,
+                idle && m_status.alive && stacks[i] < MaxRunUpgradeStacks && m_status.credits >= price});
+        }
         for (std::uint8_t id = 1; id <= ShieldCatalogSize; ++id)
-            m_buttons.push_back({{0.085f+(id-1)*0.29f,0.64f,0.25f,0.06f},
+            m_buttons.push_back({{0.085f+(id-1)*0.29f,0.555f,0.25f,0.05f},
                 m_shieldSelection == id ? "SELECTED" : "SELECT - "+std::to_string(id),
                 29+id,idle});
         const auto selected = catalogShield(m_shieldSelection);
@@ -337,7 +370,7 @@ void StationOutfitter::layout() {
         m_buttons.push_back({{0.075f,0.75f,0.36f,0.055f},"SHIELDS / ENERGY - N",3,true});
         m_buttons.push_back({{0.515f,0.75f,0.41f,0.055f},
             m_status.repairPrice == 0 ? "HULL INTACT" :
-                "REPAIR / "+std::to_string(m_status.repairPrice)+" CR",34,
+                "REPAIR ALL / "+std::to_string(m_status.repairPrice)+" CR",34,
             idle && m_status.alive && !m_status.ready && m_status.repairPrice > 0 &&
                 m_status.credits >= m_status.repairPrice});
     } else {
@@ -443,6 +476,17 @@ void StationOutfitter::activate(int id) {
     if (id == 33) request(ContractActionKind::BuyShield,0,glm::ivec3(0),
         NoRouteNode,RewardChoice::None,m_shieldSelection);
     if (id == 34) request(ContractActionKind::RepairHull);
+    if (id == 35) request(ContractActionKind::UpgradeEnergy);
+    if (id == 36) request(ContractActionKind::UpgradePayload);
+    if (id == 37) request(ContractActionKind::UpgradeShield);
+    if (id >= 60 && id <= 65) {
+        m_equipment = id == 61;
+        m_market = id == 62;
+        m_defense = id == 63;
+        m_map = id == 64;
+        m_bar = id == 65;
+        m_weapon = 0;
+    }
     if (id >= 40 && id <= 43) {
         m_equipment = id == 40;
         m_market = id == 41;
@@ -565,6 +609,10 @@ bool StationOutfitter::key(int key) {
     }
     if (m_defense) {
         if (m_pending) return true;
+        if (key >= GLFW_KEY_4 && key <= GLFW_KEY_6) {
+            activate(35+key-GLFW_KEY_4);
+            return true;
+        }
         if (key >= GLFW_KEY_1 && key <= GLFW_KEY_3)
             m_shieldSelection = static_cast<std::uint8_t>(key-GLFW_KEY_1+1);
         if (key == GLFW_KEY_LEFT) m_shieldSelection = (m_shieldSelection+1)%3+1;
@@ -741,17 +789,21 @@ void StationOutfitter::drawStats(std::uint8_t id, glm::vec2 position, std::uint8
 }
 
 void StationOutfitter::drawShip() {
-    m_lines.clear();
-    for (const auto& voxel : m_voxels) {
+    const auto outline = [&](glm::ivec3 cell) {
         for (int axis = 0; axis < 3; ++axis) for (int first : {-1,1}) for (int second : {-1,1}) {
-            glm::vec3 a(voxel.cell), b(voxel.cell);
+            glm::vec3 a(cell), b(cell);
             a[axis] -= 0.5f; b[axis] += 0.5f;
             a[(axis+1)%3] += first*0.5f; b[(axis+1)%3] += first*0.5f;
             a[(axis+2)%3] += second*0.5f; b[(axis+2)%3] += second*0.5f;
             for (auto p : {project(a),project(b)}) m_lines.push_back({p.x*2-1,1-p.y*2});
         }
-    }
+    };
+    m_lines.clear();
+    for (const auto& voxel : m_voxels) outline(voxel.cell);
     drawLines({0.19f,0.44f,0.52f,0.34f});
+    m_lines.clear();
+    for (const auto cell : m_missingCells) outline(cell);
+    drawLines(glm::vec4(Missing,0.95f));
     for (std::size_t i = 0; i < m_mountPositions.size(); ++i) {
         const auto p = m_mountPositions[i];
         const bool selected = static_cast<int>(i) == m_mount;
@@ -769,14 +821,15 @@ void StationOutfitter::drawLines(glm::vec4 color) {
 }
 
 glm::vec2 StationOutfitter::nodePosition(const RouteNode& node) const {
-    return {0.105f+node.row*0.079f,0.51f+(int(node.lane)-1)*0.155f};
+    return {0.105f+(node.row % 6)*0.094f,
+        0.44f+(node.row >= 6 ? 0.22f : 0.0f)+(int(node.lane)-1)*0.075f};
 }
 
 void StationOutfitter::drawRoute() {
     rectangle({0.065f,0.26f,0.57f,0.55f},Surface*0.65f,0.86f);
     rectangle({0.66f,0.26f,0.275f,0.55f},Surface*0.65f,0.86f);
     text("1 PATROL / 2 CROSSFIRE / 3 BLOCKADE / BASE SERVICES / SIGNAL ?",
-        {0.085f,0.285f},0.013f,Muted,0.53f);
+        {0.085f,0.78f},0.012f,Muted,0.53f);
     for (int pass = 0; pass < 2; ++pass) {
         m_lines.clear();
         for (std::size_t i = 0; i < m_status.route.size(); ++i) {
@@ -793,6 +846,8 @@ void StationOutfitter::drawRoute() {
         drawLines(pass ? glm::vec4(Accent,0.9f) : glm::vec4(Muted,0.25f));
     }
     text("CURRENT / VISITED = CYAN   SELECTED = AMBER",{0.085f,0.755f},0.012f,Muted,0.53f);
+    text("DEPTH 0-5",{0.085f,0.285f},0.012f,Muted,0.53f);
+    text("DEPTH 6-11",{0.085f,0.585f},0.012f,Muted,0.53f);
     auto nodeId = m_status.selectedNode;
     if (m_hover >= 300) nodeId = static_cast<std::uint8_t>(m_hover-300);
     if (nodeId < m_status.route.size()) {
@@ -808,12 +863,13 @@ void StationOutfitter::drawRoute() {
             text(level.description.substr(0,split),{0.68f,0.40f},0.016f,Muted,0.23f);
             if (split != std::string::npos)
                 text(level.description.substr(split+1),{0.68f,0.43f},0.016f,Muted,0.23f);
-            text(std::to_string(level.reward)+" CR OR SALVAGE",
+            text(std::to_string(level.reward+25*(node.row-1))+" CR LOOT / +"+
+                std::to_string(50+10*node.row)+" CR GUARANTEED",
                 {0.68f,0.48f},0.017f,glm::vec3(1),0.23f);
-            text(node.kind == RouteNodeKind::Attack && node.level == FlagshipLevel ?
-                "ONE FLAGSHIP + ONE ESCORT PER PILOT" :
-                level.enemiesPerPlayer == 0 ? "NO HOSTILES" : std::to_string(level.enemiesPerPlayer)+
-                (level.enemiesPerPlayer == 1 ? " ENEMY PER PILOT" : " ENEMIES PER PILOT"),
+            const auto budget = ContractThreat::budget(node.row, node.level > 1,
+                node.kind == RouteNodeKind::Attack && node.level == FlagshipLevel);
+            text(level.enemiesPerPlayer == 0 ? "NO HOSTILES" :
+                number(budget,1)+" ENEMY TP PER PILOT / VARIED LOADOUTS",
                 {0.68f,0.54f},0.016f,Muted,0.23f);
             text(level.enemiesPerPlayer ? "DESTROY ALL HOSTILES" : "CHOOSE ONE SALVAGE REWARD",
                 {0.68f,0.60f},0.015f,Muted,0.23f);
@@ -825,7 +881,7 @@ void StationOutfitter::drawRoute() {
                 {0.68f,0.42f},0.015f,Muted,0.23f);
             text("SHIELDS AND ENERGY REFILL",
                 {0.68f,0.49f},0.015f,Muted,0.23f);
-            text("PAID REPAIRS / LOST BLOCKS STAY LOST",
+            text("PAID REPAIRS / REBUILDS HULL AND MOUNTS",
                 {0.68f,0.56f},0.015f,Muted,0.23f);
         }
         text("PILOTS READY "+std::to_string(m_status.readyPlayers)+"/"+std::to_string(m_status.livingPlayers),
@@ -835,58 +891,52 @@ void StationOutfitter::drawRoute() {
 }
 
 void StationOutfitter::drawRewards() {
-    const char* headings[]{"CREDITS","WEAPON SALVAGE","RUN UPGRADE"};
     for (int i = 0; i < 3; ++i) {
         const float x = 0.075f+i*0.29f;
         const bool selected = i == m_rewardSelection;
         rectangle({x,0.27f,0.27f,0.53f},selected ? Accent*0.45f : Surface);
         rectangle({x+0.002f,0.273f,0.266f,0.524f},Panel);
-        text(headings[i],{x+0.014f,0.30f},0.019f,Accent,0.24f);
+        const auto& offer = m_status.loot[i];
+        const bool energy = offer.kind == LootKind::Energy || offer.kind == LootKind::EnergyGenerator;
+        const bool generator = offer.kind == LootKind::EnergyGenerator || offer.kind == LootKind::ShieldGenerator;
+        const unsigned gain = generator ? 2 : 1;
+        const std::string bonus = generator ? "UP TO +" : "+";
+        const char* heading = offer.kind == LootKind::Credits ? "SALVAGE CREDITS" :
+            offer.kind == LootKind::Weapon ? "INTACT WEAPON" :
+            offer.kind == LootKind::EnergyGenerator ? "INTACT REACTOR" :
+            offer.kind == LootKind::ShieldGenerator ? "INTACT SHIELD GENERATOR" :
+            offer.kind == LootKind::Energy ? "REACTOR UPGRADE" :
+            offer.kind == LootKind::Payload ? "PAYLOAD AMPLIFIER" :
+            offer.item ? "SHIELD SALVAGE" : "SHIELD CAPACITOR";
+        text(heading,{x+0.014f,0.30f},0.019f,Accent,0.24f);
+        if (offer.kind == LootKind::Weapon) {
+            const auto weapon = catalogWeapon(offer.item);
+            UiFont::instance()->drawWeaponIcon(offer.item,{x+0.085f,0.35f,0.09f,0.12f});
+            text(weapon.name,{x+0.014f,0.49f},0.021f,glm::vec3(1),0.24f);
+            text(weapon.role,{x+0.014f,0.525f},0.013f,Accent,0.24f);
+            drawStats(offer.item,{x+0.014f,0.565f},0,0.8f);
+            text("INVENTORY / FIT AT BASE",{x+0.014f,0.695f},0.012f,Muted,0.24f);
+        } else {
+            const std::string value = offer.kind == LootKind::Credits ?
+                "+"+std::to_string(offer.amount)+" CR" : energy ?
+                bonus+std::to_string(25*gain)+"% BASE ENERGY" : offer.kind == LootKind::Payload ?
+                "+"+number(100*Property<float>::get("contracts.damageRewardBonus"))+"% BASE DAMAGE" :
+                offer.item ? catalogShield(offer.item).name :
+                bonus+number(100*gain*Property<float>::get("contracts.shieldRewardBonus"))+"% BASE SHIELD";
+            text(value,{x+0.014f,0.40f},0.027f,glm::vec3(1),0.24f);
+            text(offer.kind == LootKind::Credits ? "SAVE FOR BASE UPGRADES" :
+                energy ? "CAPACITY AND REGENERATION" :
+                offer.kind == LootKind::Payload ? "MORE DAMAGE, SAME ENERGY COST" :
+                offer.item ? "REPLACES CURRENT SHIELD" : "HIGH SHIELDS REDUCE GUN ENERGY",
+                {x+0.014f,0.50f},0.013f,Muted,0.24f);
+            text("APPLIES IMMEDIATELY",{x+0.014f,0.56f},0.013f,Accent,0.24f);
+        }
     }
-    text("+"+std::to_string(m_status.reward)+" CR",{0.09f,0.40f},0.039f,glm::vec3(1),0.23f);
-    text("BANK FOR A STATION VISIT",{0.09f,0.50f},0.014f,Muted,0.24f);
-    if (m_status.currentNode < m_status.route.size() &&
-        m_status.route[m_status.currentNode].kind == RouteNodeKind::Encounter &&
-        m_status.route[m_status.currentNode].level == static_cast<std::uint8_t>(SignalKind::Distress)) {
-        const auto distress = contractSignal(static_cast<std::uint8_t>(SignalKind::Distress));
-        text(m_status.reward > distress.reward ? "WINGMAN SAVED / BONUS INCLUDED" :
-            "WINGMAN LOST / NO RESCUE BONUS",{0.09f,0.54f},0.014f,Muted,0.24f);
-    } else {
-        text("REPAIR HULL OR BUY EQUIPMENT",{0.09f,0.54f},0.014f,Muted,0.24f);
-    }
-    if (m_status.rewardWeapon) {
-        UiFont::instance()->drawWeaponIcon(m_status.rewardWeapon,{0.46f,0.35f,0.09f,0.12f});
-        const auto weapon = catalogWeapon(m_status.rewardWeapon);
-        text(weapon.name,{0.38f,0.49f},0.021f,glm::vec3(1),0.24f);
-        text(weapon.role,{0.38f,0.525f},0.013f,Accent,0.24f);
-        drawStats(m_status.rewardWeapon,{0.38f,0.565f},0,0.8f);
-        text(number(weapon.energyCost,1)+" ENERGY / SHOT / FIT AT BASE",
-            {0.38f,0.695f},0.010f,Muted,0.24f);
-    }
-    const bool damage = m_status.rewardUpgrade == 1;
-    const int percent = static_cast<int>(std::lround(100 *
-        Property<float>(damage ? "contracts.damageRewardBonus" : "contracts.shieldRewardBonus").get()));
-    text(damage ? "PAYLOAD AMPLIFIER" : "SHIELD CAPACITOR",
-        {0.67f,0.38f},0.021f,glm::vec3(1),0.24f);
-    text("+"+std::to_string(percent)+(damage ? "% GUN DAMAGE" : "% SHIELD CAPACITY"),
-        {0.67f,0.45f},0.020f,Accent,0.24f);
-    if (damage) {
-        const auto rate = m_status.weaponEnergyRegeneration;
-        const auto next = rate * (1 + PayloadRegenBonusPerStack /
-            (1 + m_status.damageUpgrades * PayloadRegenBonusPerStack));
-        text(number(rate)+" > "+number(next)+" ENERGY/S RECHARGE",
-            {0.67f,0.52f},0.012f,Muted,0.24f);
-    } else {
-        const auto current = std::min(MaxShieldedEnergyDiscount,
-            m_status.shieldUpgrades * ShieldedEnergyDiscountPerStack);
-        const auto next = std::min(MaxShieldedEnergyDiscount, current + ShieldedEnergyDiscountPerStack);
-        text(number(100*current)+" > "+number(100*next)+"% LESS GUN ENERGY",
-            {0.67f,0.52f},0.012f,Muted,0.24f);
-    }
-    text(damage ? "REACTOR RECHARGES FASTER, EVEN WHILE FIRING" : "ACTIVE AT 90% SHIELDS OR HIGHER",
-        {0.67f,0.57f},0.012f,Muted,0.24f);
-    text("ACTIVE: "+std::to_string(m_status.damageUpgrades)+" PAYLOAD / "+
-        std::to_string(m_status.shieldUpgrades)+" SHIELD",{0.67f,0.63f},0.013f,Muted,0.24f);
+    text("BUILD "+number(m_status.threatPoints,1)+" TP / "+
+        std::to_string(m_status.damageUpgrades)+" PAYLOAD / "+
+        std::to_string(m_status.shieldUpgrades)+" SHIELD / "+
+        std::to_string(m_status.energyUpgrades)+" REACTOR / MISSION PAYMENT BANKED",
+        {0.085f,0.82f},0.013f,Muted,0.84f);
     text(!m_status.alive ? "SHIP LOST - WAITING FOR SURVIVORS. NO REVIVES THIS RUN." :
         m_status.rewardClaimed ? "REWARD CLAIMED - WAITING FOR THE OTHER PILOTS" :
         "ONE PERSONAL CHOICE. THE OTHER TWO REWARDS ARE LEFT BEHIND.",
@@ -935,26 +985,27 @@ void StationOutfitter::drawDefense() {
     for (std::uint8_t id = 1; id <= ShieldCatalogSize; ++id) {
         const auto shield = catalogShield(id);
         const float x = 0.075f+(id-1)*0.29f;
-        rectangle({x,0.27f,0.27f,0.45f},id == m_shieldSelection ? Accent*0.65f : Surface);
-        rectangle({x+0.002f,0.273f,0.266f,0.444f},Panel);
-        text(shield.name,{x+0.015f,0.30f},0.027f,Accent,0.24f);
-        text(shield.role,{x+0.015f,0.355f},0.013f,Muted,0.24f);
+        rectangle({x,0.26f,0.27f,0.37f},id == m_shieldSelection ? Accent*0.65f : Surface);
+        rectangle({x+0.002f,0.263f,0.266f,0.364f},Panel);
+        text(shield.name,{x+0.015f,0.275f},0.027f,Accent,0.24f);
+        text(shield.role,{x+0.015f,0.325f},0.013f,Muted,0.24f);
         text("CAPACITY  "+number(shield.capacity*bonus)+" HP",
-            {x+0.015f,0.415f},0.018f,glm::vec3(1),0.24f);
+            {x+0.015f,0.365f},0.017f,glm::vec3(1),0.24f);
         text("REGEN  "+number(shield.regeneration)+" HP/S",
-            {x+0.015f,0.465f},0.018f,glm::vec3(1),0.24f);
+            {x+0.015f,0.400f},0.017f,glm::vec3(1),0.24f);
         text("AFTER HIT  "+number(shield.rechargeDelay,1)+" S",
-            {x+0.015f,0.515f},0.018f,glm::vec3(1),0.24f);
+            {x+0.015f,0.435f},0.017f,glm::vec3(1),0.24f);
         text("BROKEN  "+number(std::max(5.0f,shield.rechargeDelay),1)+" S QUIET",
-            {x+0.015f,0.545f},0.014f,Muted,0.24f);
+            {x+0.015f,0.470f},0.014f,Muted,0.24f);
         text(m_status.shieldBuild == id ? "EQUIPPED" : std::to_string(shield.price)+" CR",
-            {x+0.015f,0.575f},0.021f,Accent,0.24f);
+            {x+0.015f,0.505f},0.021f,Accent,0.24f);
     }
-    text("FITTED: "+current.name+" / "+number(m_status.shieldCapacity)+" HP",
-        {0.085f,0.74f},0.016f,Accent,0.84f);
+    text("FITTED: "+current.name+" / "+number(m_status.shieldCapacity)+" HP / "+
+        number(m_status.threatPoints,1)+" TP",
+        {0.085f,0.65f},0.016f,Accent,0.84f);
     text("REACTOR  "+number(m_status.weaponEnergyCapacity)+" ENERGY / "+
         number(m_status.weaponEnergyRegeneration)+" E/S, RECHARGING WHILE FIRING",
-        {0.085f,0.775f},0.015f,glm::vec3(1),0.84f);
+        {0.085f,0.68f},0.015f,glm::vec3(1),0.84f);
 }
 
 void StationOutfitter::drawFlightResources() {
@@ -1103,6 +1154,7 @@ void StationOutfitter::draw() {
     rectangle({0.035f,0.085f,0.93f,0.87f},Panel);
     rectangle({0.035f,0.085f,0.004f,0.87f},Accent);
     rectangle({0.065f,0.23f,0.87f,0.002f},Surface*2.0f);
+    rectangle({0.035f,0.918f,0.93f,0.037f},Surface,0.75f);
     const bool summary = m_status.phase == ContractPhase::Complete || m_status.phase == ContractPhase::Defeat;
     const bool rewards = m_status.phase == ContractPhase::Reward;
     if (!summary && !rewards && !m_defense) {
@@ -1117,12 +1169,15 @@ void StationOutfitter::draw() {
         m_map ? "HANGAR / SECTOR ROUTE" : m_defense ? "SHIELDS / REACTOR" :
         m_market ? "STATION MARKET" : m_bar ? "STATION BAR" :
         m_equipment ? "ARMORY / SHIP EQUIPMENT" : "STATION SERVICES",
-        {0.065f,0.12f},0.031f,Accent,0.52f);
-    text("BALANCE  "+std::to_string(m_status.credits)+" CR",{0.65f,0.175f},0.02f,glm::vec3(1),0.28f);
+        {0.065f,0.098f},0.031f,Accent,0.52f);
+    rectangle({0.645f,0.088f,0.205f,0.06f},Surface,0.95f);
+    rectangle({0.645f,0.088f,0.004f,0.06f},Accent);
+    text("CREDITS",{0.66f,0.093f},0.011f,Muted,0.18f);
+    text(std::to_string(m_status.credits)+" CR",{0.66f,0.114f},0.022f,glm::vec3(1),0.18f);
     if (m_status.damageUpgrades || m_status.shieldUpgrades)
         text("RUN STACKS: "+std::to_string(m_status.damageUpgrades)+" PAYLOAD / "+
             std::to_string(m_status.shieldUpgrades)+" SHIELD",
-            {0.65f,0.21f},0.012f,Accent,0.28f);
+            {0.645f,0.152f},0.012f,Accent,0.28f);
     text(summary ? "EVERY CONNECTED PILOT MUST CONFIRM A FRESH RUN." :
         rewards ? "EACH SURVIVING PILOT CHOOSES ONE REWARD." :
         !m_status.alive ? "SHIP LOST. SPECTATING THE SURVIVORS - NO REVIVES THIS RUN." :
@@ -1131,10 +1186,10 @@ void StationOutfitter::draw() {
         : m_market ? "BUY THE STATION OFFER OR SELL STORED WEAPONS FOR HALF PRICE."
         : m_bar ? "TAKE A BREAK BETWEEN SORTIES."
         : m_equipment ? "SELECT A WEAPON MOUNT, THEN CHOOSE A STORED WEAPON"
-        : "SELECT A STATION SECTION OR USE ITS HOTKEY.",{0.065f,0.183f},0.016f,Muted,0.55f);
+        : "SELECT A STATION SECTION OR USE ITS HOTKEY.",{0.065f,0.145f},0.016f,Muted,0.56f);
     if (!m_map && !summary && !rewards && !m_defense && (m_equipment || m_market)) {
-        rectangle({0.065f,0.26f,m_equipment ? 0.53f : 0.37f,0.55f},Surface*0.65f,0.84f);
-        rectangle({m_equipment ? 0.615f : 0.485f,0.26f,m_equipment ? 0.32f : 0.45f,0.55f},Surface*0.65f,0.84f);
+        rectangle({0.065f,0.26f,m_equipment ? 0.54f : 0.405f,0.55f},Surface*0.65f,0.84f);
+        rectangle({m_equipment ? 0.615f : 0.475f,0.26f,m_equipment ? 0.32f : 0.46f,0.55f},Surface*0.65f,0.84f);
     }
     if (summary) drawSummary();
     else if (rewards) drawRewards();
@@ -1166,7 +1221,10 @@ void StationOutfitter::draw() {
         for (auto quantity : m_status.inventory) stored += quantity;
         text("INVENTORY  "+std::to_string(stored)+"/64",{0.63f,0.275f},
             0.015f,Accent,0.27f);
-        text("HOLLOW HULL / WEAPON MOUNTS ONLY",{0.085f,0.285f},0.015f,Accent,0.45f);
+        text("SHIP STRUCTURE / WEAPON MOUNTS",{0.085f,0.285f},0.015f,Accent,0.45f);
+        text(m_voxels.empty() ? "WAITING FOR SHIP GEOMETRY" : m_missingCells.empty() ? "STRUCTURE INTACT" :
+            "RED GHOSTS: "+std::to_string(m_missingCells.size())+" MISSING VOXELS / REPAIR AT BASE",
+            {0.085f,0.32f},0.012f,m_missingCells.empty() ? Muted : Missing,0.45f);
         if (m_voxels.empty()) text("WAITING FOR SHIP GEOMETRY",{0.12f,0.5f},0.019f,Muted,0.40f);
         text(m_mount < 0 ? "CLICK A NUMBERED MOUNT" : "MOUNT "+std::to_string(m_mount+1)+" SELECTED",
             {0.085f,0.735f},0.017f,Accent,0.45f);
@@ -1186,6 +1244,12 @@ void StationOutfitter::draw() {
                 {0.63f,0.69f},0.015f,Muted,0.27f);
             if (!stored) text("BUY A WEAPON AT BASE",{0.63f,0.73f},0.015f,Muted,0.27f);
         }
+    } else {
+        text("HULL: "+std::to_string(Property<int>::get("contracts.hullVoxelRepairPrice",1))+
+            " CR / ARMED MOUNT: HALF GUN PRICE",
+            {0.515f,0.82f},0.012f,Muted,0.41f);
+        text(std::to_string(m_status.missingHullBlocks)+" MISSING BLOCKS / SURVIVING VOXELS RECOVER AFTER COMBAT",
+            {0.515f,0.847f},0.011f,Muted,0.41f);
     }
     for (const auto& button : m_buttons) {
         const bool routeNode = button.id >= 300;
@@ -1218,20 +1282,42 @@ void StationOutfitter::draw() {
                 0.012f,Muted,0.35f);
             continue;
         }
+        if (button.id >= 60 && button.id <= 65) {
+            const bool current = button.id-60 == (m_equipment ? 1 : m_market ? 2 : m_defense ? 3 :
+                m_map ? 4 : m_bar ? 5 : 0);
+            rectangle(button.bounds,current ? Accent*0.30f : selected ? Surface*1.6f : Surface,
+                current ? 1.0f : 0.8f);
+            rectangle({button.bounds.x,button.bounds.y+button.bounds.w-0.004f,button.bounds.z,0.004f},
+                current ? Accent : selected ? Muted : Surface*1.5f);
+            text(button.label,{button.bounds.x+0.012f,button.bounds.y+0.013f},0.017f,
+                current ? glm::vec3(1) : selected ? glm::vec3(0.9f,0.97f,1) : Muted,
+                button.bounds.z-0.02f);
+            continue;
+        }
+        const bool primary = button.id == 4 || button.id == 8 || button.id == 9 || button.id == 23 ||
+            button.id == 33 || button.id == 34 || button.id == 44 || (button.id >= 20 && button.id <= 22);
         if (routeNode) rectangle(button.bounds+glm::vec4(-0.002f,-0.003f,0.004f,0.006f),
             chosen ? glm::vec3(1,0.68f,0.3f) : visited ? Accent : Muted*0.3f);
-        rectangle(button.bounds,button.enabled && selected ? Accent*0.6f : Surface);
-        if (selected) rectangle(button.bounds+glm::vec4(0.001f,0.002f,-0.002f,-0.004f),Panel);
+        if (!routeNode && !primary) rectangle(button.bounds+glm::vec4(-0.001f,-0.0015f,0.002f,0.003f),
+            Muted*(selected && button.enabled ? 0.8f : 0.35f));
+        if (primary && button.enabled) {
+            rectangle(button.bounds,Accent*(selected ? 0.55f : 0.38f));
+            rectangle({button.bounds.x,button.bounds.y+button.bounds.w-0.004f,button.bounds.z,0.004f},Accent);
+        } else {
+            rectangle(button.bounds,button.enabled && selected ? Accent*0.6f : Surface);
+            if (selected) rectangle(button.bounds+glm::vec4(0.001f,0.002f,-0.002f,-0.004f),Panel);
+        }
         const bool inventory = button.id >= 100 && button.id < 200;
         if (inventory) UiFont::instance()->drawWeaponIcon(button.id-99,
             {button.bounds.x+0.004f,button.bounds.y+0.002f,0.035f,0.045f});
         text(button.label,{button.bounds.x+(inventory ? 0.047f : 0.012f),
             button.bounds.y+button.bounds.w*0.32f},inventory ? 0.015f : 0.017f,
-            visited ? Accent : button.enabled ? glm::vec3(0.90f,0.97f,1) : Muted*0.7f,
+            visited ? Accent : button.enabled ? glm::vec3(0.90f,0.97f,1) : Muted*0.9f,
             button.bounds.z-(inventory ? 0.055f : 0.024f));
     }
     text(m_pending ? m_pendingTime>3 ? "SERVER RESPONSE DELAYED - WAITING FOR CONFIRMATION"
-        : "WAITING FOR SERVER CONFIRMATION..." : m_message,
+        : "WAITING FOR SERVER CONFIRMATION..." :
+        m_message == resultText(ContractResult::None) ? std::string() : m_message,
         {0.065f,0.825f},0.014f,Accent,0.85f);
     text(summary ? "ENTER NEW RUN   ESC MAIN MENU   TAB HIDE" :
         rewards ? "1 / 2 / 3 CLAIM   LEFT / RIGHT SELECT   ENTER CLAIM   TAB HIDE" :

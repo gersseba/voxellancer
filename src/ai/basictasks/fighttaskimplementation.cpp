@@ -42,6 +42,11 @@ std::vector<Handle<WorldObject>>& FightTaskImplementation::targets() {
     return m_targets;
 }
 
+bool FightTaskImplementation::inCombat() const {
+    return std::any_of(m_targets.begin(), m_targets.end(),
+        [](const Handle<WorldObject>& target) { return target.valid(); });
+}
+
 void FightTaskImplementation::addTarget(const Handle<WorldObject>& target) {
     m_targets.push_back(target);
 }

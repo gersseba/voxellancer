@@ -2,6 +2,7 @@
 
 #include <list>
 #include <memory>
+#include <vector>
 
 #include "equipment/enginepower.h"
 #include "equipment/enginestate.h"
@@ -18,6 +19,9 @@ class HardpointVoxel;
 class ShieldSlot;
 class WorldObject;
 class ComponentsInfo;
+class Voxel;
+class ShieldGeneratorVoxel;
+class EnergyGeneratorVoxel;
 
 /**
  * Module of the WorldObject that is responsible for managing all
@@ -88,10 +92,14 @@ public:
     float weaponEnergyCapacity() const;
     float weaponEnergyRegeneration() const;
     float weaponEnergyRechargeRemaining() const;
+    float weaponEnergyDelay() const { return m_weaponEnergyDelay; }
+    bool hasFiniteWeaponEnergy() const { return m_weaponEnergyCapacity > 0; }
     bool consumeWeaponEnergy(float amount);
     float effectiveGunEnergyCost(float amount) const;
     void setWeaponEnergyUpgradeBonuses(float regenerationMultiplier, float shieldedDiscount);
     void refillWeaponEnergy();
+    float energyGeneratorFraction() const;
+    const std::vector<Voxel*>& energyGenerators() const;
 
     /**
      * Add and query shields
@@ -99,6 +107,10 @@ public:
     void addShieldSlot(std::shared_ptr<ShieldSlot>& shieldSlot);
 
     std::list<std::shared_ptr<ShieldSlot>>& shieldSlots();
+    float shieldGeneratorFraction() const;
+    const std::vector<Voxel*>& shieldGenerators() const;
+    // Call only after all authored generator voxels have been rebuilt.
+    void restoreGeneratorCapacity();
 
     /**
      * Make shield absorb damage. Return damage that couldn't be absorbed
@@ -115,6 +127,13 @@ public:
 
     const ComponentsInfo& componentsInfo() const;
 
+private:
+    friend class ShieldGeneratorVoxel;
+    friend class EnergyGeneratorVoxel;
+    void addShieldGenerator(Voxel* voxel);
+    void removeShieldGenerator(Voxel* voxel);
+    void addEnergyGenerator(Voxel* voxel);
+    void removeEnergyGenerator(Voxel* voxel);
 
 protected:
     void fireGuns(const glm::vec3& point, WorldObject* leadTarget, bool checkFriendlyFire,
@@ -124,6 +143,10 @@ protected:
     std::list<std::shared_ptr<EngineSlot>> m_engineSlots;
     std::list<std::shared_ptr<Hardpoint>> m_hardpoints;
     std::list<std::shared_ptr<ShieldSlot>> m_shieldSlots;
+    std::vector<Voxel*> m_shieldGenerators;
+    std::size_t m_totalShieldGenerators = 0;
+    std::vector<Voxel*> m_energyGenerators;
+    std::size_t m_totalEnergyGenerators = 0;
 
     std::unique_ptr<ComponentsInfo> m_componentsInfo;
 

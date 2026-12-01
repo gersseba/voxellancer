@@ -385,7 +385,7 @@ go_bandit([](){
                 AssertThat(task != nullptr, IsTrue());
             });
 
-            it("can add waypoints to patrolwaypointtask", [&]() {
+            it("projects patrol waypoints onto the flight plane", [&]() {
                 script->loadString(R"(
                     squad = createSquad(playerShip())
                     task = createPatrolWaypointsTask(squad)
@@ -393,7 +393,7 @@ go_bandit([](){
                 )");
 
                 PatrolWaypointsTask* task = dynamic_cast<PatrolWaypointsTask*>(ship->squadLogic()->squad()->task().get());
-                AssertThat(*task->currentTargetPoint(), EqualsWithDelta(glm::vec3(1,2,3), 0.001f));
+                AssertThat(*task->currentTargetPoint(), EqualsWithDelta(glm::vec3(1,0,3), 0.001f));
             });
 
             it("can create defend area task with squads", [&]() {
@@ -405,12 +405,12 @@ go_bandit([](){
                 DefendAreaTask* defendTask = dynamic_cast<DefendAreaTask*>(ship->squadLogic()->squad()->task().get());
 
                 AssertThat(defendTask != nullptr, IsTrue());
-                AssertThat(defendTask->points().front(), EqualsWithDelta(glm::vec3(1, 2, 3), 0.001f));
+                AssertThat(defendTask->points().front(), EqualsWithDelta(glm::vec3(1, 0, 3), 0.001f));
                 AssertThat(defendTask->range(), EqualsWithDelta(3.14f, 0.001f));
 
             });
 
-            it("can add waypoints to defend area task", [&]() {
+            it("projects added defend-area waypoints onto the flight plane", [&]() {
                 script->loadString(R"(
                     squad = createSquad(playerShip())
                     task = createDefendAreaTask(squad, vec3(1,2,3), 3.14)
@@ -420,8 +420,8 @@ go_bandit([](){
                 DefendAreaTask* task = dynamic_cast<DefendAreaTask*>(ship->squadLogic()->squad()->task().get());
 
                 AssertThat(task->points().size(), Equals(2));
-                AssertThat(task->points().front(), EqualsWithDelta(glm::vec3(1, 2, 3), 0.001f));
-                AssertThat(task->points().back(), EqualsWithDelta(glm::vec3(3, 4, 5), 0.001f));
+                AssertThat(task->points().front(), EqualsWithDelta(glm::vec3(1, 0, 3), 0.001f));
+                AssertThat(task->points().back(), EqualsWithDelta(glm::vec3(3, 0, 5), 0.001f));
             });
         });
     });

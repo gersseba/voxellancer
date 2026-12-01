@@ -5,6 +5,7 @@
 #include <array>
 #include <filesystem>
 #include <random>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -22,7 +23,9 @@ public:
         World& world, std::size_t count);
 
     ContractRun(World& world, const std::vector<voxellancer::protocol::EntityId>& players,
-        std::filesystem::path checkpoint = {}, bool allowClientShieldShape = false);
+        std::filesystem::path checkpoint = {}, bool allowClientShieldShape = false,
+        std::optional<std::uint32_t> seed = std::nullopt);
+    ~ContractRun();
     void update();
     void act(voxellancer::protocol::EntityId player,
         const voxellancer::protocol::ContractAction& action);
@@ -42,6 +45,8 @@ private:
         bool alive = true, protection = false, rewardClaimed = false;
         std::uint32_t credits = 0;
         std::size_t originalHullBlocks = 0;
+        std::vector<glm::ivec3> hullCells;
+        std::vector<voxellancer::protocol::ContractMount> repairLoadout;
         bool gun = false;
         bool shield = false;
         bool ready = false;
@@ -51,8 +56,9 @@ private:
         std::uint64_t lastSequence = 0;
         std::uint32_t creditsEarned = 0;
         std::uint16_t weaponsFound = 0;
-        std::uint8_t damageUpgrades = 0, shieldUpgrades = 0;
+        std::uint8_t damageUpgrades = 0, shieldUpgrades = 0, energyUpgrades = 0;
         std::uint8_t rewardWeapon = 0, rewardUpgrade = 0;
+        std::array<voxellancer::protocol::ContractLoot, 3> loot{};
         voxellancer::protocol::ContractResult result =
             voxellancer::protocol::ContractResult::None;
     };
@@ -66,7 +72,6 @@ private:
     voxellancer::protocol::EntityId m_wingman;
     std::uint32_t m_rescueBonus = 0;
     procedural::CoverLayout m_coverLayout = procedural::CoverLayout::Empty;
-    std::vector<std::pair<voxellancer::protocol::EntityId, glm::ivec3>> m_projectors;
     std::uint32_t m_mission = 0;
     voxellancer::protocol::ContractPhase m_phase = voxellancer::protocol::ContractPhase::Station;
     std::vector<voxellancer::protocol::RouteNode> m_route;
@@ -78,9 +83,16 @@ private:
     std::uint16_t m_attacksCleared = 0, m_enemiesDefeated = 0, m_basesVisited = 1;
     std::size_t m_remainingEnemies = 0;
     float m_damageBonus, m_shieldBonus;
+    float m_encounterThreat = 0;
+    std::vector<voxellancer::protocol::ContractLoot> m_salvage;
     std::mt19937 m_offerRandom{std::random_device{}()};
+    std::mt19937 m_lootRandom{std::random_device{}()};
 
     void deploy();
+    void collectSalvage();
+    void offerLoot(PlayerState& player);
+    voxellancer::protocol::ContractResult upgrade(PlayerState& player,
+        voxellancer::protocol::ContractActionKind kind);
     void applyRequestedShieldShape(ShieldType shape);
     void alertSquad();
     std::uint32_t encounterReward() const;
@@ -93,6 +105,7 @@ private:
     bool tryCheckpoint();
     voxellancer::protocol::ContractStatus statusForPlayer(const PlayerState& personal) const;
     std::uint32_t repairPrice(const PlayerState& player) const;
+    std::vector<voxellancer::protocol::ContractMount> repairLoadout(const PlayerState& player) const;
     voxellancer::protocol::ContractResult repair(PlayerState& player);
     void advanceRevision();
     voxellancer::protocol::ContractResult purchase(PlayerState& player, bool gun,

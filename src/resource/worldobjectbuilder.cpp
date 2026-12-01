@@ -2,9 +2,11 @@
 #include "world/world.h"
 
 #include <cassert>
+#include <algorithm>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 #include <glow/logging.h>
 
@@ -31,6 +33,7 @@
 #include "weaponbuilder.h"
 #include "worldobject/worldobjectcomponents.h"
 #include "voxel/specialvoxels/hardpointvoxel.h"
+#include "voxel/specialvoxels/engineslotvoxel.h"
 
 
 WorldObjectBuilder::WorldObjectBuilder(const std::string& name):
@@ -150,6 +153,22 @@ Ship* WorldObjectBuilder::buildShip() {
 WorldObject* WorldObjectBuilder::buildWorldObject() {
     WorldObject* worldObject = makeWorldObject<WorldObject>();
     return worldObject;
+}
+
+void WorldObjectBuilder::restoreMissingVoxels(WorldObject& object) {
+    auto& components = object.components();
+    std::vector<glm::ivec3> engines;
+    for (const auto& slot : components.engineSlots()) engines.push_back(slot->voxel()->cell());
+    ClusterCache::instance()->fillObject(&object, "data/voxelcluster/" +
+        Property<std::string>::get(m_name + ".general.voxelcluster"), true);
+    setupHardpoints(components);
+    setupEngineSlots(components);
+    for (const auto& slot : components.engineSlots()) {
+        if (std::find(engines.begin(), engines.end(), slot->voxel()->cell()) == engines.end() &&
+            !slot->mountables().empty())
+            slot->setEngine(std::shared_ptr<Engine>(EngineBuilder(slot->mountables().front()).build()));
+    }
+    components.restoreGeneratorCapacity();
 }
 
 template<typename T, typename... Args>

@@ -40,11 +40,12 @@ void ClusterCache::fillCluster(VoxelCluster *cluster, const std::string& filenam
     }
 }
 
-void ClusterCache::fillObject(WorldObject *worldObject, const std::string& filename) {
+void ClusterCache::fillObject(WorldObject *worldObject, const std::string& filename, bool missingOnly) {
     assert(worldObject != nullptr);
     std::vector<Voxel*> *source = getOrCreate(filename);
 
     for (Voxel* voxel : *source) {
+        if (missingOnly && worldObject->voxel(voxel->cell())) continue;
         Voxel* clonedVoxel = m_colorCoder->newCodedVoxel(*voxel);
         clonedVoxel->addToObject(worldObject);
     }

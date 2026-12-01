@@ -4,6 +4,19 @@ This document describes the current implementation, including its limitations.
 The networking path is a local TCP prototype, not a production internet
 multiplayer service.
 
+## Flight plane
+
+`utils/flightplane` defines XZ at Y = 0, +Y up, and heading-preserving leveling.
+`God::spawn` projects and levels ships before collision checks; projectiles and
+wreckage keep their transforms. Non-combat ships apply engine-based plane
+return and leveling in `Ship::update`. AI tasks report combat explicitly, so
+fighting remains three-dimensional. Player-controlled ships are excluded from
+AI assistance. Local player input, authoritative input application, and client
+prediction use the same leveling controller. The input protocol carries
+`SuspendAutoLevel` for mouse steering even when steering axes are zero;
+manual angular input also bypasses leveling. Player assistance never changes
+altitude.
+
 ## Executables and ownership
 
 | Target | Responsibility |
@@ -91,7 +104,7 @@ The local client starts its solo contracts server with `--solo-checkpoint`.
 The server stores `solo-contract.checkpoint` in the game's user config
 directory, replacing it only after writing the new file. Checkpoints include
 the route, run rewards, inventory, loadout, shop offer, and surviving hull
-cells and HP. They restore a docked ship with base shield and energy refills,
+cells, not voxel HP. They restore a docked ship with base shield and energy refills,
 not an in-progress fight. Manual servers do not use this save unless opted in
 for one pilot. Invalid or incompatible saves are rejected without overwriting
 them; move the checkpoint out of the config directory to start fresh. The
@@ -140,7 +153,7 @@ simulation and network polling on the same thread.
 The transport is an SFML TCP stream. TCP provides reliable, ordered delivery;
 there is no separate unreliable snapshot channel. Each application frame has a
 four-byte little-endian payload length followed by a packet with protocol
-version 32 and a message-type byte. There is no version negotiation: peers with
+version 37 and a message-type byte. There is no version negotiation: peers with
 different protocol versions reject each other's packets.
 
 On connection, the server assigns a generation-protected entity ID for a ship,
@@ -155,23 +168,29 @@ The main message families are:
 | Client to server | Sequenced, tick-stamped input commands, snapshot-resync requests, and contract actions (ready, purchases, personal invulnerability preference). |
 | Server to client | Lobby player-count/world-start status; actor assignment; snapshot deltas and input acknowledgements; full entity voxel/equipment content and equipment-only updates; voxel damage/removal, projectile-impact, shield-hit, weapon-fired, mission-state events, and personal contract status. |
 
-Contract actions are 22 bytes, including the selected catalog weapon and mount
+Contract actions are 23 bytes, including the selected catalog weapon and mount
 cell for fitting, a route-node byte (255 outside node selection), and a reward
 choice byte (zero outside reward claims). Byte 21 selects a shield build for
 BuyShield (1--3; zero retains the default Mk2 purchase); other actions require
 zero there. SellGun uses the weapon byte and sells a stored gun for half its
 catalog price (rounded down), with server-side validation. New Run is a separate action.
-Contract status is 399 bytes: the original 40-byte prefix
+Byte 22 requests Hull/Sphere shields only on Ready/New Run, when the solo server
+permits it. UpgradeEnergy/Payload/Shield are station actions without item payloads.
+Protocol 37 contract status is 554 bytes: the original 40-byte prefix
 (including invulnerability at byte 39), personal offer ID, six inventory stack
 counts, mount count, reserved byte, and 32 padded four-byte mount records,
 followed at byte 183 by current/selected node, visited-node mask, node count,
-and 17 padded eight-byte route records (kind, level, row, lane, outgoing mask).
-A 40-byte section at byte 326 carries the run number, view entity, frozen summary duration,
+and 32 padded eight-byte route records (kind, level, row, lane, outgoing mask).
+A 40-byte section at byte 446 carries the run number, view entity, frozen summary duration,
 earned credits, attack/kill/base/weapon counts, personal upgrade stacks and
 reward offers, alive/claimed flags, and living/pending-reward counts.
-The final 33 bytes, starting at byte 366, carry shield-build ID followed by eight
+The 41 bytes starting at byte 486 carry shield-build ID followed by eight
 floats: current/capacity/regeneration/recharge-wait for shields, then the same
-four weapon-energy values. Decoding rejects non-finite/negative resources and
+four weapon-energy values, repair price and missing blocks. The final 27 bytes
+carry three six-byte loot cards (kind, item ID, credit amount), reactor stacks,
+build TP and encounter TP. Reward choice wire values 1-3 select these cards,
+not fixed reward categories. Decoding rejects empty reward cards, malformed
+items, non-finite/negative resources and TP, and
 reserves above capacity. These are personal authoritative HUD values, not
 client-simulated resources; entity snapshots retain their existing shield fraction.
 Inventory is bounded to 64 stored guns; at most 32 mounts are replicated.
@@ -224,7 +243,8 @@ budgets; audio selection does not affect the simulation or network protocol.
 absent/zero capacity retains legacy unlimited firing. Optional
 `weaponEnergyDelay` (default zero) pauses recharge after a shot; contract ships
 leave it unset so they recharge while firing.
-Contract pilots opt in; NPCs and existing benchmark/scenario ships do not.
+Contract pilots and generated contract enemies opt in; existing unlimited-energy
+scenario ships retain that behavior.
 Weapons load optional `general.energyCost` (legacy default zero), check
 affordability before spawning, and spend once per successful trigger, including
 a complete scatter volley. Reactor-equipped ships rotate starting hardpoints
@@ -232,6 +252,11 @@ after energy-spending requests to avoid starving later mounts, even across
 empty firing attempts. Input is consumed before
 world updates on the authoritative 30 Hz tick; recharge accounts for the
 portion of an update remaining after the recovery delay.
+`EnergyGeneratorVoxel` uses prefix `0x0010`. Components retain configured reactor
+capacity separately from the live/original generator fraction; that fraction
+scales effective capacity and regeneration. Removing the last generator never
+turns a finite reactor into the legacy unlimited mode. Equipment replication
+includes generator cells and the HUD distinguishes energy generators with E.
 
 Shield properties optionally define `general.rechargeDelay` (default zero).
 Positive absorbed damage restarts it. Once a shield breaks, recovery waits for
@@ -308,7 +333,12 @@ state.
 
 Each ship's `[general]` INI section selects `shield_type=HULL`, `SPHERE`, or
 `NONE`. Hull shields cover exposed voxels; sphere shields enclose the ship's
-bounds. Active shields intercept projectiles and absorb collision damage before
+bounds. Ships in the supplied scenarios have dedicated `0x000B` shield-generator
+voxels, separate from other module roles. Each contributes an equal share of
+equipped shield capacity; losing one scales current charge and maximum capacity
+by the surviving fraction. Losing every generator leaves the shield inactive,
+including after refits or base refills. Generator removals and positions replicate
+to clients for module markers. Active shields intercept projectiles and absorb collision damage before
 it reaches hull voxels. Profiled weapons spend shield HP continuously; legacy
 unprofiled shots use the configured hit capacity (five by default) before
 breaking it. The shield showcase sets all three shields to 100 legacy hits.
@@ -398,15 +428,27 @@ See the [weapon reference](6_weapons_and_shields_concept.md) for values and limi
 and mount swaps. Purchases never equip automatically. Fitting validates the
 owning actor, phase, sequence, inventory, and exact mount cell before replacing
 equipment and returning the previous gun to storage. Credits, inventory, and
-equipment and route progress remain session-only. `StationOutfitter` presents replicated ship
+equipment and route progress persist in local solo base checkpoints.
+Checkpoint format 4 stores surviving cell coordinates only, both offer and loot
+RNG states, and the repair loadout of every original mount, including destroyed
+mounts. Formats 1-3 remain readable; their saved voxel HP is validated but ignored.
+Missing mount loadouts in formats 1-2 fall back to authored weapons.
+Format-1 packets migrate from their 407-byte layout and retain their shorter route.
+`StationOutfitter` presents replicated ship
 geometry as a hollow preview, exposes only mount selection, and waits for the
 submitted action's acknowledgement before unlocking purchase/fitting controls.
 It never changes authoritative equipment optimistically.
+The ship preview compares replicated cells against the authored cluster selected
+by `definitionKey`, not a cached first snapshot. Missing voxels draw as red ghost
+wireframes with a count/legend, including immediately after loading a damaged
+checkpoint; repaired ghosts disappear on the next content update. Preview framing
+includes the missing cells so damage does not change the silhouette scale.
 
 ### Branching sector route
 
-`ContractRun` generates a 17-node forward-only graph: a starting base, five
-three-lane rows, and a final attack. Intermediate attack variants and the
+`ContractRun` generates a 32-node forward-only graph: a starting base, ten
+three-lane rows, and a depth-11 finale. The 32-bit visited/link masks support
+the final bit without shifting by 32. Intermediate attack variants and the
 base/signal lanes vary per run. Adjacent-lane connections branch and merge;
 each usable node retains a playable continuation despite disabled encounters.
 All pilots share the graph, destination, and visited mask.
@@ -423,11 +465,21 @@ restricted to Station. Player movement/firing is disabled outside Mission on
 both server and presentation client.
 
 `ContractLevel` loads the three attack definitions from `[contractlevel1..3]`
-in the existing configuration. Their ship definitions, per-pilot enemy counts,
-reward, formation/layout, and debris count drive deployment. Patrols use
-light pulse ships; crossfire uses autocannon/scatter ships; blockades use
-shielded pulse/plasma ships. Destructible voxel barriers use the normal world
+in the existing configuration. Their reward, formation/layout and peaceful
+signal flag drive deployment. `[contractenemy1..6]` define varied hulls and
+weapon/shield/reactor profiles. `ContractThreat` measures weapon output over
+5/20-second energy-limited windows, shield capacity/recovery, reactor reserves
+and authored hull/mobility allowances. Fixed depth budgets determine enemy
+count and scaling. Burst capacity is sized on discrete complete volleys and
+checked before deployment. Destructible voxel barriers use the normal world
 damage/replication lifecycle. Only enemy IDs count toward victory.
+
+While a run exists, `God` snapshots surviving attached equipment before deleting
+ships. The run drains the bounded queue, filters enemy IDs and sorts by entity
+identity before per-module salvage rolls. Each pilot receives three shuffled,
+server-owned offers; weapons only originate from intact installed mounts.
+Generic upgrade/credit salvage keeps empty drops playable, with a cash choice
+always available. Claims remain revision/sequence/phase checked and once-only.
 
 New routes include one Distress Call and one other signal. Distress deployment
 adds one mission-local wingman to the raiders' target list; the wingman targets
@@ -443,9 +495,15 @@ acknowledged, full inventories cannot claim guns, and a claimed reward cannot
 be paid again. Only after every living pilot chooses does the party enter Route,
 or Complete after the terminal attack. It does not reroll
 the shop or fully refill shields. Entering a Base node does both and opens
-station services; paid repair restores HP on surviving blocks without restoring
-destroyed hardware. The server quotes and charges one credit per 100 missing HP,
-rounded up, and refreshes the repaired ship's replicated voxel content.
+station services. Only missing cells persist across sorties and base checkpoints
+until paid repair; surviving voxel HP recovers at encounter end and is not saved.
+The server quotes `contracts.hullVoxelRepairPrice`
+(default 1 CR) per missing voxel; armed mounts instead cost half the
+last fitted weapon's catalog price, rounded down. A repair rebuilds missing cells
+from the authored cluster through the normal special-voxel loader, reconfigures
+mounts and engines, restores generator capacity and lost fitted guns, and heals
+surviving voxels. Existing fittings and inventory are preserved. Unaffordable
+repairs do not mutate the ship. Geometry revisions replicate reconstruction.
 Payload upgrades scale each newly fired
 projectile's finite impact budget; shields derive upgraded capacity from their
 authored base HP without compounding, retaining their current charge fraction.

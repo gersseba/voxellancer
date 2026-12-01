@@ -43,7 +43,8 @@ namespace {
         std::mt19937& generator,
         std::normal_distribution<float>& directionComponent,
         std::uniform_real_distribution<float>& radiusDistribution,
-        const std::vector<glm::vec3>& existingPositions) {
+        const std::vector<glm::vec3>& existingPositions,
+        float clusterRadius) {
         const glm::vec3 center(
             team == 0 ? -LargeCombatClusterCenterOffset : LargeCombatClusterCenterOffset,
             0.0f,
@@ -54,7 +55,7 @@ namespace {
         while (true) {
             glm::vec3 direction(
                 directionComponent(generator),
-                directionComponent(generator),
+                0.0f,
                 directionComponent(generator));
             const float directionLength = glm::length(direction);
             if (directionLength < 0.0001f) {
@@ -62,8 +63,7 @@ namespace {
             }
             direction /= directionLength;
 
-            const float radius = LargeCombatClusterRadius *
-                std::cbrt(radiusDistribution(generator));
+            const float radius = clusterRadius * std::sqrt(radiusDistribution(generator));
             const glm::vec3 candidate = center + direction * radius;
             bool hasSpacing = true;
             for (const glm::vec3& position : existingPositions) {
@@ -105,6 +105,8 @@ void LargeCombatScenario::populateLargeCombat() {
     std::normal_distribution<float> directionComponent(0.0f, 1.0f);
     std::uniform_real_distribution<float> radiusDistribution(0.0f, 1.0f);
     std::vector<Ship*> teams[2];
+    const float clusterRadius = std::max(LargeCombatClusterRadius,
+        LargeCombatMinimumShipSpacing * std::sqrt(static_cast<float>(m_shipsPerTeam)));
 
     for (int team = 0; team < 2; ++team) {
         std::vector<glm::vec3> positions;
@@ -113,7 +115,7 @@ void LargeCombatScenario::populateLargeCombat() {
             Ship* ship = WorldObjectBuilder("basicship", *m_world).buildShip();
             const float yaw = team == 0 ? -glm::half_pi<float>() : glm::half_pi<float>();
             const glm::vec3 position = randomClusterPosition(
-                team, generator, directionComponent, radiusDistribution, positions);
+                team, generator, directionComponent, radiusDistribution, positions, clusterRadius);
 
             positions.push_back(position);
             ship->transform().setPosition(position);

@@ -10,6 +10,7 @@
 #include "ai/basictasks/formationmembertask.h"
 
 #include "voxel/voxelclusterbounds.h"
+#include "utils/flightplane.h"
 
 
 PatrolWaypointsTask::PatrolWaypointsTask(Squad& squad, const std::list<glm::vec3>& points) :
@@ -18,6 +19,7 @@ PatrolWaypointsTask::PatrolWaypointsTask(Squad& squad, const std::list<glm::vec3
     m_currentPoint(m_points.begin()),
     m_leaderFlyTask(nullptr)
 {
+    for (auto& point : m_points) point = FlightPlane::project(point);
     if (m_squad.leader()) {
         onNewLeader(m_squad.leader());
     }
@@ -30,7 +32,7 @@ PatrolWaypointsTask::PatrolWaypointsTask(Squad& squad):
 
 void PatrolWaypointsTask::appendWaypoint(const glm::vec3& point) {
     // m_points needs to be a list to keep the iterator valid!
-    m_points.push_back(point);
+    m_points.push_back(FlightPlane::project(point));
 }
 
 void PatrolWaypointsTask::update(float deltaSec) {

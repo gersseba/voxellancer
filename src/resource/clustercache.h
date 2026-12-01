@@ -21,7 +21,7 @@ public:
     ClusterCache();
     virtual ~ClusterCache();
 
-    void fillObject(WorldObject* worldObject, const std::string& filename);
+    void fillObject(WorldObject* worldObject, const std::string& filename, bool missingOnly = false);
     void fillCluster(VoxelCluster* cluster, const std::string& filename);
 
     static ClusterCache *instance();

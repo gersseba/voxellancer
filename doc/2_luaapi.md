@@ -24,6 +24,10 @@ generated from a47d65f
 
 ## worldobjectbindings.h
 
+`spawn` places ships on XZ at Y = 0 and levels them with +Y up while preserving
+their heading. World objects and projectiles are not projected. Leave enough
+XZ spacing between authored ships; differences in Y no longer separate spawns.
+
     apikey playerShip();
     apikey createShip(const std::string& name);
     apikey createWorldObject(const std::string& name);
@@ -66,6 +70,9 @@ generated from a47d65f
 
 
 ## aibindings.h
+
+Fly-to, patrol, and formation destinations are projected onto Y = 0. AI returns
+gradually using its engines outside combat; fight tasks remain three-dimensional.
 
     std::string getFaction(apikey ship);
     int setFaction(apikey ship, const std::string& faction);
@@ -199,6 +206,7 @@ Ini Objects
 
  * engineSlot: 0x000E
  * hardpoint: 0x000D
+ * shield generator: 0x000B
  * cockpit: 0x000C
  * fuel: 0x000F
  * crucial: 0xC00C

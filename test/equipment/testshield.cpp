@@ -316,7 +316,7 @@ go_bandit([]() {
             hull->transform().setPosition({0,0,0});
             auto* protectedShip = new Ship(world);
             protectedShip->addVoxel(new Voxel({0,0,0},0xffffff,1,10000));
-            protectedShip->transform().setPosition({0,3,0});
+            protectedShip->transform().setPosition({0,0,20});
             protectedShip->setShieldType(ShieldType::Sphere);
             auto slot = std::make_shared<ShieldSlot>(&protectedShip->components(),0);
             auto shield = std::make_shared<Shield>("test");
@@ -327,6 +327,7 @@ go_bandit([]() {
             world.god().scheduleSpawn(hull);
             world.god().scheduleSpawn(protectedShip);
             world.god().spawn();
+            protectedShip->updateTransformAndGeode({0,3,0}, protectedShip->orientation());
             hull->physics().setSpeed(Speed({0,0,0},{0,0,20}));
             world.worldLogic().update(0.1f);
             AssertThat(shield->hp() < 1000,IsTrue());

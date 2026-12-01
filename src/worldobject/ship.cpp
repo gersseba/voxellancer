@@ -1,6 +1,7 @@
 #include "ship.h"
 
 #include "ai/boardcomputer.h"
+#include "ai/aitask.h"
 #include "ai/character.h"
 #include "ai/squadlogic.h"
 
@@ -9,6 +10,9 @@
 #include "worldobject/worldobjectinfo.h"
 
 #include "world/world.h"
+#include "physics/physics.h"
+#include "utils/flightplane.h"
+#include "worldobject/worldobjectcomponents.h"
 
 
 Ship::Ship(World& world):
@@ -33,6 +37,12 @@ WorldObjectType Ship::objectType() const {
 }
 
 void Ship::update(float deltaSec) {
+    if (m_playerControlled) {
+        m_components->setEngineState(FlightPlane::playerInput(
+            m_components->engineState(), orientation(), physics().speed(),
+            m_components->enginePower(), physics().maxMass(),
+            physics().angularDampening(), m_autoLevelSuspended));
+    }
     WorldObject::update(deltaSec);
 
     if (m_world->simulationTickIndex() % AiUpdateIntervalTicks ==
@@ -40,6 +50,21 @@ void Ship::update(float deltaSec) {
         m_character->update(deltaSec * AiUpdateIntervalTicks);
     }
     m_boardComputer->update(deltaSec);
+    const auto task = m_character->task();
+    if (!m_playerControlled && (!task || !task->inCombat())) {
+        m_components->setEngineState(FlightPlane::cruiseInput(
+            m_components->engineState(), position(), orientation(),
+            physics().speed(), m_components->enginePower(), physics().maxMass(),
+            physics().directionalDampening(), physics().angularDampening()));
+    }
+}
+
+void Ship::setPlayerControlled(bool controlled) {
+    m_playerControlled = controlled;
+}
+
+void Ship::setAutoLevelSuspended(bool suspended) {
+    m_autoLevelSuspended = suspended;
 }
 
 void Ship::setTargetObject(WorldObject* target) {

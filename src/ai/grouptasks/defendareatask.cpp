@@ -17,6 +17,7 @@
 #include "factions/faction.h"
 #include "factions/factionmatrix.h"
 #include "factions/factionrelation.h"
+#include "utils/flightplane.h"
 
 
 DefendAreaTask::DefendAreaTask(Squad& squad, std::list<glm::vec3> points, float defendRange) :
@@ -29,6 +30,7 @@ DefendAreaTask::DefendAreaTask(Squad& squad, std::list<glm::vec3> points, float 
     m_collisionFilter(new CollisionFilter(nullptr,0)),
     m_fighting(false)
 {
+    for (auto& point : m_points) point = FlightPlane::project(point);
 }
 
 DefendAreaTask::~DefendAreaTask() = default;
@@ -135,7 +137,7 @@ void DefendAreaTask::updateFight() {
 }
 
 void DefendAreaTask::addPoint(const glm::vec3& point) {
-    m_points.push_back(point);
+    m_points.push_back(FlightPlane::project(point));
 }
 
 const std::list<glm::vec3>& DefendAreaTask::points() {

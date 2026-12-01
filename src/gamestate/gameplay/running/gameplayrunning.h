@@ -55,7 +55,8 @@ public:
     void submitRemoteInput(
         const glm::vec3& movement,
         const glm::vec3& aim,
-        bool firePrimary
+        bool firePrimary,
+        bool suspendAutoLevel = false
     );
     const std::optional<voxellancer::protocol::EntitySnapshot>&
     remotePreviewSnapshot() const;
@@ -94,7 +95,8 @@ protected:
     };
 
     std::unique_ptr<TcpClient> m_remotePreview;
-    void queueRemoteInput(const glm::vec3& movement, const glm::vec3& aim, bool firePrimary);
+    void queueRemoteInput(const glm::vec3& movement, const glm::vec3& aim,
+        bool firePrimary, bool suspendAutoLevel = false);
     bool m_localScenarioActive = false;
     bool m_contractSessionEnded = false;
     std::optional<bool> m_submittedInvulnerability;

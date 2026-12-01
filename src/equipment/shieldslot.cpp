@@ -4,6 +4,7 @@
 
 #include "equipmentchanger.h"
 #include "shield.h"
+#include "worldobject/worldobjectcomponents.h"
 
 
 ShieldSlot::ShieldSlot(WorldObjectComponents* components, int group):
@@ -17,6 +18,7 @@ std::shared_ptr<Shield>& ShieldSlot::shield() {
 }
 
 void ShieldSlot::setShield(const std::shared_ptr<Shield>& shield) {
+    if (shield) shield->setCapacityFraction(m_components->shieldGeneratorFraction());
     EquipmentChanger<ShieldSlot, Shield>(*this, m_shield, shield).change();
 }
 

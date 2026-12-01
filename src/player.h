@@ -37,7 +37,7 @@ public:
     glm::vec3 aimPoint();
 
     void move(const glm::vec3& vec);
-    void rotate(const glm::vec3& euler);
+    void rotate(const glm::vec3& euler, bool suspendAutoLevel = false);
 
     void selectTarget(bool next);
     void setTarget(WorldObject* target);

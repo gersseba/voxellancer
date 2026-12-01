@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <glm/gtc/constants.hpp>
 #include <glm/gtx/quaternion.hpp>
@@ -26,6 +27,14 @@ namespace {
     bool rail(std::size_t gun) { return gun == 3 || gun == 8; }
     bool plasma(std::size_t gun) { return gun == 4 || gun == 7; }
     bool kinetic(std::size_t gun) { return gun == 2 || gun == 5 || gun == 6; }
+    float nextSweepWait(std::uint32_t& state, float period) {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        const float random = static_cast<float>(state) /
+            static_cast<float>(std::numeric_limits<std::uint32_t>::max());
+        return period * (0.5f + random);
+    }
     glm::quat facing(glm::vec3 direction) {
         return glm::rotation(glm::vec3(0,0,1), safeNormalize(direction, glm::vec3(0,0,1)));
     }
@@ -56,7 +65,7 @@ CombatEffectSettings::CombatEffectSettings() {
     for (const auto g : {HullShield, SphereShield}) {
         m_fields[g] = {
             {"IDLE BRIGHTNESS",0,0.5f,0.006f,false,"idleLight"},
-            {"CELL SIZE",0.2f,2,0.85f,false,"cellSize"},
+            {"CELL SIZE",0.2f,2,1.0f,false,"cellSize"},
             {"SWEEP PERIOD SEC",1,30,10,false,"sweepPeriod"},
             {"SWEEP BRIGHTNESS",0,1,0.04f,false,"sweepLight"},
             {"HIT BRIGHTNESS",0,2,0.85f,false,"hitLight"},
@@ -141,6 +150,41 @@ void CombatEffects::advance(float deltaSec) {
         throw std::invalid_argument("Combat effect delta must be finite and nonnegative.");
     m_time += deltaSec;
     m_kick = std::max(0.0f,m_kick-deltaSec*5.0f);
+    for (auto& entry : m_shields) {
+        auto& state = entry.second;
+        float remaining = deltaSec;
+        while (remaining > 0) {
+            const auto group = state.body.type == ShieldType::Sphere ?
+                CombatEffectSettings::SphereShield : CombatEffectSettings::HullShield;
+            if (state.sweeping) {
+                const float duration = settings.value(group,CombatEffectSettings::SweepTime);
+                if (state.sweepElapsed >= duration) {
+                    state.sweeping = false;
+                    state.sweepElapsed = 0;
+                    state.sweepWait = nextSweepWait(state.sweepRandomState,
+                        settings.value(group,CombatEffectSettings::SweepPeriod));
+                    continue;
+                }
+                const float step = std::min(remaining,duration-state.sweepElapsed);
+                state.sweepElapsed += step;
+                remaining -= step;
+                if (state.sweepElapsed >= duration) {
+                    state.sweeping = false;
+                    state.sweepElapsed = 0;
+                    state.sweepWait = nextSweepWait(state.sweepRandomState,
+                        settings.value(group,CombatEffectSettings::SweepPeriod));
+                }
+            } else {
+                const float step = std::min(remaining,state.sweepWait);
+                state.sweepWait -= step;
+                remaining -= step;
+                if (state.sweepWait <= 0) {
+                    state.sweeping = true;
+                    state.sweepElapsed = 0;
+                }
+            }
+        }
+    }
     for (auto it = m_recoils.begin(); it != m_recoils.end();) {
         it->second.age += deltaSec;
         if (it->second.age >= 0.2f) it = m_recoils.erase(it);
@@ -200,7 +244,9 @@ void CombatEffects::shields(const std::vector<ShieldEffectBody>& bodies) {
         if (body.type == ShieldType::None) continue;
         bool rising = false;
         const auto previous = m_shields.find(key(body.id));
+        ShieldState state;
         if (previous != m_shields.end()) {
+            state = previous->second;
             const float old = previous->second.body.fraction;
             rising = body.fraction > old + 0.00001f ||
                 (previous->second.rising && body.fraction >= old && body.fraction < 1);
@@ -223,8 +269,18 @@ void CombatEffects::shields(const std::vector<ShieldEffectBody>& bodies) {
             } else if (recovering && m_pulses.size() < MaxPulses) {
                 m_pulses.push_back({body.id,{},1,0,ShieldPulse::Recharge});
             }
+        } else {
+            state.sweepRandomState = static_cast<std::uint32_t>(
+                key(body.id) ^ (key(body.id) >> 32) ^ 0x9e3779b9u);
+            if (state.sweepRandomState == 0) state.sweepRandomState = 1;
+            const auto group = body.type == ShieldType::Sphere ?
+                CombatEffectSettings::SphereShield : CombatEffectSettings::HullShield;
+            state.sweepWait = nextSweepWait(state.sweepRandomState,
+                settings.value(group,CombatEffectSettings::SweepPeriod));
         }
-        next.emplace(key(body.id),ShieldState{body,rising});
+        state.body = body;
+        state.rising = rising;
+        next.emplace(key(body.id),std::move(state));
     }
     m_shields.swap(next);
 }
@@ -385,10 +441,12 @@ void CombatEffects::drawShield(const ShieldEffectBody& body, glm::vec3 viewer, b
     const auto v = [&](int field) { return settings.value(group,field); };
     const auto baseColor = S::color(v(S::ShieldHue));
     const auto localViewer = body.transform.inverseApplyTo(viewer);
-    const float period = v(S::SweepPeriod);
-    const float cycle = std::fmod(m_time + body.id.index*0.37f,period);
-    const float sweepTime = std::min(v(S::SweepTime),period);
-    const float phase = glm::smoothstep(0.0f,sweepTime,cycle);
+    const float sweepTime = v(S::SweepTime);
+    const auto shieldState = m_shields.find(key(body.id));
+    const bool sweeping = shieldState != m_shields.end() &&
+        shieldState->second.sweeping;
+    const float phase = sweeping ? glm::smoothstep(0.0f,sweepTime,
+        shieldState->second.sweepElapsed) : 0.0f;
     struct Cell {
         std::size_t index;
         float light, expansion, fracture;
@@ -417,7 +475,7 @@ void CombatEffects::drawShield(const ShieldEffectBody& body, glm::vec3 viewer, b
         const float sweepBand = std::max(0.0f,1-std::abs(sweep-(phase*2.6f-1.3f))/0.08f);
         float light = includeIdle && body.fraction > 0 ?
             v(S::IdleLight)*(0.15f+rim*rim) +
-                (cycle < sweepTime ? sweepBand*v(S::SweepLight) : 0) : 0;
+                (sweeping ? sweepBand*v(S::SweepLight) : 0) : 0;
         glm::vec3 color = baseColor;
         float expansion = 0;
         float fracture = 0;
@@ -463,7 +521,7 @@ void CombatEffects::drawShield(const ShieldEffectBody& body, glm::vec3 viewer, b
         const auto& point = (*body.surface)[i];
         const auto light = cell.light;
         const auto color = cell.color;
-        const float size = point.size*v(S::CellSize);
+        const float size = std::min(point.size*v(S::CellSize),1.0f);
         const auto q = body.transform.orientation()*facing(point.normal);
         const auto position = body.transform.applyTo(point.position+point.normal*cell.expansion);
         const float scale = body.transform.scale();

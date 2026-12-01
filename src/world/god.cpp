@@ -7,6 +7,7 @@
 
 #include <glow/logging.h>
 #include <unordered_set>
+#include <stdexcept>
 
 #include "benchmark/benchmarkprofiler.h"
 #include "collision/collisiondetector.h"
@@ -18,6 +19,16 @@
 #include "worldtree/worldtree.h"
 
 #include "worldobject/worldobject.h"
+#include "utils/flightplane.h"
+#include "worldobject/worldobjectcomponents.h"
+#include "equipment/hardpoint.h"
+#include "equipment/weapon.h"
+#include "equipment/weaponcatalog.h"
+#include "equipment/shield.h"
+#include "equipment/shieldslot.h"
+#include "equipment/shieldcatalog.h"
+#include "voxel/voxel.h"
+#include "voxel/specialvoxels/hardpointvoxel.h"
 
 #include "world.h"
 
@@ -56,6 +67,11 @@ void God::scheduleRemovals(const std::list<WorldObject*>& removals) {
 void God::spawn() {
     for (SpawnRequest& spawnRequest : m_spawnRequests) {
         for (WorldObject* worldObject : spawnRequest.worldObjects()) {
+            if (worldObject->objectType() == WorldObjectType::Ship) {
+                worldObject->transform().setPosition(FlightPlane::project(worldObject->position()));
+                worldObject->transform().setOrientation(
+                    FlightPlane::leveledOrientation(worldObject->orientation()));
+            }
             m_world.worldTree().insert(worldObject);
 
             std::list<VoxelCollision> collisions;
@@ -110,11 +126,46 @@ void God::spawn() {
 
 void God::remove() {
     for (WorldObject* worldObject : m_scheduledRemovals) {
+        if (m_salvageTracking && worldObject->objectType() == WorldObjectType::Ship) {
+            if (m_salvage.size() >= 4096)
+                throw std::overflow_error("Contract salvage queue exceeded its limit.");
+            RemovedShipEquipment record{m_world.entityId(worldObject).value(), {}, {}, 0};
+            auto& components = worldObject->components();
+            for (const auto& mount : components.hardpoints()) {
+                if (mount->weapon() && mount->voxel()->hp() > 0) {
+                    const auto id = catalogWeaponId(mount->weapon()->equipmentKey());
+                    if (id) record.weapons.push_back(id);
+                }
+            }
+            for (const auto* generator : components.shieldGenerators()) {
+                if (generator->hp() <= 0) continue;
+                for (const auto& slot : components.shieldSlots())
+                    if (const auto& shield = slot->shield())
+                        for (std::uint8_t id = 0; id <= ShieldCatalogSize; ++id)
+                            if (catalogShield(id).key == shield->equipmentKey())
+                                record.shields.push_back(id);
+            }
+            for (const auto* generator : components.energyGenerators())
+                if (generator->hp() > 0) ++record.energyGenerators;
+            m_salvage.push_back(std::move(record));
+        }
         m_world.worldTree().remove(worldObject->collisionDetector().geode());
         m_world.removeWorldObject(worldObject);
         delete worldObject;
     }
+
     m_scheduledRemovals.clear();
+}
+
+void God::setSalvageTracking(bool enabled) {
+    m_salvageTracking = enabled;
+    m_salvage.clear();
+}
+
+std::vector<RemovedShipEquipment> God::drainSalvage() {
+    std::vector<RemovedShipEquipment> result;
+    result.swap(m_salvage);
+    return result;
 }
 
 void God::clearPending() {

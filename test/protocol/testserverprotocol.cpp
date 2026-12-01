@@ -169,6 +169,10 @@ go_bandit([]() {
             state.gunPrice = state.shieldPrice = state.reward = 100;
             state.rewardWeapon = 6;
             state.rewardUpgrade = 2;
+            state.energyUpgrades = 3;
+            state.threatPoints = 19.75f;
+            state.encounterThreat = 27.0f;
+            state.loot = {{{LootKind::Weapon,6,0},{LootKind::EnergyGenerator,0,0},{LootKind::Credits,0,450}}};
             state.route = {{RouteNodeKind::Base,0,0,1,2},{RouteNodeKind::Attack,1,1,1,0}};
             state.currentNode = 1;
             state.visitedNodes = 3;
@@ -182,6 +186,11 @@ go_bandit([]() {
                 AssertThat(decoded.viewActor,Equals(state.viewActor));
                 AssertThat(decoded.elapsedTicks,Equals(state.elapsedTicks));
                 AssertThat(decoded.alive,IsFalse());
+                AssertThat(decoded.energyUpgrades,Equals(state.energyUpgrades));
+                AssertThat(decoded.threatPoints,Equals(state.threatPoints));
+                AssertThat(decoded.loot[0].item,Equals(std::uint8_t(6)));
+                AssertThat(decoded.loot[1].kind,Equals(LootKind::EnergyGenerator));
+                AssertThat(decoded.loot[2].amount,Equals(std::uint32_t(450)));
                 AssertThat(encodeContractStatus(decoded,reencoded),IsTrue());
                 AssertThat(reencoded == packet,IsTrue());
                 for (const auto offset : {32,33,34,35,36,37,38,39}) {
@@ -190,11 +199,17 @@ go_bandit([]() {
                     AssertThat(decodeContractStatus(invalid.data(),invalid.size(),decoded),
                         Equals(DecodeError::InvalidValue));
                 }
+                for (const auto offset : {0,1,6,18}) {
+                    auto invalid = packet;
+                    invalid[ContractLootOffset+offset] = 255;
+                    AssertThat(decodeContractStatus(invalid.data(),invalid.size(),decoded),
+                        Equals(DecodeError::InvalidValue));
+                }
             }
             ContractAction action{9,4,ContractActionKind::ClaimReward};
             ContractActionPacket packet{};
             AssertThat(encodeContractAction(action,packet),IsFalse());
-            for (const auto choice : {RewardChoice::Credits,RewardChoice::Weapon,RewardChoice::Upgrade}) {
+            for (const auto choice : {RewardChoice::First,RewardChoice::Second,RewardChoice::Third}) {
                 action.choice = choice;
                 AssertThat(encodeContractAction(action,packet),IsTrue());
                 ContractAction decoded;
@@ -205,6 +220,35 @@ go_bandit([]() {
             AssertThat(encodeContractAction(action,packet),IsFalse());
             action.choice = RewardChoice::None;
             AssertThat(encodeContractAction(action,packet),IsTrue());
+            for (const auto kind : {ContractActionKind::UpgradeEnergy, ContractActionKind::UpgradePayload,
+                    ContractActionKind::UpgradeShield}) {
+                action.kind = kind;
+                AssertThat(encodeContractAction(action,packet),IsTrue());
+            }
+        });
+
+        it("round trips a full 32-node flight route including the final bit", []() {
+            ContractStatus state;
+            state.players = 1;
+            state.gunPrice = state.shieldPrice = 100;
+            state.currentNode = 31;
+            state.selectedNode = NoRouteNode;
+            state.visitedNodes = 0xffffffffu;
+            state.phase = ContractPhase::Complete;
+            state.route.push_back({RouteNodeKind::Base,0,0,1,0});
+            for (unsigned row = 1; row <= 10; ++row)
+                for (unsigned lane = 0; lane < 3; ++lane)
+                    state.route.push_back({RouteNodeKind::Attack,1,static_cast<std::uint8_t>(row),
+                        static_cast<std::uint8_t>(lane),0});
+            state.route.push_back({RouteNodeKind::Attack,FlagshipLevel,FinaleRow,1,0});
+            state.route[28].links = 1u << 31;
+            ContractStatusPacket packet{};
+            AssertThat(encodeContractStatus(state,packet),IsTrue());
+            ContractStatus decoded;
+            AssertThat(decodeContractStatus(packet.data(),packet.size(),decoded),Equals(DecodeError::None));
+            AssertThat(decoded.route.size(),Equals(std::size_t(32)));
+            AssertThat(decoded.route[28].links,Equals(1u << 31));
+            AssertThat(decoded.visitedNodes,Equals(0xffffffffu));
         });
 
         it("round trips route choices and rejects invalid graphs and reserved route bytes", []() {
@@ -240,7 +284,7 @@ go_bandit([]() {
             ContractAction received;
             AssertThat(decodeContractAction(request.data(),request.size(),received),Equals(DecodeError::None));
             AssertThat(received.node,Equals(std::uint8_t(16)));
-            request[19] = 17;
+            request[19] = static_cast<std::uint8_t>(MaxRouteNodes);
             AssertThat(decodeContractAction(request.data(),request.size(),received),Equals(DecodeError::InvalidValue));
         });
 
@@ -383,7 +427,7 @@ go_bandit([]() {
                 1,
                 32767,
                 -1234,
-                FirePrimary | FireSecondary | FireWithLead,
+                FirePrimary | FireSecondary | FireWithLead | SuspendAutoLevel,
                 EntityId{0x10203040, 0x50607080},
                 glm::vec3(125.0f, -32.5f, -600.0f)
             };
@@ -889,6 +933,12 @@ go_bandit([]() {
                     },
                     EntityEquipmentState{
                         EquipmentSlotKind::Weapon, 0, glm::ivec3(0, 1, 4), "gun"
+                    },
+                    EntityEquipmentState{
+                        EquipmentSlotKind::ShieldGenerator, 0, glm::ivec3(3, 1, 4), ""
+                    },
+                    EntityEquipmentState{
+                        EquipmentSlotKind::EnergyGenerator, 0, glm::ivec3(4, 1, 4), ""
                     }
                 }
             };
@@ -901,7 +951,7 @@ go_bandit([]() {
                 packet.size(),
                 Equals(
                     EntityEquipmentSnapshotHeaderSize +
-                    2 * EntityEquipmentStateHeaderSize +
+                    4 * EntityEquipmentStateHeaderSize +
                     3
                 )
             );

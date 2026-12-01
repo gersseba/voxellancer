@@ -35,7 +35,6 @@ struct CatalogWeapon {
 };
 
 constexpr std::uint8_t WeaponCatalogSize = 6;
-constexpr float PayloadRegenBonusPerStack = 0.15f;
 constexpr float ShieldedEnergyDiscountPerStack = 0.10f;
 constexpr float MaxShieldedEnergyDiscount = 0.40f;
 glm::vec3 scatterDirection(const glm::vec3& forward, float halfAngleDegrees,

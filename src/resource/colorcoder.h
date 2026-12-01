@@ -18,5 +18,6 @@ protected:
     Property<uint32_t> m_cockpitPrefix;
     Property<uint32_t> m_fuelPrefix;
     Property<uint32_t> m_crucialPrefix;
+    Property<uint32_t> m_shieldGeneratorPrefix;
 };
 

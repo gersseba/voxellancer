@@ -25,6 +25,7 @@ public:
     Rocket* buildRocket();
     Ship* buildShip();
     WorldObject* buildWorldObject();
+    void restoreMissingVoxels(WorldObject& object);
 
 
 

@@ -277,6 +277,7 @@ void SimulationSession::applyInputCommands(std::uint64_t tick) {
         InputCommandResult result = InputCommandResult::UnknownActor;
         WorldObject* actorObject = m_world.worldObject(pending.actor);
         if (actorObject != nullptr && actorObject->objectType() == WorldObjectType::Ship) {
+            static_cast<Ship*>(actorObject)->setPlayerControlled(true);
             const std::uint64_t key = entityIdKey(pending.actor);
             auto [input, inserted] = m_actorInputs.try_emplace(key);
             if (inserted) {
@@ -301,6 +302,7 @@ void SimulationSession::applyInputCommands(std::uint64_t tick) {
         const std::optional<InputCommand> command =
             input->second.commands.advanceToTick(tick);
         if (!m_playerInputEnabled) {
+            static_cast<Ship*>(worldObject)->setAutoLevelSuspended(true);
             worldObject->components().setEngineState(EngineState());
             worldObject->physics().setSpeed(Speed());
             ++input;
@@ -322,6 +324,7 @@ void SimulationSession::applyInputCommands(std::uint64_t tick) {
             if (glm::length(angular) > 1.0f) {
                 angular = glm::normalize(angular);
             }
+            ship->setAutoLevelSuspended((command->buttons & SuspendAutoLevel) != 0);
             ship->components().setEngineState(EngineState(directional, angular));
 
             if ((command->buttons & FirePrimary) != 0) {

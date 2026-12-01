@@ -88,7 +88,7 @@ Choose **Scenarios > Weapon Test Range**, or:
 cmake -DMODE=Run -DRUN=WeaponRange -P tools/agent-check.cmake
 ```
 
-Fly a single-gun fighter with unlimited energy against an unshielded, stationary
+Fly a single-gun fighter with unlimited energy against a shielded, stationary
 C306, the largest available ship. **1–6** select the contract guns in catalog
 order; **7** selects the legacy gun, **8** the ion cannon, and **9** toggles the
 legacy railgun and snow cannon. The selection appears briefly on screen.
@@ -199,14 +199,16 @@ then click **TRAVEL** or press **Enter**. In co-op, everyone confirms the same
 shared destination; changing it clears the party's readiness. Only the server
 can advance the route. The cursor is already available.
 
-The map has six steps after the starting base, with branching and merging
-paths, randomized intermediate node types/attack variants, and a final blockade attack:
+The map has ten three-lane depths after the starting base, then a finale at
+depth 11 (32 nodes). Base/signal alternatives appear at depths 2, 4, 7 and 9.
+The folded map shows depths 0-5 above 6-11. Fixed depth-based threat budgets
+increase opposition without inspecting the player's equipment.
 
 | Node | Behavior |
 |---|---|
 | Attack 1: Raider Patrol | Light patrol in open space; 100-credit reward option. |
-| Attack 2: Debris Crossfire | Autocannon/scatter ambush in a dense wreck field; 150-credit option. |
-| Attack 3: Fortified Blockade | Shielded pulse/plasma defenders behind an asteroid belt; 200-credit option. |
+| Attack 2: Debris Crossfire | Mixed-loadout ambush in a wreck field; 150-credit base option. |
+| Attack 3: Fortified Blockade | Varied shielded defenders; 200-credit base option. |
 | Base | Shop, equipment fitting, and a full shield refill. |
 | ? Encounter | Investigate a derelict cache, a distress call, or a decoy ambush. Save the friendly wingman during Distress Call for +75 CR on the credit choice. |
 
@@ -229,16 +231,31 @@ until a pilot closes to 1.5× the base Pulse Repeater range (900 units) or a
 shot hits one of them; then the whole squad attacks. A distress wingman waits
 the same way.
 
-Enemy counts scale with surviving pilots. Clear every hostile to open
+Ships have dedicated shield-generator voxels. Each surviving generator provides
+an equal share of shield capacity and charge; losing all of them disables the
+shield. Generators do not share voxels with weapons or other modules.
+
+Enemy counts scale with depth and surviving pilots, with up to four enemies
+per pilot. Newly deployed loadouts always sustain at least five seconds of
+full-rate firing with intact reactors. Clear every hostile to open
 **Salvage**: each surviving pilot chooses exactly one personal reward using
 **1 / 2 / 3**, the mouse, or **Left / Right + Enter**:
 
-- The attack's credits, for later station purchases.
-- A disclosed random gun, added to inventory for fitting at a base.
-- A run-only upgrade: **+15% gun damage** or **+20% shield capacity** per
-  stack, added against base values. Capacity upgrades preserve the current
-  charge fraction; they are not a free recharge. Bonuses also apply to later
-  weapon refits and purchased shields.
+Victory banks **50 + 10 x depth credits**, then presents three shuffled,
+personal choices from recovered equipment, run upgrades and salvage credits.
+Every equipped gun on a surviving attached mount has a **12%** independent
+recovery chance; every intact shield or energy generator has a **15%** chance.
+Destroyed modules never roll. Guns enter inventory; recovered shield generators
+grant up to two shield stacks or their catalog shield. Energy generators grant
+up to two reactor stacks, making recovered modules more valuable than generic
+one-stack upgrade salvage. Guaranteed upgrade/credit salvage fills sparse drops without inventing
+guns. One credit choice remains available, even when inventory/upgrades are full.
+
+Upgrades add **15% base gun damage**, **20% base shield capacity**, or
+**25% base weapon-energy capacity and regeneration** per stack (six stacks
+per category). Shield upgrades preserve charge fraction. Bonuses survive refits.
+Reward credit amounts start at the encounter's base payment plus 25 per later
+depth, with randomized 0/50/100-credit salvage bonuses.
 
 The party returns to the **map** once all surviving pilots have chosen, not
 automatically to a base. Rewards cannot be rerolled or claimed twice, and dead
@@ -273,6 +290,11 @@ returns to station services. Purchases and fitting wait for server confirmation.
 2 s recovery, 100 CR), Bulwark (450 HP, 20 HP/s, 5 s, 150 CR), or Flux
 (150 HP, 50 HP/s, 1 s, 150 CR), then **Enter** to buy and equip. The Starter
 shield has 200 HP, 20 HP/s and 2 s recovery.
+The same panel sells reactor, payload and shield upgrades: **4/5/6** or their
+buttons, costing **75 + 25 x existing stacks** credits. It shows current build
+Threat Points (TP). The six-TP starter can grow to roughly **18-24 TP** through
+mission rewards, weapon fitting and station investments; this is a progression
+target, not a hard equipment cap. See the [TP formulas](doc/6_weapons_and_shields_concept.md#contract-threat-points-and-progression).
 While active, recovery begins after the configured shield-hit delay. A broken
 shield needs at least five seconds without ship damage before recovery.
 Replacing a
@@ -291,8 +313,12 @@ The starter ship has five weapon mounts, with two Pulse I guns fitted initially.
 Pulse I is the balance baseline: 10 shield and 10 hull damage per shot, 10
 energy, one shot every 0.5 s. Both guns can fire nonstop, and an identical
 starter shield (200 HP) breaks after about five seconds of that fire.
-Contract ships share **100 weapon energy** across their guns. Energy regenerates
-at **40/s**, including while firing. Pulse I/II, autocannon, railgun, mortar,
+The starter shares **100 weapon energy** across its guns, regenerating
+at **40/s**, including while firing. Reactor upgrades increase both values.
+Dedicated orange energy-generator voxels provide equal shares of capacity and
+regeneration; destroying every generator stops firing rather than enabling
+unlimited energy. Close-range module markers use **G** for shields, **E** for
+energy and **o** for guns. Pulse I/II, autocannon, railgun, mortar,
 and scatter cost respectively **10/12/8/30/25/16** per trigger; scatter pays
 once for its entire volley. Heavier loadouts drain the reserve faster than it
 recharges, and insufficient energy prevents firing. Shield recharge uses no weapon
@@ -319,22 +345,28 @@ the repository root after building both executables:
 
 Contracts support one to four pilots with personal credits/upgrades and shared
 objectives. The station is currently a safe service menu, not a physical docking
-location. Bases refill shields and energy and offer paid repairs for surviving
-hull blocks. Destroyed blocks stay lost. **There are no revives**:
+location. Bases refill shields and energy and offer paid repairs, including
+rebuilding destroyed blocks and mounts. Only missing voxels persist between
+missions; surviving voxels recover HP for free after combat. Missing hull voxels
+cost 1 CR each to rebuild; armed mounts cost half the weapon's buy price.
+The Armory ship preview shows missing voxels as red ghost outlines.
+Stored guns can be sold in the Market for half their buy price.
+**There are no revives**:
 a destroyed pilot stays connected and spectates a surviving teammate for the
 rest of the run, including base visits and later attacks. Only surviving
 pilots choose rewards and confirm travel. A disconnect does not abort the
 survivors' attack. Solo death or a party wipe ends the run; everyone can return
 on the next fresh run. The debrief records attacks, party kills, bases, time,
 and personal earned credits, salvaged weapons, and upgrades.
-Progress lasts for the current run only. There are no disk saves, physical loot drops,
-companions, random-encounter events, or remote/internet hosting yet.
+Progress resets on New Run. Local solo runs checkpoint at bases; there are no
+physical loot pickups or persistent companions.
 Shop settings live in `data/config.ini` under `[contracts]`, including the
 engagement rule (`baseWeapon`, `engageRangeFactor`). Attacks are authored under
 `[contractlevel1]` through `[contractlevel4]` and encounters under
 `[contractsignal1]` through `[contractsignal3]`; each sets its announced
 `objective`, enemy `formation` (1–3), and the allowed cover `layouts`
-(comma-separated). Piece generators live in `src/procedural/covergenerator.cpp`
+(comma-separated). `[contractenemy1..6]` define hulls, gun combinations, shield
+capacity/recovery and reactor duty. Piece generators live in `src/procedural/covergenerator.cpp`
 and layout algorithms in `src/procedural/coverlayout.cpp`.
 
 ## Headless simulation server
@@ -367,7 +399,7 @@ waits in a lobby before creating the selected scenario and assigning player
 ships. Without a target it starts the scenario immediately, except contracts,
 which default to a one-pilot lobby and accept at most four pilots. Normal server
 operation prints per-client byte and visibility counters once per second.
-The version 32 protocol defines generation-protected entity IDs, tick-stamped
+The version 37 protocol defines generation-protected entity IDs, tick-stamped
 input commands, versioned snapshot deltas with entity kind and shield/hull
 fractions, uniform scale, and maximum mass, full voxel content, initial
 equipment slot/key state for newly visible entities, stable ship-definition
@@ -405,7 +437,10 @@ send gameplay input. Once full, the server creates the world and assigns one
 ship to each connection.
 
 The large-combat benchmark runs a seeded 800-ship battle for exactly 1,800
-server simulation intervals. The integrated task starts the authoritative server as a child of
+server simulation intervals. Teams spawn in spaced XZ-plane disks; disk radius
+scales with team size to preserve spacing. This planar layout replaces the
+previous volumetric clusters, so older benchmark timings are not directly
+comparable. The integrated task starts the authoritative server as a child of
 the graphical executable. The multiplayer task starts the server first, opens
 two visible clients side-by-side, and begins the benchmark after both join.
 Each run writes a server report and distinct `client-1`/`client-2` reports to

@@ -29,6 +29,7 @@ public:
     virtual void setTargets(const std::vector<Handle<WorldObject>>& targets);
 
     virtual bool isFinished() override = 0;
+    bool inCombat() const override;
     WorldObject* primaryTarget();
     virtual bool gunsEnabled() const { return true; }
     virtual WorldObject* rocketTarget() { return nullptr; }

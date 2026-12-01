@@ -90,7 +90,20 @@ float Shield::maxHP() const {
 }
 
 void Shield::setMaxHP(float maxHP) {
-    m_maxHP = maxHP;
+    if (!std::isfinite(maxHP) || maxHP < 0)
+        throw std::invalid_argument("Shield capacity must be finite and nonnegative.");
+    m_fullMaxHP = maxHP;
+    m_maxHP = m_fullMaxHP * m_capacityFraction;
+    m_hp = std::min(m_hp, m_maxHP);
+}
+
+void Shield::setCapacityFraction(float fraction) {
+    if (!std::isfinite(fraction) || fraction < 0 || fraction > 1)
+        throw std::invalid_argument("Shield capacity fraction must be between zero and one.");
+    const float charge = m_maxHP > 0 ? m_hp / m_maxHP : 0;
+    m_capacityFraction = fraction;
+    m_maxHP = m_fullMaxHP * fraction;
+    m_hp = charge * m_maxHP;
 }
 
 int Shield::maxHits() const {

@@ -49,6 +49,8 @@ private:
     CombatEffects& m_combatEffects;
     voxellancer::protocol::ContractStatus m_status;
     std::vector<voxellancer::protocol::EntityVoxelState> m_voxels;
+    std::string m_hullDefinition;
+    std::vector<glm::ivec3> m_hullCells, m_missingCells;
     std::vector<Button> m_buttons;
     std::vector<glm::vec2> m_mountPositions;
     bool m_station = false, m_visible = true, m_equipment = false, m_sendFailed = false;

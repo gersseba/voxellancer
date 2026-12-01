@@ -8,6 +8,7 @@
 
 #include "equipment/enginestate.h"
 #include "utils/simulationtickrunner.h"
+#include "utils/flightplane.h"
 
 namespace {
     using voxellancer::protocol::InputCommand;
@@ -68,6 +69,8 @@ std::optional<voxellancer::protocol::EntitySnapshot> InputPredictor::predict(
         !finiteVector(authoritativeState.position) ||
         !finiteVector(authoritativeState.directionalVelocity) ||
         !finiteVector(authoritativeState.angularVelocity) ||
+        !std::isfinite(glm::length(authoritativeState.orientation)) ||
+        glm::length(authoritativeState.orientation) <= 1e-6f ||
         !std::isfinite(enginePower.directional().x) ||
         !std::isfinite(enginePower.directional().y) ||
         !std::isfinite(enginePower.directional().z) ||
@@ -121,10 +124,17 @@ std::optional<voxellancer::protocol::EntitySnapshot> InputPredictor::predict(
             ? engineState(activeCommand).directional()
             : authoritativeState.engineState;
 
+        EngineState input = engineState(activeCommand);
+        if (activeCommand != nullptr) {
+            input = FlightPlane::playerInput(input, predicted.orientation,
+                Speed(predicted.directionalVelocity, predicted.angularVelocity),
+                enginePower, authoritativeState.maxMass, angularDampening,
+                (activeCommand->buttons & voxellancer::protocol::SuspendAutoLevel) != 0);
+        }
         EnginePower power = enginePower;
         const Acceleration localAcceleration =
             authoritativeState.maxMass > 0.0f
-                ? power.accelerationAt(engineState(activeCommand)) /
+                ? power.accelerationAt(input) /
                     authoritativeState.maxMass
                 : Acceleration();
         const glm::vec3 globalDirectionalAcceleration =

@@ -48,7 +48,9 @@ Ship* Player::ship() {
 }
 
 void Player::setShip(Ship* ship) {
+    if (m_ship.valid()) m_ship->setPlayerControlled(false);
     m_ship = makeHandle(ship);
+    m_ship->setPlayerControlled(true);
     m_ship->character()->setFaction(World::instance()->factionMatrix().playerFaction());
     m_ship->info().setShowOnHud(false);
     m_cameraDolly->followWorldObject(ship);
@@ -96,8 +98,9 @@ void Player::move(const glm::vec3& vec) {
     m_engineState.setDirectional(vec);
 }
 
-void Player::rotate(const glm::vec3& euler) {
+void Player::rotate(const glm::vec3& euler, bool suspendAutoLevel) {
     m_engineState.setAngular(euler);
+    if (m_ship.valid()) m_ship->setAutoLevelSuspended(suspendAutoLevel);
 }
 
 void Player::selectTarget(bool next) {

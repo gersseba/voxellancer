@@ -158,9 +158,11 @@ void WorldObjectComponents::configureWeaponEnergy(float capacity, float regenera
 }
 
 float WorldObjectComponents::weaponEnergy() const { return m_weaponEnergy; }
-float WorldObjectComponents::weaponEnergyCapacity() const { return m_weaponEnergyCapacity; }
+float WorldObjectComponents::weaponEnergyCapacity() const {
+    return m_weaponEnergyCapacity * energyGeneratorFraction();
+}
 float WorldObjectComponents::weaponEnergyRegeneration() const {
-    return m_weaponEnergyRegeneration * m_energyRegenerationMultiplier;
+    return m_weaponEnergyRegeneration * m_energyRegenerationMultiplier * energyGeneratorFraction();
 }
 
 void WorldObjectComponents::setWeaponEnergyUpgradeBonuses(float regenerationMultiplier, float shieldedDiscount) {
@@ -185,7 +187,7 @@ float WorldObjectComponents::weaponEnergyRechargeRemaining() const { return m_we
 bool WorldObjectComponents::consumeWeaponEnergy(float amount) {
     if (!std::isfinite(amount) || amount < 0)
         throw std::invalid_argument("Weapon energy cost must be finite and nonnegative.");
-    if (m_weaponEnergyCapacity == 0 || amount == 0) return true;
+    if (!hasFiniteWeaponEnergy() || amount == 0) return true;
     if (amount > m_weaponEnergy + 0.00001f) return false;
     m_weaponEnergy = std::max(0.0f, m_weaponEnergy - amount);
     m_weaponEnergyRechargeRemaining = m_weaponEnergyDelay;
@@ -193,7 +195,7 @@ bool WorldObjectComponents::consumeWeaponEnergy(float amount) {
 }
 
 void WorldObjectComponents::refillWeaponEnergy() {
-    m_weaponEnergy = m_weaponEnergyCapacity;
+    m_weaponEnergy = weaponEnergyCapacity();
     m_weaponEnergyRechargeRemaining = 0;
 }
 
@@ -216,6 +218,62 @@ void WorldObjectComponents::addShieldSlot(std::shared_ptr<ShieldSlot>& shieldSlo
 
 std::list<std::shared_ptr<ShieldSlot>>& WorldObjectComponents::shieldSlots() {
     return m_shieldSlots;
+}
+
+void WorldObjectComponents::addShieldGenerator(Voxel* voxel) {
+    if (!voxel || std::find(m_shieldGenerators.begin(), m_shieldGenerators.end(), voxel) != m_shieldGenerators.end())
+        throw std::invalid_argument("Invalid or duplicate shield generator.");
+    m_shieldGenerators.push_back(voxel);
+    ++m_totalShieldGenerators;
+}
+
+void WorldObjectComponents::removeShieldGenerator(Voxel* voxel) {
+    const auto found = std::find(m_shieldGenerators.begin(), m_shieldGenerators.end(), voxel);
+    if (found == m_shieldGenerators.end())
+        throw std::logic_error("Shield generator is not registered.");
+    m_shieldGenerators.erase(found);
+    for (const auto& slot : m_shieldSlots)
+        if (slot->shield()) slot->shield()->setCapacityFraction(shieldGeneratorFraction());
+}
+
+float WorldObjectComponents::shieldGeneratorFraction() const {
+    return m_totalShieldGenerators ? static_cast<float>(m_shieldGenerators.size()) /
+        static_cast<float>(m_totalShieldGenerators) : 1.0f;
+}
+
+const std::vector<Voxel*>& WorldObjectComponents::shieldGenerators() const {
+    return m_shieldGenerators;
+}
+
+void WorldObjectComponents::restoreGeneratorCapacity() {
+    m_totalShieldGenerators = m_shieldGenerators.size();
+    m_totalEnergyGenerators = m_energyGenerators.size();
+    for (const auto& slot : m_shieldSlots)
+        if (slot->shield()) slot->shield()->setCapacityFraction(shieldGeneratorFraction());
+}
+
+void WorldObjectComponents::addEnergyGenerator(Voxel* voxel) {
+    if (!voxel || std::find(m_energyGenerators.begin(), m_energyGenerators.end(), voxel) != m_energyGenerators.end())
+        throw std::invalid_argument("Invalid or duplicate energy generator.");
+    m_energyGenerators.push_back(voxel);
+    ++m_totalEnergyGenerators;
+}
+
+void WorldObjectComponents::removeEnergyGenerator(Voxel* voxel) {
+    const auto found = std::find(m_energyGenerators.begin(), m_energyGenerators.end(), voxel);
+    if (found == m_energyGenerators.end())
+        throw std::logic_error("Energy generator is not registered.");
+    m_energyGenerators.erase(found);
+    m_weaponEnergy = std::min(m_weaponEnergy, weaponEnergyCapacity());
+}
+
+float WorldObjectComponents::energyGeneratorFraction() const {
+    return m_totalEnergyGenerators ? static_cast<float>(m_energyGenerators.size()) /
+        static_cast<float>(m_totalEnergyGenerators) : 1.0f;
+}
+
+const std::vector<Voxel*>& WorldObjectComponents::energyGenerators() const {
+    return m_energyGenerators;
 }
 
 float WorldObjectComponents::compensateDamage(float damage) {
@@ -242,7 +300,7 @@ void WorldObjectComponents::noteShipHit(float tickDuration) {
 void WorldObjectComponents::update(float deltaSec) {
     const float blocked = std::min(deltaSec, m_weaponEnergyRechargeRemaining);
     m_weaponEnergyRechargeRemaining -= blocked;
-    m_weaponEnergy = std::min(m_weaponEnergyCapacity,
+    m_weaponEnergy = std::min(weaponEnergyCapacity(),
         m_weaponEnergy + (deltaSec-blocked)*weaponEnergyRegeneration());
     for (std::shared_ptr<Hardpoint>& hardpoint : m_hardpoints) {
         hardpoint->update(deltaSec);

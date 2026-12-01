@@ -8,11 +8,13 @@
 #include <fstream>
 #include <iterator>
 #include <random>
+#include <sstream>
 #include <limits>
 #include <memory>
 #include <stdexcept>
 #include <thread>
 #include <tuple>
+#include <typeinfo>
 #include <vector>
 
 #include "ai/basictasks/fighttask.h"
@@ -41,10 +43,13 @@
 #include "simulation/simulationsession.h"
 #include "simulation/contractrun.h"
 #include "simulation/contractlevel.h"
+#include "simulation/contractthreat.h"
+#include "voxel/specialvoxels/energygeneratorvoxel.h"
 #include "utils/simulationtickrunner.h"
 #include "voxel/voxel.h"
 #include "voxel/voxelaimselection.h"
 #include "voxel/specialvoxels/hardpointvoxel.h"
+#include "voxel/specialvoxels/engineslotvoxel.h"
 #include "voxel/specialvoxels/crucialvoxel.h"
 #include "equipment/weapons/bullet.h"
 #include "equipment/weaponcatalog.h"
@@ -78,6 +83,13 @@ namespace {
             World::reset(false);
         }
     };
+
+    voxellancer::protocol::RewardChoice creditChoice(const voxellancer::protocol::ContractStatus& state) {
+        for (std::size_t i = 0; i < state.loot.size(); ++i)
+            if (state.loot[i].kind == voxellancer::protocol::LootKind::Credits)
+                return static_cast<voxellancer::protocol::RewardChoice>(i+1);
+        throw std::logic_error("Contract rewards have no financial fallback.");
+    }
 
     // Loopback delivery is not immediate on every platform; retry a poll step
     // until the expected state is observed.
@@ -182,6 +194,26 @@ go_bandit([]() {
             AssertThat(client.snapshotSequence() > 0, IsTrue());
             AssertThat(client.contractStatus().has_value(), IsTrue());
             AssertThat(client.contractStatus()->phase, Equals(ContractPhase::Station));
+            const auto generatorCount = [&](EquipmentSlotKind kind = EquipmentSlotKind::ShieldGenerator) {
+                const auto& contents = client.entityContents();
+                const auto actor = std::find_if(contents.begin(), contents.end(),
+                    [&](const auto& entry) { return entry.id == players.front(); });
+                AssertThat(actor != contents.end(),IsTrue());
+                return std::count_if(actor->equipment.begin(), actor->equipment.end(),
+                    [kind](const auto& item) { return item.kind == kind; });
+            };
+            AssertThat(generatorCount(),Equals(std::ptrdiff_t(5)));
+            auto* pilot = world.worldObject(players.front());
+            pilot->removeVoxel(pilot->components().shieldGenerators().front());
+            exchange();
+            AssertThat(generatorCount(),Equals(std::ptrdiff_t(4)));
+            AssertThat(client.contractStatus()->shieldCapacity,EqualsWithDelta(160.0f,0.001f));
+            AssertThat(generatorCount(EquipmentSlotKind::EnergyGenerator),Equals(std::ptrdiff_t(2)));
+            pilot->removeVoxel(pilot->components().energyGenerators().front());
+            exchange();
+            AssertThat(generatorCount(EquipmentSlotKind::EnergyGenerator),Equals(std::ptrdiff_t(1)));
+            AssertThat(client.contractStatus()->weaponEnergyCapacity,Equals(50.0f));
+            AssertThat(client.contractStatus()->weaponEnergyRegeneration,Equals(20.0f));
             AssertThat(client.sendContractAction(ContractActionKind::DisableInvulnerability), IsTrue());
             exchange();
             AssertThat(client.contractStatus()->invulnerable, IsFalse());
@@ -358,6 +390,55 @@ go_bandit([]() {
             }
         });
 
+        it("distributes shield capacity and charge across distinct generator voxels", []() {
+            loadSimulationData();
+            World world(World::Mode::Server);
+            std::unique_ptr<Ship> ship(WorldObjectBuilder("contractbulwark", world).buildShip());
+            auto& components = ship->components();
+            AssertThat(components.shieldGenerators().size(),Equals(std::size_t(5)));
+            for (const auto* generator : components.shieldGenerators()) {
+                for (const auto& mount : components.hardpoints())
+                    AssertThat(generator != mount->voxel(),IsTrue());
+                for (const auto& engine : components.engineSlots())
+                    AssertThat(generator != engine->voxel(),IsTrue());
+            }
+            auto shield = components.shieldSlots().front()->shield();
+            shield->setMaxHP(1000);
+            shield->setHP(500);
+            ship->removeVoxel(components.shieldGenerators().front());
+            AssertThat(shield->maxHP(),EqualsWithDelta(800.0f,0.001f));
+            AssertThat(shield->hp(),EqualsWithDelta(400.0f,0.001f));
+            ship->removeVoxel(components.shieldGenerators().front());
+            AssertThat(shield->maxHP(),EqualsWithDelta(600.0f,0.001f));
+            AssertThat(shield->hp(),EqualsWithDelta(300.0f,0.001f));
+            auto replacement = std::shared_ptr<Shield>(ShieldBuilder("thinshield").build());
+            components.shieldSlots().front()->setShield(replacement);
+            AssertThat(replacement->maxHP(),EqualsWithDelta(120.0f,0.001f));
+            while (!components.shieldGenerators().empty())
+                ship->removeVoxel(components.shieldGenerators().front());
+            replacement->update(100);
+            AssertThat(replacement->maxHP(),Equals(0.0f));
+            AssertThat(replacement->hp(),Equals(0.0f));
+            AssertThat(replacement->depleted(),IsTrue());
+        });
+
+        it("equips scenario ship definitions with dedicated shield generators", []() {
+            loadSimulationData();
+            World world(World::Mode::Server);
+            for (const char* definition : {
+                    "basicship", "bc304", "c306", "contractbulwark", "contractflagship",
+                    "contractgunner", "contractraider", "contractship", "contractwingman",
+                    "eagle", "f301", "f302", "flyingtortress", "mox", "normandy",
+                    "piratefrigatte", "pirategunboat", "pirateheavy", "piratelight",
+                    "smallpolice", "specialbasicship", "startortress"}) {
+                std::unique_ptr<Ship> ship(WorldObjectBuilder(definition, world).buildShip());
+                AssertThat(ship->shieldType() != ShieldType::None,IsTrue());
+                AssertThat(ship->components().shieldSlots().size(),Equals(std::size_t(1)));
+                AssertThat(ship->components().shieldSlots().front()->shield() != nullptr,IsTrue());
+                AssertThat(ship->components().shieldGenerators().size(),Equals(std::size_t(5)));
+            }
+        });
+
         it("provides a resettable single-gun range with unlimited firing for every gun", []() {
             loadSimulationData();
             World::reset(false);
@@ -372,6 +453,9 @@ go_bandit([]() {
             const int initialVoxels = target->voxelCount();
             AssertThat(initialVoxels > 60000,IsTrue());
             AssertThat(player->components().weaponEnergyCapacity(),Equals(0.0f));
+            const auto targetShield = target->components().shieldSlots().front()->shield();
+            AssertThat(targetShield != nullptr,IsTrue());
+            const float initialShield = targetShield->hp();
             world.worldLogic().setVoxelReplicationEnabled(true);
             for (const auto& mount : player->components().hardpoints()) {
                 if (!mount->weapon()) continue;
@@ -382,7 +466,8 @@ go_bandit([]() {
             world.god().spawn();
             Mover(world).moveProfiledProjectiles(1);
             world.god().remove();
-            AssertThat(world.worldLogic().drainVoxelDamageEvents().empty(),IsFalse());
+            AssertThat(targetShield->hp() < initialShield,IsTrue());
+            AssertThat(world.worldLogic().drainVoxelDamageEvents().empty(),IsTrue());
             const std::array<std::string, WeaponRangeScenario::GunCount> keys{{
                 "pulselaser", "pulselasermk2", "heavyautocannon", "kineticrailgun",
                 "plasmamortar", "scattercannon", "gun", "ioncannon", "railgun", "snowcanon"
@@ -428,6 +513,309 @@ go_bandit([]() {
             AssertThat(range.showSelection(),IsTrue());
             AssertThat(range.targetShip()->voxelCount(),Equals(initialVoxels));
             AssertThat(world.worldObjects().size(),Equals(std::size_t(2)));
+        });
+
+        it("rates usable contract damage, reactor reserves and intermittent shield recovery", []() {
+            loadSimulationData();
+            World::reset(false);
+            WorldResetGuard guard;
+            auto& world = *World::instance(World::Mode::Server);
+            const auto players = ContractRun::createPlayers(world,1);
+            auto& ship = *world.worldObject(players.front());
+            AssertThat(ContractThreat::points(ship),EqualsWithDelta(6.0f,0.001f));
+            const auto load = ContractThreat::guns(ship);
+            AssertThat(ContractThreat::firingFraction(load,100,40,0,5),EqualsWithDelta(1.0f,0.001f));
+            AssertThat(ContractThreat::firingFraction(load,30,5,0,20) < 0.3f,IsTrue());
+            const auto required = ContractThreat::burstCapacity(load,10,1);
+            AssertThat(ContractThreat::firingFraction(load,required,10,1,5),EqualsWithDelta(1.0f,0.001f));
+            AssertThat(ContractThreat::firingFraction(load,10,10,1,5) < 1,IsTrue());
+            AssertThat(ContractThreat::shieldRecoveryPoints(200,20,2),Equals(0.0f));
+            AssertThat(ContractThreat::shieldRecoveryPoints(150,50,1),EqualsWithDelta(0.45f,0.001f));
+            AssertThat(ContractThreat::shieldRecoveryPoints(450,20,5),Equals(0.0f));
+            for (const auto& key : {"thinshield","thinshieldmk2","fluxshield"}) {
+                auto shield = std::unique_ptr<Shield>(ShieldBuilder(key).build());
+                const float capacity = shield->maxHP();
+                for (int cycle = 0; cycle < 3; ++cycle) {
+                    shield->compensate(capacity*0.999f);
+                    const float damaged = shield->hp();
+                    shield->update(5);
+                    const float recoveryPoints = glm::clamp(
+                        (shield->hp()-damaged-60.0f)/200.0f,0.0f,0.5f);
+                    AssertThat(recoveryPoints,EqualsWithDelta(ContractThreat::shieldRecoveryPoints(
+                        capacity,shield->regeneration(),shield->rechargeDelay()),0.01f));
+                    shield->refill();
+                }
+            }
+            ship.components().configureWeaponEnergy(30,5,0);
+            AssertThat(ContractThreat::points(ship) < 5.0f,IsTrue());
+            ship.components().configureWeaponEnergy(200,80,0);
+            AssertThat(ContractThreat::points(ship) > 6.0f,IsTrue());
+            AssertThrows(std::invalid_argument,
+                ContractThreat::firingFraction(load,100,-1,0,5));
+        });
+
+        it("loses finite weapon reserves and regeneration with reactor voxels without granting unlimited fire", []() {
+            loadSimulationData();
+            World::reset(false);
+            WorldResetGuard guard;
+            auto& world = *World::instance(World::Mode::Server);
+            const auto players = ContractRun::createPlayers(world,1);
+            auto& ship = *world.worldObject(players.front());
+            auto& components = ship.components();
+            AssertThat(components.energyGenerators().size(),Equals(std::size_t(2)));
+            ship.removeVoxel(components.energyGenerators().front());
+            AssertThat(components.weaponEnergyCapacity(),Equals(50.0f));
+            AssertThat(components.weaponEnergyRegeneration(),Equals(20.0f));
+            ship.removeVoxel(components.energyGenerators().front());
+            components.refillWeaponEnergy();
+            components.update(10);
+            AssertThat(components.weaponEnergyCapacity(),Equals(0.0f));
+            AssertThat(components.weaponEnergy(),Equals(0.0f));
+            AssertThat(components.consumeWeaponEnergy(10),IsFalse());
+            AssertThat(components.hasFiniteWeaponEnergy(),IsTrue());
+            components.configureWeaponEnergy(0,0,0);
+            AssertThat(components.consumeWeaponEnergy(10),IsTrue());
+        });
+
+        it("captures only surviving attached enemy equipment before wreck removal", []() {
+            using namespace voxellancer::protocol;
+            loadSimulationData();
+            World::reset(false);
+            WorldResetGuard guard;
+            auto& world = *World::instance(World::Mode::Server);
+            const auto players = ContractRun::createPlayers(world,1);
+            ContractRun run(world,players,{},false,123);
+            auto& ship = *world.worldObject(players.front());
+            auto& components = ship.components();
+            unsigned installed = 0;
+            for (const auto& mount : components.hardpoints()) if (mount->weapon()) ++installed;
+            const auto mount = std::find_if(components.hardpoints().begin(),components.hardpoints().end(),
+                [](const auto& slot) { return slot->weapon() != nullptr; });
+            ship.removeVoxel((*mount)->voxel());
+            ship.removeVoxel(components.shieldGenerators().front());
+            ship.removeVoxel(components.energyGenerators().front());
+            const auto generators = components.shieldGenerators().size();
+            world.god().scheduleRemoval(&ship);
+            world.god().remove();
+            const auto records = world.god().drainSalvage();
+            AssertThat(records.size(),Equals(std::size_t(1)));
+            AssertThat(records.front().actor,Equals(players.front()));
+            AssertThat(records.front().weapons.size(),Equals(std::size_t(installed-1)));
+            AssertThat(records.front().shields.size(),Equals(generators));
+            AssertThat(records.front().energyGenerators,Equals(std::size_t(1)));
+            AssertThat(world.god().drainSalvage().empty(),IsTrue());
+        });
+
+        it("keeps depth budgets and actual five-second enemy volleys valid throughout a longer run", []() {
+            using namespace voxellancer::protocol;
+            loadSimulationData();
+            World::reset(false);
+            WorldResetGuard guard;
+            auto& world = *World::instance(World::Mode::Server);
+            const auto players = ContractRun::createPlayers(world,4);
+            const auto pilot = players.front();
+            ContractRun run(world,players,{},false,123);
+            std::uint64_t sequence = 0;
+            AssertThat(run.status(pilot).route.size(),Equals(std::size_t(32)));
+            for (unsigned depth = 1; depth <= FinaleRow; ++depth) {
+                auto state = run.status(pilot);
+                auto node = state.route.end();
+                for (auto candidate = state.route.begin(); candidate != state.route.end(); ++candidate) {
+                    const auto index = candidate-state.route.begin();
+                    if ((state.route[state.currentNode].links & (1u << index)) &&
+                        candidate->kind == RouteNodeKind::Attack &&
+                        (node == state.route.end() || candidate->lane == 1)) node = candidate;
+                }
+                AssertThat(node != state.route.end(),IsTrue());
+                const auto next = static_cast<std::uint8_t>(node-state.route.begin());
+                const bool risky = node->level > 1;
+                run.act(pilot,{++sequence,state.mission,ContractActionKind::SelectNode,0,glm::ivec3(0),next});
+                for (const auto player : players)
+                    run.act(player,{++sequence,run.status(player).mission,ContractActionKind::Ready});
+                state = run.status(pilot);
+                const auto budget = ContractThreat::budget(depth,risky,depth == FinaleRow)*players.size();
+                AssertThat(state.encounterThreat <= budget+0.001f,IsTrue());
+                AssertThat(state.encounterThreat >= budget*0.99f,IsTrue());
+                std::vector<Ship*> enemies;
+                for (auto* enemy : world.ships()) if (run.isEnemy(*world.entityId(enemy))) {
+                    enemies.push_back(enemy);
+                    enemy->character()->setTask(nullptr);
+                    auto& components = enemy->components();
+                    for (int tick = 0; tick < 150; ++tick) {
+                        for (const auto& slot : components.hardpoints()) {
+                            auto* gun = dynamic_cast<Gun*>(slot->weapon().get());
+                            if (!gun || !gun->canFire()) continue;
+                            const float before = components.weaponEnergy();
+                            const float cost = components.effectiveGunEnergyCost(gun->energyCost());
+                            gun->fireAtPoint(slot->voxel()->position()+glm::vec3(0,0,-1000),false);
+                            AssertThat(before-components.weaponEnergy(),EqualsWithDelta(cost,0.001f));
+                        }
+                        components.update(1.0f/30.0f);
+                    }
+                }
+                world.god().clearPending();
+                for (auto* enemy : enemies) world.god().scheduleRemoval(enemy);
+                world.god().remove();
+                run.update();
+                state = run.status(pilot);
+                AssertThat(state.phase,Equals(ContractPhase::Reward));
+                AssertThat(std::all_of(state.loot.begin(),state.loot.end(),[](const auto& item) {
+                    return item.kind != LootKind::None;
+                }),IsTrue());
+                for (const auto player : players)
+                    run.act(player,{++sequence,run.status(player).mission,ContractActionKind::ClaimReward,0,glm::ivec3(0),
+                        NoRouteNode,creditChoice(run.status(player))});
+            }
+            AssertThat(run.status(pilot).phase,Equals(ContractPhase::Complete));
+        });
+
+        it("offers repeatable condition-based salvage and never invents destroyed weapons", []() {
+            using namespace voxellancer::protocol;
+            loadSimulationData();
+            Property<float>("contracts.weaponSalvageChance").set(1);
+            Property<float>("contracts.generatorSalvageChance").set(1);
+            std::array<ContractLoot,3> previous{};
+            bool sawWeapon = false, sawShield = false, sawEnergy = false;
+            for (unsigned attempt = 0; attempt < 10; ++attempt) {
+                World::reset(false);
+                WorldResetGuard guard;
+                auto& world = *World::instance(World::Mode::Server);
+                const auto players = ContractRun::createPlayers(world,1);
+                ContractRun run(world,players,{},false,attempt < 2 ? 123 : 123+attempt);
+                run.act(players.front(),{1,0,ContractActionKind::Ready});
+                for (auto* enemy : world.ships()) {
+                    if (!run.isEnemy(*world.entityId(enemy))) continue;
+                    if (attempt >= 8) {
+                        std::vector<Voxel*> lost;
+                        for (const auto& mount : enemy->components().hardpoints())
+                            lost.push_back(mount->voxel());
+                        for (auto* voxel : lost) enemy->removeVoxel(voxel);
+                        lost = enemy->components().shieldGenerators();
+                        for (auto* voxel : lost) enemy->removeVoxel(voxel);
+                        lost = enemy->components().energyGenerators();
+                        for (auto* voxel : lost) enemy->removeVoxel(voxel);
+                    }
+                    world.god().scheduleRemoval(enemy);
+                }
+                world.god().remove();
+                run.update();
+                const auto state = run.status(players.front());
+                AssertThat(state.phase,Equals(ContractPhase::Reward));
+                for (std::size_t i = 0; i < state.loot.size(); ++i) {
+                    const auto& offer = state.loot[i];
+                    if (attempt == 1) {
+                        AssertThat(offer.kind,Equals(previous[i].kind));
+                        AssertThat(offer.item,Equals(previous[i].item));
+                        AssertThat(offer.amount,Equals(previous[i].amount));
+                    }
+                    if (attempt >= 8) {
+                        AssertThat(offer.kind == LootKind::Weapon,IsFalse());
+                        AssertThat(offer.kind == LootKind::ShieldGenerator,IsFalse());
+                        AssertThat(offer.kind == LootKind::EnergyGenerator,IsFalse());
+                    } else {
+                        sawWeapon = sawWeapon || offer.kind == LootKind::Weapon;
+                        sawShield = sawShield || offer.kind == LootKind::ShieldGenerator;
+                        sawEnergy = sawEnergy || offer.kind == LootKind::EnergyGenerator;
+                    }
+                }
+                previous = state.loot;
+                if (attempt < 8) {
+                    const auto generator = std::find_if(state.loot.begin(),state.loot.end(),[](const auto& item) {
+                        return item.kind == LootKind::EnergyGenerator || item.kind == LootKind::ShieldGenerator;
+                    });
+                    if (generator != state.loot.end()) {
+                        run.act(players.front(),{2,state.mission,ContractActionKind::ClaimReward,0,glm::ivec3(0),
+                            NoRouteNode,static_cast<RewardChoice>(generator-state.loot.begin()+1)});
+                        const auto upgraded = run.status(players.front());
+                        AssertThat(generator->kind == LootKind::EnergyGenerator ? upgraded.energyUpgrades :
+                            upgraded.shieldUpgrades,Equals(std::uint8_t(2)));
+                    }
+                }
+            }
+            AssertThat(sawWeapon,IsTrue());
+            AssertThat(sawShield,IsTrue());
+            AssertThat(sawEnergy,IsTrue());
+            loadSimulationData();
+        });
+
+        it("funds a three-to-four-times starter build through real rewards and station purchases before the finale", []() {
+            using namespace voxellancer::protocol;
+            loadSimulationData();
+            for (const auto seed : {123u,456u,789u}) {
+                World::reset(false);
+                WorldResetGuard guard;
+                auto& world = *World::instance(World::Mode::Server);
+                const auto players = ContractRun::createPlayers(world,1);
+                const auto pilot = players.front();
+                ContractRun run(world,players,{},false,seed);
+                std::uint64_t sequence = 0;
+                const auto act = [&](ContractActionKind kind, std::uint8_t weapon = 0,
+                        glm::ivec3 cell = glm::ivec3(0),std::uint8_t node = NoRouteNode,
+                        RewardChoice choice = RewardChoice::None,std::uint8_t shield = 0) {
+                    run.act(pilot,{++sequence,run.status(pilot).mission,kind,weapon,cell,node,choice,shield});
+                };
+                for (unsigned depth = 1; depth < FinaleRow; ++depth) {
+                    auto state = run.status(pilot);
+                    std::uint8_t next = NoRouteNode;
+                    int best = 10;
+                    for (std::size_t i = 0; i < state.route.size(); ++i) {
+                        const auto& node = state.route[i];
+                        if (!(state.route[state.currentNode].links & (1u << i))) continue;
+                        int rank = node.kind == RouteNodeKind::Base ? 0 :
+                            node.kind == RouteNodeKind::Attack ? 2 : 3;
+                        for (std::size_t j = 0; j < state.route.size(); ++j)
+                            if ((node.links & (1u << j)) && state.route[j].kind == RouteNodeKind::Base)
+                                rank = std::min(rank,1);
+                        if (rank < best) { best = rank; next = static_cast<std::uint8_t>(i); }
+                    }
+                    AssertThat(next != NoRouteNode,IsTrue());
+                    act(ContractActionKind::SelectNode,0,glm::ivec3(0),next);
+                    act(ContractActionKind::Ready);
+                    state = run.status(pilot);
+                    if (state.phase == ContractPhase::Mission) {
+                        for (auto* enemy : world.ships())
+                            if (run.isEnemy(*world.entityId(enemy))) world.god().scheduleRemoval(enemy);
+                        world.god().remove();
+                        run.update();
+                        act(ContractActionKind::ClaimReward,0,glm::ivec3(0),NoRouteNode,
+                            creditChoice(run.status(pilot)));
+                    } else if (state.phase == ContractPhase::Station) {
+                        if (state.shieldBuild != 2) {
+                            act(ContractActionKind::BuyShield,0,glm::ivec3(0),NoRouteNode,RewardChoice::None,2);
+                            AssertThat(run.status(pilot).result,Equals(ContractResult::Accepted));
+                        }
+                        state = run.status(pilot);
+                        if (state.credits >= state.gunPrice && state.threatPoints < 18.5f) {
+                            act(ContractActionKind::BuyGun);
+                            AssertThat(run.status(pilot).result,Equals(ContractResult::Accepted));
+                            const auto& mounts = world.worldObject(pilot)->components().hardpoints();
+                            const auto empty = std::find_if(mounts.begin(),mounts.end(),
+                                [](const auto& mount) { return !mount->weapon(); });
+                            const auto selected = empty != mounts.end() ? empty :
+                                std::find_if(mounts.begin(),mounts.end(),[](const auto& mount) {
+                                    return catalogWeaponId(mount->weapon()->equipmentKey()) == 1;
+                                });
+                            AssertThat(selected != mounts.end(),IsTrue());
+                            act(ContractActionKind::EquipGun,state.offer,(*selected)->voxel()->cell());
+                        }
+                        while (run.status(pilot).threatPoints < 18.5f) {
+                            state = run.status(pilot);
+                            const auto kind = state.shieldUpgrades < MaxRunUpgradeStacks ?
+                                ContractActionKind::UpgradeShield : state.damageUpgrades < MaxRunUpgradeStacks ?
+                                ContractActionKind::UpgradePayload : ContractActionKind::UpgradeEnergy;
+                            const auto stacks = kind == ContractActionKind::UpgradeShield ? state.shieldUpgrades :
+                                kind == ContractActionKind::UpgradePayload ? state.damageUpgrades : state.energyUpgrades;
+                            if (stacks == MaxRunUpgradeStacks || state.credits < 75u+stacks*25u) break;
+                            act(kind);
+                            AssertThat(run.status(pilot).result,Equals(ContractResult::Accepted));
+                        }
+                    }
+                }
+                const auto points = run.status(pilot).threatPoints;
+                AssertThat(points >= 3*ContractThreat::StarterPoints,IsTrue());
+                AssertThat(points <= 4*ContractThreat::StarterPoints,IsTrue());
+                AssertThat(run.status(pilot).basesVisited,Equals(std::uint16_t(5)));
+            }
         });
 
         it("spends contract energy once per volley and honors an optional recharge delay", []() {
@@ -1292,8 +1680,12 @@ go_bandit([]() {
                 ContractRun run(world,players);
                 run.act(players[0],{1,0,ContractActionKind::SelectNode,0,glm::ivec3(0),id});
                 run.act(players[0],{2,run.status(players[0]).mission,ContractActionKind::Ready});
-                const auto level = contractLevel(id);
-                AssertThat(run.status(players[0]).remaining,Equals(std::uint16_t(level.enemiesPerPlayer)));
+                const auto level = contractLevel(run.status(players[0]).route[id].level);
+                const auto state = run.status(players[0]);
+                AssertThat(state.remaining >= 1 && state.remaining <= 2,IsTrue());
+                const auto budget = ContractThreat::budget(1,id > 1,false);
+                AssertThat(state.encounterThreat <= budget+0.001f,IsTrue());
+                AssertThat(state.encounterThreat >= budget*0.99f,IsTrue());
                 AssertThat(level.objective.empty(), IsFalse());
                 AssertThat(std::find(level.layouts.begin(), level.layouts.end(), run.coverLayout()) !=
                     level.layouts.end(), IsTrue());
@@ -1314,7 +1706,7 @@ go_bandit([]() {
                 }
                 AssertThat(cover == 0, Equals(run.coverLayout() == procedural::CoverLayout::Empty));
                 AssertThat(world.worldObjects().size(),
-                    Equals(std::size_t(1 + level.enemiesPerPlayer) + cover));
+                    Equals(std::size_t(1 + state.remaining) + cover));
                 std::vector<std::pair<Ship*, std::shared_ptr<FightTask>>> squad;
                 for (auto* ship : world.ships()) {
                     if (world.entityId(ship) == players[0]) continue;
@@ -1338,11 +1730,13 @@ go_bandit([]() {
                         AssertThat(ship->components().shieldSlots().empty(),IsFalse());
                         AssertThat(ship->components().shieldSlots().front()->shield()->hp() > 0,IsTrue());
                     }
-                    const auto key = id == 1 ? "pulselaser" : id == 2 ? "heavyautocannon" : "plasmamortar";
                     AssertThat(std::any_of(ship->components().hardpoints().begin(),
-                        ship->components().hardpoints().end(),[&](const auto& slot) {
-                            return slot->weapon() && slot->weapon()->equipmentKey() == key;
+                        ship->components().hardpoints().end(),[](const auto& slot) {
+                            return slot->weapon() && catalogWeaponId(slot->weapon()->equipmentKey()) != 0;
                         }),IsTrue());
+                    AssertThat(ContractThreat::firingFraction(ContractThreat::guns(*ship),
+                        ship->components().weaponEnergyCapacity(),ship->components().weaponEnergyRegeneration(),
+                        ship->components().weaponEnergyDelay(),5),EqualsWithDelta(1.0f,0.0001f));
                 }
             }
         });
@@ -1414,9 +1808,9 @@ go_bandit([]() {
             world.god().remove();
             run.update();
             run.act(players[0],{4,run.status(players[0]).mission,ContractActionKind::ClaimReward,
-                0,glm::ivec3(0),NoRouteNode,RewardChoice::Credits});
+                0,glm::ivec3(0),NoRouteNode,creditChoice(run.status(players[0]))});
             run.act(players[1],{3,run.status(players[1]).mission,ContractActionKind::ClaimReward,
-                0,glm::ivec3(0),NoRouteNode,RewardChoice::Credits});
+                0,glm::ivec3(0),NoRouteNode,creditChoice(run.status(players[1]))});
             auto state = run.status(players[0]);
             AssertThat(state.phase,Equals(ContractPhase::Route));
             AssertThat(shield->hp(),Equals(42.0f));
@@ -1439,16 +1833,179 @@ go_bandit([]() {
             AssertThat(shield->hp(),Equals(shield->maxHP()));
             AssertThat(run.status(players[0]).credits,Equals(state.credits));
             auto* ship = world.worldObject(players[0]);
-            auto* voxel = ship->voxelMap().begin()->second;
-            voxel->applyDamage(1);
+            auto* voxel = std::find_if(ship->voxelMap().begin(),ship->voxelMap().end(),
+                [](const auto& entry) {
+                    return dynamic_cast<HardpointVoxel*>(entry.second) == nullptr;
+                })->second;
+            const auto cell = voxel->cell();
+            ship->removeVoxel(voxel);
             const auto quote = run.status(players[0]);
             AssertThat(quote.repairPrice,Equals(std::uint32_t(1)));
             run.act(players[0],{9,quote.mission,ContractActionKind::RepairHull});
-            AssertThat(voxel->hp(),Equals(voxel->maxHP()));
+            AssertThat(ship->voxel(cell)->hp(),Equals(ship->voxel(cell)->maxHP()));
             AssertThat(run.status(players[0]).credits,Equals(state.credits-1));
             run.act(players[0],{10,quote.mission,ContractActionKind::RepairHull});
             AssertThat(run.status(players[0]).result,Equals(ContractResult::HullIntact));
             AssertThat(run.status(players[0]).credits,Equals(state.credits-1));
+        });
+
+        it("carries only missing voxels between sorties and checkpoints until paid reconstruction", []() {
+            using namespace voxellancer::protocol;
+            loadSimulationData();
+            struct CheckpointFile {
+                std::filesystem::path path = std::filesystem::temp_directory_path() /
+                    ("voxellancer-repair-" + std::to_string(std::random_device{}()) + ".checkpoint");
+                ~CheckpointFile() {
+                    std::error_code error;
+                    std::filesystem::remove(path,error);
+                }
+            } save;
+            glm::ivec3 damagedCell, lostMount, emptyMount, lostEngine, lostShield, lostEnergy;
+            std::size_t hullCount = 0, mountCount = 0, engineCount = 0;
+            float fullHP = 0, originalMass = 0;
+            ContractStatus docked;
+            const auto price = catalogWeapon(6).price / 2 + 4;
+            {
+                World::reset(false);
+                WorldResetGuard guard;
+                auto& world = *World::instance(World::Mode::Server);
+                const auto players = ContractRun::createPlayers(world,1);
+                const auto pilot = players.front();
+                ContractRun run(world,players,save.path,false,123);
+                auto* ship = world.worldObject(pilot);
+                hullCount = ship->voxelMap().size();
+                mountCount = ship->components().hardpoints().size();
+                engineCount = ship->components().engineSlots().size();
+                originalMass = ship->physics().mass();
+                const auto normal = std::find_if(ship->voxelMap().begin(),ship->voxelMap().end(),
+                    [](const auto& entry) { return typeid(*entry.second) == typeid(Voxel); });
+                AssertThat(normal != ship->voxelMap().end(),IsTrue());
+                damagedCell = normal->first;
+                fullHP = normal->second->maxHP();
+                normal->second->applyDamage(1);
+                run.act(pilot,{1,0,ContractActionKind::RepairHull});
+                AssertThat(run.status(pilot).result,Equals(ContractResult::HullIntact));
+                AssertThat(run.status(pilot).repairPrice,Equals(std::uint32_t(0)));
+                AssertThat(normal->second->hp(),Equals(normal->second->maxHP()-1));
+                normal->second->restoreHP();
+                for (const auto& mount : ship->components().hardpoints()) {
+                    if (mount->weapon()) lostMount = mount->voxel()->cell();
+                    else emptyMount = mount->voxel()->cell();
+                }
+                for (const auto& mount : ship->components().hardpoints())
+                    if (mount->voxel()->cell() == lostMount)
+                        mount->setWeapon(std::shared_ptr<Weapon>(WeaponBuilder(catalogWeapon(6).key).build()));
+                ship->removeVoxel(ship->voxel(emptyMount));
+                run.act(pilot,{2,0,ContractActionKind::RepairHull});
+                AssertThat(run.status(pilot).result,Equals(ContractResult::InsufficientCredits));
+                AssertThat(ship->voxel(emptyMount) == nullptr,IsTrue());
+                lostEngine = ship->components().engineSlots().front()->voxel()->cell();
+                lostShield = ship->components().shieldGenerators().front()->cell();
+                lostEnergy = ship->components().energyGenerators().front()->cell();
+                std::uint64_t sequence = 2;
+                const auto act = [&](ContractActionKind kind, std::uint8_t node = NoRouteNode) {
+                    run.act(pilot,{++sequence,run.status(pilot).mission,kind,0,glm::ivec3(0),node});
+                };
+                const auto travel = [&](RouteNodeKind kind) {
+                    const auto state = run.status(pilot);
+                    auto chosen = NoRouteNode;
+                    for (std::size_t i = 0; i < state.route.size(); ++i)
+                        if ((state.route[state.currentNode].links & (1u << i)) &&
+                            state.route[i].kind == kind) {
+                            chosen = static_cast<std::uint8_t>(i);
+                            if (state.route[i].lane == 1) break;
+                        }
+                    AssertThat(chosen != NoRouteNode,IsTrue());
+                    act(ContractActionKind::SelectNode,chosen);
+                    act(ContractActionKind::Ready);
+                };
+                const auto finish = [&]() {
+                    for (auto* enemy : world.ships())
+                        if (run.isEnemy(*world.entityId(enemy))) world.god().scheduleRemoval(enemy);
+                    world.god().remove();
+                    run.update();
+                    run.act(pilot,{++sequence,run.status(pilot).mission,ContractActionKind::ClaimReward,
+                        0,glm::ivec3(0),NoRouteNode,creditChoice(run.status(pilot))});
+                };
+                travel(RouteNodeKind::Attack);
+                ship->voxel(damagedCell)->applyDamage(9);
+                AssertThat(ship->voxel(damagedCell)->hp(),Equals(fullHP-9));
+                for (const auto cell : {lostMount,lostEngine,lostShield,lostEnergy})
+                    ship->removeVoxel(ship->voxel(cell));
+                act(ContractActionKind::RepairHull);
+                AssertThat(run.status(pilot).result,Equals(ContractResult::WrongPhase));
+                finish();
+                AssertThat(ship->voxel(damagedCell)->hp(),Equals(fullHP));
+                AssertThat(run.status(pilot).missingHullBlocks,Equals(std::uint32_t(5)));
+                travel(RouteNodeKind::Attack);
+                AssertThat(ship->voxel(lostMount) == nullptr,IsTrue());
+                AssertThat(ship->voxel(damagedCell)->hp(),Equals(fullHP));
+                finish();
+                travel(RouteNodeKind::Attack);
+                finish();
+                travel(RouteNodeKind::Base);
+                docked = run.status(pilot);
+                AssertThat(docked.phase,Equals(ContractPhase::Station));
+                AssertThat(docked.repairPrice,Equals(price));
+                AssertThat(ship->voxel(damagedCell)->hp(),Equals(fullHP));
+                // Even incidental station HP loss is not stored in a departure checkpoint.
+                ship->voxel(damagedCell)->applyDamage(7);
+                act(ContractActionKind::Ready);
+            }
+            {
+                World::reset(false);
+                WorldResetGuard guard;
+                auto& world = *World::instance(World::Mode::Server);
+                const auto players = ContractRun::createPlayers(world,1);
+                const auto pilot = players.front();
+                ContractRun run(world,players,save.path);
+                auto* ship = world.worldObject(pilot);
+                AssertThat(run.status(pilot).repairPrice,Equals(price));
+                AssertThat(ship->voxel(damagedCell)->hp(),Equals(fullHP));
+                AssertThat(ship->voxel(lostMount) == nullptr,IsTrue());
+                const auto inventory = run.status(pilot).inventory;
+                const auto revision = ship->voxelRevision();
+                run.act(pilot,{1,run.status(pilot).mission,ContractActionKind::RepairHull});
+                const auto repaired = run.status(pilot);
+                AssertThat(repaired.result,Equals(ContractResult::Accepted));
+                AssertThat(repaired.credits,Equals(docked.credits-price));
+                AssertThat(repaired.repairPrice,Equals(std::uint32_t(0)));
+                AssertThat(repaired.missingHullBlocks,Equals(std::uint32_t(0)));
+                AssertThat(repaired.inventory == inventory,IsTrue());
+                AssertThat(ship->voxelRevision() > revision,IsTrue());
+                AssertThat(ship->voxelMap().size(),Equals(hullCount));
+                AssertThat(ship->components().hardpoints().size(),Equals(mountCount));
+                AssertThat(ship->components().engineSlots().size(),Equals(engineCount));
+                AssertThat(ship->physics().mass(),EqualsWithDelta(originalMass,0.001f));
+                for (const auto& entry : ship->voxelMap())
+                    AssertThat(entry.second->hp(),Equals(entry.second->maxHP()));
+                for (const auto& slot : ship->components().engineSlots())
+                    AssertThat(slot->engine() != nullptr,IsTrue());
+                for (const auto& slot : ship->components().hardpoints()) {
+                    AssertThat(slot->mountable(catalogWeapon(6).key),IsTrue());
+                    if (slot->voxel()->cell() == lostMount)
+                        AssertThat(slot->weapon()->equipmentKey(),Equals(catalogWeapon(6).key));
+                    if (slot->voxel()->cell() == emptyMount)
+                        AssertThat(slot->weapon() == nullptr,IsTrue());
+                }
+                AssertThat(repaired.shieldCapacity,Equals(200.0f));
+                AssertThat(repaired.weaponEnergyCapacity,Equals(100.0f));
+                ship->removeVoxel(ship->voxel(lostShield));
+                ship->removeVoxel(ship->voxel(lostEnergy));
+                AssertThat(run.status(pilot).repairPrice,Equals(std::uint32_t(2)));
+                run.act(pilot,{2,repaired.mission,ContractActionKind::RepairHull});
+                AssertThat(run.status(pilot).shieldCapacity,Equals(200.0f));
+                AssertThat(run.status(pilot).weaponEnergyCapacity,Equals(100.0f));
+                const auto balance = run.status(pilot).credits;
+                run.act(pilot,{3,repaired.mission,ContractActionKind::RepairHull});
+                AssertThat(run.status(pilot).result,Equals(ContractResult::HullIntact));
+                AssertThat(run.status(pilot).credits,Equals(balance));
+                ship->voxel(lostMount)->applyDamage(1);
+                AssertThat(run.status(pilot).repairPrice,Equals(std::uint32_t(0)));
+                run.act(pilot,{4,repaired.mission,ContractActionKind::RepairHull});
+                AssertThat(run.status(pilot).result,Equals(ContractResult::HullIntact));
+                AssertThat(run.status(pilot).credits,Equals(balance));
+            }
         });
 
         it("restores solo contracts at the latest base arrival or departure", []() {
@@ -1472,9 +2029,62 @@ go_bandit([]() {
                 file.flush();
                 AssertThat(static_cast<bool>(file), IsTrue());
             };
+            const auto convertLegacyCheckpoint = [&](std::uint8_t version, unsigned format = 1) {
+                std::ifstream in(save.path,std::ios::binary);
+                std::string header;
+                std::getline(in,header);
+                ContractStatusPacket packet{};
+                in.read(reinterpret_cast<char*>(packet.data()),packet.size());
+                packet[0] = ProtocolVersion;
+                ContractStatus state;
+                AssertThat(decodeContractStatus(packet.data(),packet.size(),state),Equals(DecodeError::None));
+                state.route.resize(17);
+                state.route.back() = {RouteNodeKind::Attack,FlagshipLevel,6,1,0};
+                for (auto& node : state.route) {
+                    node.links &= 0x1ffffu;
+                    if (node.row == 5) node.links = 1u << 16;
+                }
+                AssertThat(encodeContractStatus(state,packet),IsTrue());
+                std::mt19937 offers, loot;
+                in >> offers >> loot;
+                std::size_t count;
+                in >> count;
+                std::ostringstream hull;
+                hull << '\n' << count << '\n';
+                std::string line;
+                std::getline(in,line);
+                for (std::size_t i = 0; i < count; ++i) {
+                    std::getline(in,line);
+                    hull << line;
+                    if (header == "VOXELLANCER SOLO CHECKPOINT 4") hull << " 1";
+                    hull << '\n';
+                }
+                const std::string loadout((std::istreambuf_iterator<char>(in)),
+                    std::istreambuf_iterator<char>());
+                in.close();
+                std::array<std::uint8_t,407> legacy{};
+                std::copy_n(packet.begin(),326,legacy.begin());
+                std::copy(packet.begin()+ContractRunOffset,packet.begin()+ContractLootOffset,
+                    legacy.begin()+326);
+                legacy[0] = version;
+                std::ofstream out(save.path,std::ios::binary|std::ios::trunc);
+                if (format != 1) {
+                    packet[0] = 0;
+                    out << "VOXELLANCER SOLO CHECKPOINT " << format << '\n';
+                    out.write(reinterpret_cast<const char*>(packet.data()),packet.size());
+                    out << '\n' << offers << '\n' << loot << hull.str();
+                    if (format == 3) out << loadout;
+                } else {
+                    out << "VOXELLANCER SOLO CHECKPOINT 1\n";
+                    out.write(reinterpret_cast<const char*>(legacy.data()),legacy.size());
+                    out << '\n' << offers << hull.str();
+                }
+                out.close();
+                AssertThat(static_cast<bool>(out),IsTrue());
+            };
             ContractStatus arrival, departure;
-            glm::ivec3 damagedCell, lostMount, emptiedMount, fittedMount;
-            float damagedHP = 0;
+            glm::ivec3 damagedCell, lostMount, lostGenerator, emptiedMount, fittedMount;
+            float fullHP = 0;
             {
                 World::reset(false);
                 WorldResetGuard guard;
@@ -1494,7 +2104,7 @@ go_bandit([]() {
                     if (run.isEnemy(*world.entityId(object))) world.god().scheduleRemoval(object);
                 world.god().remove();
                 run.update();
-                act(ContractActionKind::ClaimReward, NoRouteNode, RewardChoice::Credits);
+                act(ContractActionKind::ClaimReward, NoRouteNode, creditChoice(run.status(pilot)));
                 auto* ship = world.worldObject(pilot);
                 lostMount = ship->components().hardpoints().back()->voxel()->cell();
                 std::shared_ptr<Hardpoint> occupied, empty;
@@ -1510,10 +2120,12 @@ go_bandit([]() {
                 occupied->setWeapon(nullptr);
                 empty->setWeapon(weapon);
                 ship->removeVoxel(ship->voxel(lostMount));
+                lostGenerator = ship->components().shieldGenerators().front()->cell();
+                ship->removeVoxel(ship->voxel(lostGenerator));
                 auto* voxel = ship->voxelMap().begin()->second;
                 voxel->applyDamage(2);
                 damagedCell = voxel->cell();
-                damagedHP = voxel->hp();
+                fullHP = voxel->maxHP();
                 const auto route = run.status(pilot);
                 const auto base = std::find_if(route.route.begin(), route.route.end(), [](const auto& node) {
                     return node.row == 2 && node.kind == RouteNodeKind::Base;
@@ -1523,11 +2135,12 @@ go_bandit([]() {
                 act(ContractActionKind::Ready);
                 arrival = run.status(pilot);
                 AssertThat(arrival.phase, Equals(ContractPhase::Station));
-                AssertThat(arrival.missingHullBlocks, Equals(std::uint32_t(1)));
+                AssertThat(arrival.missingHullBlocks, Equals(std::uint32_t(2)));
+                AssertThat(arrival.shieldCapacity, EqualsWithDelta(160.0f,0.001f));
                 act(ContractActionKind::RepairHull); // Not checkpointed until departure.
                 AssertThat(voxel->hp(), Equals(voxel->maxHP()));
             }
-            setCheckpointStatusVersion(30);
+            convertLegacyCheckpoint(30);
             {
                 World::reset(false);
                 WorldResetGuard guard;
@@ -1543,7 +2156,10 @@ go_bandit([]() {
                 AssertThat(restored.offer, Equals(arrival.offer));
                 AssertThat(restored.acknowledgedSequence, Equals(std::uint64_t(0)));
                 AssertThat(ship->voxel(lostMount) == nullptr, IsTrue());
-                AssertThat(ship->voxel(damagedCell)->hp(), Equals(damagedHP));
+                AssertThat(ship->voxel(lostGenerator) == nullptr, IsTrue());
+                AssertThat(ship->components().shieldGenerators().size(),Equals(std::size_t(4)));
+                AssertThat(restored.shieldCapacity,EqualsWithDelta(160.0f,0.001f));
+                AssertThat(ship->voxel(damagedCell)->hp(), Equals(fullHP));
                 bool sawEmpty = false, sawFitted = false;
                 for (const auto& mount : ship->components().hardpoints()) {
                     if (mount->voxel()->cell() == emptiedMount) {
@@ -1563,7 +2179,7 @@ go_bandit([]() {
                 AssertThat(run.inMission(), IsTrue());
                 ship->voxel(damagedCell)->applyDamage(4);
             }
-            setCheckpointStatusVersion(31);
+            convertLegacyCheckpoint(31);
             {
                 World::reset(false);
                 WorldResetGuard guard;
@@ -1602,6 +2218,17 @@ go_bandit([]() {
                 std::string header;
                 std::getline(file, header);
                 AssertThat(file.get(), Equals(0));
+            }
+            for (const unsigned format : {3u,2u}) {
+                convertLegacyCheckpoint(0,format);
+                World::reset(false);
+                WorldResetGuard guard;
+                auto& world = *World::instance(World::Mode::Server);
+                const auto players = ContractRun::createPlayers(world,1);
+                ContractRun run(world,players,save.path);
+                AssertThat(run.status(players.front()).run,Equals(departure.run+1));
+                for (const auto& entry : world.worldObject(players.front())->voxelMap())
+                    AssertThat(entry.second->hp(),Equals(entry.second->maxHP()));
             }
             setCheckpointStatusVersion(32);
             {
@@ -1644,13 +2271,13 @@ go_bandit([]() {
                     for (std::size_t j = 0; j < graph.size(); ++j)
                         if (graph[i].links & (1u << j))
                             usable |= 1u << j;
-                    AssertThat(graph[i].row == 6 || usable != 0,IsTrue());
+                    AssertThat(graph[i].row == FinaleRow || usable != 0,IsTrue());
                     if (reachable & (1u << i)) reachable |= usable;
                 }
                 AssertThat((reachable & (1u << (graph.size()-1))) != 0,IsTrue());
                 std::uint64_t sequence = 0;
                 std::uint32_t earned = 0;
-                for (int step = 0; step < 6; ++step) {
+                for (int step = 0; step < FinaleRow; ++step) {
                     auto state = run.status(pilot);
                     int selected = -1;
                     for (std::size_t i = 0; i < graph.size(); ++i)
@@ -1666,26 +2293,27 @@ go_bandit([]() {
                         glm::ivec3(0),static_cast<std::uint8_t>(selected)});
                     run.act(pilot,{++sequence,run.status(pilot).mission,ContractActionKind::Ready});
                     if (run.inMission()) {
-                        if (step == 5) {
+                        if (step == FinaleRow-1) {
                             AssertThat(graph[selected].level,Equals(FlagshipLevel));
                             auto* flagship = [&]() -> Ship* {
                                 for (auto* ship : world.ships())
-                                    if (ship->info().definitionKey() == "contractflagship") return ship;
+                                    if (ship->info().name() == contractLevel(FlagshipLevel).name) return ship;
                                 return nullptr;
                             }();
                             AssertThat(flagship != nullptr,IsTrue());
-                            AssertThat(run.status(pilot).remaining,Equals(std::uint16_t(2)));
+                            AssertThat(run.status(pilot).remaining,Equals(std::uint16_t(4)));
                             auto& components = flagship->components();
-                            const auto projector = std::find_if(components.hardpoints().begin(),
-                                components.hardpoints().end(), [](const auto& mount) { return mount->group() == 1; });
-                            AssertThat(projector != components.hardpoints().end(),IsTrue());
                             const auto shield = components.shieldSlots().front();
                             AssertThat(shield->shield() != nullptr,IsTrue());
                             const auto armed = components.hardpoints().size();
-                            flagship->removeVoxel((*projector)->voxel());
+                            const auto generators = components.shieldGenerators().size();
+                            AssertThat(generators > 0,IsTrue());
+                            const auto capacity = shield->shield()->maxHP();
+                            flagship->removeVoxel(components.shieldGenerators().front());
                             run.update();
-                            AssertThat(components.hardpoints().size(),Equals(armed-1));
-                            AssertThat(shield->shield() == nullptr,IsTrue());
+                            AssertThat(components.hardpoints().size(),Equals(armed));
+                            AssertThat(shield->shield()->maxHP(),EqualsWithDelta(
+                                capacity*(generators-1)/generators,0.001f));
                             AssertThat(run.inMission(),IsTrue());
                         }
                         for (auto* ship : world.ships())
@@ -1694,9 +2322,11 @@ go_bandit([]() {
                         run.update();
                     }
                     if (run.status(pilot).phase == ContractPhase::Reward) {
-                        earned += run.status(pilot).reward;
+                        const auto reward = run.status(pilot);
+                        const auto choice = creditChoice(reward);
+                        earned = reward.credits + reward.loot[static_cast<unsigned>(choice)-1].amount;
                         run.act(pilot,{++sequence,run.status(pilot).mission,ContractActionKind::ClaimReward,
-                            0,glm::ivec3(0),NoRouteNode,RewardChoice::Credits});
+                            0,glm::ivec3(0),NoRouteNode,choice});
                     }
                     AssertThat(world.worldObjects().size(),Equals(std::size_t(1)));
                 }
@@ -1747,10 +2377,10 @@ go_bandit([]() {
                     world.god().remove();
                     run.update();
                 };
-                const auto claim = [&](RewardChoice choice) {
+                const auto claim = [&]() {
                     for (const auto player : players)
                         run.act(player, {++sequence, run.status(player).mission, ContractActionKind::ClaimReward,
-                            0, glm::ivec3(0), NoRouteNode, choice});
+                            0, glm::ivec3(0), NoRouteNode, creditChoice(run.status(player))});
                 };
                 for (int step = 0; step < signal->row; ++step) {
                     const auto state = run.status(pilot);
@@ -1764,7 +2394,7 @@ go_bandit([]() {
                         run.act(player, {++sequence, run.status(player).mission, ContractActionKind::Ready});
                     if (next == destination) break;
                     if (run.inMission()) removeHostiles();
-                    if (run.status(pilot).phase == ContractPhase::Reward) claim(RewardChoice::Weapon);
+                    if (run.status(pilot).phase == ContractPhase::Reward) claim();
                 }
                 AssertThat(run.inMission(), IsTrue());
                 Ship* wingman = nullptr;
@@ -1775,7 +2405,7 @@ go_bandit([]() {
                 AssertThat(run.isEnemy(allyId), IsFalse());
                 const auto task = std::dynamic_pointer_cast<FightTask>(wingman->character()->task());
                 AssertThat(task != nullptr, IsTrue());
-                AssertThat(task->targets().size(), Equals(players.size()));
+                AssertThat(task->targets().size(), Equals(std::size_t(run.status(pilot).remaining)));
                 for (const auto& target : task->targets())
                     AssertThat(run.isEnemy(world.entityId(target.get()).value()), IsTrue());
                 for (auto* ship : world.ships()) {
@@ -1785,23 +2415,30 @@ go_bandit([]() {
                     AssertThat(std::any_of(raider->targets().begin(), raider->targets().end(),
                         [wingman](const auto& target) { return target.get() == wingman; }), IsTrue());
                 }
-                AssertThat(run.status(pilot).remaining, Equals(static_cast<std::uint16_t>(players.size())));
-                AssertThat(run.status(pilot).reward, Equals(distress.reward + distress.rescueBonus));
+                const auto missionReward = distress.reward + 25*(signal->row-1);
+                AssertThat(run.status(pilot).remaining >= players.size(),IsTrue());
+                AssertThat(run.status(pilot).reward, Equals(missionReward + distress.rescueBonus));
                 if (!saveWingman) {
                     world.god().scheduleRemoval(wingman);
                     world.god().remove();
                     run.update();
                     AssertThat(run.inMission(), IsTrue());
-                    AssertThat(run.status(pilot).reward, Equals(distress.reward));
+                    AssertThat(run.status(pilot).reward, Equals(missionReward));
                 }
                 removeHostiles();
-                const auto reward = distress.reward + (saveWingman ? distress.rescueBonus : 0);
+                const auto reward = missionReward + (saveWingman ? distress.rescueBonus : 0);
                 AssertThat(run.status(pilot).phase, Equals(ContractPhase::Reward));
                 AssertThat(run.status(pilot).reward, Equals(reward));
                 AssertThat(world.worldObject(allyId) == nullptr, IsTrue());
-                claim(RewardChoice::Credits);
-                for (const auto player : players)
-                    AssertThat(run.status(player).credits, Equals(reward));
+                std::vector<std::uint32_t> expectedCredits;
+                for (const auto player : players) {
+                    const auto state = run.status(player);
+                    expectedCredits.push_back(state.credits +
+                        state.loot[static_cast<unsigned>(creditChoice(state))-1].amount);
+                }
+                claim();
+                for (std::size_t i = 0; i < players.size(); ++i)
+                    AssertThat(run.status(players[i]).credits, Equals(expectedCredits[i]));
             }
         });
 
@@ -1821,13 +2458,16 @@ go_bandit([]() {
             };
             std::uint32_t earned = 0;
             const auto finish = [&]() {
-                earned += run.status(pilot).reward;
+                const auto before = run.status(pilot).credits;
                 for (Ship* enemy : world->ships())
                     if (world->entityId(enemy) != pilot) world->god().scheduleRemoval(enemy);
                 world->god().remove();
                 run.update();
+                const auto reward = run.status(pilot);
+                const auto choice = creditChoice(reward);
+                earned += reward.credits-before+reward.loot[static_cast<unsigned>(choice)-1].amount;
                 run.act(pilot,{++sequence,run.status(pilot).mission,ContractActionKind::ClaimReward,
-                    0,glm::ivec3(0),NoRouteNode,RewardChoice::Credits});
+                    0,glm::ivec3(0),NoRouteNode,choice});
             };
             const auto initialOffer = run.status(pilot).offer;
             act(ContractActionKind::BuyGun);
@@ -2012,13 +2652,13 @@ go_bandit([]() {
             const auto claimCredits = [&]() {
                 for (auto* client : {&first,&second})
                     AssertThat(client->sendContractAction(ContractActionKind::ClaimReward,0,
-                        glm::ivec3(0),NoRouteNode,RewardChoice::Credits),IsTrue());
+                        glm::ivec3(0),NoRouteNode,creditChoice(*client->contractStatus())),IsTrue());
                 exchange();
             };
             claimCredits();
-            std::uint32_t earned = 150;
-            AssertThat(first.contractStatus()->credits, Equals(earned));
-            AssertThat(second.contractStatus()->credits, Equals(earned));
+            std::uint32_t earned = first.contractStatus()->credits;
+            std::uint32_t secondEarned = second.contractStatus()->credits;
+            AssertThat(earned >= 210 && secondEarned >= 210,IsTrue());
             AssertThat(first.contractStatus()->phase,Equals(ContractPhase::Route));
             AssertThat(std::none_of(first.replicaState().begin(), first.replicaState().end(),
                 [](const auto& contact) { return contact.hostile; }), IsTrue());
@@ -2041,13 +2681,14 @@ go_bandit([]() {
                 exchange();
             };
             const auto finish = [&]() {
-                earned += first.contractStatus()->reward;
                 for (Ship* ship : world->ships())
                     if (std::find(players.begin(),players.end(),*world->entityId(ship)) == players.end())
                         world->god().scheduleRemoval(ship);
                 world->god().remove();
                 exchange();
                 claimCredits();
+                earned = first.contractStatus()->credits;
+                secondEarned = second.contractStatus()->credits;
             };
             travel(RouteNodeKind::Attack); finish();
             travel(RouteNodeKind::Attack); finish();
@@ -2061,7 +2702,7 @@ go_bandit([]() {
             AssertThat(first.contractStatus()->credits, Equals(earned-price));
             AssertThat(first.contractStatus()->inventory[offer-1],Equals(std::uint16_t(1)));
             AssertThat(second.contractStatus()->gun, IsFalse());
-            AssertThat(second.contractStatus()->credits, Equals(earned));
+            AssertThat(second.contractStatus()->credits, Equals(secondEarned));
             auto slot = world->worldObject(*first.actor())->components().hardpoints().front();
             const std::uint8_t previous = offer == 1 ? 2 : 1;
             slot->setWeapon(std::shared_ptr<Weapon>(WeaponBuilder(catalogWeapon(previous).key).build()));
@@ -2104,14 +2745,14 @@ go_bandit([]() {
             }
             AssertThat(second.contractStatus()->shieldBuild,Equals(std::uint8_t(2)));
             AssertThat(second.contractStatus()->shieldCapacity,Equals(450.0f));
-            AssertThat(second.contractStatus()->credits,Equals(earned-250));
+            AssertThat(second.contractStatus()->credits,Equals(secondEarned-250));
             AssertThat(first.contractStatus()->shieldCapacity,Equals(150.0f));
             AssertThat(second.sendContractAction(ContractActionKind::BuyShield,0,glm::ivec3(0),
                 NoRouteNode,RewardChoice::None,2),IsTrue());
             exchange();
             AssertThat(second.contractStatus()->result,Equals(ContractResult::AlreadyOwned));
-            AssertThat(second.contractStatus()->credits,Equals(earned-250));
-            AssertThat(second.contractStatus()->credits, Equals(earned-250));
+            AssertThat(second.contractStatus()->credits,Equals(secondEarned-250));
+            AssertThat(second.contractStatus()->credits, Equals(secondEarned-250));
             AssertThat(first.sendContractAction(ContractActionKind::Ready), IsTrue());
             AssertThat(second.sendContractAction(ContractActionKind::Ready), IsTrue());
             exchange();
@@ -2144,7 +2785,7 @@ go_bandit([]() {
             }
         });
 
-        it("makes contract rewards personal exclusive and once-only and applies both run upgrades", []() {
+        it("makes random contract rewards personal and once-only and applies paid run upgrades", []() {
             using namespace voxellancer::protocol;
             loadSimulationData();
             World::reset(false);
@@ -2160,7 +2801,7 @@ go_bandit([]() {
             const auto shield = world.worldObject(players[0])->components().shieldSlots().front()->shield();
             const float initialCapacity = shield->maxHP();
             shield->setHP(initialCapacity*0.25f);
-            for (int step = 0; step < 2; ++step) {
+            for (int step = 0; step < 1; ++step) {
                 const auto route = run.status(players[0]);
                 std::uint8_t attack = NoRouteNode;
                 for (std::size_t i = 0; i < route.route.size(); ++i)
@@ -2179,31 +2820,56 @@ go_bandit([]() {
                 run.update();
                 const auto reward = run.status(players[0]);
                 AssertThat(reward.phase,Equals(ContractPhase::Reward));
-                AssertThat(reward.credits,Equals(std::uint32_t(0)));
+                AssertThat(reward.credits,Equals(std::uint32_t(60)));
                 act(0,ContractActionKind::Ready);
                 AssertThat(run.status(players[0]).result,Equals(ContractResult::WrongPhase));
-                act(0,ContractActionKind::ClaimReward,RewardChoice::Upgrade);
+                act(0,ContractActionKind::ClaimReward,creditChoice(reward));
                 const auto upgraded = run.status(players[0]);
                 AssertThat(upgraded.pendingRewards,Equals(std::uint8_t(1)));
                 AssertThat(upgraded.rewardClaimed,IsTrue());
                 AssertThat(upgraded.phase,Equals(ContractPhase::Reward));
-                const auto upgradeCount = upgraded.damageUpgrades+upgraded.shieldUpgrades;
-                act(0,ContractActionKind::ClaimReward,RewardChoice::Credits);
+                const auto upgradeCount = upgraded.damageUpgrades+upgraded.shieldUpgrades+upgraded.energyUpgrades;
+                act(0,ContractActionKind::ClaimReward,RewardChoice::First);
                 AssertThat(run.status(players[0]).result,Equals(ContractResult::RewardAlreadyClaimed));
-                AssertThat(run.status(players[0]).credits,Equals(std::uint32_t(0)));
-                AssertThat(run.status(players[0]).damageUpgrades+run.status(players[0]).shieldUpgrades,
+                AssertThat(run.status(players[0]).credits,Equals(upgraded.credits));
+                AssertThat(run.status(players[0]).damageUpgrades+run.status(players[0]).shieldUpgrades+
+                    run.status(players[0]).energyUpgrades,
                     Equals(upgradeCount));
-                const auto weapon = run.status(players[1]).rewardWeapon;
-                act(1,ContractActionKind::ClaimReward,RewardChoice::Weapon);
-                AssertThat(run.status(players[1]).inventory[weapon-1] > 0,IsTrue());
-                AssertThat(run.status(players[1]).weaponsFound,Equals(static_cast<std::uint16_t>(step+1)));
-                AssertThat(run.status(players[1]).damageUpgrades,Equals(std::uint8_t(0)));
+                const auto other = run.status(players[1]);
+                const auto offer = std::find_if(other.loot.begin(),other.loot.end(),[](const auto& item) {
+                    return item.kind == LootKind::Payload || item.kind == LootKind::Energy ||
+                        item.kind == LootKind::EnergyGenerator ||
+                        ((item.kind == LootKind::Shield || item.kind == LootKind::ShieldGenerator) && item.item == 0);
+                });
+                AssertThat(offer != other.loot.end(),IsTrue());
+                act(1,ContractActionKind::ClaimReward,
+                    static_cast<RewardChoice>(offer-other.loot.begin()+1));
+                const auto otherUpgrade = run.status(players[1]);
+                AssertThat(otherUpgrade.damageUpgrades+otherUpgrade.shieldUpgrades+otherUpgrade.energyUpgrades,
+                    Equals(offer->kind == LootKind::EnergyGenerator ||
+                        offer->kind == LootKind::ShieldGenerator ? 2 : 1));
+                AssertThat(run.status(players[0]).damageUpgrades,Equals(std::uint8_t(0)));
                 AssertThat(run.status(players[0]).phase,Equals(ContractPhase::Route));
             }
             auto state = run.status(players[0]);
+            const auto base = std::find_if(state.route.begin(),state.route.end(),[&](const auto& node) {
+                return node.kind == RouteNodeKind::Base &&
+                    (state.route[state.currentNode].links & (1u << (&node-state.route.data())));
+            });
+            AssertThat(base != state.route.end(),IsTrue());
+            run.act(players[0],{++sequences[0],state.mission,ContractActionKind::SelectNode,
+                0,glm::ivec3(0),static_cast<std::uint8_t>(base-state.route.begin())});
+            act(0,ContractActionKind::Ready);
+            act(1,ContractActionKind::Ready);
+            shield->setHP(initialCapacity*0.25f);
+            act(0,ContractActionKind::UpgradePayload);
+            AssertThat(run.status(players[0]).result,Equals(ContractResult::Accepted));
+            act(0,ContractActionKind::UpgradeShield);
+            AssertThat(run.status(players[0]).result,Equals(ContractResult::Accepted));
+            state = run.status(players[0]);
             AssertThat(state.damageUpgrades,Equals(std::uint8_t(1)));
             AssertThat(state.shieldUpgrades,Equals(std::uint8_t(1)));
-            AssertThat(state.weaponEnergyRegeneration,EqualsWithDelta(46.0f,0.001f));
+            AssertThat(state.weaponEnergyRegeneration,EqualsWithDelta(40.0f,0.001f));
             AssertThat(std::abs(shield->maxHP() - initialCapacity*1.2f) < 0.01f,IsTrue());
             AssertThat(std::abs(shield->hp()/shield->maxHP()-0.25f) < 0.0001f,IsTrue());
             auto* ship = world.worldObject(players[0]);
@@ -2318,11 +2984,11 @@ go_bandit([]() {
             AssertThat(first.contractStatus()->phase,Equals(ContractPhase::Reward));
             AssertThat(first.contractStatus()->pendingRewards,Equals(std::uint8_t(1)));
             AssertThat(first.sendContractAction(ContractActionKind::ClaimReward,0,glm::ivec3(0),
-                NoRouteNode,RewardChoice::Credits),IsTrue());
+                NoRouteNode,RewardChoice::First),IsTrue());
             exchange();
             AssertThat(first.contractStatus()->result,Equals(ContractResult::Unavailable));
             AssertThat(second.sendContractAction(ContractActionKind::ClaimReward,0,glm::ivec3(0),
-                NoRouteNode,RewardChoice::Credits),IsTrue());
+                NoRouteNode,creditChoice(*second.contractStatus())),IsTrue());
             exchange();
             auto state = *second.contractStatus();
             std::uint8_t base = NoRouteNode;
@@ -2426,7 +3092,7 @@ go_bandit([]() {
             AssertThat(run.inMission(), IsTrue());
             AssertThat(run.status(players[0]).credits, Equals(std::uint32_t(0)));
             AssertThat(run.status(players[0]).ready, IsFalse());
-            AssertThat(run.status(players[0]).remaining, Equals(std::uint16_t(2)));
+            AssertThat(run.status(players[0]).remaining, Equals(std::uint16_t(4)));
         });
 
         it("completes a contract through authoritative combat damage", []() {
@@ -2437,42 +3103,51 @@ go_bandit([]() {
             World* world = World::instance(World::Mode::Server);
             SimulationSession session(*world);
             const auto players = ContractRun::createPlayers(*world, 1);
-            ContractRun run(*world, players);
+            ContractRun run(*world, players,{},false,123);
             run.act(players.front(), {1, 0, ContractActionKind::Ready});
-            Ship* enemy = nullptr;
+            std::vector<EntityId> enemies;
             for (Ship* ship : world->ships()) {
-                if (world->entityId(ship) != players.front()) {
-                    enemy = ship;
+                if (run.isEnemy(*world->entityId(ship))) {
+                    ship->character()->setTask(nullptr);
+                    enemies.push_back(*world->entityId(ship));
                 }
             }
-            AssertThat(enemy != nullptr, IsTrue());
-            enemy->character()->setTask(nullptr);
-            // Enemies open beyond weapon range; clear the cover and close to firing range.
-            for (WorldObject* object : world->worldObjects())
-                if (!dynamic_cast<Ship*>(object)) world->god().scheduleRemoval(object);
-            world->god().remove();
-            world->worldObject(players.front())->transform().setPosition(
-                enemy->position() + glm::vec3(0.0f, 0.0f, 250.0f));
-            InputCommand input;
-            input.sequence = 1;
-            input.tick = 1;
-            input.buttons = FirePrimary | FireSecondary;
-            input.target = *world->entityId(enemy);
-            input.firePoint = enemy->crucialVoxel()->position() -
-                world->worldObject(players.front())->position();
-            AssertThat(session.submitInputCommand(players.front(), input),
-                Equals(InputCommandResult::Queued));
-            for (int tick = 0; tick < 1800 && run.inMission(); ++tick) {
-                session.advance(SimulationTickRunner::TickDurationSeconds);
-                run.update();
+            AssertThat(enemies.empty(),IsFalse());
+            std::uint64_t sequence = 0;
+            for (const auto id : enemies) {
+                auto* enemy = world->worldObject(id);
+                if (!enemy) continue;
+                // Clear the cover and close to firing range for each hostile.
+                for (WorldObject* object : world->worldObjects())
+                    if (!dynamic_cast<Ship*>(object)) world->god().scheduleRemoval(object);
+                world->god().remove();
+                world->worldObject(players.front())->transform().setPosition(
+                    enemy->position() + glm::vec3(0.0f, 0.0f, 250.0f));
+                InputCommand input;
+                input.sequence = ++sequence;
+                input.tick = session.tickIndex()+1;
+                input.buttons = FirePrimary | FireSecondary;
+                input.target = *world->entityId(enemy);
+                input.firePoint = enemy->crucialVoxel()->position() -
+                    world->worldObject(players.front())->position();
+                AssertThat(session.submitInputCommand(players.front(), input),
+                    Equals(InputCommandResult::Queued));
+                for (int tick = 0; tick < 1800 && world->worldObject(id); ++tick) {
+                    session.advance(SimulationTickRunner::TickDurationSeconds);
+                    run.update();
+                }
+                AssertThat(world->worldObject(id) == nullptr,IsTrue());
             }
             AssertThat(run.inMission(), IsFalse());
             AssertThat(run.status(players.front()).phase,Equals(ContractPhase::Reward));
-            AssertThat(run.status(players.front()).credits, Equals(std::uint32_t(0)));
+            AssertThat(run.status(players.front()).credits, Equals(std::uint32_t(60)));
             AssertThat(run.status(players.front()).result, Equals(ContractResult::MissionCompleted));
-            run.act(players.front(),{2,run.status(players.front()).mission,ContractActionKind::ClaimReward,
-                0,glm::ivec3(0),NoRouteNode,RewardChoice::Credits});
-            AssertThat(run.status(players.front()).credits,Equals(std::uint32_t(100)));
+            const auto reward = run.status(players.front());
+            const auto choice = creditChoice(reward);
+            run.act(players.front(),{2,reward.mission,ContractActionKind::ClaimReward,
+                0,glm::ivec3(0),NoRouteNode,choice});
+            AssertThat(run.status(players.front()).credits,Equals(
+                reward.credits+reward.loot[static_cast<unsigned>(choice)-1].amount));
         });
         it("assigns a local battle client to the scenario player ship", []() {
             loadSimulationData();
@@ -2970,6 +3645,51 @@ go_bandit([]() {
                     serverActor->orientation,
                     predicted->orientation)),
                 EqualsWithDelta(1.0f, 1e-4f));
+        });
+
+        it("predicts authoritative leveling and respects manual and centered mouse steering", []() {
+            using namespace voxellancer::protocol;
+            loadSimulationData();
+            for (int mode = 0; mode < 3; ++mode) {
+                World world(World::Mode::Server);
+                auto* ship = WorldObjectBuilder("contractraider", world).buildShip();
+                world.god().scheduleSpawn(ship);
+                world.god().spawn();
+                const glm::quat tilted(glm::vec3(0.5f, 1.1f, 0.8f));
+                ship->updateTransformAndGeode(glm::vec3(0, 60, 0), tilted);
+                SimulationSession session(world);
+                const auto entity = world.entityId(ship);
+                AssertThat(entity.has_value(), IsTrue());
+                InputCommand command;
+                command.sequence = 1;
+                if (mode == 1) command.buttons = SuspendAutoLevel;
+                if (mode == 2) command.aimX = 16384;
+                AssertThat(session.submitInputCommand(*entity, command),
+                    Equals(InputCommandResult::Queued));
+                session.advance(2 * SimulationTickRunner::TickDurationSeconds);
+                std::vector<EntitySnapshot> initial;
+                AssertThat(session.createSnapshotState(initial), IsTrue());
+                AssertThat(initial.size(), Equals(std::size_t(1)));
+                const auto predicted = InputPredictor().predict(initial.front(),
+                    session.tickIndex(), session.tickIndex() + 4, {command},
+                    ship->components().enginePower(), ship->physics().directionalDampening(),
+                    ship->physics().angularDampening());
+                AssertThat(predicted.has_value(), IsTrue());
+                for (int tick = 0; tick < 4; ++tick)
+                    session.advance(SimulationTickRunner::TickDurationSeconds);
+                AssertThat(glm::length(ship->physics().speed().angular() -
+                    predicted->angularVelocity), EqualsWithDelta(0.0f, 1e-5f));
+                AssertThat(std::abs(glm::dot(ship->orientation(), predicted->orientation)),
+                    EqualsWithDelta(1.0f, 1e-5f));
+                AssertThat(ship->position().y, Equals(60.0f));
+                if (mode == 1) {
+                    AssertThat(std::abs(glm::dot(ship->orientation(), tilted)),
+                        EqualsWithDelta(1.0f, 1e-5f));
+                } else {
+                    AssertThat(glm::length(ship->physics().speed().angular()),
+                        IsGreaterThan(0.01f));
+                }
+            }
         });
 
         it("rebases local prediction after an authoritative ship collision", []() {

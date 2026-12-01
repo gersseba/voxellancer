@@ -41,6 +41,7 @@ if(VOXELLANCER_BUILD_CLIENT)
         ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/ui/testmainmenustate.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/ui/testcontactmarker.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/ui/testshippreview.cpp
     )
     target_include_directories(menu_tests PRIVATE ${SRC_DIR})
     target_link_libraries(menu_tests PRIVATE glm::glm)
@@ -64,6 +65,7 @@ if(VOXELLANCER_BUILD_SERVER)
         ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/server/testtcpserver.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/ai/testfighttask.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/ai/testflightplane.cpp
     )
     target_link_libraries(server_tests
         PRIVATE voxellancer-server-core

@@ -72,7 +72,7 @@ void PirateScenario::populateWorld() {
 
     Ship *leader = worldObjectBuilder("pirategunboat").buildShip();
     leader->character()->setFaction(m_world->factionMatrix().pirateFaction());
-    leader->transform().setPosition(glm::vec3(0, 200, -100));
+    leader->transform().setPosition(glm::vec3(0, 0, -400));
     leader->info().setName("leader");
     leader->info().setShowOnHud(true);
     leader->info().setCanLockOn(true);
@@ -83,7 +83,7 @@ void PirateScenario::populateWorld() {
     for (int i = 0; i < lmember_count; i++) {
         Ship *follower = worldObjectBuilder("pirateheavy").buildShip();
         follower->character()->setFaction(m_world->factionMatrix().pirateFaction());
-        follower->transform().setPosition(glm::vec3(100 * (-lmember_count / 2.0f + i), 200, 0));
+        follower->transform().setPosition(glm::vec3(100 * (-lmember_count / 2.0f + i), 0, -300));
         follower->info().setName("member");
         follower->info().setShowOnHud(true);
         follower->info().setCanLockOn(true);
@@ -163,7 +163,8 @@ void PirateScenario::createArmada() {
         Ship *follower = i < 6
             ? worldObjectBuilder("flyingtortress").buildShip()
             : worldObjectBuilder("startortress").buildShip();
-        follower->transform().setPosition(glm::vec3(700, 50* (-memberCount / 2.0f + i), 0));
+        follower->transform().setPosition(glm::vec3(700 + 100 * (i % 6 - 2.5f),
+            0, 120 + 100 * (i / 6)));
         follower->info().setName("Turtle");
         follower->info().setShowOnHud(true);
         follower->info().setCanLockOn(true);

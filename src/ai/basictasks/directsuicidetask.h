@@ -17,6 +17,7 @@ public:
     void setTarget(WorldObject* target);
 
     virtual void update(float deltaSec) override;
+    bool inCombat() const override { return m_target.valid(); }
 
 
 protected:
