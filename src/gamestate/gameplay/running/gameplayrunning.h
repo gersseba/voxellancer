@@ -36,6 +36,8 @@ public:
 #ifndef VOXELLANCER_HEADLESS_SERVER
     bool connectRemotePreview(std::uint16_t port);
     bool connectRemotePreview(std::unique_ptr<TcpClient> client);
+    // Drops the server connection without treating it as a finished contract session.
+    void disconnectRemotePreview();
     bool remotePreviewActive() const;
     void setLocalScenarioActive(bool active);
     bool localScenarioActive() const { return m_localScenarioActive; }

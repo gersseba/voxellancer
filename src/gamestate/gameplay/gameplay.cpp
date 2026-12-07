@@ -5,6 +5,10 @@
 
 #include <stdexcept>
 
+#include <glow/logging.h>
+
+#include "client/tcpclient.h"
+
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
 
@@ -34,6 +38,10 @@
 #include "scenarios/shieldshowcasescenario.h"
 #include "scenarios/aicomparisonscenario.h"
 #include "scenarios/weaponrangescenario.h"
+#include "campaign/conquest/conquestclient.h"
+#include "campaign/conquest/conquestcombatscenario.h"
+#include "campaign/conquest/conquestsession.h"
+#include "campaign/conquest/ui/conquestmapview.h"
 
 #include "sound/soundmanager.h"
 
@@ -262,6 +270,11 @@ void GamePlay::loadScenario(int i) {
     case WeaponRangeScenario::ScenarioId:
         m_scenario.reset(new WeaponRangeScenario(world));
         break;
+#ifndef VOXELLANCER_HEADLESS_SERVER
+    case ConquestCombatScenario::ScenarioId:
+        m_scenario.reset(new ConquestCombatScenario(world, {m_conquestPlan.hostiles, m_conquestPlan.fleet}));
+        break;
+#endif
     default:
         m_scenario.reset(new BaseScenario(world));
     }
@@ -271,6 +284,7 @@ void GamePlay::loadScenario(int i) {
 
 #ifndef VOXELLANCER_HEADLESS_SERVER
 void GamePlay::startLocalScenario(int scenario) {
+    endConquest();
     m_runningState->setLocalScenarioActive(true);
     if (m_freecamActive) setFreecamActive(false);
     m_scene->hudOverlay().setFocused(false);
@@ -282,6 +296,7 @@ void GamePlay::startLocalScenario(int scenario) {
 
 void GamePlay::returnToContracts() {
     if (!m_runningState->localScenarioActive()) return;
+    endConquest();
     if (m_freecamActive) setFreecamActive(false);
     m_scene->hudOverlay().setFocused(false);
     setMouseCursorFree(false);
@@ -290,6 +305,125 @@ void GamePlay::returnToContracts() {
     loadScenario(99);
     createContractPresentation();
     m_runningState->setLocalScenarioActive(false);
+}
+
+void GamePlay::startConquest(std::unique_ptr<conquest::ConquestClient> client) {
+    endConquest();
+    m_conquestClient = std::move(client);
+    if (!m_conquestClient) m_conquest = std::make_unique<conquest::ConquestSession>();
+    m_conquestActive = true;
+    m_runningState->setLocalScenarioActive(true);
+    if (m_freecamActive) setFreecamActive(false);
+    m_scene->hudOverlay().setFocused(false);
+    World::instance()->player().move(glm::vec3(0));
+    World::instance()->player().rotate(glm::vec3(0));
+    loadScenario(99);
+    createConquestPresentation();
+}
+
+void GamePlay::endConquest() {
+    if (m_combatJoined) {
+        m_runningState->disconnectRemotePreview();
+        m_combatJoined = false;
+    }
+    m_combatJoinAttempts = 0;
+    m_conquestActive = false;
+    m_conquestView.reset();
+    m_conquest.reset();
+    m_conquestClient.reset();
+}
+
+conquest::ConquestSession* GamePlay::conquest() const {
+    if (!m_conquestActive) return nullptr;
+    return m_conquestClient ? &m_conquestClient->session() : m_conquest.get();
+}
+
+bool GamePlay::conquestMapVisible() const {
+    return conquest() && conquest()->mode() != conquest::ConquestSession::Mode::Combat;
+}
+
+void GamePlay::launchConquestCombat() {
+    if (!conquest() || conquest()->mode() != conquest::ConquestSession::Mode::Briefing) return;
+    // On a server the fight runs there; updateConquest joins it once the server announces it.
+    if (m_conquestClient) {
+        conquest()->beginCombat();
+        return;
+    }
+    const auto* briefing = conquest()->briefing();
+    m_conquestPlan = {briefing->hostiles, conquest()->ships()};
+    m_conquestView.reset();
+    enterConquestCombatView();
+    conquest()->beginCombat();
+    loadScenario(ConquestCombatScenario::ScenarioId);
+}
+
+void GamePlay::enterConquestCombatView() {
+    // The map parks the camera rigidly; combat flight wants the default camera inertia back.
+    World::instance()->player().cameraHead().cameraDolly()->setInertia(80.0f, 80.0f);
+    World::instance()->player().move(glm::vec3(0));
+    World::instance()->player().rotate(glm::vec3(0));
+}
+
+void GamePlay::joinConquestCombat(std::uint16_t port) {
+    auto client = std::make_unique<TcpClient>();
+    if (!client->connectLocal(port)) {
+        if (++m_combatJoinAttempts == 300) glow::warning("Could not join the Conquest combat: %;", client->lastError());
+        return;
+    }
+    m_conquestView.reset();
+    enterConquestCombatView();
+    loadScenario(99);
+    createContractPresentation();
+    m_runningState->connectRemotePreview(std::move(client));
+    m_runningState->setLocalScenarioActive(false);
+    m_combatJoined = true;
+}
+
+void GamePlay::leaveConquestCombat() {
+    m_runningState->setLocalScenarioActive(true);
+    m_runningState->disconnectRemotePreview();
+    m_combatJoined = false;
+    m_combatJoinAttempts = 0;
+    loadScenario(99);
+    createConquestPresentation();
+}
+
+void GamePlay::updateConquest(float deltaSec) {
+    auto* session = conquest();
+    if (!session) return;
+    if (m_conquestClient) {
+        m_conquestClient->update(deltaSec);
+        if (!m_conquestClient->connected()) {
+            endConquest();
+            m_game->conquestEnded("The Conquest server connection was lost.");
+            return;
+        }
+        if (!m_conquestClient->ready()) return;
+        const bool fighting = session->mode() == conquest::ConquestSession::Mode::Combat;
+        if (fighting && !m_combatJoined && m_conquestClient->combatPort()) joinConquestCombat(m_conquestClient->combatPort());
+        else if (!fighting && m_combatJoined) leaveConquestCombat();
+    }
+    if (m_game->mainMenuVisible()) return;
+    using Mode = conquest::ConquestSession::Mode;
+    if (session->mode() != Mode::Combat && m_conquestView)
+        m_conquestView->update(*World::instance(), *session);
+    if (session->mode() == Mode::Map) {
+        session->update(deltaSec);
+    } else if (session->mode() == Mode::Combat) {
+        auto* combat = dynamic_cast<ConquestCombatScenario*>(m_scenario.get());
+        if (!combat) return;
+        combat->update();
+        if (!combat->finished()) return;
+        session->endCombat(combat->playerAlive(), combat->alliesSurvived(), combat->hostilesRemaining());
+        loadScenario(99);
+        createConquestPresentation();
+    }
+}
+
+void GamePlay::createConquestPresentation() {
+    createContractPresentation();
+    m_conquestView = std::make_unique<conquest::ConquestMapView>();
+    m_conquestView->build(*World::instance(), *conquest());
 }
 
 void GamePlay::createContractPresentation() {
@@ -312,6 +446,9 @@ void GamePlay::update(float deltaSec) {
     if (!m_game->mainMenuVisible()) {
         if (auto* range = weaponRange()) range->update(deltaSec);
     }
+#ifndef VOXELLANCER_HEADLESS_SERVER
+    updateConquest(deltaSec);
+#endif
 #ifndef VOXELLANCER_HEADLESS_SERVER
     m_scene->applyDeveloperConfiguration();
     refreshMouseCursorMode();

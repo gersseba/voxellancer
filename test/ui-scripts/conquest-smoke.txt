@@ -1,0 +1,81 @@
+# Conquest end-to-end: map -> dock -> trade -> shipyard -> hangar -> undock.
+# Wait before each shot so a frame is drawn after the previous command.
+conquest
+# Forks the Conquest server and waits for its first state.
+wait 6
+expect conquest yes
+expect menu hidden
+expect mode Map
+expect credits 800
+expect ships 1
+shot 01_map
+key D
+wait 1
+expect mode Docked
+shot 02_market
+# Buy 1 of the first good with Enter, then sell it with S.
+key ENTER
+wait 0.5
+expect cargoUsed 1
+shot 03_market_bought
+key S
+wait 0.5
+expect cargoUsed 0
+key 2
+wait 0.5
+expect tab 1
+shot 04_jobs
+key 3
+wait 0.5
+expect tab 2
+shot 05_shipyard
+key 4
+wait 0.5
+expect tab 3
+shot 06_hangar
+# Hangar: the + button of gun 1 steps to the next weapon (mouse path).
+click 0.76 0.255
+wait 0.5
+expect weapon0 2
+shot 07_hangar_changed
+key U
+wait 1
+expect mode Map
+# Free flight: a click on empty space sets a course there.
+click 0.62 0.64
+wait 0.5
+expect fleetMoving yes
+shot 08_sailing
+wait 7
+retreat
+wait 1
+expect fleetMoving no
+expect fleetAt 0
+shot 09_open_space
+# The home planet is in detail view at the start; leaving shows the solar system.
+retreat
+key L
+wait 1
+expect focus none
+wait 4
+shot 10_solar_system
+# Sail to the gas giant: the map zooms in near it, and its station can be picked.
+clicknode JOVEN
+wait 9
+retreat
+wait 1
+clicknode JOVEN
+wait 9
+expect mode Docked
+key U
+wait 1
+expect focus JOVEN
+shot 11_giant_detail
+clicknode ORION EXCHANGE
+wait 6
+expect mode Docked
+shot 12_arrived_docked
+key U
+wait 1
+shot 13_map_after_travel
+dump

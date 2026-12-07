@@ -31,6 +31,7 @@
 #include <glowutils/File.h>
 #include <glowutils/AutoTimer.h>
 
+#include "ui/uiscript.h"
 #include "etc/contextprovider.h"
 #include "etc/cli/commandlineparser.h"
 #include "client/localserverprocess.h"
@@ -53,6 +54,7 @@
 #include "gamestate/gameplay/running/gameplayrunning.h"
 #include "gamestate/gameplay/gameplayinput.h"
 #include "gamestate/gameplay/input/gameplayfreecaminput.h"
+#include "campaign/conquest/conquestclient.h"
 #include "gamestate/game.h"
 #include "gamestate/gameplay/gameplayscene.h"
 
@@ -227,6 +229,21 @@ static std::unique_ptr<TcpClient> connectToLocalServer(
         lastConnectionError);
 }
 
+static std::unique_ptr<conquest::ConquestClient> connectToConquestServer(
+    LocalServerProcess& server, std::uint16_t port, const std::atomic<bool>* cancelled)
+{
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+    while (std::chrono::steady_clock::now() < deadline) {
+        if (cancelled && cancelled->load()) throw std::runtime_error("Server connection cancelled.");
+        if (auto client = conquest::ConquestClient::connectLocal(port)) return client;
+        if (!server.isRunning()) {
+            throw std::runtime_error("The Conquest server exited during startup. " + server.lastError());
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+    throw std::runtime_error("Timed out waiting for the Conquest server.");
+}
+
 static void mainloop(const std::function<void()>& pollConnection = {}) {
 #if defined(__APPLE__)
     glfwPollEvents();
@@ -237,6 +254,7 @@ static void mainloop(const std::function<void()>& pollConnection = {}) {
     glfwFocusWindow(window);
 #endif
     glow::debug("Entering mainloop");
+    std::unique_ptr<UiScript> uiScript(UiScript::fromEnvironment());
     double time = glfwGetTime();
 
     while (!glfwWindowShouldClose(glfwGetCurrentContext())) {
@@ -248,6 +266,10 @@ static void mainloop(const std::function<void()>& pollConnection = {}) {
         }
         game->update(static_cast<float>(delta));
         game->draw();
+        if (uiScript) {
+            uiScript->step(*game);
+            if (uiScript->finished()) glfwSetWindowShouldClose(glfwGetCurrentContext(), GLFW_TRUE);
+        }
 
         glfwSwapBuffers(glfwGetCurrentContext());
         glfwPollEvents();
@@ -350,6 +372,8 @@ int main(int argc, char* argv[]) {
     std::unique_ptr<TcpClient> preconnectedClient;
     std::atomic<bool> cancelConnection(false);
     std::future<std::unique_ptr<TcpClient>> pendingConnection;
+    LocalServerProcess conquestServer;
+    std::future<std::unique_ptr<conquest::ConquestClient>> pendingConquest;
     if (clParser.localSingleplayer() && !showMainMenu) {
         try {
             const std::uint16_t port = availableLocalPort();
@@ -476,25 +500,48 @@ int main(int argc, char* argv[]) {
 
         if (showMainMenu) {
             game->enableMainMenu();
-            try {
-                std::uint16_t port = 27801;
-                LocalServerProcess* server = nullptr;
-                if (!clParser.multiplayerClient()) {
-                    port = availableLocalPort();
-                    if (!localServer.start(std::filesystem::absolute(argv[0]),
-                            port, false, {}, true)) {
-                        throw std::runtime_error(localServer.lastError());
+            const std::filesystem::path executable = std::filesystem::absolute(argv[0]);
+            // Forks the local server and connects to it; runs when the player picks singleplayer.
+            const auto connect = [executable, &localServer, &pendingConnection, &cancelConnection](bool fork) {
+                if (pendingConnection.valid() || localServer.isRunning()) return;
+                try {
+                    std::uint16_t port = 27801;
+                    LocalServerProcess* server = nullptr;
+                    if (fork) {
+                        port = availableLocalPort();
+                        if (!localServer.start(executable, port, false, {}, true)) {
+                            throw std::runtime_error(localServer.lastError());
+                        }
+                        server = &localServer;
                     }
-                    server = &localServer;
+                    pendingConnection = std::async(std::launch::async,
+                        [server, port, &cancelConnection]() {
+                            return connectToLocalServer(server, port, &cancelConnection);
+                        });
+                } catch (const std::exception& exception) {
+                    glow::warning("Could not set up server connection: %;", exception.what());
+                    game->setConnectionError(exception.what());
                 }
-                pendingConnection = std::async(std::launch::async,
-                    [server, port, &cancelConnection]() {
-                        return connectToLocalServer(server, port, &cancelConnection);
+            };
+            // Each Conquest game gets its own server process, which exits when the player leaves.
+            game->setConquestLauncher([executable, &conquestServer, &pendingConquest, &cancelConnection] {
+                if (pendingConquest.valid()) return;
+                try {
+                    conquestServer.stop();
+                    const std::uint16_t port = availableLocalPort();
+                    if (!conquestServer.start(executable, port, false, {}, false, true)) {
+                        throw std::runtime_error(conquestServer.lastError());
+                    }
+                    pendingConquest = std::async(std::launch::async, [&conquestServer, port, &cancelConnection] {
+                        return connectToConquestServer(conquestServer, port, &cancelConnection);
                     });
-            } catch (const std::exception& exception) {
-                glow::warning("Could not set up server connection: %;", exception.what());
-                game->setConnectionError(exception.what());
-            }
+                } catch (const std::exception& exception) {
+                    glow::warning("Could not start Conquest: %;", exception.what());
+                    game->conquestFailed(exception.what());
+                }
+            });
+            if (clParser.multiplayerClient()) connect(false);
+            else game->setLocalServerLauncher([connect] { connect(true); });
         } else if (benchmarkMode == BenchmarkMode::LargeCombat ||
             clParser.multiplayerClient()) {
             game->gamePlay().setInitialScenario(99);
@@ -540,7 +587,16 @@ int main(int argc, char* argv[]) {
         delete initTimer;
 
         if (benchmarkMode == BenchmarkMode::None && exitCode == 0) {
-            mainloop([&pendingConnection]() {
+            mainloop([&pendingConnection, &pendingConquest]() {
+                if (pendingConquest.valid() &&
+                    pendingConquest.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+                    try {
+                        game->conquestConnected(pendingConquest.get());
+                    } catch (const std::exception& exception) {
+                        glow::warning("Could not start Conquest: %;", exception.what());
+                        game->conquestFailed(exception.what());
+                    }
+                }
                 if (!pendingConnection.valid() ||
                     pendingConnection.wait_for(std::chrono::seconds(0)) !=
                         std::future_status::ready) {
@@ -593,11 +649,15 @@ int main(int argc, char* argv[]) {
 #endif
 
     cancelConnection.store(true);
+    if (pendingConquest.valid()) {
+        pendingConquest.wait();
+    }
     if (pendingConnection.valid()) {
         pendingConnection.wait();
     }
     delete game;
     localServer.stop();
+    conquestServer.stop();
     ContextProvider::instance()->shutdown();
     glfwTerminate();
     return exitCode;

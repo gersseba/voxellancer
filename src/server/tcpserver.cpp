@@ -29,7 +29,7 @@
 #include "world/world.h"
 #include "world/worldlogic.h"
 #include "missions/missionsystem.h"
-#include "simulation/contractrun.h"
+#include "campaign/campaign.h"
 #include "worldobject/ship.h"
 #include "worldobject/worldobjectcomponents.h"
 #include "worldobject/worldobject.h"
@@ -315,15 +315,15 @@ void TcpServer::poll() {
     if (!acceptConnections()) {
         throw std::runtime_error("TCP listener failed while accepting a client.");
     }
-    if (m_contracts) {
-        m_contracts->update();
+    if (m_campaign) {
+        m_campaign->update();
     }
 
     for (std::size_t index = 0; index < m_connections.size();) {
         Connection& connection = m_connections[index];
         const char* failure = nullptr;
         if (connection.actor.valid() &&
-            !(m_contracts && m_contracts->contains(connection.actor)) &&
+            !(m_campaign && m_campaign->contains(connection.actor)) &&
             !m_world.worldObject(connection.actor)) {
             failure = "assigned actor no longer exists";
         } else if (connection.actor.valid() && !receiveInput(connection)) {
@@ -339,9 +339,9 @@ void TcpServer::poll() {
     }
 
     broadcastLobbyStatus();
-    if (m_contracts) {
-        m_session.setPlayerInputEnabled(m_contracts->inMission());
-        sendContractStatus();
+    if (m_campaign) {
+        m_session.setPlayerInputEnabled(m_campaign->combatActive());
+        sendCampaignStatus();
     }
     sendAcknowledgements();
     sendVoxelDamageEvents(m_session.drainVoxelDamageEvents());
@@ -465,14 +465,14 @@ bool TcpServer::processInputFrames(Connection& connection) {
         }
 
         if (packet[1] == 14) {
-            voxellancer::protocol::ContractAction action;
-            if (!m_contracts || !m_contracts->contains(connection.actor) ||
-                voxellancer::protocol::decodeContractAction(
-                    packet, packetSize, action) != voxellancer::protocol::DecodeError::None) {
+            std::vector<voxellancer::protocol::EntityId> refresh;
+            if (!m_campaign || !m_campaign->contains(connection.actor)) {
                 return false;
             }
             const auto previousShape = m_world.shieldShape();
-            m_contracts->act(connection.actor, action);
+            if (!m_campaign->handleAction(connection.actor, packet, packetSize, refresh)) {
+                return false;
+            }
             if (previousShape != m_world.shieldShape()) {
                 for (auto* ship : m_world.ships()) {
                     const auto id = m_world.entityId(ship);
@@ -482,9 +482,7 @@ bool TcpServer::processInputFrames(Connection& connection) {
                             peer.contentRefresh.end()) peer.contentRefresh.push_back(*id);
                 }
             }
-            if (action.kind == voxellancer::protocol::ContractActionKind::RepairHull &&
-                m_contracts->status(connection.actor).result == voxellancer::protocol::ContractResult::Accepted) {
-                const auto actor = m_contracts->controlledActor(connection.actor);
+            for (const auto actor : refresh) {
                 for (auto& peer : m_connections) {
                     if (std::find(peer.contentRefresh.begin(), peer.contentRefresh.end(), actor) ==
                         peer.contentRefresh.end()) peer.contentRefresh.push_back(actor);
@@ -523,8 +521,8 @@ bool TcpServer::processInputFrames(Connection& connection) {
             if (decodeResult != voxellancer::protocol::DecodeError::None) {
                 return false;
             }
-            const auto actor = m_contracts
-                ? m_contracts->controlledActor(connection.actor) : connection.actor;
+            const auto actor = m_campaign
+                ? m_campaign->controlledActor(connection.actor) : connection.actor;
             const voxellancer::protocol::InputCommandResult result =
                 m_session.submitInputCommand(actor, command);
             if (result != voxellancer::protocol::InputCommandResult::Queued) {
@@ -648,10 +646,10 @@ bool TcpServer::sendSnapshot(
     std::uint64_t sequence,
     const std::vector<voxellancer::protocol::EntitySnapshot>& worldState
 ) {
-    const auto view = m_contracts
-        ? m_contracts->viewActor(connection.actor) : connection.actor;
+    const auto view = m_campaign
+        ? m_campaign->viewActor(connection.actor) : connection.actor;
     WorldObject* actor = m_world.worldObject(view);
-    if (actor == nullptr && !m_contracts) {
+    if (actor == nullptr && !m_campaign) {
         return false;
     }
 
@@ -670,8 +668,8 @@ bool TcpServer::sendSnapshot(
             if (snapshot.id == view ||
                 glm::dot(offset, offset) <= m_interestRadiusSquared) {
                 current.push_back(snapshot);
-                if (m_contracts) {
-                    current.back().hostile = m_contracts->isEnemy(snapshot.id);
+                if (m_campaign) {
+                    current.back().hostile = m_campaign->isHostile(snapshot.id);
                 }
             }
         }
@@ -1097,7 +1095,7 @@ void TcpServer::sendAcknowledgements() {
             m_connections.begin(),
             m_connections.end(),
             [this, &acknowledgement](const Connection& candidate) {
-                return (m_contracts ? m_contracts->controlledActor(candidate.actor)
+                return (m_campaign ? m_campaign->controlledActor(candidate.actor)
                     : candidate.actor) == acknowledgement.actor;
             });
         if (connection == m_connections.end()) {
@@ -1116,9 +1114,9 @@ void TcpServer::sendAcknowledgements() {
 
 void TcpServer::removeConnection(std::size_t index, const char* reason) {
     Connection& connection = m_connections[index];
-    const bool contractPlayer = m_contracts && m_contracts->contains(connection.actor);
+    const bool contractPlayer = m_campaign && m_campaign->contains(connection.actor);
     if (contractPlayer) {
-        m_contracts->removePlayer(connection.actor);
+        m_campaign->removePlayer(connection.actor);
     }
     std::cerr << "Client disconnected from local simulation at simulation "
         "interval " << m_session.tickIndex() << ": " << reason << ".\n";
@@ -1133,35 +1131,28 @@ void TcpServer::removeConnection(std::size_t index, const char* reason) {
     m_connections.erase(m_connections.begin() + static_cast<std::ptrdiff_t>(index));
 }
 
-void TcpServer::enableContracts(
-    const std::vector<voxellancer::protocol::EntityId>& players,
-    std::filesystem::path checkpoint, bool allowClientShieldShape
-) {
-    if (m_contracts) {
-        throw std::logic_error("Contracts are already enabled.");
+void TcpServer::enableCampaign(std::unique_ptr<Campaign> meta) {
+    if (m_campaign) {
+        throw std::logic_error("A meta game is already enabled.");
     }
-    m_contracts = std::make_unique<ContractRun>(m_world, players, std::move(checkpoint),allowClientShieldShape);
+    m_campaign = std::move(meta);
     m_session.setPlayerInputEnabled(false);
 }
 
-void TcpServer::sendContractStatus() {
+void TcpServer::sendCampaignStatus() {
     for (std::size_t index = 0; index < m_connections.size();) {
         auto& connection = m_connections[index];
-        if (!m_contracts->contains(connection.actor)) {
+        if (!m_campaign->contains(connection.actor)) {
             ++index;
             continue;
         }
-        voxellancer::protocol::ContractStatusPacket packet{};
-        if (!voxellancer::protocol::encodeContractStatus(
-                m_contracts->status(connection.actor), packet)) {
-            throw std::logic_error("Invalid authoritative contract status.");
-        }
-        if (!connection.contractStatus || *connection.contractStatus != packet) {
+        const auto packet = m_campaign->statusPacket(connection.actor);
+        if (!connection.campaignStatus || *connection.campaignStatus != packet) {
             if (!queuePacket(connection, packet.data(), packet.size())) {
-                removeConnection(index, "contract status send failed");
+                removeConnection(index, "meta status send failed");
                 continue;
             }
-            connection.contractStatus = packet;
+            connection.campaignStatus = packet;
         }
         ++index;
     }
@@ -1179,7 +1170,7 @@ std::optional<voxellancer::protocol::EntityId> TcpServer::availableActor() const
     }
     for (Ship* ship : m_world.ships()) {
         const auto id = m_world.entityId(ship);
-        if (id && (!m_contracts || m_contracts->contains(*id)) &&
+        if (id && (!m_campaign || m_campaign->contains(*id)) &&
             !m_session.actorRemovalPending(*id) &&
             m_controlledActors.find(entityIdKey(*id)) == m_controlledActors.end()) {
             return id;

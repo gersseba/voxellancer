@@ -1,3 +1,4 @@
+#include "campaign/conquest/conquestclient.h"
 #include "game.h"
 
 #include <GL/glew.h>
@@ -72,7 +73,18 @@ void Game::enableMainMenu() {
     m_mainMenu = std::make_unique<MainMenu>(
         *m_settings,
         [this]() { m_gamePlay->returnToContracts(); },
-        [this](int scenario) { m_gamePlay->startLocalScenario(scenario); });
+        [this]() {
+            if (!m_conquestLauncher) {
+                m_gamePlay->startConquest();
+                m_mainMenu->enterConquest();
+            } else if (!m_conquestPending) {
+                m_conquestPending = true;
+                m_conquestNote = "Starting the Conquest server...";
+                m_conquestLauncher();
+            }
+        },
+        [this](int scenario) { m_gamePlay->startLocalScenario(scenario); },
+        [this]() { if (m_localServerLauncher) m_localServerLauncher(); });
     setInitialSubState(m_gamePlay);
     m_gamePlay->setInitialScenario(99);
 }
@@ -90,6 +102,40 @@ void Game::toggleMainMenu() {
         m_mainMenu->toggle();
         m_gamePlay->refreshMouseCursorMode();
     }
+}
+
+void Game::startConquestFromMenu() {
+    if (m_mainMenu) {
+        m_mainMenu->startConquest();
+        m_gamePlay->refreshMouseCursorMode();
+    }
+}
+
+void Game::setConquestLauncher(std::function<void()> launcher) {
+    m_conquestLauncher = std::move(launcher);
+}
+
+void Game::conquestConnected(std::unique_ptr<conquest::ConquestClient> client) {
+    m_conquestPending = false;
+    m_conquestNote.clear();
+    m_gamePlay->startConquest(std::move(client));
+    if (m_mainMenu) m_mainMenu->enterConquest();
+    m_gamePlay->refreshMouseCursorMode();
+}
+
+void Game::conquestFailed(const std::string& error) {
+    m_conquestPending = false;
+    m_conquestNote = error;
+}
+
+void Game::conquestEnded(const std::string& reason) {
+    m_conquestNote = reason;
+    if (m_mainMenu) m_mainMenu->toggle();
+    m_gamePlay->refreshMouseCursorMode();
+}
+
+void Game::setLocalServerLauncher(std::function<void()> launcher) {
+    m_localServerLauncher = std::move(launcher);
 }
 
 void Game::setConnectionError(const std::string& error) {
@@ -119,6 +165,7 @@ void Game::update(float deltaSec) {
                 "/" + std::to_string(lobby->targetPlayers) +
                 ". Contracts unlock when the server is ready.";
         }
+        if (!m_conquestNote.empty()) note = m_conquestNote;
         m_mainMenu->setConnection(ready, note);
         if (mainMenuVisible()) {
             m_mainMenu->update(deltaSec);

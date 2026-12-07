@@ -19,6 +19,95 @@ clusters describe ships and equipment.
 - [Dogfight AI and controlled shooting-skill comparisons](doc/7_dogfight_ai.md)
 - [Agent development guide](AGENTS.md)
 
+## Original ship proposals
+
+Four additive ship designs are available for review; scenarios still use the
+existing ships. Each proposal preserves its reference's exact voxel count,
+exclusive module inventory, loadout, aim settings, scale and shield configuration.
+Their geometry is authored from independent constructive solids, not transformed
+from reference geometry. Shield and energy generators sit near the middle; weapon
+mounts are separated along exposed edges with clear default firing directions.
+The fighter hulls are at least four voxels deep.
+CSV layouts encode generic mount groups, never weapon identities. The separate
+worldobject INIs define compatible equipment and the default loadout; changing
+weapons does not require changing the layout. Mounts stand one voxel above their
+hull supports, with unobstructed paths toward the nose and along their default
+aim directions. Reclaimed ordinary hull cells keep the voxel counts unchanged.
+
+| Reference | Proposal | Voxels |
+|---|---|---:|
+| Normandy | Lumen, faceted survey cruiser | 4,329 |
+| BC-304 | Bastion, fork-bow armored cruiser | 14,740 |
+| F-301 | Kestrel, light dart fighter | 56 |
+| F-302 | Mistral, delta-wing strike fighter | 145 |
+
+Generate, validate and render the proposals using Python 3 (no dependencies):
+
+```sh
+python3 tools/ship-designs.py generate
+python3 tools/ship-designs.py check
+python3 tools/ship-designs.py render --output /tmp/voxellancer-ship-previews
+```
+
+`generate` rewrites only the four proposal CSV/INI pairs. `render` produces
+top and three-quarter PNG comparisons, reference on top and proposal below,
+each with its functional render left and visual render right.
+These are offline orthographic layout previews, not game
+screenshots: they omit engine lighting, effects and trails, and independently
+frame each model rather than showing relative world size.
+Proposals require
+visual approval before replacing active ship references.
+
+### Ship folders
+
+Every ship lives in its own folder, `data/worldobjects/ships/<name>/`, holding
+`<name>.ini` (the definition, loaded by name), `<name>.vxl` (the compact voxel model) and,
+for generated ships, `reference.png` plus `generation.json` (the generation
+inputs and the PixelLab source). A ship that reuses another ship's model points
+`voxelcluster` at it relatively, for example `../basicship/basicship.vxl`.
+Non-ship objects and projectiles keep using `data/worldobjects/` and
+`data/voxelcluster/`.
+
+### Compact `.vxl` format
+
+Ship models are stored as `.vxl`: magic `VXL1`, `u16` width/height/depth, a typed
+flag, a palette of `u32` cell codes (`TGRRGGBB` as in the typed CSV, `0` = empty)
+and varint (palette index, run length) pairs over all cells in CSV order. Empty
+space costs almost nothing: all ship models shrank from 7.1 MB of CSV to about
+60 KB. CSV still loads, and `python3 tools/ship-designs.py pack|unpack <files>`
+converts between the two (edit as CSV, then pack). Python `read_cluster` and
+`write_cluster` choose the format by extension.
+
+### Ship viewer
+
+`voxellancer-shipviewer` (built alongside the game; run it from the repository
+root) shows the skybox and every ship in `data/worldobjects/ships/`. Pick a ship
+from the list (click, or Up/Down), drag with the left mouse button to turn it,
+use the wheel to zoom and click the toggle or press Tab to switch between the
+visual and the functional (role colored) layout. `R` resets the view.
+
+### Voxel cluster CSV formats
+
+A cluster CSV starts with `width,height,depth`, followed by one block per layer
+(top layer first) of `depth` rows of `width` color tokens. Two formats load:
+
+- **Typed** (header `width,height,depth,typed`): each token is `#TGRRGGBB`.
+  `T` is the voxel type (`0` hull, `1` armor, `2` shield generator, `3` cockpit,
+  `4` weapon mount, `5` engine slot, `6` fuel, `7` energy generator, `8` crucial;
+  see `type` in `data/voxels.ini`), `G` is the hardpoint or engine-slot group
+  (0-15), and `RRGGBB` is the visual color used in game. Empty mounts and engine
+  slots show their layout color; mounted weapons and engines use their own visuals.
+  `#00000000` is empty.
+- **Legacy** (three-value header): `#RRGGBBAA`, alpha ignored. Module voxels are
+  encoded in the color itself (`prefix` in `data/voxels.ini` plus a group byte)
+  and are drawn in their functional color.
+
+The functional mapping gives every voxel type one distinct color (the `color`
+values in `data/voxels.ini`; plain hull uses `[default] color`) so layouts can be
+checked independently of the visual colors. Convert legacy files with
+`python3 tools/ship-designs.py convert <file.csv>...`; conversion keeps the
+current appearance by using each module's functional color as its visual color.
+
 ## Quick start for contributors
 
 The project uses CMake and vcpkg for its runtime dependencies, and has a

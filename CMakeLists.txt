@@ -180,6 +180,7 @@ list(FILTER SRC_FILES EXCLUDE REGEX "/src/web/")
 set(SRC_FILES_EXCEPT_MAIN ${SRC_FILES})
 list(REMOVE_ITEM SRC_FILES_EXCEPT_MAIN ${SRC_DIR}/main.cpp)
 list(REMOVE_ITEM SRC_FILES_EXCEPT_MAIN ${SRC_DIR}/server/main.cpp)
+list(REMOVE_ITEM SRC_FILES_EXCEPT_MAIN ${SRC_DIR}/shipviewer/main.cpp)
 list(REMOVE_ITEM SRC_FILES_EXCEPT_MAIN
     ${SRC_DIR}/server/tcpserver.cpp
     ${SRC_DIR}/server/headlesslogmessagebuilder.cpp
@@ -214,7 +215,6 @@ set(CLIENT_SOURCE_FILES
     ${SRC_DIR}/server/tcpserver.cpp
     ${SRC_DIR}/client/tcpclient.cpp
     ${SRC_DIR}/client/snapshotinterpolator.cpp
-    ${SOURCE_DIR}/main.cpp
     ${SHADER_FILES}
 )
 set(SERVER_SOURCE_FILES
@@ -223,7 +223,7 @@ set(SERVER_SOURCE_FILES
     ${SOURCE_DIR}/server/main.cpp
 )
 list(FILTER SERVER_SOURCE_FILES EXCLUDE REGEX
-    "/(camera|display|gamestate|input|programs|sound|ui)/|/benchmark/benchmarkrunner\\.cpp$|/benchmark/benchmarkprofiler\\.cpp$|/etc/context(dependant|provider)\\.cpp$|/geometry/viewport\\.cpp$|/player\\.cpp$|/resource/ddstexture\\.cpp$|/scenarios/[^/]+\\.cpp$|/utils/(aabbrenderer|cubemesh)\\.cpp$|/utils/statemachine/|/voxel/(voxelrenderdata|voxelrenderer)\\.cpp$|/voxeleffect/particlechecks/|/voxeleffect/(voxelmesh|voxelparticleengine|voxelparticlerenderer)\\.cpp$|/sound/(sound|soundmanager)\\.cpp$")
+    "/(camera|display|gamestate|input|programs|shipviewer|sound|ui)/|/benchmark/benchmarkrunner\\.cpp$|/benchmark/benchmarkprofiler\\.cpp$|/etc/context(dependant|provider)\\.cpp$|/geometry/viewport\\.cpp$|/player\\.cpp$|/resource/ddstexture\\.cpp$|/scenarios/[^/]+\\.cpp$|/utils/(aabbrenderer|cubemesh)\\.cpp$|/utils/statemachine/|/voxel/(voxelrenderdata|voxelrenderer)\\.cpp$|/voxeleffect/particlechecks/|/voxeleffect/(voxelmesh|voxelparticleengine|voxelparticlerenderer)\\.cpp$|/sound/(sound|soundmanager)\\.cpp$")
 list(REMOVE_ITEM SERVER_SOURCE_FILES
     "${SRC_DIR}/client/localserverprocess.cpp"
     "${SRC_DIR}/voxeleffect/combateffects.cpp"
@@ -283,8 +283,15 @@ add_definitions(-DGLM_FORCE_CTOR_INIT)
 add_definitions(-DGLM_ENABLE_EXPERIMENTAL)
 
 if(VOXELLANCER_BUILD_CLIENT)
+    # The engine sources are compiled once and shared by the game and the ship viewer.
+    add_library(voxellancer-engine OBJECT ${CLIENT_SOURCE_FILES})
     add_executable(${target}
-        ${CLIENT_SOURCE_FILES}
+        $<TARGET_OBJECTS:voxellancer-engine>
+        ${SOURCE_DIR}/main.cpp
+    )
+    add_executable(voxellancer-shipviewer
+        $<TARGET_OBJECTS:voxellancer-engine>
+        ${SRC_DIR}/shipviewer/main.cpp
     )
 
     set(LIBS_TO_LINK
@@ -304,7 +311,17 @@ if(VOXELLANCER_BUILD_CLIENT)
         list(APPEND LIBS_TO_LINK legacy_stdio_definitions)
     endif()
 
+    target_link_libraries(voxellancer-engine
+        PRIVATE ${LIBS_TO_LINK}
+        voxellancer-protocol
+        SFML::Network
+    )
     target_link_libraries(${target}
+        ${LIBS_TO_LINK}
+        voxellancer-protocol
+        SFML::Network
+    )
+    target_link_libraries(voxellancer-shipviewer
         ${LIBS_TO_LINK}
         voxellancer-protocol
         SFML::Network
@@ -332,7 +349,7 @@ if(VOXELLANCER_BUILD_CLIENT)
         DEBUG_POSTFIX "d${DEBUG_POSTFIX}"
     )
 
-    set_target_properties(${target}
+    set_target_properties(${target} voxellancer-engine voxellancer-shipviewer
         PROPERTIES
         LINKER_LANGUAGE CXX
         COMPILE_DEFINITIONS_DEBUG "${DEFAULT_COMPILE_DEFS_DEBUG}"
@@ -397,7 +414,7 @@ set(DOCUMENTATION doc/howto.html doc/luaapi.html)
 
 set(INSTALL_TARGETS)
 if(VOXELLANCER_BUILD_CLIENT)
-    list(APPEND INSTALL_TARGETS ${target} voxellancer-client)
+    list(APPEND INSTALL_TARGETS ${target} voxellancer-client voxellancer-shipviewer)
 endif()
 if(VOXELLANCER_BUILD_SERVER)
     list(APPEND INSTALL_TARGETS voxellancer-server)

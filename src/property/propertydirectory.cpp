@@ -19,7 +19,7 @@ PropertyDirectory::PropertyDirectory(const std::string& path):
 }
 
 void PropertyDirectory::read() {
-    std::list<std::string> files = DirectoryReader(m_path).read();
+    std::list<std::string> files = DirectoryReader(m_path).readRecursive();
 
     regexns::regex iniRegex(R"(^.*?([^\/\\]+)\.ini$)");
 

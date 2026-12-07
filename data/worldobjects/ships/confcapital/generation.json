@@ -1,0 +1,55 @@
+{
+  "name": "confcapital",
+  "faction": "Confederation",
+  "files": {
+    "voxelcluster": "confcapital.vxl",
+    "definition": "confcapital.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 41,
+    "h": 18,
+    "d": 72
+  },
+  "design": {
+    "contactName": "CAPITAL",
+    "shipType": "cruiser",
+    "hullThreat": 1.0,
+    "mobilityThreat": 0.25,
+    "weaponEnergyCapacity": 350.0,
+    "weaponEnergyRegeneration": 65.0,
+    "hardpointGroups": 10,
+    "weapons": [
+      "pulselasermk2",
+      "kineticrailgun",
+      "heavyautocannon",
+      "plasmamortar"
+    ],
+    "engines": [
+      "enginemk3"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ]
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "60988905-0855-4103-bb06-a19c197b0a37",
+    "source": "https://api.pixellab.ai/mcp/images/60988905-0855-4103-bb06-a19c197b0a37/download",
+    "parameters": {
+      "description": "huge sci-fi capital cruiser spaceship, white hull with azure blue stripes, spear shaped with two large swept wings, many turrets, bridge tower, row of cyan engines, nose pointing up",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "medium shading",
+      "seed": 20
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference silhouette; viewed top first, nose toward -Z."
+}

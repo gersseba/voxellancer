@@ -1,6 +1,6 @@
 #include <bandit/bandit.h>
 
-#include "ui/shippreview.h"
+#include "campaign/contracts/ui/shippreview.h"
 
 using namespace bandit;
 

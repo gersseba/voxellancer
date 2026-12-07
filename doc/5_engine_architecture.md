@@ -17,6 +17,65 @@ prediction use the same leveling controller. The input protocol carries
 manual angular input also bypasses leveling. Player assistance never changes
 altitude.
 
+## Combat and campaign separation
+
+Naming: **combat** is everything where a ship flies and shoots. **Campaign** is
+everything around it (menus, route, economy, loadouts, a simulated world). A campaign
+has variants, each in its own folder: **contracts** (the turn-based roguelike, live
+today) and **conquest** (a continuously simulated solar system, planned in
+`src/campaign/conquest/`). A server hosts one **game**: one campaign state, its
+connected players, and combat missions started on demand.
+
+- **Combat** (`src/combat/`): a scene behaves like an executable script. A
+  `CombatSpec` defines the setup (hostile and allied ships, their AI, cover) and the
+  exit conditions (all hostiles destroyed, all players lost, an optional time limit,
+  an optional "ally must survive"). `CombatRunner` plays it and reports a
+  `CombatResult`: outcome, hostiles defeated, surviving allies, elapsed ticks, each
+  player's ship state and the equipment carried by destroyed hostiles. It knows
+  nothing about campaigns, credits, routes or loot.
+- **Campaign interface** (`src/campaign/campaign.h`): what the server hosts around
+  combat. A campaign builds specs, starts runners, turns results into rewards and
+  its next state, and exchanges opaque action and status packets with its clients.
+  `TcpServer` depends only on this interface. A turn-based variant reacts to actions;
+  a live variant advances its simulation in `update()`.
+- **Contracts** (`src/campaign/contracts/`): `ContractRun` (run state, route,
+  rewards, economy, damage persistence, loot rolls), `ContractsCampaign` (the
+  adapter), `contractlevel`/`contractthreat` (which spec to build for a node) and
+  `ui/` (`StationOutfitter`, route and market screens). The player's ship is a
+  server-side `ShipLoadout` (weapon per mount, shield, upgrade stacks); shop
+  actions are validated against it and `ContractRun::applyLoadout` configures the
+  world ship from it, including at deploy.
+- **Conquest** (`src/campaign/conquest/`): `ConquestWorld` is a
+  coarse solar-system simulation (nodes, lanes, fleets as plain data) with no
+  `Campaign` adapter. `ConquestSession` wraps it with the map
+  flow (map, briefing, combat, report, end), `ConquestCombatScenario` plays a briefing
+  through `CombatRunner`, and `ui/ConquestMapView` renders the voxel top-down map, `ui/ConquestMap` is the label overlay and `ui/ConquestStation` the docked market/jobs/shipyard/hangar screen. Choose **Conquest**
+  in the main menu: click a planet to travel, ENTER to engage, Approaching a planet sets the session's *focus*: the map view zooms about the planet (`viewCenter`/`viewZoom`, applied by `mapspace::Frame`) and reveals its stations and moons; `leaveFocus()` (L key or the on-screen button) returns to the system view. It ticks only while a player fleet is on the map; players
+  who disconnect are removed. Fleets of hostile factions auto-resolve by strength.
+  **Factions** (`conquestfactions`) are fixed: five major factions (lawful Concord, neutral
+  Orion Combine and Deepcore, criminal Crimson Syndicate and Black Sun), each with constant
+  sub-factions (police, military, corporations, raiders...), a static relation table and a
+  per-player standing that actions change and that ripples to allies and enemies. Every node
+  has an owner; some are exceptions or hidden until discovered. Patrol fleets travel by role.
+  **Server authority:** choosing Conquest > Singleplayer forks `voxellancer-server --scenario
+  conquest`, whose `ConquestHost` runs the session at 30 Hz for one player (it exits when the
+  player leaves). `ConquestClient` holds a replica `ConquestSession`: commands are sent to the
+  host (`conquestwire` messages over `ConquestConnection`), and layout/state come back.
+  Combat runs on the server: on `BeginCombat` the host starts a `ConquestArena` (its own combat `TcpServer` on a free port, announced to the client via `Message::Combat`). The client joins that port as a remote preview and returns to the map when the session leaves Combat mode. The arena waits for exactly one client (30 s join timeout: nothing is fought); a drop-out mid-fight counts as a lost flagship. For testing, a server started with `VL_CONQUEST_DEBUG` set accepts `DebugEndCombat` and ends the fight with a fixed result (UiScript: `endcombat win|lose`); without the variable the command is rejected.
+  When a player is involved, both fleets are locked in a `PendingCombat` until the
+  caller plays it with `src/combat/` and reports back (`completeCombat`); a time-out
+  auto-resolves it and a leaving player cancels it. It needs no change to `src/combat/`.
+
+Code outside `src/campaign/` includes it only at four seams:
+`server/main.cpp` and `client/localcontractsession.cpp` (create the campaign),
+`gamestate/gameplay/gameplay.cpp` (conquest session and combat hand-off) and
+`gamestate/gameplay/gameplayscene.cpp` (show the base and map overlays).
+`cmake -P tools/check-contract-boundary.cmake` enforces this list, keeps `src/combat/`
+and `campaign.h` free of variant concepts, and runs as part of `tools/agent-check.cmake`.
+The `Contract*` wire packets in `protocol/serverprotocol.h` and the contract hooks in
+`GamePlayRunning` and `GamePlayScene` are the remaining client-side coupling. Combat
+specs are built in C++ today; a Lua loader for `CombatSpec` is not implemented yet.
+
 ## Executables and ownership
 
 | Target | Responsibility |

@@ -43,9 +43,13 @@ namespace {
     const glm::vec3 Accent(0.30f, 0.80f, 0.90f);
 }
 
-MainMenu::MainMenu(SettingsStore& settings, std::function<void()> contracts, std::function<void(int)> scenario):
+MainMenu::MainMenu(SettingsStore& settings, std::function<void()> contracts,
+    std::function<void()> conquest, std::function<void(int)> scenario,
+    std::function<void()> startLocalServer):
     m_settings(settings),
     m_contracts(std::move(contracts)),
+    m_conquest(std::move(conquest)),
+    m_startLocalServer(std::move(startLocalServer)),
     m_scenario(std::move(scenario)),
     m_quad(new ScreenQuad()) {}
 MainMenu::~MainMenu() = default;
@@ -55,15 +59,19 @@ bool MainMenu::visible() const {
 }
 
 void MainMenu::toggle() {
-    if (m_state.page() == MainMenuState::Page::Settings ||
+    if (m_state.page() == MainMenuState::Page::Mode) {
+        m_state.show();
+        m_selected = m_campaign;
+        m_waitingForServer = false;
+    } else if (m_state.page() == MainMenuState::Page::Settings ||
         m_state.page() == MainMenuState::Page::Scenarios) {
         m_state.show();
-        m_selected = 1;
+        m_selected = 2;
     } else if (visible()) {
         m_state.resume();
     } else {
         m_state.show();
-        m_selected = m_state.resumeEnabled() ? 2 : 1;
+        m_selected = m_state.resumeEnabled() ? 3 : 1;
     }
     m_pressed = -1;
 }
@@ -71,6 +79,11 @@ void MainMenu::toggle() {
 void MainMenu::setConnection(bool ready, const std::string& note) {
     m_state.setConnectionReady(ready);
     m_note = note;
+    if (m_waitingForServer && ready) {
+        m_waitingForServer = false;
+        m_contracts();
+        m_state.selectContracts();
+    }
     if (!enabled(m_selected)) {
         selectNext(1);
     }
@@ -83,8 +96,10 @@ std::vector<std::string> MainMenu::labels() const {
         items.emplace_back("Back");
         return items;
     }
+    if (m_state.page() == MainMenuState::Page::Mode)
+        return {"Singleplayer", "Multiplayer", "Back"};
     if (m_state.page() != MainMenuState::Page::Settings) {
-        return {"Contracts", "Scenarios", "Resume", "Settings", "Exit"};
+        return {"Contracts", "Conquest", "Scenarios", "Resume", "Settings", "Exit"};
     }
     std::vector<std::string> items;
     for (const auto& preference : Preferences) {
@@ -107,8 +122,7 @@ bool MainMenu::enabled(int index) const {
     if (m_state.page() == MainMenuState::Page::Settings && index == static_cast<int>(Preferences.size()))
         return m_settings.status() != SettingsStore::Status::Saving;
     if (m_state.page() != MainMenuState::Page::Main) return true;
-    return index == 0 ? m_state.contractsEnabled()
-        : index == 2 ? m_state.resumeEnabled() : true;
+    return index == 3 ? m_state.resumeEnabled() : true;
 }
 
 void MainMenu::selectNext(int direction) {
@@ -120,8 +134,8 @@ void MainMenu::selectNext(int direction) {
 }
 
 float MainMenu::buttonTop() const {
-    return m_state.page() != MainMenuState::Page::Main ? 0.31f
-        : 0.36f;
+    return m_state.page() != MainMenuState::Page::Main &&
+        m_state.page() != MainMenuState::Page::Mode ? 0.31f : 0.36f;
 }
 
 float MainMenu::buttonStep() const {
@@ -191,33 +205,49 @@ void MainMenu::activate(int index) {
     if (m_state.page() == MainMenuState::Page::Scenarios) {
         if (index == static_cast<int>(ScenarioMenuEntries.size())) {
             m_state.show();
-            m_selected = 1;
+            m_selected = 2;
         } else {
             m_scenario(ScenarioMenuEntries[index].id);
             m_state.startScenario();
         }
         return;
     }
-    if (m_state.page() == MainMenuState::Page::Main) {
+    if (m_state.page() == MainMenuState::Page::Mode) {
         if (index == 0) {
-            m_contracts();
-            m_state.selectContracts();
+            if (m_campaign == 1) {
+                m_conquest();
+            } else {
+                if (m_startLocalServer) m_startLocalServer();
+                m_waitingForServer = true;
+                setConnection(m_state.contractsEnabled(), m_note);
+            }
+        } else if (index == 2) {
+            m_state.show();
+            m_selected = m_campaign;
         }
-        if (index == 1) {
+        return;
+    }
+    if (m_state.page() == MainMenuState::Page::Main) {
+        if (index == 0 || index == 1) {
+            m_campaign = index;
+            m_state.mode();
+            m_selected = 0;
+        }
+        if (index == 2) {
             m_state.scenarios();
             m_selected = 0;
         }
-        if (index == 2) m_state.resume();
-        if (index == 3) {
+        if (index == 3) m_state.resume();
+        if (index == 4) {
             m_state.settings();
             m_selected = 0;
         }
-        if (index == 4) glfwSetWindowShouldClose(glfwGetCurrentContext(), GLFW_TRUE);
+        if (index == 5) glfwSetWindowShouldClose(glfwGetCurrentContext(), GLFW_TRUE);
         return;
     }
     if (index == static_cast<int>(Preferences.size()+1)) {
         m_state.show();
-        m_selected = 3;
+        m_selected = 4;
         return;
     }
     if (index == static_cast<int>(Preferences.size())) { saveSettings(); return; }
@@ -295,12 +325,8 @@ void MainMenu::draw() {
     glDisable(GL_CULL_FACE);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     rectangle(glm::vec4(0, 0, 1, 1), Background);
-    rectangle(glm::vec4(0.08f, 0.12f, 0.002f, 0.72f), Accent * 0.35f);
-    rectangle(glm::vec4(0.918f, 0.12f, 0.002f, 0.72f), Accent * 0.35f);
     const bool scenarios = m_state.page() == MainMenuState::Page::Scenarios;
     const bool settings = m_state.page() == MainMenuState::Page::Settings;
-    rectangle(scenarios || settings ? glm::vec4(0.30f, 0.30f, 0.40f, 0.53f)
-                        : glm::vec4(0.30f, 0.35f, 0.40f, 0.44f), Surface * 0.70f);
     const auto items = labels();
     for (int index = 0; index < static_cast<int>(items.size()); ++index) {
         const glm::vec4 bounds(ButtonLeft, buttonTop() + index * buttonStep(),
@@ -316,7 +342,8 @@ void MainMenu::draw() {
     auto* font = UiFont::instance();
     font->drawScreen("VOXELLANCER", glm::vec2(0.5f, 0.19f), 0.052f,
         glm::vec4(0.90f, 0.97f, 1.0f, 1), FontAlign::CENTER, 0.8f);
-    font->drawScreen(settings ? "SETTINGS" : scenarios ? "SCENARIO SELECTION" : "MAIN MENU",
+    font->drawScreen(settings ? "SETTINGS" : m_state.page() == MainMenuState::Page::Mode
+            ? (m_campaign == 1 ? "CONQUEST" : "CONTRACTS") : scenarios ? "SCENARIO SELECTION" : "MAIN MENU",
         glm::vec2(0.5f, scenarios || settings ? 0.265f : 0.285f), 0.019f, glm::vec4(Accent, 1),
         FontAlign::CENTER, 0.8f);
     for (int index = 0; index < static_cast<int>(items.size()); ++index) {
@@ -327,29 +354,6 @@ void MainMenu::draw() {
                 : glm::vec4(0.40f, 0.47f, 0.53f, 1),
             FontAlign::CENTER, ButtonWidth - 0.03f);
     }
-    const std::string help = !m_settingsError.empty() ? m_settingsError
-        : settings && m_saveAttempted && m_settings.status() == SettingsStore::Status::Saving
-            ? "Saving settings in this browser..."
-        : settings && m_saveAttempted && m_settings.status() == SettingsStore::Status::Failed
-            ? "Could not save in this browser. Check storage permissions and retry."
-        : settings && m_saveAttempted ? "Settings saved."
-        : settings && m_selected == 3
-            ? "Invulnerability protects only your pilot. Use Save settings to keep it."
-        : settings && m_selected == 6
-            ? "Shield shape applies to the next local scenario or Contracts sortie."
-        : settings ? "Changes apply live except shield shape. Save settings to keep them."
-        : scenarios ? "Choose a standalone scenario. The contract server continues running."
-#ifdef __EMSCRIPTEN__
-        : "Contracts and scenarios run locally. Scenarios pause in the menu.";
-#else
-        : "Contracts require a server. Scenarios run locally and pause in the menu.";
-#endif
-    font->drawScreen(help, glm::vec2(0.5f, scenarios || settings ? 0.84f : 0.81f), 0.017f,
-        glm::vec4(0.65f, 0.75f, 0.82f, 1), FontAlign::CENTER, 0.85f);
-    font->drawScreen("Arrow keys / Tab: select    Enter: confirm    Esc: menu / back",
-        glm::vec2(0.5f, scenarios || settings ? 0.89f : 0.865f), 0.014f, glm::vec4(0.65f, 0.75f, 0.82f, 1),
-        FontAlign::CENTER, 0.85f);
-    rectangle(glm::vec4(0.08f, 0.925f, 0.84f, 0.0015f), Accent * 0.35f);
     font->drawScreen(m_note, glm::vec2(0.5f, 0.95f), 0.016f,
         glm::vec4(0.75f, 0.85f, 0.90f, 1), FontAlign::CENTER, 0.88f);
 }

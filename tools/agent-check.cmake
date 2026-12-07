@@ -322,6 +322,11 @@ endfunction()
 # Test mode
 # ---------------------------------------------------------------------------
 if(MODE STREQUAL "Test")
+    execute_process(COMMAND "${CMAKE_COMMAND}" -P "${REPO_ROOT}/tools/check-contract-boundary.cmake"
+        RESULT_VARIABLE boundary_result)
+    if(NOT boundary_result EQUAL 0)
+        fail("combat/contracts boundary check failed.")
+    endif()
     build_targets(all_tests)
     find_executable(all_tests test_executable)
     run_foreground("${test_executable}" ${TEST_ARGS})

@@ -41,9 +41,10 @@
 #include "scenarios/weaponrangescenario.h"
 #include "server/tcpserver.h"
 #include "simulation/simulationsession.h"
-#include "simulation/contractrun.h"
-#include "simulation/contractlevel.h"
-#include "simulation/contractthreat.h"
+#include "campaign/contracts/contractrun.h"
+#include "campaign/contracts/contractscampaign.h"
+#include "campaign/contracts/contractlevel.h"
+#include "campaign/contracts/contractthreat.h"
 #include "voxel/specialvoxels/energygeneratorvoxel.h"
 #include "utils/simulationtickrunner.h"
 #include "voxel/voxel.h"
@@ -177,7 +178,7 @@ go_bandit([]() {
             server.poll();
             AssertThat(server.clientCount(), Equals(std::size_t(1)));
             const auto players = ContractRun::createPlayers(world, 1);
-            server.enableContracts(players);
+            server.enableCampaign(std::make_unique<ContractsCampaign>(world, players));
             server.startWorldForPlayers(players);
             const auto exchange = [&]() {
                 for (int i = 0; i < 8; ++i) {
@@ -1892,9 +1893,10 @@ go_bandit([]() {
                     if (mount->weapon()) lostMount = mount->voxel()->cell();
                     else emptyMount = mount->voxel()->cell();
                 }
-                for (const auto& mount : ship->components().hardpoints())
-                    if (mount->voxel()->cell() == lostMount)
-                        mount->setWeapon(std::shared_ptr<Weapon>(WeaponBuilder(catalogWeapon(6).key).build()));
+                auto loadout = run.loadout(pilot);
+                for (auto& mount : loadout.mounts)
+                    if (mount.cell == lostMount) mount.weapon = 6;
+                run.setLoadout(pilot,loadout);
                 ship->removeVoxel(ship->voxel(emptyMount));
                 run.act(pilot,{2,0,ContractActionKind::RepairHull});
                 AssertThat(run.status(pilot).result,Equals(ContractResult::InsufficientCredits));
@@ -2574,7 +2576,7 @@ go_bandit([]() {
             SimulationSession session(*world);
             const auto players = ContractRun::createPlayers(*world, 2);
             TcpServer server(*world, session, 0, ContractInterestRadius, std::nullopt, 2);
-            server.enableContracts(players);
+            server.enableCampaign(std::make_unique<ContractsCampaign>(*world, players));
             TcpClient first;
             TcpClient second;
             AssertThat(first.connectLocal(server.port()), IsTrue());
@@ -2936,7 +2938,7 @@ go_bandit([]() {
             SimulationSession session(world);
             const auto players = ContractRun::createPlayers(world,2);
             TcpServer server(world,session,0,650.0f,std::nullopt,2);
-            server.enableContracts(players);
+            server.enableCampaign(std::make_unique<ContractsCampaign>(world, players));
             TcpClient first, second;
             AssertThat(first.connectLocal(server.port()),IsTrue());
             AssertThat(second.connectLocal(server.port()),IsTrue());

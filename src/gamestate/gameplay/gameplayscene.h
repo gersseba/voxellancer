@@ -31,6 +31,7 @@ class WorldTreeRenderer;
 #include "protocol/serverprotocol.h"
 class HudOverlay;
 class StationOutfitter;
+namespace conquest { class ConquestMap; }
 #include "voxeleffect/combateffects.h"
 class CombatEffectRenderer;
 #endif
@@ -72,6 +73,8 @@ protected:
 #ifndef VOXELLANCER_HEADLESS_SERVER
     mutable std::unique_ptr<HudOverlay> m_hudOverlay;
     mutable std::unique_ptr<StationOutfitter> m_outfitter;
+    std::unique_ptr<conquest::ConquestMap> m_conquestMap;
+    bool m_conquestMapShown = false;
     std::unique_ptr<CombatEffectRenderer> m_effectRenderer;
     float m_effectPreviewTime = 0;
     struct RemoteVoxelProxy;

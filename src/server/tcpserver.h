@@ -20,7 +20,7 @@
 
 class SimulationSession;
 class World;
-class ContractRun;
+class Campaign;
 
 class TcpServer {
 public:
@@ -55,8 +55,8 @@ public:
     );
     std::vector<ClientStatistics> clientStatistics() const;
     void poll();
-    void enableContracts(const std::vector<voxellancer::protocol::EntityId>& players,
-        std::filesystem::path checkpoint = {}, bool allowClientShieldShape = false);
+    // Hosts the system that wraps combat scenes (see Campaign).
+    void enableCampaign(std::unique_ptr<Campaign> meta);
 
 private:
     struct Connection {
@@ -78,7 +78,7 @@ private:
         std::uint64_t lastResyncTick = 0;
         std::uint64_t bytesSent = 0;
         bool hasResynced = false;
-        std::optional<voxellancer::protocol::ContractStatusPacket> contractStatus;
+        std::optional<std::vector<std::uint8_t>> campaignStatus;
         std::vector<voxellancer::protocol::EntitySnapshot> snapshotBaseline;
         std::vector<voxellancer::protocol::EntityId> contentRefresh;
         std::unordered_map<
@@ -110,7 +110,7 @@ private:
     std::uint64_t m_nextSnapshotTick = SnapshotIntervalTicks;
     std::unordered_set<std::uint64_t> m_controlledActors;
     std::vector<Connection> m_connections;
-    std::unique_ptr<ContractRun> m_contracts;
+    std::unique_ptr<Campaign> m_campaign;
 
     bool acceptConnections();
     bool receiveInput(Connection& connection);
@@ -150,7 +150,7 @@ private:
     );
     void broadcastSnapshot();
     void broadcastLobbyStatus();
-    void sendContractStatus();
+    void sendCampaignStatus();
     void sendAcknowledgements();
     void removeConnection(std::size_t index, const char* reason);
     std::optional<voxellancer::protocol::EntityId> availableActor() const;

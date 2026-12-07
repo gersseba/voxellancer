@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -22,13 +23,14 @@
 #include "property/propertydirectory.h"
 #include "property/propertymanager.h"
 #include "resource/worldobjectbuilder.h"
+#include "campaign/conquest/conquesthost.h"
 #include "scenarios/basescenario.h"
 #include "scenarios/battlescenario.h"
 #include "scenarios/largecombatscenario.h"
 #include "scenarios/aicomparisonscenario.h"
 #include "server/tcpserver.h"
 #include "simulation/simulationsession.h"
-#include "simulation/contractrun.h"
+#include "campaign/contracts/contractscampaign.h"
 #include "utils/simulationtickrunner.h"
 #include "utils/filesystem.h"
 #include "world/god.h"
@@ -71,7 +73,7 @@ namespace {
         for (int i = 1; i < argc; ++i) {
             const std::string argument(argv[i]);
             if (argument == "--help") {
-                std::cout << "Usage: voxellancer-server [--scenario battle|benchmark|contracts|ai-comparison] "
+                std::cout << "Usage: voxellancer-server [--scenario battle|benchmark|contracts|conquest|ai-comparison] "
                     << "[--listen] [--listen-port port] [--target-players count] [--solo-checkpoint] "
                     << "[--ships-per-team count] [--benchmark-ticks count] "
                     << "[--squad-size count] "
@@ -117,9 +119,9 @@ namespace {
                 options.squadSizeSpecified = true;
             } else if (argument == "--scenario") {
                 if (value != "benchmark" && value != "battle" && value != "contracts" &&
-                    value != "ai-comparison") {
+                    value != "ai-comparison" && value != "conquest") {
                     throw std::invalid_argument(
-                        "--scenario must be benchmark, battle, contracts or ai-comparison.");
+                        "--scenario must be benchmark, battle, contracts, conquest or ai-comparison.");
                 }
                 options.scenario = value;
                 scenarioSpecified = true;
@@ -479,6 +481,23 @@ namespace {
     }
 }
 
+// A conquest game has no combat world of its own: it serves one player's campaign map and
+// ends with that player, or when nobody joins at all.
+int runConquest(std::uint16_t port) {
+    constexpr auto JoinTimeout = std::chrono::seconds(120);
+    conquest::ConquestHost host(static_cast<std::uint32_t>(std::time(nullptr)), port);
+    std::cout << "Conquest listening on 127.0.0.1:" << host.port() << std::endl;
+    const auto started = Clock::now();
+    auto last = Clock::now();
+    while (!host.playerLeft() && (host.playerConnected() || Clock::now() - started < JoinTimeout)) {
+        const auto now = Clock::now();
+        host.update(std::chrono::duration<float>(now - last).count());
+        last = now;
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    return 0;
+}
+
 int main(int argc, char* argv[]) {
     try {
         const ServerOptions options = parseOptions(argc, argv);
@@ -486,6 +505,7 @@ int main(int argc, char* argv[]) {
             options.runId.empty() ? newRunId() : options.runId);
         loadSimulationData();
         std::srand(LargeCombatScenario::SimulationRandomSeed);
+        if (options.scenario == "conquest") return runConquest(options.port);
 
         World* world = World::instance(World::Mode::Server);
         world->setShieldShape(Property<std::string>("gameplay.shieldShape","SPHERE").get());
@@ -533,9 +553,10 @@ int main(int argc, char* argv[]) {
                     *world, session, options.port, interestRadius, preferredActor);
                 std::cout << "Listening on 127.0.0.1:" << server->port() << std::endl;
             }
-            server->enableContracts(actors, options.soloCheckpoint
-                ? std::filesystem::path(FileSystem::userConfigDir()) / "solo-contract.checkpoint"
-                : std::filesystem::path{}, options.soloCheckpoint);
+            server->enableCampaign(std::make_unique<ContractsCampaign>(*world, actors,
+                options.soloCheckpoint
+                    ? std::filesystem::path(FileSystem::userConfigDir()) / "solo-contract.checkpoint"
+                    : std::filesystem::path{}, options.soloCheckpoint));
             if (options.targetPlayers != 0) {
                 server->startWorldForPlayers(actors);
             }

@@ -1,0 +1,738 @@
+#include "conquestworld.h"
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
+#include <glm/geometric.hpp>
+
+namespace conquest {
+
+namespace {
+    constexpr float TwoPi = 6.2831853f;
+    constexpr float MarketRelaxSeconds = 2.0f;
+    // After a fight the survivors cannot be engaged again for a while, so a player can sail off.
+    constexpr float GraceSeconds = 8.0f;
+    constexpr float RetreatDistance = 0.8f;
+    constexpr float StopRange = 0.02f;
+    constexpr float PatrolCheckSeconds = 30.0f;
+
+    float speedOf(Role role) {
+        switch (role) {
+        case Role::Police: return 0.2f;
+        case Role::Military: return 0.14f;
+        case Role::Trader: return 0.12f;
+        case Role::Miner: return 0.1f;
+        case Role::Raider: return 0.18f;
+        case Role::Smuggler: return 0.16f;
+        case Role::Enforcer: return 0.18f;
+        default: return 0.15f;
+        }
+    }
+
+    bool armed(Role role) {
+        return role == Role::Police || role == Role::Military || role == Role::Raider || role == Role::Enforcer;
+    }
+}
+
+ConquestWorld::ConquestWorld(std::uint32_t seed, float combatTimeoutSeconds)
+    : m_random(seed), m_combatTimeout(combatTimeoutSeconds) {
+    if (!(combatTimeoutSeconds > 0)) throw std::invalid_argument("Combat time-out must be positive.");
+}
+
+NodeId ConquestWorld::addNode(std::string name, NodeKind kind, FactionId owner, Orbit orbit) {
+    if (orbit.parent && !m_nodes.count(orbit.parent)) throw std::invalid_argument("Unknown orbit parent.");
+    const auto id = m_nextNode++;
+    m_nodes[id] = {id, std::move(name), kind, owner, orbit};
+    // Matches the voxel bodies drawn on the map (about 358 world units per map unit).
+    m_nodes[id].radius = kind == NodeKind::Sun ? 0.16f : kind == NodeKind::Planet ? 0.13f : 0.0f;  // moons are decoration
+    updateNodes();
+    return id;
+}
+
+void ConquestWorld::updateNodes() {
+    // Parents have lower ids than their children, so they are already placed.
+    for (auto& entry : m_nodes) {
+        auto& node = entry.second;
+        const auto& orbit = node.orbit;
+        const glm::vec2 center = orbit.parent ? m_nodes.at(orbit.parent).position : glm::vec2(0);
+        const float angle = orbit.phase + (orbit.period > 0 ? TwoPi * m_time / orbit.period : 0.0f);
+        node.position = center + glm::vec2(std::cos(angle) * orbit.radiusX, std::sin(angle) * orbit.radiusY);
+    }
+}
+
+FleetId ConquestWorld::addFleet(FactionId faction, float strength, NodeId at, bool roaming) {
+    if (!m_nodes.count(at) || !(strength > 0)) throw std::invalid_argument("Invalid fleet.");
+    const auto id = m_nextFleet++;
+    Fleet fleet;
+    fleet.id = id;
+    fleet.faction = faction;
+    fleet.strength = strength;
+    fleet.at = at;
+    fleet.offset = {0, -arriveRange(m_nodes.at(at).kind)};
+    fleet.position = m_nodes.at(at).position + fleet.offset;
+    fleet.roaming = roaming;
+    fleet.home = at;
+    fleet.speed = speedOf(factionRole(faction));
+    fleet.restTimer = 3.0f + float(m_random() % 100) * 0.1f;
+    m_fleets[id] = std::move(fleet);
+    return id;
+}
+
+FleetId ConquestWorld::addPlayer(PlayerKey player, float strength, NodeId at) {
+    if (playerFleet(player)) throw std::logic_error("Player is already on the map.");
+    const auto id = addFleet(PlayerFaction, strength, at);
+    m_fleets[id].player = player;
+    m_fleets[id].speed = 0.3f;
+    if (!m_standing.count(player))
+        for (const auto major : majorFactions()) m_standing[player][major] = startingStanding(major);
+    return id;
+}
+
+void ConquestWorld::removePlayer(PlayerKey player) {
+    const auto id = playerFleet(player);
+    if (!id) return;
+    // Leaving mid-combat cancels it and frees the opponent.
+    for (auto it = m_combats.begin(); it != m_combats.end(); ++it)
+        if (it->first == *id || it->second == *id) {
+            unlock(*it);
+            m_combats.erase(it);
+            break;
+        }
+    m_fleets.erase(*id);
+}
+
+void ConquestWorld::addPatrol(FactionId faction, float strength, NodeId home, unsigned count) {
+    if (!m_nodes.count(home)) throw std::invalid_argument("Unknown patrol base.");
+    const auto id = static_cast<std::uint32_t>(m_slots.size() + 1);
+    m_slots.push_back({id, faction, strength, home, count});
+    replenish();
+}
+
+void ConquestWorld::setHidden(NodeId node, bool hidden) {
+    const auto found = m_nodes.find(node);
+    if (found == m_nodes.end()) return;
+    found->second.hidden = hidden;
+    found->second.revealed = false;
+}
+
+void ConquestWorld::replenish() {
+    for (const auto& slot : m_slots) {
+        unsigned alive = 0;
+        for (const auto& entry : m_fleets) alive += entry.second.slot == slot.id;
+        for (; alive < slot.count; ++alive) {
+            const auto id = addFleet(slot.faction, slot.strength, slot.home, true);
+            m_fleets[id].slot = slot.id;
+        }
+    }
+}
+
+float ConquestWorld::standing(PlayerKey player, FactionId faction) const {
+    const auto found = m_standing.find(player);
+    if (found == m_standing.end()) return 0;
+    const auto value = found->second.find(majorFaction(faction));
+    return value == found->second.end() ? 0 : value->second;
+}
+
+void ConquestWorld::adjustStanding(PlayerKey player, FactionId faction, float delta) {
+    const auto major = majorFaction(faction);
+    auto found = m_standing.find(player);
+    if (!major || major == PlayerFaction || found == m_standing.end()) return;
+    for (auto& entry : found->second) {
+        // The acting faction takes the full change, the others a share by how they relate to it.
+        const float share = entry.first == major ? 1.0f : factionRelation(major, entry.first) / 100.0f * 0.4f;
+        entry.second = std::clamp(entry.second + delta * share, -MaxStanding, MaxStanding);
+    }
+}
+
+bool ConquestWorld::hostileToPlayer(PlayerKey player, FactionId faction) const {
+    return majorFaction(faction) && hostileValue(standing(player, faction));
+}
+
+bool ConquestWorld::hostile(const Fleet& a, const Fleet& b) const {
+    if (a.player || b.player) {
+        const auto& other = a.player ? b : a;
+        return !other.player && hostileToPlayer(a.player ? *a.player : *b.player, other.faction);
+    }
+    return majorFaction(a.faction) != majorFaction(b.faction) && hostileValue(factionRelation(a.faction, b.faction));
+}
+
+std::optional<FleetId> ConquestWorld::playerFleet(PlayerKey player) const {
+    for (const auto& entry : m_fleets)
+        if (entry.second.player == player) return entry.first;
+    return std::nullopt;
+}
+
+void ConquestWorld::setMarket(NodeId id, const Market& market) {
+    const auto it = m_nodes.find(id);
+    if (it == m_nodes.end()) return;
+    it->second.trades = true;
+    it->second.market = market;
+}
+
+bool ConquestWorld::retreat(std::uint32_t combatId) {
+    const auto found = std::find_if(m_combats.begin(), m_combats.end(),
+        [&](const auto& combat) { return combat.id == combatId; });
+    if (found == m_combats.end()) return false;
+    const auto combat = *found;
+    m_combats.erase(found);
+    unlock(combat);
+    const auto center = m_nodes.at(combat.node).position;
+    for (const auto id : {combat.first, combat.second}) {
+        auto& fleet = m_fleets.at(id);
+        if (!fleet.player) continue;
+        // Back off from the place of the fight, into open space.
+        auto away = fleet.position - center;
+        away = glm::length(away) > 1e-3f ? glm::normalize(away) : glm::vec2(-1, 0);
+        fleet.position = center + away * RetreatDistance;
+        fleet.at = 0;
+    }
+    return true;
+}
+
+void ConquestWorld::setStrength(FleetId id, float strength) {
+    const auto it = m_fleets.find(id);
+    if (it != m_fleets.end()) it->second.strength = strength;
+}
+
+bool ConquestWorld::order(FleetId id, NodeId destination) {
+    const auto found = m_fleets.find(id);
+    const auto target = m_nodes.find(destination);
+    if (found == m_fleets.end() || target == m_nodes.end() || target->second.kind == NodeKind::Sun) return false;
+    auto& fleet = found->second;
+    if (fleet.state == FleetState::InCombat) return false;
+    fleet.moving = true;
+    fleet.follow = destination;
+    fleet.at = 0;
+    return true;
+}
+
+bool ConquestWorld::orderTo(FleetId id, glm::vec2 point) {
+    const auto found = m_fleets.find(id);
+    if (found == m_fleets.end() || found->second.state == FleetState::InCombat) return false;
+    auto& fleet = found->second;
+    fleet.moving = true;
+    fleet.follow = 0;
+    fleet.destination = {std::clamp(point.x, -MapHalfWidth, MapHalfWidth),
+        std::clamp(point.y, -MapHalfHeight, MapHalfHeight)};
+    fleet.destination = outsideBodies(fleet.destination);
+    fleet.at = 0;
+    return true;
+}
+
+NodeId ConquestWorld::nearestNode(glm::vec2 point, float maxDistance) const {
+    NodeId best = 0;
+    float bestDistance = maxDistance;
+    for (const auto& entry : m_nodes) {
+        if (entry.second.kind == NodeKind::Sun) continue;
+        if (const float distance = glm::length(entry.second.position - point); distance <= bestDistance) {
+            bestDistance = distance;
+            best = entry.first;
+        }
+    }
+    return best;
+}
+
+bool ConquestWorld::running() const {
+    for (const auto& entry : m_fleets)
+        if (entry.second.player) return true;
+    return false;
+}
+
+void ConquestWorld::emit(EventKind kind, FleetId fleet, NodeId node) {
+    m_events.push_back({m_tick, kind, fleet, node});
+}
+
+std::vector<Event> ConquestWorld::takeEvents() {
+    return std::exchange(m_events, {});
+}
+
+glm::vec2 ConquestWorld::outsideBodies(glm::vec2 point) const {
+    for (const auto& entry : m_nodes) {
+        const auto& body = entry.second;
+        if (body.radius <= 0) continue;
+        const float limit = body.radius + BodyClearance;
+        glm::vec2 away = point - body.position;
+        const float distance = glm::length(away);
+        if (distance >= limit) continue;
+        away = distance > 1e-4f ? away / distance : glm::vec2(0, 1);
+        point = body.position + away * limit;
+    }
+    return point;
+}
+
+// Bends the course around any body the straight line to the goal would cross.
+glm::vec2 ConquestWorld::steer(glm::vec2 from, glm::vec2 goal, NodeId target) const {
+    glm::vec2 aim = goal;
+    float nearest = glm::length(goal - from);
+    for (const auto& entry : m_nodes) {
+        const auto& body = entry.second;
+        if (body.radius <= 0 || entry.first == target) continue;
+        const float limit = body.radius + BodyClearance;
+        const auto line = goal - from;
+        const float length = glm::length(line);
+        if (length < 1e-4f) continue;
+        const auto direction = line / length;
+        const float along = glm::dot(body.position - from, direction);
+        if (along <= 0 || along >= length + limit) continue;
+        const auto closest = from + direction * std::min(along, length);
+        const auto offset = closest - body.position;
+        if (glm::length(offset) >= limit || along >= nearest) continue;
+        glm::vec2 side = glm::length(offset) > 1e-4f ? glm::normalize(offset)
+            : glm::vec2(-direction.y, direction.x);
+        aim = body.position + side * limit * 1.2f;
+        nearest = along;
+    }
+    return aim;
+}
+
+void ConquestWorld::arrive(Fleet& fleet) {
+    fleet.moving = false;
+    NodeId node = fleet.follow;
+    if (!node) {
+        float best = 1e9f;
+        for (const auto& entry : m_nodes) {
+            if (entry.second.kind == NodeKind::Sun) continue;
+            const float distance = glm::length(entry.second.position - fleet.position);
+            if (distance <= arriveRange(entry.second.kind) + 0.03f && distance < best) { best = distance; node = entry.first; }
+        }
+    }
+    fleet.follow = 0;
+    fleet.at = node;
+    if (node) fleet.offset = fleet.position - m_nodes.at(node).position;
+    emit(EventKind::Arrived, fleet.id, node);
+}
+
+void ConquestWorld::advanceFleet(Fleet& fleet, float seconds) {
+    if (fleet.state == FleetState::InCombat) return;
+    fleet.grace = std::max(0.0f, fleet.grace - seconds);
+    if (fleet.roaming) pursue(fleet);
+    if (fleet.moving) {
+        const auto goal = fleet.follow ? m_nodes.at(fleet.follow).position : fleet.destination;
+        const float range = fleet.follow ? arriveRange(m_nodes.at(fleet.follow).kind) : StopRange;
+        const auto delta = goal - fleet.position;
+        const float distance = glm::length(delta);
+        if (distance > range) {
+            const auto aim = steer(fleet.position, goal, fleet.follow);
+            const auto toAim = aim - fleet.position;
+            fleet.heading = toAim / std::max(glm::length(toAim), 1e-4f);
+            fleet.position += fleet.heading * std::min(fleet.speed * seconds, distance - range);
+            fleet.position = outsideBodies(fleet.position);
+        }
+        if (distance - fleet.speed * seconds <= range) arrive(fleet);
+        return;
+    }
+    if (fleet.at) fleet.position = m_nodes.at(fleet.at).position + fleet.offset;
+    if (!fleet.roaming) return;
+    fleet.restTimer -= seconds;
+    if (fleet.restTimer > 0) return;
+    fleet.restTimer = 6.0f + float(m_random() % 100) * 0.1f;
+    if (const auto destination = chooseDestination(fleet)) order(fleet.id, destination);
+}
+
+NodeId ConquestWorld::groupOf(NodeId id) const {
+    const auto found = m_nodes.find(id);
+    if (found == m_nodes.end()) return 0;
+    if (found->second.kind == NodeKind::Planet) return id;
+    const auto parent = m_nodes.find(found->second.orbit.parent);
+    return parent != m_nodes.end() && parent->second.kind == NodeKind::Planet ? parent->first : 0;
+}
+
+// Fleets keep away from bases of factions they fight with; secret bases are only known to their own.
+bool ConquestWorld::welcome(const Fleet& fleet, const Node& node) const {
+    if (node.hidden && !node.revealed && majorFaction(node.owner) != majorFaction(fleet.faction)) return false;
+    if (node.owner == 0 || !factionInfo(node.owner)) return true;
+    if (factionRole(fleet.faction) == Role::Smuggler) return factionInfo(node.owner)->alignment != Alignment::Lawful || majorFaction(node.owner) == majorFaction(fleet.faction);
+    return !hostileValue(factionRelation(fleet.faction, node.owner));
+}
+
+NodeId ConquestWorld::chooseDestination(const Fleet& fleet) {
+    const auto role = factionRole(fleet.faction);
+    const NodeId here = fleet.at ? fleet.at : fleet.home;
+    const NodeId homeGroup = groupOf(fleet.home);
+    const bool lucky = m_random() % 100 < 75;
+    const auto kindOk = [&](const Node& node) {
+        return node.kind == NodeKind::Station || node.kind == NodeKind::Planet || node.kind == NodeKind::Belt ||
+            (role == Role::Police && node.kind == NodeKind::Moon);
+    };
+    std::vector<NodeId> options;
+    const auto gather = [&](auto accept) {
+        options.clear();
+        for (const auto& entry : m_nodes) {
+            const auto& node = entry.second;
+            if (entry.first == fleet.at || !kindOk(node) || !welcome(fleet, node) || !accept(node)) continue;
+            options.push_back(entry.first);
+        }
+    };
+    const auto friendly = [&](const Node& node) {
+        return node.owner && factionRelation(fleet.faction, node.owner) >= 20;
+    };
+    const auto elsewhere = [&](const Node& node) { return groupOf(node.id) != groupOf(here); };
+
+    switch (role) {
+    case Role::Police:
+    case Role::Enforcer:
+        gather([&](const Node& node) { return friendly(node) && (!lucky || groupOf(node.id) == homeGroup); });
+        break;
+    case Role::Military:
+        gather([&](const Node& node) {
+            const bool raid = fleet.strength >= 6 && m_random() % 100 < 15 &&
+                node.owner && hostileValue(factionRelation(fleet.faction, node.owner));
+            return elsewhere(node) && (raid || friendly(node));
+        });
+        break;
+    case Role::Trader:
+        gather([&](const Node& node) { return node.trades && (!lucky || elsewhere(node)); });
+        break;
+    case Role::Miner: {
+        const bool atBelt = m_nodes.count(here) && m_nodes.at(here).kind == NodeKind::Belt;
+        gather([&](const Node& node) { return atBelt ? node.trades && node.kind == NodeKind::Station : node.kind == NodeKind::Belt; });
+        break;
+    }
+    case Role::Raider:
+        gather([&](const Node& node) {
+            return lucky ? node.kind == NodeKind::Belt || node.id == fleet.home : node.trades && elsewhere(node);
+        });
+        break;
+    case Role::Smuggler: {
+        // Between its own (secret) bases and the stations of other planets.
+        const auto own = [&](NodeId id) {
+            return m_nodes.count(id) && majorFaction(m_nodes.at(id).owner) == majorFaction(fleet.faction);
+        };
+        const bool atOwn = own(here);
+        gather([&](const Node& node) { return atOwn ? node.trades && !own(node.id) && elsewhere(node) : own(node.id); });
+        break;
+    }
+    default:
+        gather([](const Node&) { return true; });
+    }
+    if (options.empty()) gather([](const Node& node) { return node.trades; });
+    return options.empty() ? 0 : options[m_random() % options.size()];
+}
+
+// Armed fleets go after fleets they fight with that come close.
+void ConquestWorld::pursue(Fleet& fleet) {
+    if (!armed(factionRole(fleet.faction)) || fleet.state != FleetState::Idle || fleet.grace > 0) return;
+    const Fleet* target = nullptr;
+    float nearest = PursuitRange;
+    for (const auto& entry : m_fleets) {
+        const auto& other = entry.second;
+        if (other.id == fleet.id || other.state != FleetState::Idle || other.grace > 0 || !hostile(fleet, other)) continue;
+        if (other.at && m_nodes.at(other.at).hidden && !m_nodes.at(other.at).revealed) continue;
+        const float distance = glm::length(other.position - fleet.position);
+        if (distance < nearest) { nearest = distance; target = &other; }
+    }
+    if (!target) return;
+    fleet.moving = true;
+    fleet.follow = 0;
+    fleet.at = 0;
+    fleet.destination = target->position;
+}
+
+void ConquestWorld::discover() {
+    for (auto& entry : m_nodes) {
+        auto& node = entry.second;
+        if (!node.hidden || node.revealed) continue;
+        for (const auto& candidate : m_fleets) {
+            if (!candidate.second.player || glm::length(candidate.second.position - node.position) > DiscoverRange) continue;
+            node.revealed = true;
+            emit(EventKind::Discovered, candidate.first, entry.first);
+            break;
+        }
+    }
+}
+
+void ConquestWorld::tick(float seconds) {
+    if (!running()) return;
+    ++m_tick;
+    m_time += seconds;
+    updateNodes();
+    for (m_marketTimer += seconds; m_marketTimer >= MarketRelaxSeconds; m_marketTimer -= MarketRelaxSeconds)
+        for (auto& entry : m_nodes)
+            if (entry.second.trades) entry.second.market.relax();
+    for (auto it = m_combats.begin(); it != m_combats.end();) {
+        it->remainingSeconds -= seconds;
+        if (it->remainingSeconds > 0) {
+            ++it;
+            continue;
+        }
+        const auto combat = *it;
+        it = m_combats.erase(it);
+        unlock(combat);
+        autoResolve(combat.first, combat.second, combat.node);
+    }
+    for (auto& entry : m_fleets) advanceFleet(entry.second, seconds);
+    resolveEncounters();
+    discover();
+    if ((m_patrolTimer += seconds) >= PatrolCheckSeconds) {
+        m_patrolTimer = 0;
+        replenish();
+    }
+}
+
+void ConquestWorld::unlock(const PendingCombat& combat) {
+    for (const auto id : {combat.first, combat.second}) {
+        const auto found = m_fleets.find(id);
+        if (found == m_fleets.end()) continue;
+        found->second.state = FleetState::Idle;
+        found->second.moving = false;
+        found->second.follow = 0;
+        found->second.grace = GraceSeconds;
+    }
+}
+
+void ConquestWorld::resolveEncounters() {
+    std::vector<FleetId> ids;
+    for (const auto& entry : m_fleets) ids.push_back(entry.first);
+    for (std::size_t i = 0; i < ids.size(); ++i)
+        for (std::size_t j = i + 1; j < ids.size(); ++j) {
+            const auto first = m_fleets.find(ids[i]), second = m_fleets.find(ids[j]);
+            // An auto-resolved fight may already have removed one of them.
+            if (first == m_fleets.end() || second == m_fleets.end()) continue;
+            auto& a = first->second;
+            auto& b = second->second;
+            if (!hostile(a, b) || a.state != FleetState::Idle || b.state != FleetState::Idle ||
+                a.grace > 0 || b.grace > 0) continue;
+            const bool sameNode = a.at && a.at == b.at && !a.moving && !b.moving;
+            if (!sameNode && glm::length(a.position - b.position) > EncounterRange) continue;
+            const NodeId node = a.at ? a.at : b.at ? b.at : nearestNode((a.position + b.position) * 0.5f);
+            if (a.player || b.player) {
+                a.state = b.state = FleetState::InCombat;
+                a.moving = b.moving = false;
+                m_combats.push_back({m_nextCombat++, node, a.id, b.id, m_combatTimeout});
+                emit(EventKind::CombatRequested, a.id, node);
+            } else {
+                autoResolve(a.id, b.id, node);
+            }
+        }
+}
+
+void ConquestWorld::removeFleet(FleetId id, NodeId node) {
+    m_fleets.erase(id);
+    emit(EventKind::FleetDestroyed, id, node);
+}
+
+void ConquestWorld::autoResolve(FleetId first, FleetId second, NodeId node) {
+    auto& a = m_fleets.at(first);
+    auto& b = m_fleets.at(second);
+    // The stronger side wins more often and keeps what the loser did not cost it.
+    const auto chance = a.strength / (a.strength + b.strength);
+    const bool firstWins = std::uniform_real_distribution<float>(0, 1)(m_random) < chance;
+    auto& winner = firstWins ? a : b;
+    auto& loser = firstWins ? b : a;
+    winner.strength = std::max(winner.strength - loser.strength * 0.5f, winner.strength * 0.1f);
+    const auto winnerId = winner.id;
+    removeFleet(loser.id, node);
+    emit(EventKind::CombatResolved, winnerId, node);
+}
+
+bool ConquestWorld::completeCombat(std::uint32_t combatId, const std::vector<FleetOutcome>& outcomes) {
+    const auto found = std::find_if(m_combats.begin(), m_combats.end(),
+        [&](const auto& combat) { return combat.id == combatId; });
+    if (found == m_combats.end()) return false;
+    const auto combat = *found;
+    m_combats.erase(found);
+    unlock(combat);
+    for (const auto& outcome : outcomes) {
+        if (outcome.fleet != combat.first && outcome.fleet != combat.second) continue;
+        const auto fleet = m_fleets.find(outcome.fleet);
+        if (fleet == m_fleets.end()) continue;
+        if (outcome.strengthLeft > 0) fleet->second.strength = outcome.strengthLeft;
+        else removeFleet(outcome.fleet, combat.node);
+    }
+    emit(EventKind::CombatResolved, combat.first, combat.node);
+    return true;
+}
+
+const Fleet* ConquestWorld::fleet(FleetId id) const {
+    const auto found = m_fleets.find(id);
+    return found == m_fleets.end() ? nullptr : &found->second;
+}
+
+Market* ConquestWorld::market(NodeId id) {
+    const auto found = m_nodes.find(id);
+    return found == m_nodes.end() || !found->second.trades ? nullptr : &found->second.market;
+}
+
+const Node* ConquestWorld::node(NodeId id) const {
+    const auto found = m_nodes.find(id);
+    return found == m_nodes.end() ? nullptr : &found->second;
+}
+
+void ConquestWorld::extrapolate(float seconds) {
+    m_time += seconds;
+    updateNodes();
+    for (auto& entry : m_fleets) {
+        auto& fleet = entry.second;
+        if (fleet.state == FleetState::InCombat) continue;
+        if (!fleet.moving) {
+            if (fleet.at && m_nodes.count(fleet.at)) fleet.position = m_nodes.at(fleet.at).position + fleet.offset;
+            continue;
+        }
+        const auto found = m_nodes.find(fleet.follow);
+        const auto goal = fleet.follow && found != m_nodes.end() ? found->second.position : fleet.destination;
+        const float range = fleet.follow && found != m_nodes.end() ? arriveRange(found->second.kind) : StopRange;
+        const float distance = glm::length(goal - fleet.position);
+        if (distance <= range) continue;
+        const auto aim = steer(fleet.position, goal, fleet.follow);
+        const auto toAim = aim - fleet.position;
+        fleet.heading = toAim / std::max(glm::length(toAim), 1e-4f);
+        fleet.position = outsideBodies(fleet.position + fleet.heading * std::min(fleet.speed * seconds, distance - range));
+    }
+}
+
+void ConquestWorld::writeLayout(wire::Writer& out) const {
+    std::uint32_t count = 0;
+    for (const auto& entry : m_nodes) count += !entry.second.hidden || entry.second.revealed;
+    out.put(count);
+    for (const auto& entry : m_nodes) {
+        const auto& node = entry.second;
+        if (node.hidden && !node.revealed) continue;
+        out.put(node.id);
+        out.put(node.name);
+        out.put(static_cast<std::uint8_t>(node.kind));
+        out.put(node.owner);
+        out.put(node.orbit.parent);
+        out.put(node.orbit.radiusX);
+        out.put(node.orbit.radiusY);
+        out.put(node.orbit.phase);
+        out.put(node.orbit.period);
+        out.put(node.radius);
+        out.put(node.trades);
+        out.put(node.hidden);
+    }
+}
+
+void ConquestWorld::readLayout(wire::Reader& in) {
+    m_nodes.clear();
+    m_fleets.clear();
+    m_combats.clear();
+    const auto count = in.get<std::uint32_t>();
+    for (std::uint32_t i = 0; i < count; ++i) {
+        Node node;
+        node.id = in.get<NodeId>();
+        node.name = in.getString();
+        node.kind = static_cast<NodeKind>(in.get<std::uint8_t>());
+        node.owner = in.get<FactionId>();
+        node.orbit.parent = in.get<NodeId>();
+        node.orbit.radiusX = in.get<float>();
+        node.orbit.radiusY = in.get<float>();
+        node.orbit.phase = in.get<float>();
+        node.orbit.period = in.get<float>();
+        node.radius = in.get<float>();
+        node.trades = in.getBool();
+        node.hidden = in.getBool();
+        node.revealed = node.hidden;
+        m_nextNode = std::max(m_nextNode, node.id + 1);
+        m_nodes[node.id] = std::move(node);
+    }
+    updateNodes();
+}
+
+void ConquestWorld::writeState(wire::Writer& out, PlayerKey player) const {
+    out.put(m_time);
+    out.put(m_tick);
+    const auto visible = [&](const Fleet& fleet) {
+        const auto found = m_nodes.find(fleet.at);
+        return fleet.moving || found == m_nodes.end() || !found->second.hidden || found->second.revealed;
+    };
+    std::uint32_t count = 0;
+    for (const auto& entry : m_fleets) count += visible(entry.second);
+    out.put(count);
+    for (const auto& entry : m_fleets) {
+        const auto& fleet = entry.second;
+        if (!visible(fleet)) continue;
+        out.put(fleet.id);
+        out.put(fleet.faction);
+        out.put(fleet.strength);
+        out.put(fleet.position);
+        out.put(fleet.heading);
+        out.put(fleet.speed);
+        out.put(fleet.at);
+        out.put(fleet.offset);
+        out.put(fleet.moving);
+        out.put(fleet.follow);
+        out.put(fleet.destination);
+        out.put(static_cast<std::uint8_t>(fleet.state));
+        out.put(fleet.player == player);
+    }
+    out.put(static_cast<std::uint32_t>(m_combats.size()));
+    for (const auto& combat : m_combats) {
+        out.put(combat.id);
+        out.put(combat.node);
+        out.put(combat.first);
+        out.put(combat.second);
+        out.put(combat.remainingSeconds);
+    }
+    const auto majors = majorFactions();
+    out.put(static_cast<std::uint8_t>(majors.size()));
+    for (const auto major : majors) {
+        out.put(major);
+        out.put(standing(player, major));
+    }
+}
+
+void ConquestWorld::readState(wire::Reader& in, PlayerKey player) {
+    m_time = in.get<float>();
+    m_tick = in.get<std::uint64_t>();
+    m_fleets.clear();
+    const auto count = in.get<std::uint32_t>();
+    for (std::uint32_t i = 0; i < count; ++i) {
+        Fleet fleet;
+        fleet.id = in.get<FleetId>();
+        fleet.faction = in.get<FactionId>();
+        fleet.strength = in.get<float>();
+        fleet.position = in.getVec2();
+        fleet.heading = in.getVec2();
+        fleet.speed = in.get<float>();
+        fleet.at = in.get<NodeId>();
+        fleet.offset = in.getVec2();
+        fleet.moving = in.getBool();
+        fleet.follow = in.get<NodeId>();
+        fleet.destination = in.getVec2();
+        fleet.state = static_cast<FleetState>(in.get<std::uint8_t>());
+        if (in.getBool()) fleet.player = player;
+        m_fleets[fleet.id] = fleet;
+    }
+    m_combats.clear();
+    const auto combats = in.get<std::uint32_t>();
+    for (std::uint32_t i = 0; i < combats; ++i) {
+        PendingCombat combat;
+        combat.id = in.get<std::uint32_t>();
+        combat.node = in.get<NodeId>();
+        combat.first = in.get<FleetId>();
+        combat.second = in.get<FleetId>();
+        combat.remainingSeconds = in.get<float>();
+        m_combats.push_back(combat);
+    }
+    const auto standings = in.get<std::uint8_t>();
+    for (unsigned i = 0; i < standings; ++i) {
+        const auto faction = in.get<FactionId>();
+        m_standing[player][faction] = in.get<float>();
+    }
+    updateNodes();
+}
+
+void ConquestWorld::writeMarket(wire::Writer& out, NodeId node) const {
+    const auto found = m_nodes.find(node);
+    const bool has = found != m_nodes.end() && found->second.trades;
+    out.put(has);
+    if (!has) return;
+    out.put(node);
+    for (const auto value : found->second.market.stock) out.put(value);
+    for (const auto value : found->second.market.target) out.put(value);
+}
+
+void ConquestWorld::readMarket(wire::Reader& in) {
+    if (!in.getBool()) return;
+    const auto node = in.get<NodeId>();
+    Market market;
+    for (auto& value : market.stock) value = in.get<float>();
+    for (auto& value : market.target) value = in.get<float>();
+    const auto found = m_nodes.find(node);
+    if (found == m_nodes.end()) return;
+    found->second.trades = true;
+    found->second.market = market;
+}
+
+}

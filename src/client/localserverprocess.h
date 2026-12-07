@@ -18,7 +18,8 @@ public:
         std::uint16_t port,
         bool largeCombatBenchmark = false,
         const std::string& runId = {},
-        bool contracts = false);
+        bool contracts = false,
+        bool conquest = false);
     bool isRunning();
     bool waitForExit(std::chrono::milliseconds timeout);
     void stop();

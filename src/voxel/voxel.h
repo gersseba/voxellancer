@@ -38,6 +38,7 @@ public:
     virtual float damageForwardingDestructionDamage();
 
     float density() const;
+    void setColor(uint32_t color) { m_visuals.setColor(color); }
     bool armored() const { return m_armored; }
     void setArmored(bool armored) { m_armored = armored; }
 

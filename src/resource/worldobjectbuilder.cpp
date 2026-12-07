@@ -11,6 +11,7 @@
 #include <glow/logging.h>
 
 #include "property/property.h"
+#include "utils/def_filesystem.h"
 
 #include "equipment/engine.h"
 #include "equipment/engineslot.h"
@@ -159,8 +160,7 @@ void WorldObjectBuilder::restoreMissingVoxels(WorldObject& object) {
     auto& components = object.components();
     std::vector<glm::ivec3> engines;
     for (const auto& slot : components.engineSlots()) engines.push_back(slot->voxel()->cell());
-    ClusterCache::instance()->fillObject(&object, "data/voxelcluster/" +
-        Property<std::string>::get(m_name + ".general.voxelcluster"), true);
+    ClusterCache::instance()->fillObject(&object, clusterPath(m_name), true);
     setupHardpoints(components);
     setupEngineSlots(components);
     for (const auto& slot : components.engineSlots()) {
@@ -202,8 +202,13 @@ void WorldObjectBuilder::setupVoxelCluster(WorldObject* worldObject) {
     Property<float> scale(m_name + ".general.scale", 1.0f);
     worldObject->transform().setScale(scale);
 
-    std::string clusterFile = Property<std::string>(m_name + ".general.voxelcluster");
-    ClusterCache::instance()->fillObject(worldObject, std::string("data/voxelcluster/") + clusterFile);
+    ClusterCache::instance()->fillObject(worldObject, clusterPath(m_name));
+}
+
+std::string WorldObjectBuilder::clusterPath(const std::string& definition) {
+    const std::string file = Property<std::string>::get(definition + ".general.voxelcluster");
+    const std::string shipFile = "data/worldobjects/ships/" + definition + "/" + file;
+    return filesystem::exists(shipFile) ? shipFile : "data/voxelcluster/" + file;
 }
 
 void WorldObjectBuilder::setupComponents(WorldObjectComponents& components) {

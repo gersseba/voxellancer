@@ -119,6 +119,20 @@ bool GamePlayRunning::connectRemotePreview(std::unique_ptr<TcpClient> client) {
     return true;
 }
 
+void GamePlayRunning::disconnectRemotePreview() {
+    m_remotePreview.reset();
+    m_contractSessionEnded = false;
+    m_remotePreviewSnapshot.reset();
+    m_remoteReplicaSnapshots.clear();
+    m_remoteViewActor.reset();
+    m_remoteRenderTick.reset();
+    m_remoteInputCommands.clear();
+    m_remoteAppliedInputCommand.reset();
+    m_lastRemoteInputCommand.reset();
+    m_remoteInputEquipment.clear();
+    m_remoteInputEnginePower = EnginePower();
+}
+
 bool GamePlayRunning::remotePreviewActive() const {
     return !m_localScenarioActive && (m_remotePreview != nullptr || m_contractSessionEnded);
 }

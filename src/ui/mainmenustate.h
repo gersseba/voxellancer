@@ -2,8 +2,8 @@
 
 class MainMenuState {
 public:
-    enum class Page { Main, Scenarios, Settings, Playing };
-    enum class Session { None, Contracts, Scenario };
+    enum class Page { Main, Scenarios, Settings, Mode, Playing };
+    enum class Session { None, Contracts, Scenario, Conquest };
 
     void setConnectionReady(bool ready) {
         m_ready = ready;
@@ -13,10 +13,13 @@ public:
     }
     bool contractsEnabled() const { return m_ready; }
     bool resumeEnabled() const {
-        return m_session == Session::Scenario ||
+        return m_session == Session::Scenario || m_session == Session::Conquest ||
             (m_session == Session::Contracts && m_ready);
     }
-    bool scenarioActive() const { return m_session == Session::Scenario; }
+    // Local sessions run without the contracts server.
+    bool scenarioActive() const {
+        return m_session == Session::Scenario || m_session == Session::Conquest;
+    }
     Page page() const { return m_page; }
     bool visible() const { return m_page != Page::Playing; }
 
@@ -25,6 +28,10 @@ public:
         m_session = Session::Contracts;
         m_page = Page::Playing;
         return true;
+    }
+    void startConquest() {
+        m_session = Session::Conquest;
+        m_page = Page::Playing;
     }
     void startScenario() {
         m_session = Session::Scenario;
@@ -38,6 +45,7 @@ public:
     void show() { m_page = Page::Main; }
     void scenarios() { m_page = Page::Scenarios; }
     void settings() { m_page = Page::Settings; }
+    void mode() { m_page = Page::Mode; }
 
 private:
     bool m_ready = false;

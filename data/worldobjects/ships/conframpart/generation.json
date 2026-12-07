@@ -1,0 +1,55 @@
+{
+  "name": "conframpart",
+  "faction": "Confederation",
+  "files": {
+    "voxelcluster": "conframpart.vxl",
+    "definition": "conframpart.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 27,
+    "h": 13,
+    "d": 37
+  },
+  "design": {
+    "contactName": "RAMPART",
+    "shipType": "cruiser",
+    "hullThreat": 0.9,
+    "mobilityThreat": 0.3,
+    "weaponEnergyCapacity": 280.0,
+    "weaponEnergyRegeneration": 55.0,
+    "hardpointGroups": 8,
+    "weapons": [
+      "pulselasermk2",
+      "kineticrailgun",
+      "heavyautocannon",
+      "plasmamortar"
+    ],
+    "engines": [
+      "enginemk3"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ]
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "5ca00d91-f342-49d4-a4e0-eb7feb431de0",
+    "source": "https://api.pixellab.ai/mcp/images/5ca00d91-f342-49d4-a4e0-eb7feb431de0/download",
+    "parameters": {
+      "description": "sci-fi escort frigate spaceship, white hull with azure blue stripes, broad wide body with large shield fins, heavy armor, cyan engines, nose pointing up",
+      "direction": "north",
+      "height": 128,
+      "no_background": true,
+      "outline": "single color black outline",
+      "seed": 19,
+      "shading": "medium shading",
+      "view": "high top-down",
+      "width": 128
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference silhouette; viewed top first, nose toward -Z."
+}

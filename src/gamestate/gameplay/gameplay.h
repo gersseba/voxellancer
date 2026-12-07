@@ -2,6 +2,7 @@
 
 #include <memory>
 
+#include "campaign/conquest/conquesteconomy.h"
 #include "gamestate/gamestate.h"
 #ifndef VOXELLANCER_HEADLESS_SERVER
 #include "input/inputhandler.h"
@@ -25,6 +26,7 @@ class SoundManager;
  */
 class AiComparisonScenario;
 class WeaponRangeScenario;
+namespace conquest { class ConquestSession; class ConquestMapView; class ConquestClient; }
 
 class GamePlay: public GameState {
 public:
@@ -61,6 +63,12 @@ public:
 #ifndef VOXELLANCER_HEADLESS_SERVER
     void startLocalScenario(int scenario);
     void returnToContracts();
+    // A local game, or the replica of one running on a server.
+    void startConquest(std::unique_ptr<conquest::ConquestClient> client = nullptr);
+    void launchConquestCombat();
+    // The conquest session while that campaign is being played, otherwise null.
+    conquest::ConquestSession* conquest() const;
+    bool conquestMapVisible() const;
     void createContractPresentation();
 #endif
     AiComparisonScenario* aiComparison() const;
@@ -94,4 +102,21 @@ protected:
     bool m_mouseCursorFree;
 #endif
     int m_initialScenario;
+#ifndef VOXELLANCER_HEADLESS_SERVER
+    std::unique_ptr<conquest::ConquestSession> m_conquest;
+    std::unique_ptr<conquest::ConquestClient> m_conquestClient;
+    // The voxel scene of the conquest map; exists only while the map is shown.
+    std::unique_ptr<conquest::ConquestMapView> m_conquestView;
+    void createConquestPresentation();
+    // Fleet sizes the next conquest combat is built from.
+    struct { unsigned hostiles = 1; std::vector<conquest::OwnedShip> fleet; } m_conquestPlan;
+    bool m_conquestActive = false;
+    void updateConquest(float deltaSec);
+    void enterConquestCombatView();
+    void joinConquestCombat(std::uint16_t port);
+    void leaveConquestCombat();
+    bool m_combatJoined = false;
+    unsigned m_combatJoinAttempts = 0;
+    void endConquest();
+#endif
 };

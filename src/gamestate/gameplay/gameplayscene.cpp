@@ -51,10 +51,12 @@
 #include "ui/hud/hud.h"
 #include "ui/hud/crosshair.h"
 #ifndef VOXELLANCER_HEADLESS_SERVER
-#include "simulation/contractlevel.h"
+#include "campaign/conquest/conquestsession.h"
+#include "campaign/conquest/ui/conquestmap.h"
+#include "campaign/contracts/contractlevel.h"
 #include "ui/hud/hudoverlay.h"
 #include "ui/contactmarker.h"
-#include "ui/stationoutfitter.h"
+#include "campaign/contracts/ui/stationoutfitter.h"
 #include "voxeleffect/combateffects.h"
 #include "voxeleffect/combateffectrenderer.h"
 #include "equipment/weapons/bullet.h"
@@ -123,6 +125,7 @@ GamePlayScene::GamePlayScene(GamePlay& gamePlay):
     m_hudOverlay->setFocusChangedCallback(
         [this]() { m_gamePlay.refreshMouseCursorMode(); });
     m_effectRenderer = std::make_unique<CombatEffectRenderer>();
+    m_conquestMap = std::make_unique<conquest::ConquestMap>([this] { m_gamePlay.launchConquestCombat(); });
     m_outfitter = std::make_unique<StationOutfitter>(m_gamePlay.game()->settings(),World::instance()->combatEffects(),
         [this](auto kind, auto weapon, auto cell, auto node, auto choice, auto shield) -> std::optional<std::uint64_t> {
             if (!m_gamePlay.running().submitContractAction(kind, weapon, cell, node, choice, shield)) return {};
@@ -170,6 +173,15 @@ void GamePlayScene::update(float deltaSec) {
     } else {
         m_particlePhase.reset();
     }
+    {
+        const auto* conquest = m_gamePlay.conquest();
+        const bool combat = conquest && conquest->mode() == conquest::ConquestSession::Mode::Combat;
+        m_outfitter->setLocalFlight(combat && !m_gamePlay.freecamActive() ? World::instance()->player().ship() : nullptr);
+    }
+    const bool conquestMap = m_gamePlay.conquestMapVisible();
+    if (conquestMap) m_gamePlay.setMouseCursorFree(true);
+    else if (m_conquestMapShown) m_gamePlay.setMouseCursorFree(false);
+    m_conquestMapShown = conquestMap;
     updateCombatEffects();
 #endif
 }
@@ -195,6 +207,7 @@ void GamePlayScene::announceMission(const voxellancer::protocol::ContractStatus&
 }
 
 bool GamePlayScene::stationKey(int key) {
+    if (m_gamePlay.conquestMapVisible()) return m_conquestMap->key(key, *m_gamePlay.conquest());
     if (key == GLFW_KEY_F2) {
         const bool opening = !m_outfitter->developerVisible();
         if (opening && !m_gamePlay.running().localScenarioActive())
@@ -212,6 +225,8 @@ bool GamePlayScene::stationKey(int key) {
 }
 
 bool GamePlayScene::stationMouse(int button, int action, glm::vec2 pointer) {
+    if (m_gamePlay.conquestMapVisible())
+        return m_conquestMap->mouse(button, action, pointer, *m_gamePlay.conquest());
     if (m_gamePlay.running().localScenarioActive() && !m_outfitter->developerVisible()) return false;
     const bool captured = m_outfitter->mouse(button, action, pointer);
     if (captured) m_gamePlay.setMouseCursorFree(m_outfitter->visible());
@@ -1144,7 +1159,7 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
 #ifndef VOXELLANCER_HEADLESS_SERVER
             const auto contract = m_gamePlay.running().contractStatus();
             if (!m_gamePlay.aiComparison() && !m_outfitter->visible() &&
-                (!contract || contract->alive))
+                !m_gamePlay.conquestMapVisible() && (!contract || contract->alive))
 #endif
                 World::instance()->player().hud().draw();
             fpsText << "FPS: " << std::fixed << std::setprecision(1) << m_fps;
@@ -1184,6 +1199,7 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
             }
         }
         m_outfitter->draw();
+        if (m_gamePlay.conquestMapVisible()) m_conquestMap->draw(*m_gamePlay.conquest());
         if (const auto* range = m_gamePlay.weaponRange(); range && !m_outfitter->developerVisible()) {
             UiFont::instance()->drawScreen(
                 "WEAPON RANGE / 1-6 CONTRACT / 7-9 LEGACY / 9 TOGGLE / 0 RESET",

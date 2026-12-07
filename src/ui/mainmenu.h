@@ -18,11 +18,17 @@ class SettingsStore;
 
 class MainMenu : public InputHandler, public ContextDependant {
 public:
-    MainMenu(SettingsStore& settings, std::function<void()> contracts, std::function<void(int)> scenario);
+    MainMenu(SettingsStore& settings, std::function<void()> contracts,
+        std::function<void()> conquest, std::function<void(int)> scenario,
+        std::function<void()> startLocalServer = {});
     ~MainMenu() override;
 
     bool visible() const;
     void toggle();
+    // Same as choosing Conquest and Singleplayer, without the local server (used by the UI script).
+    void startConquest() { m_conquest(); }
+    // Called once the Conquest game is ready to be shown.
+    void enterConquest() { m_state.startConquest(); }
     void setConnection(bool ready, const std::string& note);
     void draw();
     void update(float deltaSec) override;
@@ -53,6 +59,11 @@ private:
     std::string m_note = "Connecting to Contracts server. Scenarios are available offline.";
     std::string m_settingsError;
     std::function<void()> m_contracts;
+    std::function<void()> m_conquest;
+    std::function<void()> m_startLocalServer;
+    // Contracts or Conquest, remembered while the singleplayer/multiplayer page is shown.
+    int m_campaign = 0;
+    bool m_waitingForServer = false;
     std::function<void(int)> m_scenario;
     std::unique_ptr<ScreenQuad> m_quad;
     glow::ref_ptr<glow::Program> m_program;

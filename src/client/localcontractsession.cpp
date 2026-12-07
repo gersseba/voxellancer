@@ -6,7 +6,7 @@
 #include "client/tcpclient.h"
 #include "protocol/localstream.h"
 #include "server/tcpserver.h"
-#include "simulation/contractrun.h"
+#include "campaign/contracts/contractscampaign.h"
 #include "simulation/simulationsession.h"
 #include "world/world.h"
 #include "property/property.h"
@@ -29,7 +29,8 @@ LocalContractSession::LocalContractSession(const std::filesystem::path& checkpoi
         throw std::runtime_error("Could not initialize the local contracts connection.");
     }
     const auto players = ContractRun::createPlayers(*m_world, 1);
-    m_server->enableContracts(players, checkpoint, true);
+    m_server->enableCampaign(
+        std::make_unique<ContractsCampaign>(*m_world, players, checkpoint, true));
     m_server->startWorldForPlayers(players);
 }
 

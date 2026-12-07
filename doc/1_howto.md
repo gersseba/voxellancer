@@ -48,9 +48,10 @@ A zero master brightness hides the luminous voxel effects.
 Set **CAMERA KICK** in global effects to zero to disable the optional visual
 camera movement; gun recoil has a separate per-gun control. Neither affects aim.
 
-The game opens on a main menu and connects to an automatically started local
-contracts server. **Contracts** enters the station/mission/shop loop once pilot
-assignment and initial world/contract state arrive. **Scenarios** offers the
+The game opens on a main menu. **Contracts** and **Conquest** first ask for
+**Singleplayer** or **Multiplayer**; Singleplayer starts a local server process and
+connects to it (Multiplayer is not available yet). **Contracts** enters the station/mission/shop loop once pilot
+assignment and initial world/contract state arrive. **Conquest** forks a local server that simulates a live campaign on a top-down voxel solar-system map showing the sun and five planets on marked orbits. Sail to a planet and the map zooms into a detail view with its stations, shipyards and moons (press L or the "Solar system" button to leave); click a planet, station or moon to travel, press D at a station to dock (market, jobs, shipyard and hangar tabs: trade cargo, take jobs, buy and sell ships, customize each ship's guns and shield), meet hostile fleets and press ENTER to fight them or R to retreat. Every base belongs to a faction (Concord, Orion Combine, Deepcore, Crimson Syndicate, Black Sun and their sub-factions); fleets patrol between bases, hostile owners refuse docking, and secret bases only appear when you fly close. Press F for your standing with each faction: trading and deliveries raise it, kills lower it, and prices follow it. **Scenarios** offers the
 legacy and test scenarios, including the weapon range and AI comparison,
 without requiring a server. Selecting a scenario starts a fresh instance;
 **Resume** returns to the current mode, **Settings** changes preferences, and

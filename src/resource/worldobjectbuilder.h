@@ -24,6 +24,12 @@ public:
     Bullet* buildBullet();
     Rocket* buildRocket();
     Ship* buildShip();
+
+    /**
+     * Path of the voxel cluster file a definition refers to. Ships keep their cluster
+     * in data/worldobjects/ships/<name>/; other objects use data/voxelcluster/.
+     */
+    static std::string clusterPath(const std::string& definition);
     WorldObject* buildWorldObject();
     void restoreMissingVoxels(WorldObject& object);
 

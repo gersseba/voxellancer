@@ -42,3 +42,19 @@ std::list<std::string> DirectoryReader::read() const {
 
     return files;
 }
+
+std::list<std::string> DirectoryReader::readRecursive() const {
+    std::list<std::string> files;
+    filesystem::path path(m_path);
+
+    if (filesystem::exists(path) && filesystem::is_directory(path)) {
+        filesystem::recursive_directory_iterator end;
+        for (filesystem::recursive_directory_iterator iter(path); iter != end; ++iter) {
+            if (filesystem::is_regular_file(iter->status())) {
+                files.push_back(iter->path().generic_string());
+            }
+        }
+    }
+    files.sort();
+    return files;
+}

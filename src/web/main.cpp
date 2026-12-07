@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cmath>
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
 #include <emscripten.h>
@@ -55,7 +57,16 @@ EM_BOOL resizeCanvas(int, const EmscriptenUiEvent*, void*) {
     double height = 0;
     if (emscripten_get_element_css_size("#canvas", &width, &height) == EMSCRIPTEN_RESULT_SUCCESS &&
         width > 0 && height > 0) {
-        glfwSetWindowSize(glfwGetCurrentContext(), static_cast<int>(width), static_cast<int>(height));
+        // Render at the device pixel ratio (capped for performance) so the canvas stays sharp.
+        const double scale = std::min(std::max(emscripten_get_device_pixel_ratio(), 1.0), 2.0);
+        const int pixelWidth = std::max(1, static_cast<int>(std::lround(width * scale)));
+        const int pixelHeight = std::max(1, static_cast<int>(std::lround(height * scale)));
+        GLFWwindow* window = glfwGetCurrentContext();
+        int currentWidth = 0;
+        int currentHeight = 0;
+        glfwGetWindowSize(window, &currentWidth, &currentHeight);
+        if (currentWidth != pixelWidth || currentHeight != pixelHeight)
+            glfwSetWindowSize(window, pixelWidth, pixelHeight);
     }
     return EM_TRUE;
 }
