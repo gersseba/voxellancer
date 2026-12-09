@@ -115,7 +115,7 @@ void BattleScenario::populateBattle(int numberOfEnemies1, int numberOfEnemies2) 
 }
 
 void BattleScenario::spawnCapital(const std::vector<Ship*>& enemies) {
-    Ship *ship = worldObjectBuilder("normandy").buildShip();
+    Ship *ship = worldObjectBuilder("lumen").buildShip();
     ship->info().setShowOnHud(true);
     ship->info().setCanLockOn(true);
 

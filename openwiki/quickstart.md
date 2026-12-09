@@ -25,8 +25,9 @@ verified:
 # Voxellancer quickstart
 
 Voxellancer is a C++ OpenGL prototype space-combat game built around editable
-voxel ships. Lua scripts define scenarios and missions, while INI properties
-and CSV voxel clusters describe ships and equipment. Runtime data paths are
+voxel ships. Lua scripts define scenarios and missions; native Contracts and
+Conquest campaigns also drive reusable combat sessions. INI properties and
+CSV/compact VXL clusters describe ships and equipment. Runtime data paths are
 relative to the repository root.
 
 ## Find the right guide
@@ -34,10 +35,13 @@ relative to the repository root.
 | If you need to change... | Start here |
 |---|---|
 | Startup, input, game states, cameras, or rendering | [Application runtime and game states](architecture/runtime.md) |
+| Contracts missions/rewards, Conquest strategy, or shared combat sessions | [Campaigns and reusable combat](architecture/campaigns-and-combat.md) |
 | Client/server startup, authority, TCP protocol, replication, or prediction | [Client-server simulation](architecture/client-server-simulation.md) |
 | World updates, spawning, collision ordering, or lifecycle | [World simulation and object lifecycle](architecture/world-simulation.md) |
-| Damage, structural breakage, voxel connectivity, or combat effects | [Voxel ships, collision, and damage](concepts/voxel-ships-and-damage.md) |
-| Ships, equipment, voxel clusters, or other editable INI/CSV data | [Data-defined content authoring](workflows/content-authoring.md) |
+| Shields, generator loss, damage, or structural breakage | [Voxel ships, collision, and damage](concepts/voxel-ships-and-damage.md) |
+| Ships, equipment defaults, dual colors, or CSV/VXL formats | [Data-defined content authoring](workflows/content-authoring.md) |
+| An original ship from a visual style and role brief | [Reference-driven ship creation](workflows/ship-creation.md) |
+| Live gun/effect tuning or deterministic effect captures | [Combat-effects tooling](development/combat-effects.md) |
 | Lua scenarios, mission APIs, bindings, or scriptable object keys | [Lua scenarios and mission scripting](integrations/lua-scripting.md) |
 | CMake configuration, dependencies, or the test harness | [Build and test workflow](development/build-and-test.md) |
 
@@ -45,35 +49,56 @@ relative to the repository root.
 
 - `src/` contains the engine and game runtime.
 - `data/` contains content and assets loaded by name at runtime.
-- `test/` contains Bandit tests grouped by subsystem.
-- CMake defines separate graphical client, headless server, and test targets.
-- `tools/agent-check.ps1` configures, builds, and runs the game or aggregate
-  test target.
+- `test/` contains Bandit suites and Python content/tool tests.
+- CMake independently gates graphical client, headless server and test targets.
+- `tools/agent-check.cmake` is the cross-platform build/test/run entrypoint.
+- `.github/skills/` defines task workflows, including reference-driven ships.
+
+The native game starts at its menu and launches the relevant local campaign
+server on demand. Browser solo Contracts instead uses paired in-memory
+streams and an authoritative simulation inside the browser; it does not need
+a hosted game server. See the runtime/networking guides before changing
+startup, transport or authority.
+
+Ship assets live in `data/worldobjects/ships/<name>/`: INI, compact VXL and,
+for generated ships, reference/provenance files. A voxel has one functional
+role and an independent visual color. Generic mounts describe layout; INI
+equipment defaults describe the loadout. Campaign roster integration is
+separate from adding a model.
 
 ## Build, test, or run
 
-Install the C++ build prerequisites, bootstrap vcpkg, and set `VCPKG_ROOT` to
-that checkout. The root `vcpkg.json` manifest pins a registry baseline; Bandit
-is a separate bundled test dependency. See
+Install the C++ build prerequisites and bootstrap vcpkg. The harness discovers
+it from explicit configuration, an existing build's toolchain or standard
+locations such as `~/vcpkg`; `VCPKG_ROOT` is optional. The root `vcpkg.json`
+manifest pins a registry baseline; Bandit is a separate bundled test dependency. See
 [build and test](development/build-and-test.md) for platform setup.
 
-On Windows, from the repository root, initialize the `glow` submodule and run
-the test harness:
+From the repository root:
 
-```powershell
+```sh
 git submodule update --init
-.\tools\agent-check.ps1 -Mode Test
+cmake -P tools/agent-check.cmake
 ```
 
-Test mode builds and executes `all_tests`; it does not separately build the
-graphical game. The harness defaults to Release; pass `-Configuration Debug`
-for Debug builds. `-Mode Run` starts the multiplayer client by default and
-accepts selectors for server/client startup, the shield showcase, and local or
-multiplayer large-combat runs.
+Test mode checks the combat/Contracts source boundary, builds `all_tests` and
+executes it. It does not separately build the game executable or run Python
+suites. Release is the default; use `-DCONFIG=Debug` or
+`-DBUILD_DIR=<path>` before `-P` as needed.
 
-VS Code provides five Windows runtime tasks: **Start Server**, **Start
-Client**, **Start Shield Showcase Scenario**, **Start Local Client with
-Integrated Server (Large Combat Benchmark)**, and **Start Server and Two
-Clients (Large Combat Benchmark)**. These are runtime tasks, not build/test
-tasks. See [build and test](development/build-and-test.md) for manual target
-commands, headless builds, and benchmark details.
+```sh
+cmake -DMODE=Run -DRUN=LocalServer -P tools/agent-check.cmake
+```
+
+This builds and opens the native menu flow. To connect two separate clients,
+run `StartServer` first, then `StartClient` in separate terminals. Run mode
+defaults to `StartClient` if no selector is supplied. The harness also offers
+`LocalContracts`, `ShieldShowcase`, `AiComparison`, `WeaponRange`,
+`LocalLargeCombat` and `MultiplayerLargeCombat`; see the build guide for
+options and output ownership.
+
+VS Code exposes **start game**, **start browser game** and **start effect lab**.
+These launch/build their respective runtime surfaces, not the test suite.
+The PowerShell script remains a compatibility wrapper around the CMake harness.
+See [build and test](development/build-and-test.md) for focused/headless suites,
+browser prerequisites and benchmarks.

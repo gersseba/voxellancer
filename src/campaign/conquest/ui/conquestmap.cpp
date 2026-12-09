@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
@@ -22,7 +23,8 @@ namespace conquest {
 namespace {
     const glm::vec3 Accent(0.30f, 0.83f, 0.90f), Muted(0.48f, 0.63f, 0.71f), White(0.92f);
     const glm::vec3 Panel(0.035f, 0.065f, 0.10f);
-    constexpr float PickRadius = 0.045f;
+    constexpr float ZoomStep = 1.25f;
+    constexpr float PickRadius = 0.045f, FleetPickRadius = 0.035f;
 
     glm::vec3 mapColor(FactionId faction) {
         return faction == PlayerFaction ? Accent : factionColor(faction);
@@ -50,12 +52,6 @@ namespace {
 
     glm::vec2 point(glm::vec2 position, const mapspace::Frame& frame) { return mapspace::toScreen(position, aspect(), frame); }
 
-    // Stations, yards and moons only exist on screen while their planet is in focus.
-    bool shown(const ConquestWorld& world, const Node& node, NodeId focus) {
-        const auto* parent = world.node(node.orbit.parent);
-        return !parent || parent->kind != NodeKind::Planet || focus == parent->id;
-    }
-
     // The sun is scenery; everything else shown can be sailed to.
     std::optional<NodeId> pick(const ConquestSession& session, glm::vec2 pointer) {
         const auto& world = session.world();
@@ -64,7 +60,7 @@ namespace {
         float bestDistance = 1e9f;
         for (const auto& entry : world.nodes()) {
             const auto& node = entry.second;
-            if (node.kind == NodeKind::Sun || !shown(world, node, session.focus())) continue;
+            if (node.kind == NodeKind::Sun || !session.nodeShown(node)) continue;
             const float reach = std::max(PickRadius, node.radius * mapspace::Scale * frame.zoom);
             const auto delta = (point(node.position, frame) - pointer) * glm::vec2(aspect(), 1.0f);
             if (const float distance = glm::length(delta); distance < reach && distance < bestDistance) {
@@ -75,15 +71,63 @@ namespace {
         return best;
     }
 
+    // Fleets other than the player's that can be reached: not docked, not fighting.
+    std::optional<FleetId> pickFleet(const ConquestSession& session, glm::vec2 pointer) {
+        const auto& world = session.world();
+        const auto frame = frameOf(session);
+        const auto own = session.playerFleet();
+        std::optional<FleetId> best;
+        float bestDistance = 1e9f;
+        for (const auto& entry : world.fleets()) {
+            const auto& fleet = entry.second;
+            if ((own && entry.first == *own) || fleet.docked || fleet.state != FleetState::Idle ||
+                !session.fleetLabelled(entry.first)) continue;
+            const auto delta = (point(fleet.position, frame) - pointer) * glm::vec2(aspect(), 1.0f);
+            if (const float distance = glm::length(delta); distance < FleetPickRadius && distance < bestDistance) {
+                bestDistance = distance;
+                best = entry.first;
+            }
+        }
+        return best;
+    }
+
+    const char* taskVerb(FactionId faction) {
+        switch (factionRole(faction)) {
+        case Role::Police: return "PATROLLING";
+        case Role::Military: return "ON MANOEUVRES";
+        case Role::Trader: return "TRADING";
+        case Role::Miner: return "MINING";
+        case Role::Raider: return "RAIDING";
+        case Role::Smuggler: return "SMUGGLING";
+        case Role::Enforcer: return "HUNTING";
+        default: return "UNDERWAY";
+        }
+    }
+
+    std::string taskOf(const ConquestWorld& world, const Fleet& fleet) {
+        if (fleet.state == FleetState::InCombat) return "IN COMBAT";
+        const auto* at = world.node(fleet.at);
+        if (fleet.docked) return std::string("DOCKED AT ") + (at ? at->name : "BASE");
+        if (fleet.dockProgress > 0)
+            return std::string("DOCKING AT ") + (at ? at->name : "BASE") + " " +
+                std::to_string(static_cast<int>(fleet.dockProgress * 100)) + "%";
+        if (fleet.chase) return "CLOSING IN ON ANOTHER FLEET";
+        if (fleet.mission != Mission::None) {
+            const auto* target = world.node(fleet.missionTarget);
+            return std::string(fleet.mission == Mission::Strike ? "STRIKING " : "ASSAULTING ") + (target ? target->name : "A BASE");
+        }
+        if (fleet.moving) {
+            const auto* goal = world.node(fleet.follow);
+            return std::string(taskVerb(fleet.faction)) + ", EN ROUTE TO " + (goal ? goal->name : "OPEN SPACE");
+        }
+        return std::string(taskVerb(fleet.faction)) + (at ? std::string(", HOLDING AT ") + at->name : ", HOLDING POSITION");
+    }
+
+    glm::vec4 contactButton(int index) { return {0.30f, 0.46f + 0.058f * index, 0.40f, 0.045f}; }
+    bool inside(glm::vec4 r, glm::vec2 p) { return p.x >= r.x && p.x <= r.x + r.z && p.y >= r.y && p.y <= r.y + r.w; }
+
     // Header and footer strips belong to the text, not the map.
     bool onMap(glm::vec2 pointer) { return pointer.y > 0.13f && pointer.y < 0.81f; }
-
-    const glm::vec4 LeaveButton(0.76f, 0.035f, 0.20f, 0.05f);
-
-    bool overLeave(glm::vec2 pointer) {
-        return pointer.x >= LeaveButton.x && pointer.x <= LeaveButton.x + LeaveButton.z &&
-            pointer.y >= LeaveButton.y && pointer.y <= LeaveButton.y + LeaveButton.w;
-    }
 
     void orbitLines(const ConquestSession& session, std::vector<glm::vec2>& lines) {
         constexpr int Segments = 96;
@@ -91,7 +135,7 @@ namespace {
         const auto frame = frameOf(session);
         for (const auto& entry : world.nodes()) {
             const auto& orbit = entry.second.orbit;
-            if (orbit.radiusX <= 0 || !shown(world, entry.second, session.focus())) continue;
+            if (orbit.radiusX <= 0 || !session.nodeShown(entry.second)) continue;
             const glm::vec2 center = orbit.parent ? world.node(orbit.parent)->position : glm::vec2(0);
             glm::vec2 previous;
             for (int i = 0; i <= Segments; ++i) {
@@ -157,9 +201,24 @@ bool ConquestMap::key(int key, ConquestSession& session) {
     if (session.mode() == ConquestSession::Mode::Docked)
         return m_station && m_station->key(key, session);
     if (session.mode() == ConquestSession::Mode::Map && key == GLFW_KEY_D) return session.dock();
-    if (session.mode() == ConquestSession::Mode::Map && key == GLFW_KEY_L) return session.leaveFocus();
+    if (session.mode() == ConquestSession::Mode::Map && key == GLFW_KEY_S) return session.salvage();
+    if (session.mode() == ConquestSession::Mode::Map && key == GLFW_KEY_T) return session.claim();
+    if (session.mode() == ConquestSession::Mode::Map) {
+        if (key == GLFW_KEY_EQUAL || key == GLFW_KEY_KP_ADD) { session.zoomView(ZoomStep); return true; }
+        if (key == GLFW_KEY_MINUS || key == GLFW_KEY_KP_SUBTRACT) { session.zoomView(1.0f / ZoomStep); return true; }
+        if (key == GLFW_KEY_C) { session.recenterView(); return true; }
+    }
     if (key == GLFW_KEY_F) {
         m_showStanding = !m_showStanding;
+        return true;
+    }
+    if (session.mode() == ConquestSession::Mode::Contact) {
+        if (key == GLFW_KEY_1) return session.attackContact();
+        if (key == GLFW_KEY_3 || key == GLFW_KEY_ESCAPE) { session.leaveContact(); return true; }
+        return key == GLFW_KEY_2;
+    }
+    if (session.mode() == ConquestSession::Mode::Briefing && key == GLFW_KEY_A) {
+        session.autoResolve();
         return true;
     }
     if (session.mode() == ConquestSession::Mode::Briefing && key == GLFW_KEY_R) {
@@ -178,15 +237,28 @@ bool ConquestMap::key(int key, ConquestSession& session) {
 bool ConquestMap::mouse(int button, int action, glm::vec2 pointer, ConquestSession& session) {
     if (session.mode() == ConquestSession::Mode::Docked)
         return !m_station || m_station->mouse(button, action, pointer, session);
+    if (button == GLFW_MOUSE_BUTTON_RIGHT) {
+        m_panning = action == GLFW_PRESS && session.mode() == ConquestSession::Mode::Map && onMap(pointer);
+        m_lastPointer = pointer;
+        return true;
+    }
     if (button != GLFW_MOUSE_BUTTON_LEFT || action != GLFW_PRESS) return true;
     if (session.mode() == ConquestSession::Mode::Map) {
-        if (session.focus() && overLeave(pointer)) session.leaveFocus();
+        if (onMap(pointer) && pickFleet(session, pointer)) session.intercept(*pickFleet(session, pointer));
         else if (const auto node = pick(session, pointer)) session.travel(*node);
         else if (onMap(pointer)) session.travelTo(mapspace::fromScreen(pointer, aspect(), frameOf(session)));
+    } else if (session.mode() == ConquestSession::Mode::Contact) {
+        for (int i = 0; i < 3; ++i)
+            if (inside(contactButton(i), pointer)) key(GLFW_KEY_1 + i, session);
     } else {
         key(GLFW_KEY_ENTER, session);
     }
     return true;
+}
+
+void ConquestMap::scroll(double offset, ConquestSession& session) {
+    if (session.mode() != ConquestSession::Mode::Docked)
+        session.zoomView(std::pow(ZoomStep, static_cast<float>(offset)));
 }
 
 // Your standing with every major faction (and which sub factions belong to it), -100..100.
@@ -242,17 +314,23 @@ void ConquestMap::draw(ConquestSession& session) {
     const auto size = windowSize();
     const glm::vec2 pointer(cursorX / size.x, cursorY / size.y);
 
+    if (m_panning && session.mode() == ConquestSession::Mode::Map) {
+        const glm::vec2 moved = (pointer - m_lastPointer) * glm::vec2(aspect(), 1.0f) / (mapspace::Scale * session.viewZoom());
+        session.panView(-moved);
+    }
+    m_lastPointer = pointer;
+
     // The voxel map is rendered behind this overlay; only the text strips get a backing.
     rectangle({0, 0, 1, 0.13f}, {0.01f, 0.025f, 0.05f}, 0.72f);
     rectangle({0, 0.81f, 1, 0.19f}, {0.01f, 0.025f, 0.05f}, 0.72f);
     text("CONQUEST", {0.07f, 0.06f}, 0.04f, Accent, 0.5f);
-    if (session.focus()) {
-        text(world.node(session.focus())->name, {0.40f, 0.075f}, 0.026f, White, 0.30f);
-        const bool over = overLeave(pointer) && session.mode() == ConquestSession::Mode::Map;
-        rectangle(LeaveButton, over ? Accent * 0.55f : Panel, 0.95f);
-        rectangle({LeaveButton.x, LeaveButton.y, LeaveButton.z, 0.003f}, Accent);
-        text("L  SOLAR SYSTEM", {LeaveButton.x + 0.02f, LeaveButton.y + 0.014f}, 0.018f, over ? White : Accent, 0.17f);
-    }
+    char zoomText[16];
+    std::snprintf(zoomText, sizeof zoomText, "ZOOM %.1fX", session.viewZoom());
+    text(zoomText, {0.84f, 0.095f}, 0.014f, Muted, 0.12f);
+    // The newest news first, the older ones fading.
+    const auto& news = world.news();
+    for (std::size_t i = 0; i < news.size() && i < 3; ++i)
+        text(news[news.size() - 1 - i].text, {0.40f, 0.01f + 0.02f * i}, 0.013f, i == 0 ? White : Muted, 0.34f);
     text(session.mode() == ConquestSession::Mode::Map ? "LIVE" : "WORLD PAUSED",
         {0.07f, 0.115f}, 0.014f, session.mode() == ConquestSession::Mode::Map ? Accent : Muted, 0.15f);
 
@@ -273,20 +351,71 @@ void ConquestMap::draw(ConquestSession& session) {
         }
     }
 
+    const auto hoveredFleet = session.mode() == ConquestSession::Mode::Map && onMap(pointer)
+        ? pickFleet(session, pointer) : std::optional<FleetId>();
     for (const auto& entry : world.fleets()) {
         const auto& ship = entry.second;
         const auto p = point(ship.position, frame);
+        if (ship.docked || !onMap(p) || !session.fleetLabelled(entry.first)) continue;
         const bool ours = fleet && entry.first == *fleet;
         const float rx = 0.02f * size.y / size.x;
-        text((ours ? "YOU x" : "x") + std::to_string(static_cast<int>(std::lround(ship.strength))),
-            {p.x + rx, p.y - 0.012f}, 0.018f, ours ? Accent : mapColor(ship.faction), 0.1f);
+        const auto color = ours ? Accent : mapColor(ship.faction);
+        if (hoveredFleet == entry.first || (session.mode() == ConquestSession::Mode::Contact && entry.first == session.contactFleet())) {
+            const float r = 0.032f;
+            rectangle({p.x - r * size.y / size.x, p.y - r, 2 * r * size.y / size.x, 0.0035f}, White, 0.9f);
+            rectangle({p.x - r * size.y / size.x, p.y + r, 2 * r * size.y / size.x, 0.0035f}, White, 0.9f);
+            rectangle({p.x - r * size.y / size.x, p.y - r, 0.0025f, 2 * r}, White, 0.9f);
+            rectangle({p.x + r * size.y / size.x, p.y - r, 0.0025f, 2 * r}, White, 0.9f);
+        }
+        text((ours ? "YOU x" : "x") + std::to_string(ship.ships.size()),
+            {p.x + rx, p.y - 0.012f}, 0.018f, color, 0.1f);
+        if (ship.dockProgress > 0) {
+            const float w = 0.06f, h = 0.008f, x = p.x - w * 0.5f, y = p.y + 0.03f;
+            rectangle({x, y, w, h}, Panel, 0.95f);
+            rectangle({x, y, w * ship.dockProgress, h}, Accent, 0.95f);
+            text("DOCKING", {x, y + 0.012f}, 0.012f, Muted, 0.08f);
+        }
+    }
+
+    if (hoveredFleet) {
+        const auto& target = *world.fleet(*hoveredFleet);
+        // Closer in, the composition and course are known; further out only the faction and a size class.
+        const bool known = session.fleetKnown(*hoveredFleet);
+        std::vector<std::string> rows;
+        rows.push_back(std::string(factionName(target.faction)) + " / " + std::to_string(target.ships.size()) +
+            (target.ships.size() == 1 ? " SHIP" : " SHIPS"));
+        std::vector<std::pair<std::string, int>> kinds;
+        for (const auto& s : target.ships) {
+            const std::string name = hullInfo(s.hull).name;
+            const auto found = std::find_if(kinds.begin(), kinds.end(), [&](const auto& k) { return k.first == name; });
+            if (found == kinds.end()) kinds.push_back({name, 1}); else ++found->second;
+        }
+        std::string line;
+        for (const auto& k : kinds) line += (line.empty() ? "" : ", ") + std::to_string(k.second) + " " + k.first;
+        rows.push_back(known ? line : std::string(target.ships.size() > 5 ? "LARGE" : target.ships.size() > 2 ? "MEDIUM" : "SMALL") + " SIGNATURE");
+        rows.push_back(known ? taskOf(world, target) : "MOVE CLOSER FOR DETAILS");
+        if (known && target.moving) {
+            const auto* goal = world.node(target.follow);
+            const auto from = point(target.position, frame), to = point(goal ? goal->position : target.destination, frame);
+            m_lines = {{from.x * 2 - 1, 1 - from.y * 2}, {to.x * 2 - 1, 1 - to.y * 2}};
+            drawLines({mapColor(target.faction), 0.8f});
+        }
+        if (majorFaction(target.faction) != PlayerFaction)
+            rows.push_back(std::string(stanceName(stanceOf(session.standing(target.faction)))) + "   CLICK TO INTERCEPT");
+        const auto p = point(target.position, frame);
+        const float w = 0.30f, h = 0.03f + 0.03f * rows.size();
+        const float x = p.x + 0.05f + w > 0.98f ? p.x - 0.05f - w : p.x + 0.05f, y = std::min(std::max(p.y - h * 0.5f, 0.14f), 0.80f - h);
+        rectangle({x, y, w, h}, Panel, 0.96f);
+        rectangle({x, y, 0.003f, h}, mapColor(target.faction));
+        for (std::size_t i = 0; i < rows.size(); ++i)
+            text(rows[i], {x + 0.012f, y + 0.012f + 0.03f * i}, i == 0 ? 0.018f : 0.015f,
+                i == 0 ? mapColor(target.faction) : i == 3 ? stanceColor(session.standing(target.faction)) : White, w - 0.02f);
     }
 
     text(session.message(), {0.07f, 0.84f}, 0.018f, session.mode() == ConquestSession::Mode::Ended
         ? glm::vec3(1, 0.5f, 0.4f) : White, 0.86f);
-    const char* hint = session.focus() ? "CLICK A STATION, MOON OR PLANET TO SAIL   D DOCK   L SOLAR SYSTEM   F STANDING   P MENU"
-        : "CLICK A PLANET OR ANY POINT TO SAIL   D DOCK   F STANDING   P MENU";
-    if (session.mode() == ConquestSession::Mode::Map)
+    const char* hint = "CLICK A PLANET, STATION OR ANY POINT TO SAIL   WHEEL / + - ZOOM   RIGHT DRAG PAN   C CENTER   D DOCK   S SALVAGE   T TAKE OVER   F STANDING   P MENU";
+    if (session.mode() == ConquestSession::Mode::Map && !hoveredFleet)
         if (const auto hovered = pick(session, pointer)) {
             const auto* node = world.node(*hovered);
             std::string owner = node->owner ? std::string(" / ") + factionName(node->owner) : std::string();
@@ -295,7 +424,8 @@ void ConquestMap::draw(ConquestSession& session) {
             text(node->name + owner, {0.07f, 0.875f}, 0.016f, mapColor(node->owner), 0.7f);
         }
     if (m_showStanding) drawStanding(session);
-    if (session.mode() == ConquestSession::Mode::Briefing) hint = "ENTER / CLICK  LAUNCH COMBAT   R RETREAT";
+    if (session.mode() == ConquestSession::Mode::Briefing) hint = "ENTER / CLICK  LAUNCH COMBAT   A AUTO-RESOLVE   R RETREAT";
+    if (session.mode() == ConquestSession::Mode::Contact) hint = "1 ATTACK   2 TRADE (NOT IMPLEMENTED)   3 LEAVE";
     if (session.mode() == ConquestSession::Mode::Report) hint = "ENTER / CLICK  BACK TO MAP";
     if (session.mode() == ConquestSession::Mode::Ended) hint = "ENTER / CLICK  NEW CAMPAIGN";
     text(hint, {0.07f, 0.92f}, 0.014f, Muted, 0.86f);
@@ -308,7 +438,31 @@ void ConquestMap::draw(ConquestSession& session) {
         text("HOSTILE: " + brief->enemy + " x" + std::to_string(brief->hostiles), {0.30f, 0.44f}, 0.02f,
             glm::vec3(0.95f, 0.45f, 0.4f), 0.40f);
         text("ESCORTS: " + std::to_string(brief->allies), {0.30f, 0.48f}, 0.02f, Accent, 0.40f);
-        text("ENTER ENGAGE   R RETREAT", {0.30f, 0.54f}, 0.018f, Muted, 0.40f);
+        text("AUTO-RESOLVE ODDS: " + std::to_string(static_cast<int>(brief->odds * 100 + 0.5f)) + "%",
+            {0.30f, 0.51f}, 0.018f, White, 0.40f);
+        text("ENTER ENGAGE   A AUTO-RESOLVE   R RETREAT", {0.30f, 0.55f}, 0.018f, Muted, 0.40f);
+    }
+
+    if (session.mode() == ConquestSession::Mode::Contact) {
+        const auto* target = world.fleet(session.contactFleet());
+        const auto color = target ? mapColor(target->faction) : White;
+        rectangle({0.28f, 0.30f, 0.44f, 0.38f}, Panel, 0.97f);
+        rectangle({0.28f, 0.30f, 0.44f, 0.004f}, color);
+        text(target ? std::string(factionName(target->faction)) + " x" + std::to_string(target->ships.size()) : "FLEET",
+            {0.30f, 0.33f}, 0.026f, White, 0.40f);
+        if (target) {
+            text(taskOf(world, *target), {0.30f, 0.385f}, 0.016f, Muted, 0.40f);
+            text(std::string("STANDING: ") + stanceName(stanceOf(session.standing(target->faction))),
+                {0.30f, 0.415f}, 0.016f, stanceColor(session.standing(target->faction)), 0.40f);
+        }
+        const char* labels[3] = {"1  ATTACK", "2  TRADE  (NOT IMPLEMENTED YET)", "3  LEAVE"};
+        for (int i = 0; i < 3; ++i) {
+            const auto b = contactButton(i);
+            const bool disabled = i == 1, over = !disabled && inside(b, pointer);
+            rectangle(b, i == 0 && over ? glm::vec3(0.6f, 0.18f, 0.16f) : over ? Accent * 0.55f : Panel * 1.6f, disabled ? 0.5f : 0.98f);
+            rectangle({b.x, b.y, 0.004f, b.w}, i == 0 ? glm::vec3(0.95f, 0.32f, 0.28f) : disabled ? Muted * 0.5f : Accent);
+            text(labels[i], {b.x + 0.02f, b.y + 0.013f}, 0.019f, disabled ? Muted * 0.7f : White, b.z - 0.03f);
+        }
     }
 
     glUseProgram(program);

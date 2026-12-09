@@ -1,0 +1,56 @@
+{
+  "name": "ironclad",
+  "faction": "Alliance",
+  "files": {
+    "voxelcluster": "ironclad.vxl",
+    "definition": "ironclad.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 19,
+    "h": 10,
+    "d": 45
+  },
+  "design": {
+    "contactName": "IRONCLAD",
+    "shipType": "cruiser",
+    "hullThreat": 0.85,
+    "mobilityThreat": 0.35,
+    "weaponEnergyCapacity": 250.0,
+    "weaponEnergyRegeneration": 55.0,
+    "hardpointGroups": 4,
+    "weapons": [
+      "pulselasermk2",
+      "kineticrailgun",
+      "heavyautocannon",
+      "plasmamortar"
+    ],
+    "engines": [
+      "enginemk3"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ],
+    "shape": "long flat rectangular armored block, one oversized fixed cannon barrel mounted along its length, small command cube at the rear, two side armor wings."
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "75181af1-0098-4218-977d-b15c48cd9f96",
+    "source": "https://api.pixellab.ai/mcp/images/75181af1-0098-4218-977d-b15c48cd9f96/download",
+    "parameters": {
+      "styleGuide": "alliance-style-guide-v4",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "detailed shading",
+      "seed": 308
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference; viewed top first, nose toward -Z."
+}

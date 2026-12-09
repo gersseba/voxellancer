@@ -51,7 +51,7 @@ camera movement; gun recoil has a separate per-gun control. Neither affects aim.
 The game opens on a main menu. **Contracts** and **Conquest** first ask for
 **Singleplayer** or **Multiplayer**; Singleplayer starts a local server process and
 connects to it (Multiplayer is not available yet). **Contracts** enters the station/mission/shop loop once pilot
-assignment and initial world/contract state arrive. **Conquest** forks a local server that simulates a live campaign on a top-down voxel solar-system map showing the sun and five planets on marked orbits. Sail to a planet and the map zooms into a detail view with its stations, shipyards and moons (press L or the "Solar system" button to leave); click a planet, station or moon to travel, press D at a station to dock (market, jobs, shipyard and hangar tabs: trade cargo, take jobs, buy and sell ships, customize each ship's guns and shield), meet hostile fleets and press ENTER to fight them or R to retreat. Every base belongs to a faction (Concord, Orion Combine, Deepcore, Crimson Syndicate, Black Sun and their sub-factions); fleets patrol between bases, hostile owners refuse docking, and secret bases only appear when you fly close. Press F for your standing with each faction: trading and deliveries raise it, kills lower it, and prices follow it. **Scenarios** offers the
+assignment and initial world/contract state arrive. **Conquest** forks a local server that simulates a live campaign on a top-down voxel solar-system map showing the sun and five planets on marked orbits. The map is one zoomable view: zoomed out (mouse wheel or +/-) only the sun and planets show, zooming in reveals stations, shipyards and moons; right-drag pans, C centres on your fleet. Other fleets are only detected within a range of your fleet, and larger fleets are seen from further away: they fade in between 100% and 75% of that range, get their marker at 75%, and at 50% hovering shows their composition and course (further out only faction and size class). Engine exhaust, the sun's corona and tracers and hit bursts of fleets locked in a fight are drawn on the map; click a planet, station or moon to travel, press D at a station to dock (market, jobs, shipyard, hangar and armoury tabs: trade cargo, take jobs, buy and sell ships without a fleet limit, buy guns, shields, reactors and mods in the armoury (Mk I-II everywhere, Mk III at planets and stations, Mk IV only at military bases; Mk V is never sold. Bases differ by type: trading hubs have the biggest commodity stock and most jobs but sell only civil hulls; shipyards sell the whole roster and alone refit hulls; military bases sell weapons and sometimes mods; planets sell a varied, mostly mid-tier range with a good chance of mods and lots of commodities; outposts are small. Tier 2-3 mods are fitted only at shipyards and military bases. Stock rotates every two years, and each base type breeds its own fleets, e.g. freighters from hubs and cruisers from military bases) and fit them per ship in the hangar, where R refits the hull to a higher grade that carries higher Mk gear and a bigger power budget; mods are trade-offs such as Overcharge (2x damage above 50% energy) or Redline (3.5x damage, can break an energy core); Page Up/Down scrolls long lists; the sixth tab, the bar, hires crew: every ship except your flagship needs a captain to leave the hangar, larger hulls want gunners, engineers, navigators and a tactician whose absence weakens guns, energy, shields, map speed or auto-resolve; each hire asks a signing fee now and a yearly wage (some crew sign cheaply but cost more per year, others the reverse; both are shown in the bar); crew earn a wage once per planetary year, one lap of HAVEN around the sun (5 minutes of map time, shown in the station header), paid at the next dock, and quit if the debt grows beyond three years of wages; beaten fleets can drop only gear and mods they carried and that survived the fight, and rescued crew), hover a fleet for its ships, task and destination, click it to sail up to it and choose Attack, Trade (not implemented yet) or Leave (keys 1/2/3); fleets move slowly, the larger and heavier the slower, and dock at bases for a few seconds (progress bar) before disappearing until they undock; meet hostile fleets and press ENTER to fight them or R to retreat. Every base belongs to a faction (the Terran Confederation, the Frontier Alliance, the Outlaws and their sub-factions); you start in a Confederation fighter and each shipyard sells the ships of its owner; fleets patrol between bases, hostile owners refuse docking, and secret bases only appear when you fly close. Derelict cruisers drift in the dark and only show when you fly near: sail to one and press S to salvage it once for a Mk V gun and shield, a mod and scrap money. Press T at a station or moon of another faction to storm it with your whole fleet against its fleets and garrison (you lose ships, and standing with the owner drops sharply). A base you take pays you its yearly tax (400 credits for a station, 150 for a moon, paid at the start of each planetary year), refits hulls for free, keeps selling its former owner's goods, and its former owner marches to take it back once hostile to you. The world has a life of its own: raiders hit other factions' fleets (shown in the news at the top), a faction that has been raided a few times sends its navy to strike the raiders' base, and the Confederation and Alliance drift into wars in which fleets march on enemy bases and capture them; ownership changes are visible on the map; factions pay for replacement fleets from a treasury that their bases fill (a broke faction rebuilds slowly and makes peace). The campaign is saved to `conquest.sav` while you play and when you leave, and the world makes up (up to ten minutes of) the time you were away when you continue; delete the file for a new campaign (set `VL_CONQUEST_SAVE=off` or to another path to change that). Press F for your standing with each faction: trading and deliveries raise it, kills lower it, and prices follow it. **Scenarios** offers the
 legacy and test scenarios, including the weapon range and AI comparison,
 without requiring a server. Selecting a scenario starts a fresh instance;
 **Resume** returns to the current mode, **Settings** changes preferences, and
@@ -188,6 +188,17 @@ for an off-screen enemy; **ENEMY BEHIND** means you need to turn around. Your
 co-op partners are never marked as enemies. Turning Flight HUD off also hides
 these markers. Enemy marking identifies a contact; it does not auto-lock guns.
 
+Conquest fights use a unified combat HUD. Every enemy has red corner brackets
+(an arrow on the screen edge when off screen); the selected enemy has larger
+amber brackets or arrow, a name/distance label and the lead cue for aiming.
+The bottom-left list shows enemies by distance with hull bars, the bottom-right
+panel renders the selected enemy's ship in role colours (red voxels are already
+destroyed) with hull and shield, and the bottom-centre bars show your shield,
+hull and weapon energy. **Tab / Shift+Tab** cycles the target, **T** targets
+the enemy nearest the crosshair, **L** and **V** minimize the list and the
+ship panel, **B** switches the panel between the target and your own ship. A
+destroyed target passes the selection to the nearest remaining enemy.
+
 * W,A,S,D - direction
 * Left Mouse - fire toward the crosshair (within the guns' aiming limits);
   mouse aiming is independent of ship steering in solo and co-op.
@@ -205,7 +216,7 @@ these markers. Enemy marking identifies a contact; it does not auto-lock guns.
 * M - market at a base; free mouse cursor during flight
 * Space - change to fight controls
 * Q, E - roll
-* R - Rocket
+* R - Rocket: tap or hold to fire from the ship's rocket launcher (Conquest). It fires the first eligible stack in the bay order, works without a target (unguided), and every rocket type has its own cooldown. The HUD shows rockets left and the launcher recovery.
 * Esc - equipment/map back at a base; otherwise main menu / resume
 * Tab - show/hide the contract panel and switch between cursor and flight control
 * P - Pause/resume a local scenario via the main menu (standalone shortcuts use the legacy pause)
@@ -217,6 +228,8 @@ to free the cursor. Drag the panel header to move it, drag its lower-right
 corner to resize it, and use - to minimize or restore it. X closes the panel
 and releases flight control. Drag/resize/minimize controls apply to the legacy
 mission/developer overlays, not the fixed station/equipment screens.
+
+**Unlimited funds (Conquest)** in Settings makes every Conquest purchase free. Invulnerability also applies to Conquest fights.
 
 Player invulnerability is **On** by default for testing. Open **Esc > Settings >
 Invulnerability** to toggle it, including during a mission. It prevents shield

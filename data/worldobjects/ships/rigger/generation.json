@@ -1,0 +1,54 @@
+{
+  "name": "rigger",
+  "faction": "Outlaws",
+  "files": {
+    "voxelcluster": "rigger.vxl",
+    "definition": "rigger.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 12,
+    "h": 9,
+    "d": 34
+  },
+  "design": {
+    "contactName": "RIGGER",
+    "shipType": "cruiser",
+    "hullThreat": 0.35,
+    "mobilityThreat": 0.3,
+    "weaponEnergyCapacity": 120.0,
+    "weaponEnergyRegeneration": 40.0,
+    "hardpointGroups": 2,
+    "weapons": [
+      "pulselaser",
+      "pulselasermk2"
+    ],
+    "engines": [
+      "enginemk1"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ],
+    "shape": "scaffold arm ending in a drill claw, welded to a round fuel tank pod, jury-rigged struts."
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "b49e36de-66ed-49d5-a97a-e454f6247270",
+    "source": "https://api.pixellab.ai/mcp/images/b49e36de-66ed-49d5-a97a-e454f6247270/download",
+    "parameters": {
+      "styleGuide": "outlaws-style-guide",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "detailed shading",
+      "seed": 407
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference; viewed top first, nose toward -Z."
+}

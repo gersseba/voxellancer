@@ -1,0 +1,56 @@
+{
+  "name": "reaver",
+  "faction": "Outlaws",
+  "files": {
+    "voxelcluster": "reaver.vxl",
+    "definition": "reaver.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 18,
+    "h": 6,
+    "d": 48
+  },
+  "design": {
+    "contactName": "REAVER",
+    "shipType": "cruiser",
+    "hullThreat": 0.85,
+    "mobilityThreat": 0.35,
+    "weaponEnergyCapacity": 250.0,
+    "weaponEnergyRegeneration": 55.0,
+    "hardpointGroups": 4,
+    "weapons": [
+      "pulselasermk2",
+      "kineticrailgun",
+      "heavyautocannon",
+      "plasmamortar"
+    ],
+    "engines": [
+      "enginemk3"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ],
+    "shape": "skeletal spine with jagged spikes, ram-like prow of stacked plates, side-mounted cannons, glowing red thrusters."
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "d42f85f4-b7c8-4134-9a0c-ae43f377841c",
+    "source": "https://api.pixellab.ai/mcp/images/d42f85f4-b7c8-4134-9a0c-ae43f377841c/download",
+    "parameters": {
+      "styleGuide": "outlaws-style-guide",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "detailed shading",
+      "seed": 408
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference; viewed top first, nose toward -Z."
+}

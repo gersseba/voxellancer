@@ -1,131 +1,114 @@
 ---
 type: development-guide
 title: Build and test workflow
-description: Documents the CMake and vcpkg native dependency model, platform prerequisites, Bandit test target, and repository build/test commands.
-tags: [build, cmake, vcpkg, testing, native-dependencies]
-sources:
-  - id: openwiki-source-68180d68a9748362b67ca1a4
-    resource: repo://.vscode/tasks.json
-  - id: openwiki-source-d44494ef3e497fea81240ef8
-    resource: repo://CMakeLists.txt
-  - id: openwiki-source-23775c3de52f3ab95a13cb8b
-    resource: repo://README.md
-  - id: openwiki-source-4b8e7dce368774e92d99ea30
-    resource: repo://test/CMakeLists.txt
-  - id: openwiki-source-2c1d10bd52d032cd62ce51a3
-    resource: repo://tools/agent-check.ps1
-  - id: openwiki-source-2d91624eff54e273af6563a8
-    resource: repo://vcpkg.json
-generated: { by: "copilot", at: "2026-11-19T09:46:20.407Z" }
+description: Documents native and browser builds, the platform-neutral validation harness, focused suites, dependencies and benchmark workflows.
+tags: [build, cmake, vcpkg, testing, native-dependencies, web]
 verified:
-  - by: openwiki/0.7.2
-    at: 2026-11-19T09:46:20.407Z
+  - by: openwiki/0.9.0
+    at: 2026-12-09T20:56:10.071Z
 ---
 
 # Build and test workflow
 
-Voxellancer uses CMake 3.21 or newer, a C++17 compiler, and vcpkg for its
-third-party native libraries. The root [`vcpkg.json`](../../vcpkg.json) pins a
-registry baseline and declares GLM, Lua, and SFML Network; its default `client`
-feature adds GLEW, GLFW3, and SFML Audio. CMake independently exposes
-`VOXELLANCER_BUILD_CLIENT`, `VOXELLANCER_BUILD_SERVER`, and
-`VOXELLANCER_BUILD_TESTS`, all enabled by default. The graphical game needs
-OpenGL, GLEW, GLFW, and SFML Audio; the headless server shares simulation and
-protocol code without those client graphics/audio dependencies. Client or
-server builds still require Lua and OpenMP.
+Voxellancer requires CMake 3.21+, C++17 and a bootstrapped vcpkg checkout.
+The root `vcpkg.json` pins the registry baseline. GLM, Lua and SFML Network
+are shared dependencies; the default `client` feature adds GLEW, GLFW and
+SFML Audio. CMake independently gates `VOXELLANCER_BUILD_CLIENT`,
+`VOXELLANCER_BUILD_SERVER` and `VOXELLANCER_BUILD_TESTS`. Native runtime targets
+need Lua 5.5 and OpenMP; a headless server omits client graphics/audio.
 
-Bandit 1.1.4 is the exception: it remains in `lib/lib.zip`, not in the vcpkg
-manifest. When tests are enabled, CMake extracts its headers if needed and
-requires them to configure the tests.
-
-## Prerequisites and setup
-
-Install CMake, Git, a C++17 compiler, and the platform development packages
-listed in [`doc/3_buildinstructions.md`](../../doc/3_buildinstructions.md).
-The full graphical build requires OpenGL and OpenMP support; the headless
-server still requires OpenMP. Bootstrap vcpkg and set `VCPKG_ROOT` to its root.
-The PowerShell harness requires that environment variable and a bootstrapped
-vcpkg toolchain; it does not install vcpkg or the compiler for you. Setup
-commands for Windows and Linux are in
-[`doc/3_buildinstructions.md`](../../doc/3_buildinstructions.md). The optional
-Linux helper `lib/setup_libs.sh` preinstalls the manifest dependencies.
-
-Initialize the `glow` submodule after cloning:
+Bandit 1.1.4 remains in `lib/lib.zip`, not vcpkg; CMake extracts its headers
+when tests need them. Initialize the graphical `glow` submodule after cloning:
 
 ```sh
 git submodule update --init
 ```
 
-## Build, test, or run
+Platform prerequisites are in
+[build instructions](../../doc/3_buildinstructions.md).
 
-From the repository root, the default Windows validation command is:
+## Platform-neutral harness
 
-```powershell
-.\tools\agent-check.ps1
+Run from the repository root on Windows, macOS or Linux:
+
+```sh
+cmake -P tools/agent-check.cmake
 ```
 
-The script selects an installed Visual Studio generator when available,
-configures a vcpkg build directory, and defaults to Release. Pass
-`-Configuration Debug` for Debug or `-BuildDirectory <path>` to choose another
-build directory. `-Mode Test` builds and runs `all_tests`; `-Mode Run` builds
-and launches the selected runtime target. With no Run selector, it starts the
-multiplayer client.
+The script discovers bootstrapped vcpkg, configures the build, checks the
+combat/campaign include boundary, builds `all_tests`, and executes it from
+the repository root. It defaults to Release and `build/macos` on macOS,
+otherwise `build/agent-vcpkg-stable` (reusing an existing Visual Studio stable
+build on Windows). It rejects incompatible existing generators/toolchains.
 
-The default client-enabled test configuration defines `all_tests`, which
-recursively collects Bandit tests. `protocol_tests` is a separate target, and
-`server_tests` is added when the server is enabled. With the client disabled,
-`all_tests` is not configured; a headless server build can still build and run
-`protocol_tests` and `server_tests`.
+Options precede `-P`: `-DCONFIG=Debug`, `-DBUILD_DIR=<path>`,
+`-DVCPKG_ROOT=<checkout>` and `-DTEST_ARGS=--only=Shield`. `VCPKG_ROOT` need
+not be set when an existing build or standard checkout can be discovered.
+The harness does not install the compiler or bootstrap vcpkg for you.
+`tools/agent-check.ps1` is a compatibility wrapper.
 
-For a headless vcpkg configuration, disable the manifest's default client
-feature and turn off the CMake client target:
+## Focused targets and tests
 
-```powershell
-cmake -S . -B build/server-headless `
-  -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
-  -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON `
-  -DVOXELLANCER_BUILD_CLIENT=OFF
+`test/CMakeLists.txt` recursively collects Bandit sources into `all_tests`
+when the client is enabled. `protocol_tests` is separate and does not link
+graphics, audio or networking libraries. `server_tests` is enabled with
+the server; `menu_tests` is a lightweight client-enabled target.
+`OPTION_CREATE_SUB_TEST` enables additional subsystem targets.
+
+For a headless configuration, disable both the default vcpkg client feature
+and CMake's client:
+
+```sh
+cmake -S . -B build/server-headless -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON \
+  -DVOXELLANCER_BUILD_CLIENT=OFF \
+  -DCMAKE_TOOLCHAIN_FILE="<vcpkg>/scripts/buildsystems/vcpkg.cmake"
 cmake --build build/server-headless --target voxellancer-server server_tests protocol_tests
 ```
 
-In VS Code, the runtime tasks invoke `agent-check.ps1`: **Start Server**,
-**Start Client**, **Start Shield Showcase Scenario**, **Start Local Client with
-Integrated Server (Large Combat Benchmark)**, and **Start Server and Two
-Clients (Large Combat Benchmark)**. The task definitions use `powershell.exe`.
+This configuration has no `all_tests`; run its focused executables from the
+repository root. Python ship-tool coverage is independent:
+`python3 -B test/loader/test_ship_designs.py`. Bandit does not automatically
+run that suite.
 
-For manual builds, CMake can be configured with
-`-DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake"`.
-Build `voxellancer` for the graphical game, `voxellancer-server` for the
-headless server, `protocol_tests` for protocol encoding, or `server_tests` for
-server integration. Follow the platform-specific CMake commands in the build
-instructions; the PowerShell harness is the documented Windows workflow.
+Tests follow subsystem ownership: `test/combat`, `test/campaign`,
+`test/server`, `test/simulation`, `test/equipment`, `test/loader` and the voxel,
+damage-forwarding and splitting suites are useful entrypoints. See
+[damage mechanics](../concepts/voxel-ships-and-damage.md).
 
-## Test organization
+## Runtime tasks and benchmarks
 
-`test/CMakeLists.txt` recursively collects test `.cpp` files into the Bandit
-`all_tests` executable when the graphical client is enabled. The standalone
-`protocol_tests` target covers wire encoding, while `server_tests` covers the
-TCP simulation path when the server is enabled. Optional subsystem targets are
-controlled by `OPTION_CREATE_SUB_TEST`. Place focused coverage beside the
-corresponding subsystem; for example, voxel mechanics tests live in
-`test/voxelcluster`, `test/damageforwarder`, and `test/splitting`. See
-[voxel ships and damage](../concepts/voxel-ships-and-damage.md) for the
-mechanics these tests protect.
-
-## Client and server benchmarks
-
-The harness's `Run` mode supports server/client launch, an integrated local
-large-combat run, and a server with two large-combat clients:
-
-```powershell
-.\tools\agent-check.ps1 -Mode Run -Benchmark StartServer
-.\tools\agent-check.ps1 -Mode Run -Benchmark StartClient
-.\tools\agent-check.ps1 -Mode Run -Benchmark LocalLargeCombat
-.\tools\agent-check.ps1 -Mode Run -Benchmark MultiplayerLargeCombat
+```sh
+cmake -DMODE=Run -DRUN=StartServer -P tools/agent-check.cmake
+cmake -DMODE=Run -DRUN=StartClient -P tools/agent-check.cmake
 ```
 
-The large-combat modes use a seeded 800-ship scenario and 1,800 server
-simulation intervals. The integrated mode starts one local server/client pair;
-the multiplayer mode starts a server lobby and two clients. Reports are written
-under `benchmark-results/`; measurements are diagnostic and are not capacity
-guarantees. `-SquadSize` is supported only with `MultiplayerLargeCombat`.
+StartServer opens a two-pilot Contracts lobby on port 27801; start it before
+two concurrent StartClient invocations. Other selectors include LocalServer,
+LocalContracts, ShieldShowcase, AiComparison, WeaponRange, LocalLargeCombat
+and MultiplayerLargeCombat. Run mode defaults to StartClient.
+
+Large-combat selectors run a seeded 800-ship battle for 1,800 server intervals.
+The two-client harness waits for readiness and verifies reports under
+`benchmark-results/`, including IDs and completed interval counts.
+`-DSQUAD_SIZE=1` through `400` applies only to MultiplayerLargeCombat.
+These measurements are diagnostics, not hosting-capacity guarantees.
+
+VS Code provides **start game** (CMake LocalServer), **start browser game**
+and **start effect lab** (Python `tools/run-web.py`). These launch actual
+windows/browsers rather than being test-only tasks. Build the graphical
+`voxellancer-shipviewer` separately for content review.
+
+## Browser and capture tooling
+
+The separate `web/CMakeLists.txt` requires Emscripten, GLM and Lua, builds for
+WebGL 2, preloads `data/`, and enables browser filesystem persistence.
+Use `python3 tools/run-web.py` or follow the manual `emcmake` steps in the
+[browser build instructions](../../doc/3_buildinstructions.md#browser-build).
+Serve HTML, JS, Wasm and data together over HTTP; file URLs do not work.
+Browser Contracts uses an in-process authoritative server, not a hosted backend.
+
+The effect lab isolates the production combat-effect model/renderer. Its capture
+tool requires Node.js 22+ and Chrome/Chromium, writes fixed-step PNGs and a
+manifest, and cleans up its own browser/server. See
+[combat effects](combat-effects.md) for reproducible capture commands and
+[ship creation](../workflows/ship-creation.md) for reference-driven asset review.

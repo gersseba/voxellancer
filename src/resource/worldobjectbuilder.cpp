@@ -211,6 +211,14 @@ std::string WorldObjectBuilder::clusterPath(const std::string& definition) {
     return filesystem::exists(shipFile) ? shipFile : "data/voxelcluster/" + file;
 }
 
+std::string WorldObjectBuilder::faction(const std::string& definition) {
+    return Property<std::string>::get(definition + ".general.faction", "legacy");
+}
+
+std::string WorldObjectBuilder::archetype(const std::string& definition) {
+    return Property<std::string>::get(definition + ".general.archetype", "");
+}
+
 void WorldObjectBuilder::setupComponents(WorldObjectComponents& components) {
     setupHardpoints(components);
     setupEngineSlots(components);
@@ -232,6 +240,12 @@ void WorldObjectBuilder::setupHardpoints(WorldObjectComponents& components) {
 }
 
 void WorldObjectBuilder::setupEngineSlots(WorldObjectComponents& components) {
+    if (!components.handling().defined() && !components.engineSlots().empty()) {
+        const ShipHandling handling = ShipHandling::fromProperties(m_name);
+        if (handling.defined()) {
+            components.setHandling(handling, components.engineSlots().size());
+        }
+    }
     for (std::shared_ptr<EngineSlot> engineSlot : components.engineSlots()) {
         std::string prefix = m_name + ".engineslotGroup" + std::to_string(engineSlot->group()) + ".";
 

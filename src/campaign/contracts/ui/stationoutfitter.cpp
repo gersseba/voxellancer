@@ -17,6 +17,7 @@
 #include "display/rendering/screenquad.h"
 #include "display/rendering/shaderloader.h"
 #include "equipment/weaponcatalog.h"
+#include "equipment/rocketcatalog.h"
 #include "equipment/shield.h"
 #include "equipment/shieldcatalog.h"
 #include "equipment/shieldslot.h"
@@ -89,11 +90,17 @@ StationOutfitter::StationOutfitter(SettingsStore& settings, CombatEffects& effec
         if (!settings.group("weapon_" + key).empty())
             m_tunings.try_emplace(key,key).first->second.restore(settings);
     }
+    for (std::uint8_t i = 0; i < rockets::TypeCount; ++i) {
+        if (settings.group(std::string("rocket_") + rockets::defaults(i).key).empty()) continue;
+        m_rocketTunings.try_emplace(i,i).first->second.restore(settings);
+    }
 }
 StationOutfitter::~StationOutfitter() = default;
 
 void StationOutfitter::setDeveloper(bool enabled) {
     m_developer = enabled;
+    if (!enabled) rockets::resetTuning();
+    m_rockets = false;
     m_visible = enabled;
     m_equipment = enabled;
     m_tuning = false;
@@ -106,6 +113,15 @@ void StationOutfitter::setDeveloper(bool enabled) {
 }
 
 void StationOutfitter::updateDeveloper(Ship* ship, float deltaSec) {
+    if (ship) {
+        // The practice ship carries one stack of the selected rocket (Dart before one is chosen), so R fires what is being tuned.
+        auto& bay = ship->components().rocketBay();
+        const auto wanted = static_cast<std::uint8_t>(m_rockets ? m_weapon - 1 : 0);
+        if (!bay.installed() || bay.stacks().empty() || bay.stacks().front().type != wanted || bay.total() < 5) {
+            bay = rockets::Bay(rockets::MaxTier, 1000);
+            bay.add(wanted, 50);
+        }
+    }
     ContractStatus status;
     status.alive = ship != nullptr;
     EntityContentSnapshot content;
@@ -137,8 +153,16 @@ WeaponTuning& StationOutfitter::tuning() {
     return inserted.first->second;
 }
 
+RocketTuning& StationOutfitter::rocketTuning() {
+    const auto rocket = static_cast<std::uint8_t>(m_weapon - 1);
+    auto inserted = m_rocketTunings.try_emplace(rocket,rocket);
+    if (inserted.second) inserted.first->second.restore(m_settings);
+    return inserted.first->second;
+}
+
 void StationOutfitter::refreshDeveloper(World& world) {
     for (const auto& entry : m_tunings) entry.second.refresh(world);
+    for (const auto& entry : m_rocketTunings) entry.second.refresh();
 }
 
 void StationOutfitter::tuneSlider(int index, float x) {
@@ -167,6 +191,16 @@ ConfigurationMenu StationOutfitter::configuration() {
             },
             [this,group]() { m_combatEffects.settings.reset(group); configurationChanged(); },
             [this,group]() { m_combatEffects.settings.persist(m_settings,group); }};
+    }
+    if (m_rockets) {
+        auto& rocket = rocketTuning();
+        return {rocket.fields(),
+            [&rocket](std::size_t field) { return rocket.value(field); },
+            [this,&rocket](std::size_t field,float value) {
+                rocket.set(field,value); rocket.refresh(); configurationChanged();
+            },
+            [this,&rocket]() { rocket.reset(); configurationChanged(); },
+            [this,&rocket]() { rocket.persist(m_settings); }};
     }
     auto& gun = tuning();
     return {gun.fields(),
@@ -247,13 +281,19 @@ void StationOutfitter::layout() {
     m_buttons.clear();
     if (m_developer) {
         m_buttons.push_back({{0.79f,0.12f,0.14f,0.04f},"CLOSE / F2",1,true});
-        m_buttons.push_back({{0.065f,0.855f,0.24f,0.06f},
+        m_buttons.push_back({{0.065f,0.855f,0.20f,0.06f},
             m_tuning ? "ARMORY / T" : "TUNE GUN / T",50,true});
-        m_buttons.push_back({{0.33f,0.855f,0.24f,0.06f},
+        m_buttons.push_back({{0.275f,0.855f,0.20f,0.06f},
             m_effects ? "ARMORY / E" : "EFFECTS / E",52,true});
+        m_buttons.push_back({{0.485f,0.855f,0.20f,0.06f},
+            m_rockets ? "GUNS / K" : "ROCKETS / K",59,true});
+        if (m_rockets) {
+            m_buttons.push_back({{0.065f,0.23f,0.08f,0.04f},"Q PREV",53,true});
+            m_buttons.push_back({{0.53f,0.23f,0.08f,0.04f},"NEXT R",54,true});
+        }
         if (m_tuning || m_effects)
             m_buttons.push_back({{0.69f,0.18f,0.24f,0.045f},
-                m_effects ? "SAVE EFFECT" : "SAVE GUN",58,
+                m_effects ? "SAVE EFFECT" : m_rockets ? "SAVE ROCKET" : "SAVE GUN",58,
                 m_settings.status() != SettingsStore::Status::Saving});
         if (m_effects) {
             m_buttons.push_back({{0.69f,0.855f,0.24f,0.06f},"RESET EFFECT",51,true});
@@ -263,7 +303,7 @@ void StationOutfitter::layout() {
             m_buttons.push_back({{0.65f,0.75f,0.27f,0.04f},"SPHERICAL SHIELD",56,true});
             m_buttons.push_back({{0.65f,0.80f,0.27f,0.04f},"GLOBAL / BUDGET",57,true});
         } else if (m_tuning) {
-            m_buttons.push_back({{0.69f,0.855f,0.24f,0.06f},"RESET GUN",51,true});
+            m_buttons.push_back({{0.69f,0.855f,0.24f,0.06f},m_rockets ? "RESET ROCKET" : "RESET GUN",51,true});
         } else {
             for (std::size_t i = 0; i < WeaponRangeScenario::GunCount; ++i)
                 m_buttons.push_back({{0.63f,0.28f+i*0.049f,0.29f,0.044f},
@@ -429,14 +469,22 @@ void StationOutfitter::activate(int id) {
             }
         }
         if (id == 1) m_visible = false;
-        if (id == 50) { m_tuning = !m_tuning; m_effects = false; m_slider = -1; m_tuningField = 0; }
+        if (id == 50) { m_tuning = !m_tuning; m_effects = false; m_rockets = false; m_slider = -1; m_tuningField = 0; m_weapon = std::min(m_weapon, static_cast<int>(WeaponRangeScenario::GunCount)); }
+        if (id == 59) {
+            m_rockets = !m_rockets; m_tuning = m_rockets; m_effects = false;
+            m_weapon = 1; m_slider = -1; m_tuningField = 0;
+        }
         if (id == 51) configuration().reset();
         if (id == 52) {
-            m_effects = !m_effects; m_tuning = false;
+            m_effects = !m_effects; m_tuning = false; m_rockets = false;
             if (m_effects) m_effectGroup = m_weapon-1;
             m_slider = -1; m_tuningField = 0;
         }
-        if (id >= 53 && id <= 57) {
+        if (m_rockets && (id == 53 || id == 54)) {
+            const int count = rockets::TypeCount;
+            m_weapon = (m_weapon - 1 + (id == 53 ? count - 1 : 1)) % count + 1;
+            m_slider = -1; m_tuningField = 0;
+        } else if (id >= 53 && id <= 57) {
             if (id == 53) m_effectGroup = (m_effectGroup+CombatEffectSettings::GroupCount-1) %
                 CombatEffectSettings::GroupCount;
             if (id == 54) m_effectGroup = (m_effectGroup+1) % CombatEffectSettings::GroupCount;
@@ -512,7 +560,7 @@ void StationOutfitter::activate(int id) {
 
 bool StationOutfitter::closeEquipment() {
     if (developerVisible()) {
-        if (m_tuning || m_effects) { m_tuning = false; m_effects = false; m_slider = -1; layout(); }
+        if (m_tuning || m_effects) { m_tuning = false; m_effects = false; m_rockets = false; m_slider = -1; layout(); }
         else m_visible = false;
         return true;
     }
@@ -544,8 +592,9 @@ bool StationOutfitter::closeEquipment() {
 bool StationOutfitter::key(int key) {
     if (developerVisible()) {
         if (key == GLFW_KEY_T) activate(50);
+        if (key == GLFW_KEY_K) { activate(59); return true; }
         if (key == GLFW_KEY_E) { activate(52); return true; }
-        if (m_effects) {
+        if (m_effects || m_rockets) {
             if (key == GLFW_KEY_Q) activate(53);
             if (key == GLFW_KEY_R) activate(54);
         }
@@ -1121,7 +1170,7 @@ void StationOutfitter::drawConfiguration() {
 void StationOutfitter::drawDeveloper() {
     rectangle({0.035f,0.085f,0.93f,0.87f},Panel);
     text(m_effects ? "DEVELOPER / COMBAT EFFECTS" :
-        m_tuning ? "DEVELOPER / GUN TUNING" : "DEVELOPER / ARMORY",
+        m_rockets ? "DEVELOPER / ROCKET TUNING" : m_tuning ? "DEVELOPER / GUN TUNING" : "DEVELOPER / ARMORY",
         {0.065f,0.12f},0.028f,Accent,0.65f);
     text("LIVE CHANGES / EXPLICIT SAVE / CONTRACT RUN UNCHANGED",
         {0.065f,0.19f},0.013f,Muted,0.56f);
@@ -1144,9 +1193,10 @@ void StationOutfitter::drawDeveloper() {
         text("Q-R GROUP / ARROWS FINE ADJUST / DRAG SLIDERS",
             {0.085f,0.81f},0.012f,Muted,0.53f);
     } else if (m_tuning) {
-        text(WeaponRangeScenario::gunName(m_weapon-1),{0.065f,0.235f},0.022f,Accent);
+        text(m_rockets ? rocketTuning().name() : WeaponRangeScenario::gunName(m_weapon-1),{0.16f,0.24f},0.021f,Accent,0.35f);
         drawConfiguration();
-        text("DRAG SLIDERS / UP-DOWN SELECT / LEFT-RIGHT FINE ADJUST",
+        text(m_rockets ? "Q-R ROCKET / DRAG SLIDERS / UP-DOWN SELECT / LEFT-RIGHT FINE ADJUST" :
+            "DRAG SLIDERS / UP-DOWN SELECT / LEFT-RIGHT FINE ADJUST",
             {0.085f,0.81f},0.013f,Muted,0.83f);
     } else {
         background(1,{0.065f,0.26f,0.53f,0.55f});

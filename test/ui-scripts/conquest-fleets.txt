@@ -1,0 +1,20 @@
+# Conquest fleet interaction: hover info, docking progress bar, intercept and contact menu.
+conquest
+wait 6
+expect mode Map
+waitfleet docking 120
+wait 0.3
+hoverfleet
+wait 0.5
+shot 01_hover_docking
+waitfleet any 5
+wait 0.3
+hoverfleet
+wait 0.5
+shot 02_hover_fleet
+clickfleet
+wait 6
+shot 03_chasing
+wait 30
+shot 04_after_chase
+dump

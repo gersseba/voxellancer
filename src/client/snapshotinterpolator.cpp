@@ -141,6 +141,10 @@ std::optional<voxellancer::protocol::EntitySnapshot> SnapshotInterpolator::sampl
         previous->shieldFraction, current->shieldFraction, alpha);
     interpolated.hullFraction = glm::mix(
         previous->hullFraction, current->hullFraction, alpha);
+    interpolated.energyFraction = glm::mix(
+        previous->energyFraction, current->energyFraction, alpha);
+    interpolated.rocketRounds = current->rocketRounds;
+    interpolated.rocketReady = current->rocketReady;
     interpolated.scale = glm::mix(previous->scale, current->scale, alpha);
     return interpolated;
 }

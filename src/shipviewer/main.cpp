@@ -2,6 +2,7 @@
 // toggle between the visual and the functional (role colored) layout.
 
 #include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -21,7 +22,9 @@
 #include "display/rendering/shaderloader.h"
 #include "etc/contextprovider.h"
 #include "geometry/viewport.h"
+#include "property/propertydirectory.h"
 #include "property/propertymanager.h"
+#include "resource/worldobjectbuilder.h"
 #include "ui/uifont.h"
 
 #include "shipviewerscene.h"
@@ -32,12 +35,21 @@ namespace {
     struct ShipEntry {
         std::string name;
         std::string path;
+        std::string faction;
+        std::string label; // "Fighter: Bolt"
     };
+
+    std::string capitalized(std::string text) {
+        if (!text.empty()) text[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(text[0])));
+        return text;
+    }
 
     constexpr float ListWidth = 0.2f;
     constexpr float RowHeight = 0.034f;
-    constexpr float ListTop = 0.08f;
+    constexpr float ListTop = 0.095f;
+    constexpr glm::vec4 FilterBounds(0.006f, 0.046f, ListWidth - 0.012f, 0.038f);
     constexpr glm::vec4 ToggleBounds(0.78f, 0.02f, 0.2f, 0.05f);
+    constexpr glm::vec4 ViewBounds(0.56f, 0.02f, 0.2f, 0.05f);
 
     const glm::vec3 PanelColor(0.035f, 0.06f, 0.09f);
     const glm::vec3 RowColor(0.07f, 0.11f, 0.16f);
@@ -53,13 +65,27 @@ namespace {
             for (const char* extension : {".vxl", ".csv"}) {
                 const fs::path model = folder.path() / (name + extension);
                 if (fs::exists(model)) {
-                    ships.push_back({name, model.generic_string()});
+                    const std::string archetype = WorldObjectBuilder::archetype(name);
+                    ships.push_back({name, model.generic_string(), WorldObjectBuilder::faction(name),
+                        (archetype.empty() ? "" : archetype + ": ") + capitalized(name)});
                     break;
                 }
             }
         }
         std::sort(ships.begin(), ships.end(),
             [](const ShipEntry& a, const ShipEntry& b) { return a.name < b.name; });
+        const fs::path bases("data/voxelcluster/bases");
+        if (fs::exists(bases)) {
+            std::vector<ShipEntry> found;
+            for (const auto& file : fs::directory_iterator(bases)) {
+                if (file.path().extension() != ".csv") continue;
+                const std::string name = file.path().stem().string();
+                found.push_back({name, file.path().generic_string(), "bases", "Base: " + capitalized(name)});
+            }
+            std::sort(found.begin(), found.end(),
+                [](const ShipEntry& a, const ShipEntry& b) { return a.name < b.name; });
+            ships.insert(ships.end(), found.begin(), found.end());
+        }
         return ships;
     }
 
@@ -67,13 +93,35 @@ namespace {
     public:
         ShipViewer(GLFWwindow* window):
             m_window(window),
-            m_ships(findShips()),
+            m_allShips(findShips()),
             m_quad(new ScreenQuad()),
             m_camera(1280, 800) {
             m_program = new glow::Program();
             m_program->attach(
                 createShaderFromFile(GL_VERTEX_SHADER, "data/shader/hud/hudoverlay.vert"),
                 createShaderFromFile(GL_FRAGMENT_SHADER, "data/shader/hud/hudoverlay.frag"));
+            for (const ShipEntry& ship : m_allShips) {
+                if (std::find(m_factions.begin(), m_factions.end(), ship.faction) == m_factions.end()) {
+                    m_factions.push_back(ship.faction);
+                }
+            }
+            std::sort(m_factions.begin(), m_factions.end());
+            applyFilter();
+        }
+
+        // -1 is "all factions".
+        void cycleFilter(int step) {
+            const int count = static_cast<int>(m_factions.size()) + 1;
+            m_filter = (m_filter + 1 + step + count) % count - 1;
+            applyFilter();
+        }
+
+        void applyFilter() {
+            m_ships.clear();
+            for (const ShipEntry& ship : m_allShips) {
+                if (m_filter < 0 || ship.faction == m_factions[m_filter]) m_ships.push_back(ship);
+            }
+            m_scroll = 0;
             if (!m_ships.empty()) select(0);
         }
 
@@ -92,7 +140,10 @@ namespace {
         void key(int key) {
             if (key == GLFW_KEY_UP) select(m_selected - 1);
             else if (key == GLFW_KEY_DOWN) select(m_selected + 1);
+            else if (key == GLFW_KEY_RIGHT) cycleFilter(1);
+            else if (key == GLFW_KEY_LEFT) cycleFilter(-1);
             else if (key == GLFW_KEY_TAB || key == GLFW_KEY_F) toggle();
+            else if (key == GLFW_KEY_V) m_scene.setTopView(!m_scene.topView());
             else if (key == GLFW_KEY_R) m_scene.resetView();
             else if (key == GLFW_KEY_ESCAPE) glfwSetWindowShouldClose(m_window, GLFW_TRUE);
         }
@@ -110,6 +161,10 @@ namespace {
             const glm::vec2 cursor = cursorPosition();
             if (hit(ToggleBounds, cursor)) {
                 toggle();
+            } else if (hit(ViewBounds, cursor)) {
+                m_scene.setTopView(!m_scene.topView());
+            } else if (hit(FilterBounds, cursor)) {
+                cycleFilter(1);
             } else if (cursor.x < ListWidth) {
                 const int row = static_cast<int>((cursor.y - ListTop) / RowHeight);
                 const int index = m_scroll + row;
@@ -195,34 +250,45 @@ namespace {
                     ListWidth - 0.012f, RowHeight - 0.004f);
                 rectangle(row, index == m_selected ? SelectedColor : RowColor);
             }
+            rectangle(FilterBounds, RowColor);
             rectangle(ToggleBounds, m_scene.functional() ? glm::vec3(0.5f, 0.35f, 0.1f) : SelectedColor);
+            rectangle(ViewBounds, m_scene.topView() ? glm::vec3(0.3f, 0.25f, 0.5f) : SelectedColor);
             m_program->release();
 
             UiFont* font = UiFont::instance();
             const glm::vec4 white(0.92f, 0.97f, 1.0f, 1.0f);
-            font->drawScreen("SHIPS (" + std::to_string(m_ships.size()) + ")",
+            font->drawScreen("MODELS (" + std::to_string(m_ships.size()) + ")",
                 glm::vec2(0.012f, 0.04f), 0.024f, white, FontAlign::LEFT, ListWidth);
+            font->drawScreen("< " + (m_filter < 0 ? std::string("ALL FACTIONS") : capitalized(m_factions[m_filter])) + " >",
+                glm::vec2(FilterBounds.x + FilterBounds.z * 0.5f, FilterBounds.y + FilterBounds.w * 0.5f),
+                0.02f, white, FontAlign::CENTER, FilterBounds.z);
             for (int index = m_scroll; index < last; ++index) {
-                font->drawScreen(m_ships[index].name,
+                font->drawScreen(m_ships[index].label,
                     glm::vec2(0.014f, ListTop + (index - m_scroll + 0.5f) * RowHeight), 0.02f,
                     white, FontAlign::LEFT, ListWidth - 0.02f);
             }
             font->drawScreen(m_scene.functional() ? "FUNCTIONAL LAYOUT" : "VISUAL LAYOUT",
                 glm::vec2(ToggleBounds.x + ToggleBounds.z * 0.5f, ToggleBounds.y + ToggleBounds.w * 0.5f),
                 0.022f, white, FontAlign::CENTER, ToggleBounds.z);
-            font->drawScreen("Drag: turn   Wheel: zoom   Tab: toggle   Up/Down: ship   R: reset",
+            font->drawScreen(m_scene.topView() ? "TOP VIEW" : "FRONT VIEW",
+                glm::vec2(ViewBounds.x + ViewBounds.z * 0.5f, ViewBounds.y + ViewBounds.w * 0.5f),
+                0.022f, white, FontAlign::CENTER, ViewBounds.z);
+            font->drawScreen("Drag: turn   Wheel: zoom   Tab: toggle   V: view   Up/Down: ship   Left/Right: faction   R: reset",
                 glm::vec2(0.6f, 0.97f), 0.018f, glm::vec4(0.7f, 0.8f, 0.9f, 1.0f),
                 FontAlign::CENTER, 0.75f);
             if (!m_ships.empty()) {
-                font->drawScreen(m_ships[m_selected].name + (m_scene.error().empty() ? "" : "  (load failed)"),
-                    glm::vec2(0.6f, 0.05f), 0.028f, white, FontAlign::CENTER, 0.5f);
+                font->drawScreen(m_ships[m_selected].label + (m_scene.error().empty() ? "" : "  (load failed)"),
+                    glm::vec2(0.38f, 0.045f), 0.028f, white, FontAlign::CENTER, 0.5f);
             }
             (void) width;
             (void) height;
         }
 
         GLFWwindow* m_window;
+        std::vector<ShipEntry> m_allShips;
         std::vector<ShipEntry> m_ships;
+        std::vector<std::string> m_factions;
+        int m_filter = -1;
         std::unique_ptr<ScreenQuad> m_quad;
         glow::Program* m_program;
         Camera m_camera;
@@ -240,6 +306,7 @@ int main() {
     PropertyManager::instance()->load("data/config.ini");
     PropertyManager::instance()->load("data/controls.ini.default");
     PropertyManager::instance()->load("data/voxels.ini", "voxels");
+    PropertyDirectory("data/worldobjects").read();
 
     if (!glfwInit()) {
         std::cerr << "Could not init GLFW.\n";

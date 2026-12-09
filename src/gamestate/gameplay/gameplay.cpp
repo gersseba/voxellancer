@@ -272,7 +272,7 @@ void GamePlay::loadScenario(int i) {
         break;
 #ifndef VOXELLANCER_HEADLESS_SERVER
     case ConquestCombatScenario::ScenarioId:
-        m_scenario.reset(new ConquestCombatScenario(world, {m_conquestPlan.hostiles, m_conquestPlan.fleet}));
+        m_scenario.reset(new ConquestCombatScenario(world, {m_conquestPlan.hostiles, m_conquestPlan.fleet, m_conquestPlan.hostileShips}));
         break;
 #endif
     default:
@@ -350,7 +350,7 @@ void GamePlay::launchConquestCombat() {
         return;
     }
     const auto* briefing = conquest()->briefing();
-    m_conquestPlan = {briefing->hostiles, conquest()->ships()};
+    m_conquestPlan = {briefing->hostiles, conquest()->ships(), conquest()->hostileWave()};
     m_conquestView.reset();
     enterConquestCombatView();
     conquest()->beginCombat();
@@ -403,6 +403,7 @@ void GamePlay::updateConquest(float deltaSec) {
         if (fighting && !m_combatJoined && m_conquestClient->combatPort()) joinConquestCombat(m_conquestClient->combatPort());
         else if (!fighting && m_combatJoined) leaveConquestCombat();
     }
+    session->setOptions(Property<bool>("general.playerShipUndestroyable"), Property<bool>("general.unlimitedFunds"));
     if (m_game->mainMenuVisible()) return;
     using Mode = conquest::ConquestSession::Mode;
     if (session->mode() != Mode::Combat && m_conquestView)
@@ -414,6 +415,7 @@ void GamePlay::updateConquest(float deltaSec) {
         if (!combat) return;
         combat->update();
         if (!combat->finished()) return;
+        session->applyRocketsLeft(combat->rocketsLeft());
         session->endCombat(combat->playerAlive(), combat->alliesSurvived(), combat->hostilesRemaining());
         loadScenario(99);
         createConquestPresentation();

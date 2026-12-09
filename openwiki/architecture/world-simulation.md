@@ -36,8 +36,8 @@ sources:
     resource: repo://test/simulation/testsimulationsession.cpp
 generated: { by: "copilot", at: "2026-11-19T09:46:20.407Z" }
 verified:
-  - by: openwiki/0.7.2
-    at: 2026-11-19T09:46:20.407Z
+  - by: openwiki/0.9.0
+    at: 2026-12-09T20:56:10.071Z
 ---
 
 # World simulation and object lifecycle
@@ -45,7 +45,7 @@ verified:
 `World` owns shared simulation services including `WorldLogic`, the spatial
 `WorldTree`, lifecycle manager (`God`), script engine, faction matrix, event
 poller, and mission system. The graphical client world also owns the player,
-skybox, and particle engine; server mode has no client player or presentation
+skybox, particle engine and combat effects; server mode has no client player or presentation
 services. `World::instance(mode)` enforces that the active singleton keeps its
 original client/server mode, while tests and tools can construct a `World`
 directly.
@@ -63,9 +63,11 @@ services in place; it does not replace the global `World` singleton.
 30 Hz, applies queued input at tick boundaries, and runs at most five catch-up
 ticks per advance; unprocessed time remains in the runner's accumulator. The
 standalone server advances the session and polls `TcpServer` from the same
-loop. The graphical running state advances its local session only when remote
-preview is inactive; remote preview polls the TCP client and displays
-replicated state instead. Render-frame timing therefore does not define the
+loop. The graphical running state advances the selected local scenario when
+the menu and developer console permit it. A remote connection may remain open
+in the background: it is polled and sent neutral input while local scenario
+events are drained without touching that scenario's world. Remote play presents
+replicated state rather than locally simulating that fight. Render-frame timing therefore does not define the
 authoritative simulation cadence. See
 [client-server simulation](client-server-simulation.md) for wire and
 replication details.
@@ -75,7 +77,9 @@ replication details.
 `WorldLogic` brackets its mechanics with lifecycle removal and spawning. Between
 those boundaries it moves objects, accumulates voxel collisions, runs collision
 hooks, derives damage and impulse impacts, applies impulse, and drains a
-damage-forwarding loop. That loop removes destroyed voxels and forwards remaining
+damage-forwarding loop. Queued voxel destructions are converted to damage in this
+phase; shield/hull contact and profiled projectile movement are processed before
+structural splitting. The forwarding loop removes destroyed voxels and forwards remaining
 damage until no impacts remain. It then detects and splits disconnected voxel
 clusters, schedules split-off objects, detects wrecks, and schedules wreckage and
 garbage removals. The ordering is significant: structural changes follow damage,
@@ -83,7 +87,9 @@ and scheduled objects are made visible only at the lifecycle boundaries.
 
 ## Object registration and ownership
 
-`God` queues spawn requests and removals. Spawning inserts an object into the
+`God` queues spawn requests and removals. Before collision checks, ships are
+projected to the XZ flight plane and leveled; projectiles and wreckage keep
+their transforms. Spawning inserts an object into the
 world tree, rejects it when collision detection finds an overlap, and otherwise
 marks it spawned and registers it with `World`. Removal detaches its spatial geode,
 unregisters it, and deletes it. A scheduled removal is de-duplicated and records
@@ -102,6 +108,12 @@ simulation tick, while its character AI runs every six ticks (5 Hz at the
 standard 30 Hz simulation rate) at a per-ship phase assigned when the ship
 joins the world.
 
+Non-player ships whose AI task is not in combat use engine-based cruise
+assistance to return toward Y=0 and level without replacing navigation yaw.
+Combat remains three-dimensional. Player assistance only levels orientation;
+it never forces altitude. Manual angular input or `SuspendAutoLevel` bypasses
+it, and authoritative input and client prediction use the same controller.
+
 Event polls are scriptable objects too: the event poller registers a newly added
 poll with the script engine, updates its polls each frame, and drops dead polls.
 
@@ -110,8 +122,9 @@ poll with the script engine, updates its polls each frame, and drops dead polls.
 `GamePlay::loadScenario` stops scenario audio, clears the previous scenario,
 updates the HUD view, and selects a scenario implementation. Scenario 0 is the
 Lua-backed demo; other IDs select built-in gameplay or benchmark scenarios,
-with unknown IDs falling back to `BaseScenario`. On entry, gameplay loads its
-configured initial scenario. Clearing a `BaseScenario` calls `World::clear`,
+with unknown IDs falling back to `BaseScenario`. The menu uses an empty initial
+scenario; choosing a local scenario loads the configured implementation.
+Clearing a `BaseScenario` calls `World::clear`,
 which removes that world's objects and reconstructs its simulation services
 without deleting the global client world.
 
@@ -126,6 +139,9 @@ that ship as a target even without client presentation.
 Focused checks for tick accumulation, input-at-tick behavior, and generation
 protected IDs are in `test/simulation`; battle actor assignment and server-mode
 behavior are covered in `test/server`.
+Flight-plane and AI behavior have focused coverage under `test/ai` and
+`test/simulation`. Campaigns build and consume combat scenes outside this
+mechanics pipeline; see [campaigns and combat](campaigns-and-combat.md).
 
 ## Related work
 

@@ -10,6 +10,7 @@ export VL_SHOT_DIR="${VL_SHOT_DIR:-/tmp/vlshots}"
 export VL_SCRIPT="$SCRIPT"
 # Lets scripts end a fight with `endcombat win|lose`.
 export VL_CONQUEST_DEBUG=1
+export VL_CONQUEST_SAVE=off
 rm -rf "$VL_SHOT_DIR" && mkdir -p "$VL_SHOT_DIR"
 "$BUILD/voxellancer" -nointro > "$VL_SHOT_DIR/game.log" 2>&1 &
 PID=$!

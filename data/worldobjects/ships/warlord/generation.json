@@ -1,0 +1,56 @@
+{
+  "name": "warlord",
+  "faction": "Outlaws",
+  "files": {
+    "voxelcluster": "warlord.vxl",
+    "definition": "warlord.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 20,
+    "h": 11,
+    "d": 70
+  },
+  "design": {
+    "contactName": "WARLORD",
+    "shipType": "cruiser",
+    "hullThreat": 1.0,
+    "mobilityThreat": 0.25,
+    "weaponEnergyCapacity": 350.0,
+    "weaponEnergyRegeneration": 65.0,
+    "hardpointGroups": 10,
+    "weapons": [
+      "pulselasermk2",
+      "kineticrailgun",
+      "heavyautocannon",
+      "plasmamortar"
+    ],
+    "engines": [
+      "enginemk3"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ],
+    "shape": "two different wrecked hulks welded together, tall asymmetric spikes, a command block made of stacked containers, many cannons, six thrusters."
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "034722aa-feda-4e8a-9b01-4c78614f83c2",
+    "source": "https://api.pixellab.ai/mcp/images/034722aa-feda-4e8a-9b01-4c78614f83c2/download",
+    "parameters": {
+      "styleGuide": "outlaws-style-guide",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "detailed shading",
+      "seed": 410
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference; viewed top first, nose toward -Z."
+}

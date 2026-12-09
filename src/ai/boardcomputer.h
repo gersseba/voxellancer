@@ -39,6 +39,8 @@ public:
     void shootBullet(std::vector<Handle<WorldObject>>& targets);
     void shootBullet(Handle<WorldObject>& target);
     void shootRockets(WorldObject* target);
+    // Fires from the rocket bay when the shot suits the rocket; a low accuracy misjudges range and angle.
+    void shootBayRockets(WorldObject* target, float accuracy);
 
     void update(float deltaSec);
 

@@ -1,0 +1,55 @@
+{
+  "name": "needle",
+  "faction": "Outlaws",
+  "files": {
+    "voxelcluster": "needle.vxl",
+    "definition": "needle.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 11,
+    "h": 4,
+    "d": 33
+  },
+  "design": {
+    "contactName": "NEEDLE",
+    "shipType": "fighter",
+    "hullThreat": 0.3,
+    "mobilityThreat": 0.8,
+    "weaponEnergyCapacity": 100.0,
+    "weaponEnergyRegeneration": 40.0,
+    "hardpointGroups": 2,
+    "weapons": [
+      "pulselaser",
+      "pulselasermk2",
+      "scattercannon"
+    ],
+    "engines": [
+      "enginemk1"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ],
+    "shape": "extremely thin spearhead of welded pipes, one big engine, one offset side pod, jagged fins of different sizes."
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "b1f7728f-4b00-467b-8a5b-fe23fc4df8f2",
+    "source": "https://api.pixellab.ai/mcp/images/b1f7728f-4b00-467b-8a5b-fe23fc4df8f2/download",
+    "parameters": {
+      "styleGuide": "outlaws-style-guide",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "detailed shading",
+      "seed": 402
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference; viewed top first, nose toward -Z."
+}

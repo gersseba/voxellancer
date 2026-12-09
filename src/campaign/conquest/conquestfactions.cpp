@@ -11,33 +11,29 @@ namespace {
         Red(0.95f, 0.32f, 0.28f), Violet(0.72f, 0.42f, 0.95f), Cyan(0.25f, 0.85f, 0.9f);
 
     const std::vector<FactionInfo> Factions{
-        {PlayerFaction, 0, "YOU", Alignment::Player, Role::None, Cyan, "contractship"},
-        {Concord, 0, "SOLAR CONCORD", Alignment::Lawful, Role::None, Blue, "contractgunner"},
-        {Marshals, Concord, "CONCORD MARSHALS", Alignment::Lawful, Role::Police, Blue, "contractinterceptor"},
-        {FleetCommand, Concord, "CONCORD FLEET COMMAND", Alignment::Lawful, Role::Military, Blue, "contractcruiser"},
-        {Aegis, Concord, "AEGIS SHIPWORKS", Alignment::Lawful, Role::Trader, Blue, "contractgunner"},
-        {Helios, Concord, "HELIOS ENERGY", Alignment::Lawful, Role::Trader, Blue, "contractgunner"},
-        {Orion, 0, "ORION TRADE CONSORTIUM", Alignment::Neutral, Role::None, Gold, "contractship"},
-        {OrionFreight, Orion, "ORION FREIGHT LINES", Alignment::Neutral, Role::Trader, Gold, "contractship"},
-        {OrionEscorts, Orion, "ORION ESCORTS", Alignment::Neutral, Role::Military, Gold, "contractinterceptor"},
-        {Deepcore, 0, "DEEPCORE MINING UNION", Alignment::Neutral, Role::None, Copper, "contractship"},
-        {Haulers, Deepcore, "DEEPCORE HAULERS", Alignment::Neutral, Role::Trader, Copper, "contractship"},
-        {Prospectors, Deepcore, "DEEPCORE PROSPECTORS", Alignment::Neutral, Role::Miner, Copper, "contractship"},
-        {Crimson, 0, "CRIMSON SYNDICATE", Alignment::Criminal, Role::None, Red, "contractraider"},
-        {Raiders, Crimson, "CRIMSON RAIDERS", Alignment::Criminal, Role::Raider, Red, "contractraider"},
-        {Smugglers, Crimson, "CRIMSON SMUGGLERS", Alignment::Criminal, Role::Smuggler, Red, "contractraider"},
-        {BlackSun, 0, "BLACK SUN CARTEL", Alignment::Criminal, Role::None, Violet, "contractgunner"},
-        {Enforcers, BlackSun, "BLACK SUN ENFORCERS", Alignment::Criminal, Role::Enforcer, Violet, "contractgunner"},
-        {Runners, BlackSun, "BLACK SUN RUNNERS", Alignment::Criminal, Role::Smuggler, Violet, "contractship"},
+        {PlayerFaction, 0, "YOU", Alignment::Player, Role::None, Cyan, "swift"},
+        {Confederation, 0, "TERRAN CONFEDERATION", Alignment::Lawful, Role::None, Blue, "guardian"},
+        {ConfedPolice, Confederation, "CONFEDERATION POLICE", Alignment::Lawful, Role::Police, Blue, "lance"},
+        {ConfedNavy, Confederation, "CONFEDERATION NAVY", Alignment::Lawful, Role::Military, Blue, "capital"},
+        {ConfedEnergy, Confederation, "CONFEDERATION ENERGY", Alignment::Lawful, Role::Trader, Blue, "helio"},
+        {ConfedShipyards, Confederation, "CONFEDERATION SHIPYARDS", Alignment::Lawful, Role::Trader, Blue, "atlas"},
+        {Alliance, 0, "FRONTIER ALLIANCE", Alignment::Lawful, Role::None, Gold, "hammer"},
+        {AlliancePolice, Alliance, "ALLIANCE POLICE", Alignment::Lawful, Role::Police, Gold, "talon"},
+        {AllianceNavy, Alliance, "ALLIANCE NAVY", Alignment::Lawful, Role::Military, Gold, "dreadnought"},
+        {AllianceMining, Alliance, "ALLIANCE MINING", Alignment::Lawful, Role::Miner, Copper, "borer"},
+        {AllianceTrade, Alliance, "ALLIANCE TRADE", Alignment::Lawful, Role::Trader, Gold, "hauler"},
+        {Outlaws, 0, "OUTLAWS", Alignment::Criminal, Role::None, Red, "cutlass"},
+        {Raiders, Outlaws, "RAIDERS", Alignment::Criminal, Role::Raider, Red, "scrapper"},
+        {Pirates, Outlaws, "PIRATES", Alignment::Criminal, Role::Raider, Violet, "marauder"},
+        {Rebels, Outlaws, "REBELS", Alignment::Criminal, Role::Enforcer, Violet, "reaver"},
+        {Smugglers, Outlaws, "SMUGGLERS", Alignment::Criminal, Role::Smuggler, Red, "dray"},
     };
 
     struct Relation { FactionId a, b; float value; };
-    // Everything not listed is neutral (0). Law-abiding factions are on friendly terms, the
-    // syndicates are at war with the law, prey on traders and miners and fight each other.
+    // Everything not listed is neutral (0). The two lawful powers keep an uneasy peace and
+    // both are at war with the outlaws, whose own gangs also fight each other.
     const Relation Relations[]{
-        {Concord, Orion, 30}, {Concord, Deepcore, 20}, {Orion, Deepcore, 25},
-        {Concord, Crimson, -90}, {Concord, BlackSun, -80}, {Crimson, BlackSun, -50},
-        {Orion, Crimson, -45}, {Orion, BlackSun, -10}, {Deepcore, Crimson, -45}, {Deepcore, BlackSun, -20},
+        {Confederation, Outlaws, -85}, {Alliance, Outlaws, -85}, {Pirates, Rebels, -30},
     };
 }
 
@@ -84,6 +80,10 @@ Role factionRole(FactionId id) {
 }
 
 float factionRelation(FactionId a, FactionId b) {
+    if (a != b)
+        for (const auto& relation : Relations)
+            if (majorFaction(relation.a) != relation.a && ((relation.a == a && relation.b == b) || (relation.a == b && relation.b == a)))
+                return relation.value;
     a = majorFaction(a);
     b = majorFaction(b);
     if (!a || !b) return 0;
@@ -115,9 +115,9 @@ const char* stanceName(Stance stance) {
 
 float startingStanding(FactionId major) {
     switch (major) {
-    case faction::Concord: return 10;
-    case faction::Crimson: return -50;
-    case faction::BlackSun: return -25;
+    case faction::Confederation: return 10;
+    case faction::Alliance: return 0;
+    case faction::Outlaws: return -50;
     default: return 0;
     }
 }

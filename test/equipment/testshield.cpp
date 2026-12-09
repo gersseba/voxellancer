@@ -499,7 +499,7 @@ go_bandit([]() {
             PropertyDirectory("data/equipment/weapons").read();
             PropertyDirectory("data/equipment/projectiles").read();
 
-            Property<std::string>("f302.general.shield_type").set("NONE");
+            Property<std::string>("mistral.general.shield_type").set("NONE");
             for (const std::string shape : {"SPHERE","HULL"}) {
                 World world(World::Mode::Server);
                 world.setShieldShape(shape);

@@ -35,16 +35,22 @@ void DamageImpactGenerator::parse(std::list<WorldObjectCollision>& worldObjectCo
             float speedDiff = glm::length(v1 - v2);
             float freedEnergy = ((m1 * m2) / (2*(m1 + m2))) * (speedDiff * speedDiff) * (1.0f - m_elasticity * m_elasticity);
 
+            // A warhead deals its fixed damage, shared by the voxels it touches, whatever its speed.
+            const float warheadA = voxelCollision.b().worldObject()->warheadDamage();
+            const float warheadB = voxelCollision.a().worldObject()->warheadDamage();
+            const float energyA = warheadA > 0 ? warheadA / worldObjectCollision.voxelCollisions().size() : freedEnergy/2;
+            const float energyB = warheadB > 0 ? warheadB / worldObjectCollision.voxelCollisions().size() : freedEnergy/2;
+
             if (voxelCollision.a().worldObject()->spawnState() != SpawnState::RemovalScheduled) {
                 m_damageImpactAccumulator.parse(DamageImpact(voxelCollision.a().worldObject(),
                                                              voxelCollision.a().voxel(),
-                                                             glm::normalize(v2 - v1) * (freedEnergy/2),
+                                                             glm::normalize(v2 - v1) * energyA,
                                                              voxelCollision.b().worldObject()->collisionFieldOfDamage()));
             }
             if (voxelCollision.b().worldObject()->spawnState() != SpawnState::RemovalScheduled) {
                 m_damageImpactAccumulator.parse(DamageImpact(voxelCollision.b().worldObject(),
                                                              voxelCollision.b().voxel(),
-                                                             glm::normalize(v1 - v2) * (freedEnergy/2),
+                                                             glm::normalize(v1 - v2) * energyB,
                                                              voxelCollision.a().worldObject()->collisionFieldOfDamage()));
             }
         }

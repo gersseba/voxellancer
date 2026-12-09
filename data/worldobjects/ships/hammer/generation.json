@@ -1,0 +1,56 @@
+{
+  "name": "hammer",
+  "faction": "Alliance",
+  "files": {
+    "voxelcluster": "hammer.vxl",
+    "definition": "hammer.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 15,
+    "h": 5,
+    "d": 31
+  },
+  "design": {
+    "contactName": "HAMMER",
+    "shipType": "fighter",
+    "hullThreat": 0.6,
+    "mobilityThreat": 0.5,
+    "weaponEnergyCapacity": 150.0,
+    "weaponEnergyRegeneration": 45.0,
+    "hardpointGroups": 4,
+    "weapons": [
+      "pulselaser",
+      "pulselasermk2",
+      "heavyautocannon",
+      "scattercannon"
+    ],
+    "engines": [
+      "enginemk1"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ],
+    "shape": "wide rectangular head block carrying four fat gun barrels, thin truss neck, thick engine block with three thrusters."
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "c32c2a58-a5ec-4eef-9a20-e12cd06764ff",
+    "source": "https://api.pixellab.ai/mcp/images/c32c2a58-a5ec-4eef-9a20-e12cd06764ff/download",
+    "parameters": {
+      "styleGuide": "alliance-style-guide-v4",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "detailed shading",
+      "seed": 303
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference; viewed top first, nose toward -Z."
+}

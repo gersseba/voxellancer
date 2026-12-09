@@ -7,6 +7,7 @@
 #include <optional>
 
 #include "conquestcombatscenario.h"
+#include "protocol/serverprotocol.h"
 
 class SimulationSession;
 class TcpServer;
@@ -37,12 +38,16 @@ public:
     void forceResult(bool victory);
     bool flagshipAlive() const;
     unsigned alliesSurvived() const;
+    std::vector<std::vector<rockets::Stack>> rocketsLeft() const { return m_scenario->rocketsLeft(); }
     unsigned hostilesRemaining() const;
+    // Distance from the player's ship to the closest enemy, or -1 when there is none.
+    float nearestHostileDistance() const;
 
 private:
     ConquestCombatScenario::Plan m_plan;
     World* m_world = nullptr;
     std::unique_ptr<SimulationSession> m_simulation;
+    voxellancer::protocol::EntityId m_player;
     std::unique_ptr<ConquestCombatScenario> m_scenario;
     std::unique_ptr<TcpServer> m_server;
     float m_waiting = 0, m_joinTimeout, m_linger = 0;

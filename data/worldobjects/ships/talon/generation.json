@@ -1,0 +1,55 @@
+{
+  "name": "talon",
+  "faction": "Alliance",
+  "files": {
+    "voxelcluster": "talon.vxl",
+    "definition": "talon.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 11,
+    "h": 7,
+    "d": 29
+  },
+  "design": {
+    "contactName": "TALON",
+    "shipType": "fighter",
+    "hullThreat": 0.3,
+    "mobilityThreat": 0.8,
+    "weaponEnergyCapacity": 100.0,
+    "weaponEnergyRegeneration": 40.0,
+    "hardpointGroups": 2,
+    "weapons": [
+      "pulselaser",
+      "pulselasermk2",
+      "scattercannon"
+    ],
+    "engines": [
+      "enginemk1"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ],
+    "shape": "thin rectangular spine like a girder, one huge thruster cone at the rear, two long gun barrels along the sides, small radiator fin on each side."
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "130b38d4-1661-4310-808b-fc2f8ed61355",
+    "source": "https://api.pixellab.ai/mcp/images/130b38d4-1661-4310-808b-fc2f8ed61355/download",
+    "parameters": {
+      "styleGuide": "alliance-style-guide-v4",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "detailed shading",
+      "seed": 302
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference; viewed top first, nose toward -Z."
+}

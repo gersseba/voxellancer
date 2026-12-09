@@ -336,6 +336,10 @@ void BoardComputer::shootRockets(WorldObject* target) {
     m_worldObject->components().fireAtObject(target);
 }
 
+void BoardComputer::shootBayRockets(WorldObject* target, float accuracy) {
+    m_worldObject->components().launchRocketAi(target, accuracy);
+}
+
 void BoardComputer::update(float deltaSec) {
     if(m_overwriteEngineState) {
         setEngineState(m_engineState);

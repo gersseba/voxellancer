@@ -1,0 +1,36 @@
+#pragma once
+
+#include <cstdint>
+#include <random>
+#include <vector>
+
+#include "conquestbase.h"
+#include "conquestfactions.h"
+
+namespace conquest {
+
+// One ship of a map fleet: a roster hull, the index of its loadout and how much of its hull is left.
+struct FleetShip {
+    std::uint8_t hull = 0;
+    std::uint8_t loadout = 0;
+    float health = 1.0f;
+};
+using FleetShips = std::vector<FleetShip>;
+
+// How much a ship of this hull counts for in a fleet's rating, by archetype.
+float shipPower(std::uint8_t hull);
+// The sum of the ships' power, each weighted by its remaining health.
+float fleetRating(const FleetShips& ships);
+
+// How fast a fleet sails relative to its faction's base speed: the slowest hull sets the pace and
+// every further ship slows the fleet down a little. 1 for a lone fighter.
+float fleetSpeedFactor(const FleetShips& ships);
+
+// Ships for a fleet of a sub faction: its role decides which archetypes it fields, its major
+// faction which hulls, and the budget (in rating) how many. Always at least one ship, the
+// strongest first. Hulls and loadouts are drawn from `random`.
+// `home` shifts the mix: hubs raise freighters and couriers, yards escorted freighters and gunships,
+// military bases warships, settlements miners and light defenders.
+FleetShips composeFleet(FactionId faction, float budget, std::mt19937& random, BaseType home = BaseType::Outpost);
+
+}

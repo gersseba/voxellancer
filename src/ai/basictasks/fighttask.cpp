@@ -84,6 +84,7 @@ void FightTask::update(float deltaSec) {
     m_task->update(deltaSec);
     m_shooting.update(deltaSec,m_task->targets(),m_task->primaryTarget(),m_task->gunsEnabled());
     if (auto* target = m_task->rocketTarget()) boardComputer()->shootRockets(target);
+    if (auto* target = m_task->primaryTarget()) boardComputer()->shootBayRockets(target, m_shooting.skill().accuracy);
 }
 
 AiArchetype FightTask::archetype() const {

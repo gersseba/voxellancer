@@ -5,9 +5,28 @@
 #include <stdexcept>
 #include "property/property.h"
 
+namespace {
+    const std::array<std::string, 4>& shieldKeys() {
+        static const std::array<std::string, 4> keys{{
+            "thinshield", "thinshieldmk2", "bulwarkshield", "fluxshield"}};
+        return keys;
+    }
+}
+
+std::uint8_t catalogShieldId(const std::string& key) {
+    const auto& keys = shieldKeys();
+    for (std::uint8_t i = 0; i < keys.size(); ++i)
+        if (keys[i] == key) return i;
+    throw std::invalid_argument("Unknown shield catalog key: " + key);
+}
+
+std::string catalogShieldKey(std::uint8_t id) {
+    if (id >= shieldKeys().size()) throw std::invalid_argument("Unknown shield catalog ID.");
+    return shieldKeys()[id];
+}
+
 CatalogShield catalogShield(std::uint8_t id) {
-    static const std::array<std::string, 4> keys{{
-        "thinshield", "thinshieldmk2", "bulwarkshield", "fluxshield"}};
+    const auto& keys = shieldKeys();
     if (id >= keys.size()) throw std::invalid_argument("Unknown shield catalog ID.");
     const auto& key = keys[id];
     const int price = Property<int>(key + ".shop.price");

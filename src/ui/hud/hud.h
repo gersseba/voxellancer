@@ -62,6 +62,8 @@ public:
 
     void setView(const View* view);
 
+    // The speed, shield and target labels; a scene with its own readouts hides them.
+    void setStatusLabels(bool visible) { m_statusLabels = visible; }
     void onClick(ClickType clickType);
 
     void update(float deltaSec);
@@ -83,6 +85,7 @@ protected:
     Sphere m_sphere;
     Handle<WorldObject> m_target;
     Property<bool> m_drawHud;
+    bool m_statusLabels = true;
 
     float m_fovy;
     float m_fovx;

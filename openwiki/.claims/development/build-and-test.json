@@ -1,96 +1,68 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:a79f9f6cace05cfe532cb1e5cb98a00c9f9bcbbe1d30f953873592161f161f9c",
+  "pageVersion": "sha256:355b95f85dea6f81699e87534dff44dab54b5c95ceca4669218330176e7332d5",
   "claims": [
     {
       "id": "claim_c12755f2cbe9488dba3edeb82c335f80",
-      "statement": "CMake uses C++17 and independently gates the client, server, and test builds. It requires OpenGL, GLEW, GLFW, and SFML Audio only for the graphical client; either runtime target requires Lua 5.5 and OpenMP, and client/server targets use SFML Network. The headless server is built as a separate server core and executable.",
+      "statement": "CMake uses C++17 and independently gates client/server/tests; graphics and audio dependencies are client-only, runtime targets require Lua/OpenMP and SFML Network, and the headless server has a separate core.",
       "evidence": [
         {
-          "resource": "repo://CMakeLists.txt#L110-L131",
-          "version": "repo-lines-v1:sha256:839d4bcf06d950496a7c94ec1eb123640d363292c93e0b78eefce80f7e6902be:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyMjQ2ZDM0ZTMzOTU4MTI4MDkzODRiMDAyNDk1NTJkZjg4MjY3NmJiMjg3NDdmMjgyMzhhNzRlNmE4ODJmYTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1ODBjNjIzMTY4ZWE2YzBhNzg5ZDNiZTAwMDg1MmE1NjlkZjUxOThlZWIzNjUwY2Y1YjJhNzVlODYzZjIxNzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMyYjM3ZWJiOWE1YzM0NTlhNzU1YmFlY2FiYzZmMTFjMzcyODdkYTQ3YzYxMjE3MjQwZDBmYTg0NDNkNzk1OWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI3MDdhMGViNDFiZmRkMzNkZDM1NGI5YjkwNjc1Y2I2OTM2YmQ0YmZiM2ZlNmZmY2UwOTBhN2Y0ZmJkOWQ2YzEifQ"
+          "resource": "repo://CMakeLists.txt#L110-L137",
+          "version": "repo-lines-v1:sha256:3156cb7cab4b9fa2b219dd36e9400079ea80c2d16081d593415b51f6321e3211:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyMjQ2ZDM0ZTMzOTU4MTI4MDkzODRiMDAyNDk1NTJkZjg4MjY3NmJiMjg3NDdmMjgyMzhhNzRlNmE4ODJmYTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJkMWIzZDZkYmM2ZWUxNzBmZDI4ZTljNDEzYjRmYTNhOGM5ZGNlMThkYWE4MWRmOTVhMzg3Nzk5Njk1MDRiNzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMyYjM3ZWJiOWE1YzM0NTlhNzU1YmFlY2FiYzZmMTFjMzcyODdkYTQ3YzYxMjE3MjQwZDBmYTg0NDNkNzk1OWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5MjY3YmY3ZDgyMDdlZWE4YzkzMWE1MDU1MTVlOWVlNWFjNzY3ODQ5NWQzY2FlYjlkODViMWViMTEzOWJmODcifQ"
         },
         {
-          "resource": "repo://CMakeLists.txt#L19-L21",
-          "version": "repo-lines-v1:sha256:3a233f9967121170ea1700bfd7da42a20c1964a75da41441dda3fe63ee81334f:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGY4MzBjZmYzZGU0ZTkyZmU1MDgwYTQ4MDE2OWNjNGMxNDY2NGUxN2YzNTZiZTE3MDg3NGQ1ODY5MTU1MDYwMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODNlNDk0OGQxN2Q5Y2UyYTJlN2NjNGZmYWI1NWRlNGFiMGQxMTgyZWI4OWRkMTQzYWM3ZjkwMmI4NTBiMGIwNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDBlZjAwM2JiZjFjZjQ3MWIyNWZlYmRlZmZiYWE1NWM5ZWVlZmRlODU1YmE5Mzg1NDUxN2JhNTcwYWUxYWFhOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDIzMWI0ZjgwN2FlZDhkNDI3M2M5MTliMGE0MTA3YzAyYWUyYjY4YmUzMjRkNGE3OWQ3ZmQyNWRhZTczMDIyMCJ9"
+          "resource": "repo://CMakeLists.txt#L19-L25",
+          "version": "repo-lines-v1:sha256:fc00ee693297f61206905eedc95f32463796f845b94a532863aae55c3789eb6c:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGY4MzBjZmYzZGU0ZTkyZmU1MDgwYTQ4MDE2OWNjNGMxNDY2NGUxN2YzNTZiZTE3MDg3NGQ1ODY5MTU1MDYwMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTU4MGM2MjMxNjhlYTZjMGE3ODlkM2JlMDAwODUyYTU2OWRmNTE5OGVlYjM2NTBjZjViMmE3NWU4NjNmMjE3OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDBlZjAwM2JiZjFjZjQ3MWIyNWZlYmRlZmZiYWE1NWM5ZWVlZmRlODU1YmE5Mzg1NDUxN2JhNTcwYWUxYWFhOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjlkZmI2ZDdjZWU3NmFmZjcxYTQyYTJkNDE1ZjUyZDU4NDA3ZjA3ODM2ZGYxZTI3N2Q0ZTNlYjVhNTI1YjI5NiJ9"
         },
         {
-          "resource": "repo://CMakeLists.txt#L306-L315",
-          "version": "repo-lines-v1:sha256:4d7d94bbc70e07f02ec4d8636570794960ca018ff2a9c9d2e39c5e3af5a506da:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAwYjZkMmRmZWMyYWNlNGJiYmEyNjFlMzIxODU1ODJmOWJkNmZjMjA0ZGRhZDExMmUyN2FlNDIxNDJmMTg1ZDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ1MDU3ZTQwNTdiNWY0ZTQ4NTdiYzhmZTQyMDc3NDI2N2NmYzhiM2ZkNWE4MmJhM2FhODAzNDliMjgxN2JjOTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2NWEwNmM0NDEzNjA5NmNjZDJkMWYyYzA0ZjYxMTU5OGVmYTYzNjhmNmM5YzgxOGE2ZDg5ZGQ2MzJkMjgxYTYifQ"
-        },
-        {
-          "resource": "repo://CMakeLists.txt#L345-L389",
-          "version": "repo-lines-v1:sha256:701963163f091184cf310c516fffb685f42c18406694ff7693b7fab9d47231e1:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1NzI2NjY5NWUyOGM2NTRlYzliYjdmZDE5ZGEzMzE3YTNhZDIxMjEyYzJmZTUxMTFlNDg0NWU3MzAyYzUzOTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc4MDkxODEzMmQ5Y2NiZWE1MGMwODdkMjMzNzI3Njk2NTUxZTA2M2FkMDk0MzcwODNlNTAzMjc4NzBlNDllYjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZkM2RkNDBjZTJkMDQzZTNmM2ZlYzFiODQwN2VjYjM5YmQ4ODU5ZjhiOGQxMDViOWJiMDMxNmE3OGQ4ZTE4MDIifQ"
-        },
-        {
-          "resource": "repo://CMakeLists.txt#L49-L50",
-          "version": "repo-lines-v1:sha256:e97f59803f15c315022d7d316d5cad238c37f729df6f9f2894f1617dc5acc387:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWY5ZjkyMmI0ODU5YTFjYzcyYzAxYTUwYmVmM2NhYzBlZmQ1MmI0NGU1YmRmODlhODFjNTI5MDk5Yjg1ZjJlOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWNiMjA5N2FjNWNiNWQ0YjkyNGNhZmQxZGY4NjgyNmM5M2NiMTE0Njg4MDVhZWNjMmM2NDU4ZmEwM2UzNGYxZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTE0ZTdkYjRiZmFkNjQ4OGM1ZjEyYTI2OTBkYTcxM2YxNGVlZjQyN2NmNzgyYjYyZWZmMTg2NDRiZWJkOTNjMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTJjMzU5OWYyMjNkYjhlN2QwZDZkYjMxMDA1ZTU3NzY5MmQzMTM5ZDNmOTM1M2RlZTBlOGY0Y2RiNmE0MGFlYyJ9"
+          "resource": "repo://CMakeLists.txt#L365-L395",
+          "version": "repo-lines-v1:sha256:4ea77798c10ebf956ccc86ec11918583fb087180b42db451c0280c48b90a9b2d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxMzU0OWY5NTAyN2FmN2E1ZTc1Y2I5MDc3NDczNjQyZWRmOWQ0OWU3NTM3NWIxMjJhMmI4MWE5ZjQ5NjNlYTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxMzRkYjIzMzhlZTc5OTQwNWNkNjQyYzA1YmY3MTc5ZTVjZmFkZTFiM2M3NmUzZDgzOTcyYzVjOTc1YmIxMGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI4YjQ0M2E3YjI3MDdhZTdiMDViYzI1MzQzYmI2OGFhN2NhNTlkODlkYTAxYmVmODkwOWExYmE4NWQ4NmYxMmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdlMTg2OWQxMjdkMzdiNDQ4YmI0N2M5OGY4MGZhYTkzMzg5ZWM1MGY1YjhhNDI1MDdlNzZkZjM1NzQ0Y2U4ZGYifQ"
         }
       ]
     },
     {
       "id": "claim_383a77de51224d88a440d4592ec67fb0",
-      "statement": "The agent-check harness requires VCPKG_ROOT and the vcpkg CMake toolchain. Test mode builds and runs only all_tests; Run mode builds the targets selected for the requested client, server, scenario, or benchmark.",
+      "statement": "The platform-neutral CMake harness discovers bootstrapped vcpkg, configures the build, checks campaign boundaries and runs all_tests in Test mode; Run mode builds and launches selected runtime targets.",
       "evidence": [
         {
-          "resource": "repo://tools/agent-check.ps1#L149-L164",
-          "version": "repo-lines-v1:sha256:668807cb29b0d45f914950f668ef6e6aa4f10b16d15d6a6b39542d51b5f739db:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhNmM1YWM0YTQ4ZGI5Mjk0YWQ1NTYxMGQ3NzNlMGQyNTNjNjQ0NzI0NTVhYmZhNTUxODczODY1MjUzMzA5YWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYxNjc0ZjYzNDZjN2RhODk4ZDJmZWViODVjZjAxNjI5M2ZlODA3YmFmMzhmMDZiOTFlNjk4OWE3Y2FjN2NjY2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjMGIxODYwNDMyYWEyMjZjNTU2MWVlOWMzOGM4ZWViYTIxZGI5YzA4M2IyY2NhMzM1MjkxNmM1ODU5NjVlYTMifQ"
+          "resource": "repo://tools/agent-check.cmake#L157-L240",
+          "version": "repo-lines-v1:sha256:0083a8d8cbd47a460798a41e12d9cec60c942e2c64028598fef74720892571a2:eyJzZWxlY3RlZExpbmVDb3VudCI6ODQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1ODBjNjIzMTY4ZWE2YzBhNzg5ZDNiZTAwMDg1MmE1NjlkZjUxOThlZWIzNjUwY2Y1YjJhNzVlODYzZjIxNzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1ODBjNjIzMTY4ZWE2YzBhNzg5ZDNiZTAwMDg1MmE1NjlkZjUxOThlZWIzNjUwY2Y1YjJhNzVlODYzZjIxNzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVjYzg0YmI4ZDYyZWUyNDYyYTgzNzBiNmRmMzI2NzUxMmI2MDIzYjcxOWQ2NjM5NzczNDc3NGZmNzM2MTgwNjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0OTgwYjEwOTI1NWM0ZjZmMDZlNzVlZDFjMzg5OGI4OGFlZGI1MWEwYjE3YWQ0ZjQ3YTYxYTYwNTQ0ODc1YTQifQ"
         },
         {
-          "resource": "repo://tools/agent-check.ps1#L2-L7",
-          "version": "repo-lines-v1:sha256:b1ab57b149df08ab32a8dc2ff668a4e02e465e458bc048734865a26a7da38116:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2IxNTJmMTcwZGQ1NDU2MDQzN2VlMDE3NjkyZTA2NGVlY2IxMmJlMTNhYzIzNGRmOWYxNTVlN2JjOTI0OTdmMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmFiMGM1NzRjYzU1NmZjOWU5ODI5NWZlZTE2ZTBiYjkzYjY2NmY1MzRiMDBkNWY1YWRjZmU4ZWJhZDBmMzk3MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjEsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODUwYmUxODBkYTRkNTg1NDIzNzQ1M2YzNTljMGRlOGMzOGQ3NDc5MWUyOThhMmVkYjY5M2M2NWIwODliYjIwZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzAxZThiMzUyZWYyZTc2MTg3NTljOTQyMjdlNzgxNTRhMmNlNGZkNmVmMzdiMjRiNjBjN2EzMjIwYjRmNzY5MyJ9"
-        },
-        {
-          "resource": "repo://tools/agent-check.ps1#L41-L50",
-          "version": "repo-lines-v1:sha256:e846eb8e5a5af9962bb20f12e34517bb1f5e26d3d6bbd725b12e551ac2a82d55:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzM2JjNDk2NGYxNjljY2VjYjNmYmI5NWU1ODIwNjQxZTYxMDZjYTMyY2ZkZWVhOTEzNGQ2NGRjN2NhNDA3NWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxY2M5NTJiNzdlY2RhOWVjMDJhODQxMDRjMDZhOWI3YjBlM2YyM2UzMjczMmQ0ZjIwNmU0NTYxYWI4Nzk0OTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE3NzBhNjA4MmQwYjRiMWNiN2VlNTk2YmYzMDIxN2QxOGE0YTJmYmUwNDUyNDNmNTYxZTJmZDdhYTg5OGZmYjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEyM2Y1YmY0OTg1NzhmOTJhYTU2NTFjZTgxN2JkNzIxOTk0YzU5NGI2M2IyN2Q2M2YyNTQ2NmQzZTRhNmUzMzIifQ"
+          "resource": "repo://tools/agent-check.cmake#L321-L378",
+          "version": "repo-lines-v1:sha256:f211aedad373beca030e949896d3b6b67b9d5ce7d233d4d4f85bc0bb8d5661e1:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMGMyMWFlYzI4ZTY2MjBmZWMyMjQ1ODllOWEwMjQ2OTllZjNiZThlZmNhZGRhYTE2YjQzNTNiZWFiMmU1NWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc4OTc2YTk2YTU3YTllOTEzOWY5YjIyZDAwNWY2MzIyMWJjZWNkMDRiNTdjMjkyMDE5ZDk5NDU0MmE2MTk1MzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBlMzc2ZDhmZDc0ZDAyMDVmN2UzMTgwN2NmMWNlMWM1YjFlYjYwMzU3NDY1ZWIyM2MyYWRlZjY4M2VlN2IyNDAifQ"
         }
       ]
     },
     {
       "id": "claim_92c04e1db8334188b18da53b1a3761ad",
-      "statement": "When tests are enabled, the all_tests Bandit target is configured only with the graphical client and recursively collects test sources plus selected TCP client/server support files. protocol_tests is a separate target, and server_tests is added when the server is enabled.",
+      "statement": "Client-enabled tests recursively collect Bandit sources into all_tests, while protocol_tests is independent and server_tests is enabled with the server; menu_tests is a focused client-enabled executable.",
       "evidence": [
         {
-          "resource": "repo://CMakeLists.txt#L410-L411",
-          "version": "repo-lines-v1:sha256:ee8a5388ab603c9c2202f474f273bc46cdb1b609c74c5b04563c6a8325e03040:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTNlZjc5N2IzNzIxYzNjOTEwMWU1YjYyZTE5MGI2NmNjZDJiMjZjZWJkYzhlOGEzNTViNDE3YmVmNTZlMzA5MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWU5MWNlYTg1ZDlmNmM2YTc5MzExMzc5YTM1NTljYWJkMTViZDZlYzhmZGU3MjU5ZTQ2ZGJhOTU1NTVhOTViNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGI3NGE0ZmI3ZGVhYTExZWRhYzYzNTM4NjY2YzQ3ZjE4YjA3Yzg0ZDNmNDcyOTExYTEwMWQ5NzY1NDAzMjNiYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjVhNjJlZjE0ZTk0NzMwZTQwZDNjYTJmZGU4MGJlMzZiZGJkYzVmOTM0ZDI4ZTYxMmUwMDY2NDM1MjQxZDQ1ZSJ9"
-        },
-        {
-          "resource": "repo://test/CMakeLists.txt#L28-L39",
-          "version": "repo-lines-v1:sha256:846bb3d90abf624f280a78185c4882bb15084e82dc26b5821ddded77cb86971c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ2NmIwYTRmNzY4OGM2Y2RkNTkzMjBiOWVkZDU5MTQzZTEwN2M5NzY2NjEyNjBlZThjMjJlYjMxYmY1M2U4OTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1ODBjNjIzMTY4ZWE2YzBhNzg5ZDNiZTAwMDg1MmE1NjlkZjUxOThlZWIzNjUwY2Y1YjJhNzVlODYzZjIxNzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJjOGVmNzQzZmI2ZWNhZDlmZDU5ZWMwMjE2NDllZTg0MjYwNTY3NmE0YWZkYjAxYTZmMDFhNWUzYjAxZTNlYzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA1OTkyNmE3MDUwZmQ0M2NjYjFkZWI4MDU0ZDc1ZGViMTc4MGU1MzVjMGY3MjA1MmUwMTdkYjg1ZjI3Nzg0OGUifQ"
-        },
-        {
-          "resource": "repo://test/CMakeLists.txt#L4-L8",
-          "version": "repo-lines-v1:sha256:a989c20a9a75a6d27887076aa7e82a256a5df8832237d2beadd640c99f9ef890:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDBkMGUzMTRhNmY1YTdiNWEwNWEwZmYzNmU4NGE3MTZkYmZkMDJjYTRkZDdhNTA2Yzc3ZDBiNjFlNDc0OGVmNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTI2MWNjNWFjYzE2MWVkNTNkZjBlYmUyMmE2M2E2Njk4ZmQyZTIyOWQ5OGQwN2FmYmExYzM3OGE2NDc3MTllMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTg3ZTYzMDg3ZDk5ODI5M2JhMjU0M2VjNDA1NWYwZGRkNWFkYWQ3ZDY0NGJiZTFkYWJhMjQzOGJlNjhkMmY0MSJ9"
-        },
-        {
-          "resource": "repo://test/CMakeLists.txt#L41-L65",
-          "version": "repo-lines-v1:sha256:980158f2dc3457191840faf1cdef931329b895aa303d88c8e1e6f8a629006321:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmNTQ2ZTIxMTNhOTM3MzQwMWFhZWJkMzZkODczMDExZTRkM2QxNjA4ZDhkMjRkMzUwNWQ3YTUxNWJiOTU2NGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1ODBjNjIzMTY4ZWE2YzBhNzg5ZDNiZTAwMDg1MmE1NjlkZjUxOThlZWIzNjUwY2Y1YjJhNzVlODYzZjIxNzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhhNjI0OGVhZTNlMmU2NjA2MmZmOWI0NGM5Yzc1MDVjMjMzOTg5YjI4NWIwMTU4Y2VhMmQ1N2RjY2Q4ODU4NGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://test/CMakeLists.txt",
+          "version": "repo-file-v1:sha256:fc64f323921449f9a86e20b894548725c5b90a4fe273b02e8e23ba1e567a9692"
         }
       ]
     },
     {
       "id": "claim_6d631a445dcd4d1383bf3f7382f96391",
-      "statement": "The documented full build requires CMake 3.21 or newer, a C++17 compiler, a bootstrapped vcpkg checkout configured through VCPKG_ROOT, and platform OpenGL/OpenMP development support. A headless server configuration omits client graphics dependencies but still requires Lua and OpenMP.",
+      "statement": "Native builds require CMake 3.21+, C++17 and bootstrapped vcpkg; graphical builds need OpenGL/OpenMP while the headless server omits client graphics but still requires Lua/OpenMP.",
       "evidence": [
         {
           "resource": "repo://CMakeLists.txt#L1-L1",
           "version": "repo-lines-v1:sha256:c0b1c8e5ba82f91a3438941bbee3eef05dde188890cecc55e7d7bc38d3a6d449:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzBiMWM4ZTViYTgyZjkxYTM0Mzg5NDFiYmVlM2VlZjA1ZGRlMTg4ODkwY2VjYzU1ZTdkN2JjMzhkM2E2ZDQ0OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzBiMWM4ZTViYTgyZjkxYTM0Mzg5NDFiYmVlM2VlZjA1ZGRlMTg4ODkwY2VjYzU1ZTdkN2JjMzhkM2E2ZDQ0OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjhiYWJhYzgyMDg1ZWUzZmIzMmM0MTlmOTdiZTlhMTk2OWJhYzBlOWFjODBhZGEyMzk2NWYyYWJkNGUwZWRhYyJ9"
         },
         {
-          "resource": "repo://CMakeLists.txt#L110-L131",
-          "version": "repo-lines-v1:sha256:839d4bcf06d950496a7c94ec1eb123640d363292c93e0b78eefce80f7e6902be:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyMjQ2ZDM0ZTMzOTU4MTI4MDkzODRiMDAyNDk1NTJkZjg4MjY3NmJiMjg3NDdmMjgyMzhhNzRlNmE4ODJmYTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1ODBjNjIzMTY4ZWE2YzBhNzg5ZDNiZTAwMDg1MmE1NjlkZjUxOThlZWIzNjUwY2Y1YjJhNzVlODYzZjIxNzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMyYjM3ZWJiOWE1YzM0NTlhNzU1YmFlY2FiYzZmMTFjMzcyODdkYTQ3YzYxMjE3MjQwZDBmYTg0NDNkNzk1OWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI3MDdhMGViNDFiZmRkMzNkZDM1NGI5YjkwNjc1Y2I2OTM2YmQ0YmZiM2ZlNmZmY2UwOTBhN2Y0ZmJkOWQ2YzEifQ"
+          "resource": "repo://CMakeLists.txt#L110-L137",
+          "version": "repo-lines-v1:sha256:3156cb7cab4b9fa2b219dd36e9400079ea80c2d16081d593415b51f6321e3211:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyMjQ2ZDM0ZTMzOTU4MTI4MDkzODRiMDAyNDk1NTJkZjg4MjY3NmJiMjg3NDdmMjgyMzhhNzRlNmE4ODJmYTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJkMWIzZDZkYmM2ZWUxNzBmZDI4ZTljNDEzYjRmYTNhOGM5ZGNlMThkYWE4MWRmOTVhMzg3Nzk5Njk1MDRiNzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMyYjM3ZWJiOWE1YzM0NTlhNzU1YmFlY2FiYzZmMTFjMzcyODdkYTQ3YzYxMjE3MjQwZDBmYTg0NDNkNzk1OWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5MjY3YmY3ZDgyMDdlZWE4YzkzMWE1MDU1MTVlOWVlNWFjNzY3ODQ5NWQzY2FlYjlkODViMWViMTEzOWJmODcifQ"
         },
         {
           "resource": "repo://CMakeLists.txt#L49-L50",
           "version": "repo-lines-v1:sha256:e97f59803f15c315022d7d316d5cad238c37f729df6f9f2894f1617dc5acc387:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWY5ZjkyMmI0ODU5YTFjYzcyYzAxYTUwYmVmM2NhYzBlZmQ1MmI0NGU1YmRmODlhODFjNTI5MDk5Yjg1ZjJlOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWNiMjA5N2FjNWNiNWQ0YjkyNGNhZmQxZGY4NjgyNmM5M2NiMTE0Njg4MDVhZWNjMmM2NDU4ZmEwM2UzNGYxZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTE0ZTdkYjRiZmFkNjQ4OGM1ZjEyYTI2OTBkYTcxM2YxNGVlZjQyN2NmNzgyYjYyZWZmMTg2NDRiZWJkOTNjMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTJjMzU5OWYyMjNkYjhlN2QwZDZkYjMxMDA1ZTU3NzY5MmQzMTM5ZDNmOTM1M2RlZTBlOGY0Y2RiNmE0MGFlYyJ9"
         },
         {
-          "resource": "repo://README.md#L62-L75",
-          "version": "repo-lines-v1:sha256:3f7ccb1004c9766b7b2366d96b70f50ac5a20bbe8988dc3ff1c4b7f4ff2d7712:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkOGVhZDJkOWUwNzllMTIzYjVkYjkwMjg4MGEzNTRkNjZjNDEzZDNiMGYzYjZjZmZmYTQ0NDU2OWFmZTZhNWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxY2Q5OGYwZDk4NDY0MzY2YjljZTg4NjI0ZGFmZGU5OTA2ZGJhZDJlYmExZDI4ZDRiZThiZTc5OTg0NDQ2ZDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5NjllMzVhODcxY2I0ZTAzNTg2MzI2MDVmMjcwMTg2MzYzMGNjMTgxMzNmMjZjYTJiZDFmZDFhZThjOGQ5MzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVkOTM1Yzc5YzIzYWRjMzhmMzc4NzNlMjUzOGFhNjc5MDc1NTNiZmMxMzcyNzZkMDIxMjdhOWRhNDAzMTZkNTcifQ"
-        },
-        {
-          "resource": "repo://tools/agent-check.ps1#L41-L50",
-          "version": "repo-lines-v1:sha256:e846eb8e5a5af9962bb20f12e34517bb1f5e26d3d6bbd725b12e551ac2a82d55:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzM2JjNDk2NGYxNjljY2VjYjNmYmI5NWU1ODIwNjQxZTYxMDZjYTMyY2ZkZWVhOTEzNGQ2NGRjN2NhNDA3NWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxY2M5NTJiNzdlY2RhOWVjMDJhODQxMDRjMDZhOWI3YjBlM2YyM2UzMjczMmQ0ZjIwNmU0NTYxYWI4Nzk0OTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE3NzBhNjA4MmQwYjRiMWNiN2VlNTk2YmYzMDIxN2QxOGE0YTJmYmUwNDUyNDNmNTYxZTJmZDdhYTg5OGZmYjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEyM2Y1YmY0OTg1NzhmOTJhYTU2NTFjZTgxN2JkNzIxOTk0YzU5NGI2M2IyN2Q2M2YyNTQ2NmQzZTRhNmUzMzIifQ"
+          "resource": "repo://doc/3_buildinstructions.md#L4-L22",
+          "version": "repo-lines-v1:sha256:3cddec85a03fe2e957da26ca6d2e99126210e01a54b5679d4ea9ff53ea7e661b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4NDE2ZjE4NjNjZTUyOTBmMGY0MWZhNTMzZmI5ZTEwZmVmNWQ0MDVjMTMwMGMwM2UyNzZhMGE4OTQzODJiNjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjOWRiNTYzYjJkMThhYjVlMTVkMDM5ZDU4M2M1ZDZkYjU3ZjExY2QxY2JkZGI4YjFmOTk4OTRmYTgxYmNlYmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZmMGFiN2JiZjczYjRjMGQ0N2ZjOTlmMTYzYTE5NWIyZTIwZjdkZmVjMzBhNGMzNmFiODlhNzMxZjNmOTg3OGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFkMzJhYzIzOTE0MWE1YzVmZWM5NDJjZWQzNTg2MTVmMjJmZjJiODRjZmEzNmE5YmQyNDc3YzdjYTIwYmQ1ZTMifQ"
         }
       ]
     },
@@ -118,29 +90,29 @@
     },
     {
       "id": "claim_71ad1ccb5db246bd809186a48a1fbaa8",
-      "statement": "VS Code defines five Windows runtime tasks for starting the server or client, launching the shield showcase, and running local integrated or two-client large-combat benchmarks. Each task invokes the PowerShell agent-check harness.",
+      "statement": "VS Code tasks launch the native game through agent-check.cmake LocalServer and the browser/effect lab through run-web.py.",
       "evidence": [
         {
-          "resource": "repo://.vscode/tasks.json#L1-L109",
-          "version": "repo-lines-v1:sha256:a6f35e17f6f32bb7906400dd410a257f1b6d9fac5193696682558b67ea52c52e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhNmZiMDhmZGExYWNiOTU3YjYxMTZiZDM3ODExYTFmZTQxYTAxNjExYzA2MzFlZGJmNzg2ZDY4ODlhMjdhNTVjIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhZGQyNDQ1ODJiNmZiMDNkMjNiODQxNWFiZWNkMzQ2YjBjOWY0NjZiNmY3NTJiMDY4MTg5Y2U3ZTlhMmRjMzUwIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MSwiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIn0"
+          "resource": "repo://.vscode/tasks.json",
+          "version": "repo-file-v1:sha256:c498129c288116a83369df81643b372ae09f528e33c2ff4bc66b2aa06855aa81"
         }
       ]
     },
     {
       "id": "claim_ac38ab42ce91479899932a131285ab0e",
-      "statement": "The agent-check Run mode supports server/client startup, an integrated local large-combat run, and a two-client large-combat benchmark. The benchmark modes use a seeded 800-ship battle and 1,800 server simulation intervals; reports are written under benchmark-results/.",
+      "statement": "Harness Run selectors include server/client startup and local/two-client large combat; benchmark modes use seeded 800-ship combat for 1800 intervals and write benchmark-results reports.",
       "evidence": [
         {
-          "resource": "repo://README.md#L115-L122",
-          "version": "repo-lines-v1:sha256:7bff538be3a34da1931bc40e61d3f14185fd8e6ca91255651b9ea91952184536:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGVjZDQ1NmE1NWY5ZGNiMWYzNjZlYWZiY2MxMDZjYmViZTczYzI2YzBjZDdkMDZkZjkyNzBmYzhkYTJhOTI4MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzE3NDFlZTkyNjRlODI5MjgxYTQyZGE5MDRmNGNjYjUwYzQ1MzYwNDk4ZjI3ZWY2YjQ2NjkyOWY3NmFkYTRlMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDhiOWUyMmQyOTIzNWVjMDBkOWUxNGVmNWM0OTlhZGRiY2VjNmE3MTg3NjVkYjlkYzBlMzgyNjNmM2RmNjE5MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWM0OGFiNWEwNTY4YjJkZTQzODdjMWIwOGExZDJiN2RlMzY0ODVmMzgyNTIzNjgxYmFmZDFjNjI1OWJlYjc4YSJ9"
+          "resource": "repo://doc/3_buildinstructions.md#L208-L220",
+          "version": "repo-lines-v1:sha256:d238fb531ae05ef23235288b82cd2a2bfcd7e0047b7cc97ddad87a1f03ed8a78:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlMTY2ODVjM2UwOTQ5YmQ4NjQ4M2JhY2Q0OTVhNDNkZDAyOTIzZDZhYmIyYmEzMDczM2U0NjI4OTU4ZmQ1OTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkNjI4ODQ0MWY1ZTJkOGUzZmQ1OTkxYTJmMjdhODZkZTdlMTZjZTJlZjllNTljMzFmZDU5MDMxM2NhNmE0OTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE4NTE3OTMxODEyNDZlNzYzNWEzZmJmZjdjNzU0NzgyNGU4MGQ0YjRmYmIyZGVmYzZlMGNhNzUwMGI3YmQ4MjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJlYWE0MzgyYjU0MmVkMzEzMmNlOTk2YTRkMzE0MTQ2NzY0ZDA2ZTI3NTAzMjRlOTY5NmVlYWFjODY1NGZiNjkifQ"
         },
         {
-          "resource": "repo://tools/agent-check.ps1#L149-L185",
-          "version": "repo-lines-v1:sha256:22675e9f9cd93ac3ba4ef05558b2aa69b6a4027c43d12632fef75598944ce32f:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhNmM1YWM0YTQ4ZGI5Mjk0YWQ1NTYxMGQ3NzNlMGQyNTNjNjQ0NzI0NTVhYmZhNTUxODczODY1MjUzMzA5YWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYxNjc0ZjYzNDZjN2RhODk4ZDJmZWViODVjZjAxNjI5M2ZlODA3YmFmMzhmMDZiOTFlNjk4OWE3Y2FjN2NjY2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQzYjJkOGY0N2MwMTk2NjM4M2Q5YzdhYzMwZTcyNjcxMjRkMjZkMjMyYTNmZGE5Y2Q5ZmE5NzQwYzBmMThlYmIifQ"
+          "resource": "repo://tools/agent-check.cmake#L338-L408",
+          "version": "repo-lines-v1:sha256:4fb591ce60445b246e9b87732c2be53156553db11a5425754aaaf0403028d645:eyJzZWxlY3RlZExpbmVDb3VudCI6NzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBhYmVmZDRmNmE0MDViYzYwZDViNzJiZjI5ZDdiMjgzNTVlYjk5NmI2NmIwMzY1ZTc1Y2Y1NjEyNjZhOTg5MzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1ODBjNjIzMTY4ZWE2YzBhNzg5ZDNiZTAwMDg1MmE1NjlkZjUxOThlZWIzNjUwY2Y1YjJhNzVlODYzZjIxNzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMwYWI3NDRmMmYxYTU4YTk4YTc0N2Q2ZWU2YmM5Yjk4YjYyMTgxYzZmMTZhMjkwZGI1ODE2ODczNWQ3MjM1OTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ5MDUzYzRlZDQwYTJiNzc5NDQ1ZTk1M2IzM2MwNjlkNzIyNGNlMTFmYWRlMGY3ZmRiNWU1MmEzYzE3MzEzMGIifQ"
         },
         {
-          "resource": "repo://tools/agent-check.ps1#L195-L228",
-          "version": "repo-lines-v1:sha256:c48731a5bf0f28ea4a300c99360b73e962bcd159adb6e28fbabd83cea686287f:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk5NzZlNmZlYjk2NTdmYjAzZWMxYTQ5MjkyYmQ5OWRhZmMwZTdlMTIyZDlhNjU5MTY1NDY5NWYzYTIzNDM5NzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg5MzhlNDNiMTNhZGYxYzQ3MDhhNDdmZTdiNTBkYzQ5ZjI3Y2UyODUyZDI3MWE3Y2Q1M2QzNmQ3ZGRjZmYwYTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU5ZWJiMzVkNDRhNGRkOGRlNmFjMjI1NmJkYmI2MzBhZDlkM2MwMmQ3MjhkYjBjNjk4NzczZDUwMWY4MGZlNTAifQ"
+          "resource": "repo://tools/agent-check.cmake#L468-L500",
+          "version": "repo-lines-v1:sha256:59256dac195dfc010aea66f307f4b398164030199f9cee6340874a0216c0e6a8:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2N2M0ZDFhNjUwYTRjNWNmZjhkMjM4M2UzNDM5MWI0OTgxMGJmZWJlOWRjNjMxMDg2MzdkMGJhNjRlMTJmMGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlYmViMDAyODYxZGVhZjFjNjRjOGFlNjA1YWIyZjI3MmMzNzIzYjA3YzU4NDRjMWMwYzExZWRjZmY2YTNlZWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYwZDQyMmFkMmM4OTU1ZDhjYzkxNTA2ZGEzYzFhODM1Y2JiZjAzZjk1NjU1OTY2OTBkNTYxNjA5ZTIwMjFkNWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     },
@@ -153,10 +125,24 @@
           "version": "repo-lines-v1:sha256:68ed042be3edcb5b49aba4111c9a23d6a0a3e68a1bf707a25385fd49eabba0e5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzZWY3OTdiMzcyMWMzYzkxMDFlNWI2MmUxOTBiNjZjY2QyYjI2Y2ViZGM4ZThhMzU1YjQxN2JlZjU2ZTMwOTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1ODBjNjIzMTY4ZWE2YzBhNzg5ZDNiZTAwMDg1MmE1NjlkZjUxOThlZWIzNjUwY2Y1YjJhNzVlODYzZjIxNzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY5MjY3YmY3ZDgyMDdlZWE4YzkzMWE1MDU1MTVlOWVlNWFjNzY3ODQ5NWQzY2FlYjlkODViMWViMTEzOWJmODciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBjNzA3ZWQ3ZWZhZTU2ZmEyMzhiZWI2MzI3YjZjOWZiZTY2MzUzZDI3ZTk3OTc5MzdlZDdjYjFiZGE1MTVjZWEifQ"
         }
       ]
+    },
+    {
+      "id": "claim_9be743b07354479c8245f0a0d8b87f15",
+      "statement": "The Emscripten build uses WebGL 2, preloads runtime data and enables browser filesystem persistence rather than requiring a hosted gameplay backend for Contracts.",
+      "evidence": [
+        {
+          "resource": "repo://src/client/localcontractsession.cpp",
+          "version": "repo-file-v1:sha256:f22b3e61ed6ba1b28a8d0f9909d04a1a2d14a18f5a76a1c32c24f2db8b2671b2"
+        },
+        {
+          "resource": "repo://web/CMakeLists.txt",
+          "version": "repo-file-v1:sha256:44b7d20725f569279f627aff860d6e5ec932e16aad44a6c7a15c4bf96dc688e2"
+        }
+      ]
     }
   ],
   "verification": {
-    "by": "openwiki/0.7.2",
-    "at": "2026-11-19T09:46:20.407Z"
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-09T20:56:10.071Z"
   }
 }

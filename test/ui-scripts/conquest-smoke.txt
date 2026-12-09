@@ -33,11 +33,12 @@ key 4
 wait 0.5
 expect tab 3
 shot 06_hangar
-# Hangar: the + button of gun 1 steps to the next weapon (mouse path).
-click 0.76 0.255
+key 6
 wait 0.5
-expect weapon0 2
-shot 07_hangar_changed
+expect tab 5
+shot 07_bar
+key 4
+wait 0.3
 key U
 wait 1
 expect mode Map
@@ -52,26 +53,28 @@ wait 1
 expect fleetMoving no
 expect fleetAt 0
 shot 09_open_space
-# The home planet is in detail view at the start; leaving shows the solar system.
+# The map opens zoomed in on the home fleet; zooming out shows only the planets.
 retreat
-key L
-wait 1
-expect focus none
+expect detailed yes
+zoom 1
 wait 4
+expect detailed no
 shot 10_solar_system
-# Sail to the gas giant: the map zooms in near it, and its station can be picked.
+# Sail to the gas giant, then zoom in on it: its station can be picked.
 clicknode JOVEN
 wait 9
 retreat
 wait 1
+zoom 3.5
+wait 3
 clicknode JOVEN
 wait 9
 expect mode Docked
 key U
 wait 1
-expect focus JOVEN
+expect detailed yes
 shot 11_giant_detail
-clicknode ORION EXCHANGE
+clicknode ALLIANCE EXCHANGE
 wait 6
 expect mode Docked
 shot 12_arrived_docked

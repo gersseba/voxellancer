@@ -1,0 +1,56 @@
+{
+  "name": "liberator",
+  "faction": "Outlaws",
+  "files": {
+    "voxelcluster": "liberator.vxl",
+    "definition": "liberator.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 32,
+    "h": 6,
+    "d": 34
+  },
+  "design": {
+    "contactName": "LIBERATOR",
+    "shipType": "cruiser",
+    "hullThreat": 0.9,
+    "mobilityThreat": 0.3,
+    "weaponEnergyCapacity": 280.0,
+    "weaponEnergyRegeneration": 55.0,
+    "hardpointGroups": 4,
+    "weapons": [
+      "pulselasermk2",
+      "kineticrailgun",
+      "heavyautocannon",
+      "plasmamortar"
+    ],
+    "engines": [
+      "enginemk3"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ],
+    "shape": "a sawn-off ring segment of an old space station fitted with a turret cluster, grey-blue paint on one half, mismatched rust on the other."
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "6d6aa447-7c78-4169-8eb1-c58de0f34218",
+    "source": "https://api.pixellab.ai/mcp/images/6d6aa447-7c78-4169-8eb1-c58de0f34218/download",
+    "parameters": {
+      "styleGuide": "outlaws-style-guide",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "detailed shading",
+      "seed": 409
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference; viewed top first, nose toward -Z."
+}

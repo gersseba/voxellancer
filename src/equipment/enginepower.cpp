@@ -50,3 +50,31 @@ EnginePower EnginePower::fromProperties(const std::string& prefix) {
     );
 }
 
+
+bool ShipHandling::defined() const {
+    return maxSpeed > 0.0f && turnRate > 0.0f;
+}
+
+EnginePower ShipHandling::power(float thrustSum, std::size_t engineSlots, float mass,
+        float directionalDampening, float angularDampening) const {
+    if (!defined() || engineSlots == 0) {
+        return EnginePower();
+    }
+    // Lateral and reverse thrust keep the proportions of the standard engine.
+    static const glm::vec4 shape(0.25f, 0.25f, 1.0f, 0.15f);
+    const float share = thrustSum / static_cast<float>(engineSlots);
+    const float linear = maxSpeed * directionalDampening * mass * share;
+    const float angular = turnRate * angularDampening * mass * share;
+    return EnginePower(shape * linear, glm::vec3(angular));
+}
+
+ShipHandling ShipHandling::fromProperties(const std::string& shipKey) {
+    ShipHandling handling;
+    handling.maxSpeed = Property<float>::get(shipKey + ".general.maxSpeed", 0.0f);
+    handling.turnRate = glm::radians(Property<float>::get(shipKey + ".general.turnRate", 0.0f));
+    return handling;
+}
+
+float ShipHandling::engineThrust(const std::string& engineKey) {
+    return Property<float>::get(engineKey + ".general.thrust", 1.0f);
+}

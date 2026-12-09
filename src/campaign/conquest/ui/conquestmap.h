@@ -26,6 +26,8 @@ public:
     void draw(ConquestSession& session);
     bool key(int key, ConquestSession& session);
     bool mouse(int button, int action, glm::vec2 pointer, ConquestSession& session);
+    // The mouse wheel zooms the map.
+    void scroll(double offset, ConquestSession& session);
 
 protected:
     void beforeContextDestroy() override;
@@ -35,7 +37,8 @@ private:
     std::function<void()> m_engage;
     std::unique_ptr<ScreenQuad> m_quad;
     std::unique_ptr<ConquestStation> m_station;
-    bool m_showStanding = false;
+    bool m_showStanding = false, m_panning = false;
+    glm::vec2 m_lastPointer{0};
     glow::ref_ptr<glow::Program> m_panel, m_wire;
     glow::ref_ptr<glow::Buffer> m_buffer;
     glow::ref_ptr<glow::VertexArrayObject> m_array;

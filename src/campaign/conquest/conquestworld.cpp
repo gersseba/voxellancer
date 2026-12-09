@@ -4,6 +4,8 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "conquestbattle.h"
+
 #include <glm/geometric.hpp>
 
 namespace conquest {
@@ -13,20 +15,28 @@ namespace {
     constexpr float MarketRelaxSeconds = 2.0f;
     // After a fight the survivors cannot be engaged again for a while, so a player can sail off.
     constexpr float GraceSeconds = 8.0f;
+    // Fleets that fought each other regroup this long before they take on anybody else.
+    constexpr float RegroupSeconds = 150.0f;
+    // Share of its hull a fleet that rests at a base repairs per second.
+    constexpr float RepairPerSecond = 0.01f;
     constexpr float RetreatDistance = 0.8f;
     constexpr float StopRange = 0.02f;
+    constexpr float PlayerSpeed = 0.15f;
+
+    // Bases a fleet can dock at; belts and jump points are open space.
+    bool dockable(NodeKind kind) { return kind == NodeKind::Station || kind == NodeKind::Planet || kind == NodeKind::Moon; }
     constexpr float PatrolCheckSeconds = 30.0f;
 
     float speedOf(Role role) {
         switch (role) {
-        case Role::Police: return 0.2f;
-        case Role::Military: return 0.14f;
-        case Role::Trader: return 0.12f;
-        case Role::Miner: return 0.1f;
-        case Role::Raider: return 0.18f;
-        case Role::Smuggler: return 0.16f;
-        case Role::Enforcer: return 0.18f;
-        default: return 0.15f;
+        case Role::Police: return 0.10f;
+        case Role::Military: return 0.07f;
+        case Role::Trader: return 0.06f;
+        case Role::Miner: return 0.05f;
+        case Role::Raider: return 0.09f;
+        case Role::Smuggler: return 0.08f;
+        case Role::Enforcer: return 0.09f;
+        default: return 0.075f;
         }
     }
 
@@ -38,6 +48,7 @@ namespace {
 ConquestWorld::ConquestWorld(std::uint32_t seed, float combatTimeoutSeconds)
     : m_random(seed), m_combatTimeout(combatTimeoutSeconds) {
     if (!(combatTimeoutSeconds > 0)) throw std::invalid_argument("Combat time-out must be positive.");
+    for (const auto major : majorFactions()) m_treasury[major] = StartTreasury;
 }
 
 NodeId ConquestWorld::addNode(std::string name, NodeKind kind, FactionId owner, Orbit orbit) {
@@ -45,6 +56,7 @@ NodeId ConquestWorld::addNode(std::string name, NodeKind kind, FactionId owner, 
     const auto id = m_nextNode++;
     m_nodes[id] = {id, std::move(name), kind, owner, orbit};
     // Matches the voxel bodies drawn on the map (about 358 world units per map unit).
+    m_nodes[id].defense = defenseOf(kind);
     m_nodes[id].radius = kind == NodeKind::Sun ? 0.16f : kind == NodeKind::Planet ? 0.13f : 0.0f;  // moons are decoration
     updateNodes();
     return id;
@@ -61,29 +73,30 @@ void ConquestWorld::updateNodes() {
     }
 }
 
-FleetId ConquestWorld::addFleet(FactionId faction, float strength, NodeId at, bool roaming) {
-    if (!m_nodes.count(at) || !(strength > 0)) throw std::invalid_argument("Invalid fleet.");
+FleetId ConquestWorld::addFleet(FactionId faction, FleetShips ships, NodeId at, bool roaming) {
+    if (!m_nodes.count(at) || ships.empty()) throw std::invalid_argument("Invalid fleet.");
     const auto id = m_nextFleet++;
     Fleet fleet;
     fleet.id = id;
     fleet.faction = faction;
-    fleet.strength = strength;
+    fleet.strength = fleetRating(ships);
+    fleet.ships = std::move(ships);
     fleet.at = at;
     fleet.offset = {0, -arriveRange(m_nodes.at(at).kind)};
     fleet.position = m_nodes.at(at).position + fleet.offset;
     fleet.roaming = roaming;
     fleet.home = at;
-    fleet.speed = speedOf(factionRole(faction));
+    updateSpeed(fleet);
     fleet.restTimer = 3.0f + float(m_random() % 100) * 0.1f;
     m_fleets[id] = std::move(fleet);
     return id;
 }
 
-FleetId ConquestWorld::addPlayer(PlayerKey player, float strength, NodeId at) {
+FleetId ConquestWorld::addPlayer(PlayerKey player, FleetShips ships, NodeId at) {
     if (playerFleet(player)) throw std::logic_error("Player is already on the map.");
-    const auto id = addFleet(PlayerFaction, strength, at);
+    const auto id = addFleet(PlayerFaction, std::move(ships), at);
     m_fleets[id].player = player;
-    m_fleets[id].speed = 0.3f;
+    updateSpeed(m_fleets[id]);
     if (!m_standing.count(player))
         for (const auto major : majorFactions()) m_standing[player][major] = startingStanding(major);
     return id;
@@ -102,11 +115,20 @@ void ConquestWorld::removePlayer(PlayerKey player) {
     m_fleets.erase(*id);
 }
 
-void ConquestWorld::addPatrol(FactionId faction, float strength, NodeId home, unsigned count) {
+void ConquestWorld::addPatrol(FactionId faction, float budget, NodeId home, unsigned count, bool free) {
     if (!m_nodes.count(home)) throw std::invalid_argument("Unknown patrol base.");
     const auto id = static_cast<std::uint32_t>(m_slots.size() + 1);
-    m_slots.push_back({id, faction, strength, home, count});
-    replenish();
+    m_slots.push_back({id, faction, budget, home, count});
+    replenish(free);
+}
+
+void ConquestWorld::setLooted(NodeId node) {
+    if (const auto found = m_nodes.find(node); found != m_nodes.end()) found->second.looted = true;
+}
+
+void ConquestWorld::setBase(NodeId node, BaseType base) {
+    const auto found = m_nodes.find(node);
+    if (found != m_nodes.end()) found->second.base = base;
 }
 
 void ConquestWorld::setHidden(NodeId node, bool hidden) {
@@ -116,14 +138,43 @@ void ConquestWorld::setHidden(NodeId node, bool hidden) {
     found->second.revealed = false;
 }
 
-void ConquestWorld::replenish() {
+// Missing patrol fleets are rebuilt, each for its rating from the faction's treasury; a faction
+// without the money waits for its bases to earn it.
+void ConquestWorld::replenish(bool free) {
     for (const auto& slot : m_slots) {
         unsigned alive = 0;
         for (const auto& entry : m_fleets) alive += entry.second.slot == slot.id;
+        auto& money = m_treasury[majorFaction(slot.faction)];
         for (; alive < slot.count; ++alive) {
-            const auto id = addFleet(slot.faction, slot.strength, slot.home, true);
+            if (!free && money < slot.budget * CostPerRating) {
+                ++m_stats.rebuildsDelayed;
+                break;
+            }
+            auto ships = composeFleet(slot.faction, slot.budget, m_random, m_nodes.at(slot.home).base);
+            if (!free) money = std::max(0.0f, money - fleetRating(ships) * CostPerRating);
+            const auto id = addFleet(slot.faction, std::move(ships), slot.home, true);
             m_fleets[id].slot = slot.id;
+            ++m_stats.fleetsBuilt;
         }
+    }
+}
+
+float ConquestWorld::treasury(FactionId faction) const {
+    const auto found = m_treasury.find(majorFaction(faction));
+    return found == m_treasury.end() ? 0.0f : found->second;
+}
+
+void ConquestWorld::setTreasury(FactionId faction, float value) {
+    m_treasury[majorFaction(faction)] = std::clamp(value, 0.0f, MaxTreasury);
+}
+
+// Every base pays its owner a little; a captured base pays its new owner.
+void ConquestWorld::earn(float seconds) {
+    for (const auto& entry : m_nodes) {
+        const auto major = majorFaction(entry.second.owner);
+        if (!major || major == PlayerFaction) continue;
+        auto& money = m_treasury[major];
+        money = std::min(MaxTreasury, money + baseIncome(entry.second.kind) * seconds);
     }
 }
 
@@ -154,7 +205,7 @@ bool ConquestWorld::hostile(const Fleet& a, const Fleet& b) const {
         const auto& other = a.player ? b : a;
         return !other.player && hostileToPlayer(a.player ? *a.player : *b.player, other.faction);
     }
-    return majorFaction(a.faction) != majorFaction(b.faction) && hostileValue(factionRelation(a.faction, b.faction));
+    return majorFaction(a.faction) != majorFaction(b.faction) && atWar(a.faction, b.faction);
 }
 
 std::optional<FleetId> ConquestWorld::playerFleet(PlayerKey player) const {
@@ -190,9 +241,24 @@ bool ConquestWorld::retreat(std::uint32_t combatId) {
     return true;
 }
 
-void ConquestWorld::setStrength(FleetId id, float strength) {
+void ConquestWorld::setShips(FleetId id, FleetShips ships) {
     const auto it = m_fleets.find(id);
-    if (it != m_fleets.end()) it->second.strength = strength;
+    if (it == m_fleets.end()) return;
+    it->second.strength = fleetRating(ships);
+    it->second.ships = std::move(ships);
+    updateSpeed(it->second);
+}
+
+void ConquestWorld::setPace(FleetId id, float pace) {
+    const auto it = m_fleets.find(id);
+    if (it == m_fleets.end()) return;
+    it->second.pace = std::clamp(pace, 0.1f, 1.0f);
+    updateSpeed(it->second);
+}
+
+void ConquestWorld::updateSpeed(Fleet& fleet) const {
+    const float base = fleet.player ? PlayerSpeed : speedOf(factionRole(fleet.faction));
+    fleet.speed = base * fleetSpeedFactor(fleet.ships) * fleet.pace;
 }
 
 bool ConquestWorld::order(FleetId id, NodeId destination) {
@@ -203,7 +269,10 @@ bool ConquestWorld::order(FleetId id, NodeId destination) {
     if (fleet.state == FleetState::InCombat) return false;
     fleet.moving = true;
     fleet.follow = destination;
+    fleet.chase = 0;
     fleet.at = 0;
+    fleet.docked = false;
+    fleet.dockProgress = 0;
     return true;
 }
 
@@ -216,7 +285,40 @@ bool ConquestWorld::orderTo(FleetId id, glm::vec2 point) {
     fleet.destination = {std::clamp(point.x, -MapHalfWidth, MapHalfWidth),
         std::clamp(point.y, -MapHalfHeight, MapHalfHeight)};
     fleet.destination = outsideBodies(fleet.destination);
+    fleet.chase = 0;
     fleet.at = 0;
+    fleet.docked = false;
+    fleet.dockProgress = 0;
+    return true;
+}
+
+bool ConquestWorld::orderFleet(FleetId id, FleetId target) {
+    const auto found = m_fleets.find(id), other = m_fleets.find(target);
+    if (found == m_fleets.end() || other == m_fleets.end() || id == target) return false;
+    auto& fleet = found->second;
+    if (fleet.state == FleetState::InCombat || other->second.state == FleetState::InCombat || other->second.docked)
+        return false;
+    fleet.moving = true;
+    fleet.follow = 0;
+    fleet.chase = target;
+    fleet.at = 0;
+    fleet.docked = false;
+    fleet.dockProgress = 0;
+    return true;
+}
+
+bool ConquestWorld::engage(FleetId attacker, FleetId target) {
+    const auto found = m_fleets.find(attacker), other = m_fleets.find(target);
+    if (found == m_fleets.end() || other == m_fleets.end() || attacker == target) return false;
+    auto& a = found->second;
+    auto& b = other->second;
+    if (a.state != FleetState::Idle || b.state != FleetState::Idle || b.docked) return false;
+    a.state = b.state = FleetState::InCombat;
+    a.moving = b.moving = false;
+    a.chase = b.chase = 0;
+    const NodeId node = a.at ? a.at : b.at ? b.at : nearestNode((a.position + b.position) * 0.5f);
+    m_combats.push_back({m_nextCombat++, node, a.id, b.id, m_combatTimeout});
+    emit(EventKind::CombatRequested, a.id, node);
     return true;
 }
 
@@ -239,8 +341,8 @@ bool ConquestWorld::running() const {
     return false;
 }
 
-void ConquestWorld::emit(EventKind kind, FleetId fleet, NodeId node) {
-    m_events.push_back({m_tick, kind, fleet, node});
+void ConquestWorld::emit(EventKind kind, FleetId fleet, NodeId node, FleetId other) {
+    m_events.push_back({m_tick, kind, fleet, node, other});
 }
 
 std::vector<Event> ConquestWorld::takeEvents() {
@@ -300,13 +402,43 @@ void ConquestWorld::arrive(Fleet& fleet) {
     fleet.follow = 0;
     fleet.at = node;
     if (node) fleet.offset = fleet.position - m_nodes.at(node).position;
+    if (node && !fleet.player && fleet.mission == Mission::None && dockable(m_nodes.at(node).kind)) startDocking(fleet);
     emit(EventKind::Arrived, fleet.id, node);
+}
+
+void ConquestWorld::startDocking(Fleet& fleet) {
+    fleet.dockProgress = 1e-3f;
+    fleet.docked = false;
+    // The fleet stays docked a while after the docking itself.
+    fleet.restTimer = DockSeconds + 6.0f + float(m_random() % 100) * 0.1f;
 }
 
 void ConquestWorld::advanceFleet(Fleet& fleet, float seconds) {
     if (fleet.state == FleetState::InCombat) return;
     fleet.grace = std::max(0.0f, fleet.grace - seconds);
-    if (fleet.roaming) pursue(fleet);
+    if (fleet.roaming && fleet.mission == Mission::None && !fleet.docked && fleet.dockProgress == 0) pursue(fleet);
+    if (fleet.chase) {
+        const auto target = m_fleets.find(fleet.chase);
+        if (target == m_fleets.end() || target->second.docked || target->second.state == FleetState::InCombat) {
+            fleet.chase = 0;
+            fleet.moving = false;
+        } else {
+            const auto delta = target->second.position - fleet.position;
+            const float distance = glm::length(delta);
+            if (distance <= InteractRange) {
+                fleet.chase = 0;
+                fleet.moving = false;
+                emit(EventKind::Contact, fleet.id, 0, target->first);
+                return;
+            }
+            const auto aim = steer(fleet.position, target->second.position, 0);
+            const auto toAim = aim - fleet.position;
+            fleet.heading = toAim / std::max(glm::length(toAim), 1e-4f);
+            fleet.position += fleet.heading * std::min(fleet.speed * seconds, distance - InteractRange * 0.5f);
+            fleet.position = outsideBodies(fleet.position);
+            return;
+        }
+    }
     if (fleet.moving) {
         const auto goal = fleet.follow ? m_nodes.at(fleet.follow).position : fleet.destination;
         const float range = fleet.follow ? arriveRange(m_nodes.at(fleet.follow).kind) : StopRange;
@@ -323,7 +455,11 @@ void ConquestWorld::advanceFleet(Fleet& fleet, float seconds) {
         return;
     }
     if (fleet.at) fleet.position = m_nodes.at(fleet.at).position + fleet.offset;
-    if (!fleet.roaming) return;
+    if (fleet.dockProgress > 0 && !fleet.docked) {
+        fleet.dockProgress = std::min(1.0f, fleet.dockProgress + seconds / DockSeconds);
+        fleet.docked = fleet.dockProgress >= 1.0f;
+    }
+    if (!fleet.roaming || fleet.mission != Mission::None) return;
     fleet.restTimer -= seconds;
     if (fleet.restTimer > 0) return;
     fleet.restTimer = 6.0f + float(m_random() % 100) * 0.1f;
@@ -343,7 +479,7 @@ bool ConquestWorld::welcome(const Fleet& fleet, const Node& node) const {
     if (node.hidden && !node.revealed && majorFaction(node.owner) != majorFaction(fleet.faction)) return false;
     if (node.owner == 0 || !factionInfo(node.owner)) return true;
     if (factionRole(fleet.faction) == Role::Smuggler) return factionInfo(node.owner)->alignment != Alignment::Lawful || majorFaction(node.owner) == majorFaction(fleet.faction);
-    return !hostileValue(factionRelation(fleet.faction, node.owner));
+    return !atWar(fleet.faction, node.owner);
 }
 
 NodeId ConquestWorld::chooseDestination(const Fleet& fleet) {
@@ -365,19 +501,33 @@ NodeId ConquestWorld::chooseDestination(const Fleet& fleet) {
         }
     };
     const auto friendly = [&](const Node& node) {
-        return node.owner && factionRelation(fleet.faction, node.owner) >= 20;
+        return node.owner && relation(fleet.faction, node.owner) >= 20;
     };
     const auto elsewhere = [&](const Node& node) { return groupOf(node.id) != groupOf(here); };
 
     switch (role) {
     case Role::Police:
     case Role::Enforcer:
+        if (role == Role::Police && m_random() % 100 < 70) {
+            // The hottest friendly base of the neighbourhood draws the police.
+            NodeId hottest = 0;
+            float heat = PoliceHeat;
+            for (const auto& entry : m_nodes) {
+                const auto& node = entry.second;
+                if (entry.first != fleet.at && node.heat >= heat && kindOk(node) && welcome(fleet, node) &&
+                    node.owner && relation(fleet.faction, node.owner) >= 20) {
+                    hottest = entry.first;
+                    heat = node.heat;
+                }
+            }
+            if (hottest) return hottest;
+        }
         gather([&](const Node& node) { return friendly(node) && (!lucky || groupOf(node.id) == homeGroup); });
         break;
     case Role::Military:
         gather([&](const Node& node) {
-            const bool raid = fleet.strength >= 6 && m_random() % 100 < 15 &&
-                node.owner && hostileValue(factionRelation(fleet.faction, node.owner));
+            const bool raid = fleet.strength >= 8 && m_random() % 100 < 15 &&
+                node.owner && atWar(fleet.faction, node.owner);
             return elsewhere(node) && (raid || friendly(node));
         });
         break;
@@ -417,7 +567,8 @@ void ConquestWorld::pursue(Fleet& fleet) {
     float nearest = PursuitRange;
     for (const auto& entry : m_fleets) {
         const auto& other = entry.second;
-        if (other.id == fleet.id || other.state != FleetState::Idle || other.grace > 0 || !hostile(fleet, other)) continue;
+        if (other.id == fleet.id || other.state != FleetState::Idle || other.grace > 0 || other.docked ||
+            !hostile(fleet, other)) continue;
         if (other.at && m_nodes.at(other.at).hidden && !m_nodes.at(other.at).revealed) continue;
         const float distance = glm::length(other.position - fleet.position);
         if (distance < nearest) { nearest = distance; target = &other; }
@@ -443,7 +594,15 @@ void ConquestWorld::discover() {
 }
 
 void ConquestWorld::tick(float seconds) {
-    if (!running()) return;
+    if (running()) advance(seconds);
+}
+
+void ConquestWorld::catchUp(float seconds) {
+    seconds = std::min(seconds, MaxAwaySeconds);
+    for (; seconds > 0; seconds -= CatchUpStepSeconds) advance(std::min(seconds, CatchUpStepSeconds));
+}
+
+void ConquestWorld::advance(float seconds) {
     ++m_tick;
     m_time += seconds;
     updateNodes();
@@ -461,9 +620,27 @@ void ConquestWorld::tick(float seconds) {
         unlock(combat);
         autoResolve(combat.first, combat.second, combat.node);
     }
-    for (auto& entry : m_fleets) advanceFleet(entry.second, seconds);
+    for (auto& entry : m_fleets) {
+        auto& fleet = entry.second;
+        advanceFleet(fleet, seconds);
+        if (fleet.at && !fleet.moving && fleet.state == FleetState::Idle) {
+            for (auto& ship : fleet.ships) ship.health = std::min(1.0f, ship.health + RepairPerSecond * seconds);
+            fleet.strength = fleetRating(fleet.ships);
+        }
+    }
+    for (auto& entry : m_nodes) {
+        auto& node = entry.second;
+        node.heat = std::max(0.0f, node.heat - HeatDecayPerSecond * seconds);
+        node.defense = std::min(defenseOf(node.kind), node.defense + 0.05f * seconds);
+    }
+    earn(seconds);
+    tickOperations(seconds);
     resolveEncounters();
     discover();
+    if ((m_strategyTimer += seconds) >= StrategyCheckSeconds) {
+        m_strategyTimer = 0;
+        think();
+    }
     if ((m_patrolTimer += seconds) >= PatrolCheckSeconds) {
         m_patrolTimer = 0;
         replenish();
@@ -477,6 +654,7 @@ void ConquestWorld::unlock(const PendingCombat& combat) {
         found->second.state = FleetState::Idle;
         found->second.moving = false;
         found->second.follow = 0;
+        found->second.chase = 0;
         found->second.grace = GraceSeconds;
     }
 }
@@ -492,7 +670,7 @@ void ConquestWorld::resolveEncounters() {
             auto& a = first->second;
             auto& b = second->second;
             if (!hostile(a, b) || a.state != FleetState::Idle || b.state != FleetState::Idle ||
-                a.grace > 0 || b.grace > 0) continue;
+                a.grace > 0 || b.grace > 0 || a.docked || b.docked) continue;
             const bool sameNode = a.at && a.at == b.at && !a.moving && !b.moving;
             if (!sameNode && glm::length(a.position - b.position) > EncounterRange) continue;
             const NodeId node = a.at ? a.at : b.at ? b.at : nearestNode((a.position + b.position) * 0.5f);
@@ -508,21 +686,38 @@ void ConquestWorld::resolveEncounters() {
 }
 
 void ConquestWorld::removeFleet(FleetId id, NodeId node) {
-    m_fleets.erase(id);
+    if (m_fleets.erase(id)) ++m_stats.fleetsLost;
     emit(EventKind::FleetDestroyed, id, node);
 }
 
 void ConquestWorld::autoResolve(FleetId first, FleetId second, NodeId node) {
     auto& a = m_fleets.at(first);
     auto& b = m_fleets.at(second);
-    // The stronger side wins more often and keeps what the loser did not cost it.
-    const auto chance = a.strength / (a.strength + b.strength);
-    const bool firstWins = std::uniform_real_distribution<float>(0, 1)(m_random) < chance;
+    const auto report = resolveBattle(battleSide(a.ships), battleSide(b.ships), m_random);
+    ++m_stats.battles;
+    const bool firstWins = report.winner == BattleReport::Winner::First;
     auto& winner = firstWins ? a : b;
     auto& loser = firstWins ? b : a;
-    winner.strength = std::max(winner.strength - loser.strength * 0.5f, winner.strength * 0.1f);
-    const auto winnerId = winner.id;
-    removeFleet(loser.id, node);
+    const auto winnerId = winner.id, loserId = loser.id;
+    raid(winner, loser, node);
+    const auto winnerShips = survivors(winner.ships, firstWins ? report.first : report.second);
+    const auto loserShips = survivors(loser.ships, firstWins ? report.second : report.first);
+    if (loserShips.empty()) {
+        removeFleet(loserId, node);
+    } else {
+        // The beaten fleet limps away from the fight and cannot be engaged for a while.
+        setShips(loserId, loserShips);
+        loser.grace = RegroupSeconds;
+        loser.state = FleetState::Idle;
+        loser.moving = false;
+        loser.restTimer = 0;
+    }
+    // Both fleets may have been wiped out.
+    if (winnerShips.empty()) removeFleet(winnerId, node);
+    else {
+        setShips(winnerId, winnerShips);
+        m_fleets.at(winnerId).grace = RegroupSeconds;
+    }
     emit(EventKind::CombatResolved, winnerId, node);
 }
 
@@ -537,7 +732,7 @@ bool ConquestWorld::completeCombat(std::uint32_t combatId, const std::vector<Fle
         if (outcome.fleet != combat.first && outcome.fleet != combat.second) continue;
         const auto fleet = m_fleets.find(outcome.fleet);
         if (fleet == m_fleets.end()) continue;
-        if (outcome.strengthLeft > 0) fleet->second.strength = outcome.strengthLeft;
+        if (!outcome.ships.empty()) setShips(outcome.fleet, outcome.ships);
         else removeFleet(outcome.fleet, combat.node);
     }
     emit(EventKind::CombatResolved, combat.first, combat.node);
@@ -570,6 +765,17 @@ void ConquestWorld::extrapolate(float seconds) {
             continue;
         }
         const auto found = m_nodes.find(fleet.follow);
+        const auto chased = m_fleets.find(fleet.chase);
+        if (fleet.chase && chased != m_fleets.end()) {
+            const auto delta = chased->second.position - fleet.position;
+            if (glm::length(delta) > InteractRange) {
+                const auto aim = steer(fleet.position, chased->second.position, 0);
+                const auto toAim = aim - fleet.position;
+                fleet.heading = toAim / std::max(glm::length(toAim), 1e-4f);
+                fleet.position = outsideBodies(fleet.position + fleet.heading * fleet.speed * seconds);
+            }
+            continue;
+        }
         const auto goal = fleet.follow && found != m_nodes.end() ? found->second.position : fleet.destination;
         const float range = fleet.follow && found != m_nodes.end() ? arriveRange(found->second.kind) : StopRange;
         const float distance = glm::length(goal - fleet.position);
@@ -600,6 +806,7 @@ void ConquestWorld::writeLayout(wire::Writer& out) const {
         out.put(node.radius);
         out.put(node.trades);
         out.put(node.hidden);
+        out.put(static_cast<std::uint8_t>(node.base));
     }
 }
 
@@ -622,6 +829,7 @@ void ConquestWorld::readLayout(wire::Reader& in) {
         node.radius = in.get<float>();
         node.trades = in.getBool();
         node.hidden = in.getBool();
+        node.base = static_cast<BaseType>(std::min<std::uint8_t>(in.get<std::uint8_t>(), 4));
         node.revealed = node.hidden;
         m_nextNode = std::max(m_nextNode, node.id + 1);
         m_nodes[node.id] = std::move(node);
@@ -644,7 +852,12 @@ void ConquestWorld::writeState(wire::Writer& out, PlayerKey player) const {
         if (!visible(fleet)) continue;
         out.put(fleet.id);
         out.put(fleet.faction);
-        out.put(fleet.strength);
+        out.put(static_cast<std::uint8_t>(fleet.ships.size()));
+        for (const auto& ship : fleet.ships) {
+            out.put(ship.hull);
+            out.put(ship.loadout);
+            out.put(ship.health);
+        }
         out.put(fleet.position);
         out.put(fleet.heading);
         out.put(fleet.speed);
@@ -654,6 +867,12 @@ void ConquestWorld::writeState(wire::Writer& out, PlayerKey player) const {
         out.put(fleet.follow);
         out.put(fleet.destination);
         out.put(static_cast<std::uint8_t>(fleet.state));
+        out.put(fleet.dockProgress);
+        out.put(fleet.docked);
+        out.put(fleet.chase);
+        out.put(fleet.roaming);
+        out.put(static_cast<std::uint8_t>(fleet.mission));
+        out.put(fleet.missionTarget);
         out.put(fleet.player == player);
     }
     out.put(static_cast<std::uint32_t>(m_combats.size()));
@@ -663,6 +882,23 @@ void ConquestWorld::writeState(wire::Writer& out, PlayerKey player) const {
         out.put(combat.first);
         out.put(combat.second);
         out.put(combat.remainingSeconds);
+    }
+    std::uint32_t shown = 0;
+    for (const auto& entry : m_nodes) shown += !entry.second.hidden || entry.second.revealed;
+    out.put(shown);
+    for (const auto& entry : m_nodes) {
+        if (entry.second.hidden && !entry.second.revealed) continue;
+        out.put(entry.first);
+        out.put(entry.second.owner);
+        out.put(entry.second.heat);
+        out.put(entry.second.looted);
+        out.put(entry.second.holder);
+        out.put(entry.second.formerOwner);
+    }
+    out.put(static_cast<std::uint8_t>(m_news.size()));
+    for (const auto& item : m_news) {
+        out.put(item.time);
+        out.put(item.text);
     }
     const auto majors = majorFactions();
     out.put(static_cast<std::uint8_t>(majors.size()));
@@ -681,7 +917,13 @@ void ConquestWorld::readState(wire::Reader& in, PlayerKey player) {
         Fleet fleet;
         fleet.id = in.get<FleetId>();
         fleet.faction = in.get<FactionId>();
-        fleet.strength = in.get<float>();
+        fleet.ships.assign(in.get<std::uint8_t>(), FleetShip());
+        for (auto& ship : fleet.ships) {
+            ship.hull = in.get<std::uint8_t>();
+            ship.loadout = in.get<std::uint8_t>();
+            ship.health = in.get<float>();
+        }
+        fleet.strength = fleetRating(fleet.ships);
         fleet.position = in.getVec2();
         fleet.heading = in.getVec2();
         fleet.speed = in.get<float>();
@@ -691,6 +933,12 @@ void ConquestWorld::readState(wire::Reader& in, PlayerKey player) {
         fleet.follow = in.get<NodeId>();
         fleet.destination = in.getVec2();
         fleet.state = static_cast<FleetState>(in.get<std::uint8_t>());
+        fleet.dockProgress = in.get<float>();
+        fleet.docked = in.getBool();
+        fleet.chase = in.get<FleetId>();
+        fleet.roaming = in.getBool();
+        fleet.mission = static_cast<Mission>(in.get<std::uint8_t>());
+        fleet.missionTarget = in.get<NodeId>();
         if (in.getBool()) fleet.player = player;
         m_fleets[fleet.id] = fleet;
     }
@@ -704,6 +952,29 @@ void ConquestWorld::readState(wire::Reader& in, PlayerKey player) {
         combat.second = in.get<FleetId>();
         combat.remainingSeconds = in.get<float>();
         m_combats.push_back(combat);
+    }
+    const auto owners = in.get<std::uint32_t>();
+    for (std::uint32_t i = 0; i < owners; ++i) {
+        const auto id = in.get<NodeId>();
+        const auto owner = in.get<FactionId>();
+        const auto heat = in.get<float>();
+        const auto looted = in.getBool();
+        const auto holder = in.get<PlayerKey>();
+        const auto former = in.get<FactionId>();
+        if (const auto found = m_nodes.find(id); found != m_nodes.end()) {
+            found->second.owner = owner;
+            found->second.heat = heat;
+            found->second.looted = looted;
+            found->second.holder = holder;
+            found->second.formerOwner = former;
+        }
+    }
+    m_news.clear();
+    for (auto count = in.get<std::uint8_t>(); count > 0; --count) {
+        NewsItem item;
+        item.time = in.get<float>();
+        item.text = in.getString();
+        m_news.push_back(std::move(item));
     }
     const auto standings = in.get<std::uint8_t>();
     for (unsigned i = 0; i < standings; ++i) {

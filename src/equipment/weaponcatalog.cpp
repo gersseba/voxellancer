@@ -10,7 +10,7 @@
 namespace {
     const std::array<std::string, WeaponCatalogSize> Keys{{
         "pulselaser", "pulselasermk2", "heavyautocannon",
-        "kineticrailgun", "plasmamortar", "scattercannon"
+        "kineticrailgun", "plasmamortar", "scattercannon", "disruptor", "barrage"
     }};
 }
 
@@ -91,6 +91,11 @@ CatalogWeapon catalogWeapon(std::uint8_t id) {
     return {id, key, Property<std::string>(key + ".shop.name"),
         Property<std::string>(key + ".shop.role"), static_cast<std::uint32_t>(price),
         WeaponProfile::load(Property<std::string>(key + ".general.bullet")), cost};
+}
+
+std::string catalogWeaponKey(std::uint8_t id) {
+    if (id > Keys.size()) throw std::invalid_argument("Unknown weapon catalog ID.");
+    return id ? Keys[id - 1] : std::string();
 }
 
 std::uint8_t catalogWeaponId(const std::string& key) {

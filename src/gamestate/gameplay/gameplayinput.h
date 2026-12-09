@@ -12,6 +12,7 @@ public:
     void onResizeEvent(const unsigned int width, const unsigned int height);
     void onKeyEvent(int key, int scancode, int action, int mods) override;
     void onMouseButtonEvent(int button, int action, int mods);
+    void onScrollEvent(double offsetX, double offsetY) override;
 
     virtual void update(float deltaSec);
 

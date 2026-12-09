@@ -3,7 +3,11 @@
 #include "conquesthost.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <stdexcept>
 
 namespace conquest {
@@ -12,14 +16,64 @@ namespace {
     constexpr float StepSeconds = 1.0f / 30.0f;
     constexpr float StateIntervalSeconds = 0.05f;
     constexpr float MaxCatchUpSeconds = 0.25f;
+    constexpr float AutosaveSeconds = 30.0f;
+    constexpr std::uint32_t SaveMagic = 0x51434c56;   // "VLCQ"
+    constexpr std::uint8_t SaveVersion = 5;
+
+    std::int64_t unixNow() {
+        return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    }
 }
 
-ConquestHost::ConquestHost(std::uint32_t seed, std::uint16_t port): m_session(seed) {
+ConquestHost::ConquestHost(std::uint32_t seed, std::uint16_t port, std::string savePath):
+    m_session(seed), m_savePath(std::move(savePath)) {
+    loadGame();
     m_session.setDebugCommands(std::getenv("VL_CONQUEST_DEBUG") != nullptr);
     if (m_listener.listen(port, sf::IpAddress::LocalHost) != sf::Socket::Status::Done)
         throw std::runtime_error("Could not listen on the requested conquest port.");
     m_listener.setBlocking(false);
     m_port = m_listener.getLocalPort();
+}
+
+ConquestHost::~ConquestHost() {
+    // Only a campaign that somebody played is written back.
+    if (m_hadPlayer) saveGame();
+}
+
+void ConquestHost::loadGame() {
+    if (m_savePath.empty()) return;
+    std::ifstream file(m_savePath, std::ios::binary);
+    if (!file) return;
+    const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    try {
+        wire::Reader in(bytes);
+        if (in.get<std::uint32_t>() != SaveMagic || in.get<std::uint8_t>() != SaveVersion) return;
+        const auto away = static_cast<float>(std::max<std::int64_t>(0, unixNow() - in.get<std::int64_t>()));
+        m_session.load(in, away);
+    } catch (const std::exception&) {
+        // An unreadable save leaves the campaign that was just built.
+    }
+}
+
+void ConquestHost::saveGame() {
+    if (m_savePath.empty()) return;
+    wire::Writer out;
+    out.put(SaveMagic);
+    out.put(SaveVersion);
+    out.put(unixNow());
+    std::error_code ignored;
+    // A lost fleet ends the campaign for good: the next start is a new one.
+    if (!m_session.save(out)) {
+        std::filesystem::remove(m_savePath, ignored);
+        return;
+    }
+    const auto temporary = m_savePath + ".tmp";
+    {
+        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
+        file.write(reinterpret_cast<const char*>(out.data().data()), static_cast<std::streamsize>(out.data().size()));
+        if (!file) return;
+    }
+    std::filesystem::rename(temporary, m_savePath, ignored);
 }
 
 void ConquestHost::accept() {
@@ -99,7 +153,7 @@ void ConquestHost::updateCombat(float elapsedSeconds) {
     if (!m_arena && m_session.mode() == ConquestSession::Mode::Combat && m_session.briefing()) {
         try {
             m_arena = std::make_unique<ConquestArena>(
-                ConquestCombatScenario::Plan{m_session.briefing()->hostiles, m_session.ships()});
+                ConquestCombatScenario::Plan{m_session.briefing()->hostiles, m_session.fieldedShips(), m_session.hostileWave(), m_session.invulnerable()});
         } catch (const std::exception&) {
             // Without an arena the fleet cannot fight; the encounter is left as it was.
             m_session.endCombat(true, m_session.briefing()->allies, m_session.briefing()->hostiles);
@@ -110,6 +164,7 @@ void ConquestHost::updateCombat(float elapsedSeconds) {
     if (const auto forced = m_session.takeForcedResult()) m_arena->forceResult(*forced);
     m_arena->update(elapsedSeconds);
     if (!m_arena->finished()) return;
+    if (!m_arena->neverJoined()) m_session.applyRocketsLeft(m_arena->rocketsLeft());
     m_session.endCombat(m_arena->flagshipAlive(), m_arena->alliesSurvived(), m_arena->hostilesRemaining());
     m_arena.reset();
     m_dirty = true;
@@ -123,6 +178,10 @@ void ConquestHost::update(float elapsedSeconds) {
         // The world runs in fixed steps, and only while its player is here.
         m_pending = std::min(m_pending + elapsedSeconds, MaxCatchUpSeconds);
         for (; m_pending >= StepSeconds; m_pending -= StepSeconds) m_session.update(StepSeconds);
+        if ((m_sinceSave += elapsedSeconds) >= AutosaveSeconds) {
+            m_sinceSave = 0;
+            saveGame();
+        }
     } else {
         m_pending = 0;
     }

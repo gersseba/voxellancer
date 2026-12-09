@@ -1,0 +1,54 @@
+{
+  "name": "hauler",
+  "faction": "Alliance",
+  "files": {
+    "voxelcluster": "hauler.vxl",
+    "definition": "hauler.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 21,
+    "h": 9,
+    "d": 47
+  },
+  "design": {
+    "contactName": "HAULER",
+    "shipType": "cruiser",
+    "hullThreat": 0.3,
+    "mobilityThreat": 0.2,
+    "weaponEnergyCapacity": 80.0,
+    "weaponEnergyRegeneration": 30.0,
+    "hardpointGroups": 2,
+    "weapons": [
+      "pulselaser",
+      "pulselasermk2"
+    ],
+    "engines": [
+      "enginemk3"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ],
+    "shape": "long open truss spine with four big spherical tanks and two stacked shipping containers attached, tiny cockpit module at the front, cluster of three thrusters at the rear."
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "e52ec97c-0e7f-4ddf-8c2b-531edb6e8d29",
+    "source": "https://api.pixellab.ai/mcp/images/e52ec97c-0e7f-4ddf-8c2b-531edb6e8d29/download",
+    "parameters": {
+      "styleGuide": "alliance-style-guide-v4",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "detailed shading",
+      "seed": 306
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference; viewed top first, nose toward -Z."
+}

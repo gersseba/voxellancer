@@ -1,0 +1,55 @@
+{
+  "name": "bolt",
+  "faction": "Alliance",
+  "files": {
+    "voxelcluster": "bolt.vxl",
+    "definition": "bolt.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 13,
+    "h": 4,
+    "d": 23
+  },
+  "design": {
+    "contactName": "BOLT",
+    "shipType": "fighter",
+    "hullThreat": 0.4,
+    "mobilityThreat": 0.6,
+    "weaponEnergyCapacity": 100.0,
+    "weaponEnergyRegeneration": 40.0,
+    "hardpointGroups": 2,
+    "weapons": [
+      "pulselaser",
+      "pulselasermk2",
+      "scattercannon"
+    ],
+    "engines": [
+      "enginemk1"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ],
+    "shape": "short arrowhead of three stacked flat plates, tiny glass cockpit block at the front, two thruster pods on rear struts, two thin gun barrels."
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "72ee8210-9548-4ac3-b06a-f37962daae7d",
+    "source": "https://api.pixellab.ai/mcp/images/72ee8210-9548-4ac3-b06a-f37962daae7d/download",
+    "parameters": {
+      "styleGuide": "alliance-style-guide-v4",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "detailed shading",
+      "seed": 301
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference; viewed top first, nose toward -Z."
+}

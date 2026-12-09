@@ -58,7 +58,8 @@ public:
         const glm::vec3& movement,
         const glm::vec3& aim,
         bool firePrimary,
-        bool suspendAutoLevel = false
+        bool suspendAutoLevel = false,
+        bool fireRockets = false
     );
     const std::optional<voxellancer::protocol::EntitySnapshot>&
     remotePreviewSnapshot() const;
@@ -98,7 +99,7 @@ protected:
 
     std::unique_ptr<TcpClient> m_remotePreview;
     void queueRemoteInput(const glm::vec3& movement, const glm::vec3& aim,
-        bool firePrimary, bool suspendAutoLevel = false);
+        bool firePrimary, bool suspendAutoLevel = false, bool fireRockets = false);
     bool m_localScenarioActive = false;
     bool m_contractSessionEnded = false;
     std::optional<bool> m_submittedInvulnerability;
@@ -116,6 +117,9 @@ protected:
     std::vector<voxellancer::protocol::EntityEquipmentState>
         m_remoteInputEquipment;
     EnginePower m_remoteInputEnginePower;
+    ShipHandling m_remoteInputHandling;
+    float m_remoteInputThrust = 0.0f;
+    std::size_t m_remoteInputEngineSlots = 0;
 #endif
 
     std::unique_ptr<GamePlayNormalInput> m_input;

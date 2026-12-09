@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <random>
 #include <vector>
 
 #include <glm/glm.hpp>
@@ -37,6 +38,19 @@ private:
     std::map<NodeId, Entry> m_nodes;
     std::map<FleetId, Entry> m_fleets;
     unsigned m_generation = 0;
+
+    // Cosmetic particles: the sun's corona, engine exhaust and the shots of fleets in a fight.
+    struct Hit {
+        float time;
+        glm::vec3 position;
+    };
+    std::vector<Hit> m_hits;
+    std::mt19937 m_random{1};
+    float m_effectTime = 0, m_sunTimer = 0, m_trailTimer = 0, m_shotTimer = 0;
+    unsigned m_shots = 0;
+
+    void updateEffects(World& world, const ConquestSession& session);
+    float random(float low, float high);
 
     void placeCamera(World& world);
     void syncNode(World& world, const ConquestSession& session, const Node& node);

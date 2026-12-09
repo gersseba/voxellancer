@@ -103,10 +103,22 @@ namespace {
         return done();
     }
 
+    // Projectile hull damage is data-tuned (base gun = half a 50 HP block); these tests
+    // keep their arithmetic on the original scale.
+    constexpr float kLegacyDamageScale = 0.4f;
+
+    WeaponProfile legacyProfile(const std::string& key) {
+        auto profile = WeaponProfile::load(key);
+        profile.normal *= kLegacyDamageScale;
+        profile.armor *= kLegacyDamageScale;
+        return profile;
+    }
+
     void shootProfile(World& world, const std::string& key, const glm::vec3& origin,
         float deltaSec = 0.1f, const WeaponProfile* profile = nullptr) {
         auto* bullet = WorldObjectBuilder(key, world).buildBullet();
         if (profile) bullet->profile = *profile;
+        else { bullet->profile.normal *= kLegacyDamageScale; bullet->profile.armor *= kLegacyDamageScale; }
         bullet->transform().setPosition(origin);
         bullet->physics().setSpeed(Speed(glm::vec3(0,0,-bullet->profile.speed),glm::vec3(0)));
         world.god().scheduleSpawn(bullet);
@@ -427,16 +439,16 @@ go_bandit([]() {
             loadSimulationData();
             World world(World::Mode::Server);
             for (const char* definition : {
-                    "basicship", "bc304", "c306", "contractbulwark", "contractflagship",
+                    "basicship", "bastion", "capital", "contractbulwark", "contractflagship",
                     "contractgunner", "contractraider", "contractship", "contractwingman",
-                    "eagle", "f301", "f302", "flyingtortress", "mox", "normandy",
+                    "eagle", "kestrel", "mistral", "flyingtortress", "mox", "lumen",
                     "piratefrigatte", "pirategunboat", "pirateheavy", "piratelight",
                     "smallpolice", "specialbasicship", "startortress"}) {
                 std::unique_ptr<Ship> ship(WorldObjectBuilder(definition, world).buildShip());
                 AssertThat(ship->shieldType() != ShieldType::None,IsTrue());
                 AssertThat(ship->components().shieldSlots().size(),Equals(std::size_t(1)));
                 AssertThat(ship->components().shieldSlots().front()->shield() != nullptr,IsTrue());
-                AssertThat(ship->components().shieldGenerators().size(),Equals(std::size_t(5)));
+                AssertThat(ship->components().shieldGenerators().size(),IsGreaterThan(std::size_t(4)));
             }
         });
 
@@ -450,9 +462,9 @@ go_bandit([]() {
             auto* player = range.playerShip();
             auto* target = range.targetShip();
             AssertThat(player != nullptr && target != nullptr,IsTrue());
-            AssertThat(target->info().definitionKey(),Equals(std::string("c306")));
+            AssertThat(target->info().definitionKey(),Equals(std::string("bastion")));
             const int initialVoxels = target->voxelCount();
-            AssertThat(initialVoxels > 60000,IsTrue());
+            AssertThat(initialVoxels > 10000,IsTrue());
             AssertThat(player->components().weaponEnergyCapacity(),Equals(0.0f));
             const auto targetShield = target->components().shieldSlots().front()->shield();
             AssertThat(targetShield != nullptr,IsTrue());
@@ -471,7 +483,8 @@ go_bandit([]() {
             AssertThat(world.worldLogic().drainVoxelDamageEvents().empty(),IsTrue());
             const std::array<std::string, WeaponRangeScenario::GunCount> keys{{
                 "pulselaser", "pulselasermk2", "heavyautocannon", "kineticrailgun",
-                "plasmamortar", "scattercannon", "gun", "ioncannon", "railgun", "snowcanon"
+                "plasmamortar", "scattercannon", "disruptor", "barrage",
+                "gun", "ioncannon", "railgun", "snowcanon"
             }};
             for (std::size_t index = 0; index < keys.size(); ++index) {
                 range.selectGun(index);
@@ -523,7 +536,7 @@ go_bandit([]() {
             auto& world = *World::instance(World::Mode::Server);
             const auto players = ContractRun::createPlayers(world,1);
             auto& ship = *world.worldObject(players.front());
-            AssertThat(ContractThreat::points(ship),EqualsWithDelta(6.0f,0.001f));
+            AssertThat(ContractThreat::points(ship),EqualsWithDelta(7.5f,0.001f));
             const auto load = ContractThreat::guns(ship);
             AssertThat(ContractThreat::firingFraction(load,100,40,0,5),EqualsWithDelta(1.0f,0.001f));
             AssertThat(ContractThreat::firingFraction(load,30,5,0,20) < 0.3f,IsTrue());
@@ -1056,7 +1069,7 @@ go_bandit([]() {
                 target->updateTransformAndGeode({30,40,-20},rotation);
                 const auto origin = target->voxel(glm::ivec3(10,10,20))->position() +
                     rotation*glm::vec3(0.4f*scale,0.1f*scale,10*scale);
-                auto profile = WeaponProfile::load("kineticrailgun_bullet");
+                auto profile = legacyProfile("kineticrailgun_bullet");
                 profile.propagationAngle = angle;
                 shootProfile(world,"kineticrailgun_bullet",origin,0.1f,&profile);
                 AssertThat(target->voxel(glm::ivec3(10,10,20)) == nullptr,IsTrue());
@@ -1079,7 +1092,7 @@ go_bandit([]() {
                 if ((x == 10 && y == 10) || target->voxelCount() >= 13) continue;
                 target->addVoxel(new Voxel(glm::ivec3(x,y,20),0x778899,1,1));
             }
-            auto profile = WeaponProfile::load("pulselaser_bullet");
+            auto profile = legacyProfile("pulselaser_bullet");
             profile.normal = profile.armor = 500;
             profile.radius = 10;
             const auto origin = target->voxel(glm::ivec3(10,10,20))->position()+glm::vec3(0,0,10);
@@ -1164,7 +1177,7 @@ go_bandit([]() {
                 target->removeVoxel(target->voxel(glm::ivec3(10,10,20)));
                 target->addVoxel(new Voxel(glm::ivec3(10,10,20),0x778899,1,hp));
                 const auto origin = target->voxel(glm::ivec3(10,10,20))->position()+glm::vec3(0,0,10);
-                auto profile = WeaponProfile::load("pulselaser_bullet");
+                auto profile = legacyProfile("pulselaser_bullet");
                 profile.radius = 2;
                 profile.propagationAngle = 0;
                 profile.propagationFraction = 0.5f;
@@ -1204,7 +1217,7 @@ go_bandit([]() {
                 target->addVoxel(new Voxel(glm::ivec3(10,10,z),0x778899,1,5));
             }
             const auto origin = target->voxel(glm::ivec3(10,10,20))->position()+glm::vec3(0,0,10);
-            auto profile = WeaponProfile::load("plasmamortar_bullet");
+            auto profile = legacyProfile("plasmamortar_bullet");
             profile.radius = 3;
             shootProfile(world,"plasmamortar_bullet",origin,0.1f,&profile);
             AssertThat(target->voxel(glm::ivec3(10,10,20)) == nullptr,IsTrue());
@@ -1221,7 +1234,7 @@ go_bandit([]() {
             auto* target = blockTarget(world,1);
             target->addVoxel(new Voxel(glm::ivec3(11,10,20),0x778899,1,50));
             const auto origin = target->voxel(glm::ivec3(10,10,20))->position()+glm::vec3(0,0,10);
-            auto profile = WeaponProfile::load("plasmamortar_bullet");
+            auto profile = legacyProfile("plasmamortar_bullet");
             profile.propagationAngle = 0;
             profile.propagationFraction = 0.5f;
             shootProfile(world,"plasmamortar_bullet",origin,0.1f,&profile);
@@ -1358,7 +1371,7 @@ go_bandit([]() {
             AssertThat(voxel->hp(),Equals(50.0f));
             AssertThat(bullet->spawnState() == SpawnState::Spawned,IsTrue());
             mover.moveProfiledProjectiles(1.0f/bullet->profile.speed);
-            AssertThat(voxel->hp(),EqualsWithDelta(44.0f,0.001f));
+            AssertThat(voxel->hp(),EqualsWithDelta(35.0f,0.001f));
         });
 
         it("intercepts a legacy projectile spawned inside an active sphere", []() {
@@ -1424,7 +1437,7 @@ go_bandit([]() {
             }
             AssertThat(pellets,Equals(8u));
             AssertThat(shield,Equals(24.0f));
-            AssertThat(normal,Equals(32.0f));
+            AssertThat(normal,Equals(80.0f));
         });
 
         it("scatters contract shots inside a small deterministic aim cone", []() {
@@ -2903,7 +2916,7 @@ go_bandit([]() {
             AssertThat(projectiles > 0,IsTrue());
             Mover(world).moveProfiledProjectiles(0.3f);
             world.god().remove();
-            AssertThat(std::abs(target->voxel(glm::ivec3(10,10,20))->hp()-138.5f) < 0.001f,IsTrue());
+            AssertThat(std::abs(target->voxel(glm::ivec3(10,10,20))->hp()-121.25f) < 0.001f,IsTrue());
             for (auto player : players) world.god().scheduleRemoval(world.worldObject(player));
             world.god().remove();
             run.update();

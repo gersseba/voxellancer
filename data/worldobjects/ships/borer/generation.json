@@ -1,0 +1,54 @@
+{
+  "name": "borer",
+  "faction": "Alliance",
+  "files": {
+    "voxelcluster": "borer.vxl",
+    "definition": "borer.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 17,
+    "h": 10,
+    "d": 32
+  },
+  "design": {
+    "contactName": "BORER",
+    "shipType": "cruiser",
+    "hullThreat": 0.35,
+    "mobilityThreat": 0.3,
+    "weaponEnergyCapacity": 120.0,
+    "weaponEnergyRegeneration": 40.0,
+    "hardpointGroups": 2,
+    "weapons": [
+      "pulselaser",
+      "pulselasermk2"
+    ],
+    "engines": [
+      "enginemk1"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ],
+    "shape": "conical drill at the front, two hinged claw arms, central ore silo cylinders, two thrusters."
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "fd3cbce4-fa52-4758-9432-7031cbbe111b",
+    "source": "https://api.pixellab.ai/mcp/images/fd3cbce4-fa52-4758-9432-7031cbbe111b/download",
+    "parameters": {
+      "styleGuide": "alliance-style-guide-v4",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "detailed shading",
+      "seed": 307
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference; viewed top first, nose toward -Z."
+}

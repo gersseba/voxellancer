@@ -5,11 +5,15 @@
 #include <vector>
 
 #include "combat/combat.h"
+#include "property/property.h"
 #include "property/propertydirectory.h"
 #include "property/propertymanager.h"
 #include "resource/worldobjectbuilder.h"
 #include "world/god.h"
+#include "equipment/enginepower.h"
+#include "physics/physics.h"
 #include "world/world.h"
+#include "worldobject/worldobjectcomponents.h"
 #include "worldobject/ship.h"
 
 using namespace bandit;
@@ -160,6 +164,26 @@ go_bandit([]() {
                 scene.runner->update();
             }
             AssertThat(scene.runner->result().outcome == CombatOutcome::Failure, IsTrue());
+        });
+    });
+
+    describe("Ship handling", [] {
+        it("reaches the authored top speed and turn rate regardless of hull mass", [] {
+            loadData();
+            WorldResetGuard guard;
+            World::reset(false);
+            auto& world = *World::instance(World::Mode::Server);
+            for (const std::string key : {"bolt", "dreadnought"}) {
+                std::unique_ptr<Ship> ship(WorldObjectBuilder(key, world).buildShip());
+                const auto power = ship->components().enginePower();
+                const auto& physics = ship->physics();
+                const float speed = Property<float>::get(key + ".general.maxSpeed");
+                const float turn = Property<float>::get(key + ".general.turnRate");
+                AssertThat(power.directional().z / (physics.maxMass() * physics.directionalDampening()),
+                    EqualsWithDelta(speed, 0.01f * speed));
+                AssertThat(glm::degrees(power.angular().x / (physics.maxMass() * physics.angularDampening())),
+                    EqualsWithDelta(turn, 0.01f * turn));
+            }
         });
     });
 });

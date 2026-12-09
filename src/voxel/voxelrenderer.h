@@ -41,6 +41,7 @@ protected:
 
     glow::Uniform<glm::mat4>* m_modelMatrixUniform;
     glow::Uniform<float>* m_emissivenessUniform;
+    glow::Uniform<float>* m_fadeUniform;
 
     static std::weak_ptr<VoxelRenderer> s_instance;
 

@@ -30,6 +30,7 @@ namespace {
         {"Antialiasing","vfx","antialiasing",{{"ssaa","SSAA"},{"fxaa","FXAA"},{"none","Off"}}},
         {"Flight HUD","vfx","drawhud",{}},
         {"Invulnerability","general","playerShipUndestroyable",{}},
+        {"Unlimited funds (Conquest)","general","unlimitedFunds",{}},
         {"Music","audio","musicEnabled",{}},
         {"Sound effects","audio","effectsEnabled",{}},
         {"Shield shape","gameplay","shieldShape",{{"SPHERE","Sphere"},{"HULL","Hull"}}}

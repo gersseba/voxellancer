@@ -5,6 +5,8 @@
 #include <vector>
 
 #include "equipment/enginepower.h"
+#include "equipment/gear.h"
+#include "equipment/rocketbay.h"
 #include "equipment/enginestate.h"
 
 #include "worldobjectinfo.h"
@@ -54,6 +56,14 @@ public:
     EnginePower enginePower() const;
 
     /**
+     * Base handling of the hull (see ShipHandling) and the number of engine slots
+     * it was authored for; engines then only contribute their thrust rating.
+     */
+    void setHandling(const ShipHandling& handling, std::size_t engineSlots);
+    const ShipHandling& handling() const { return m_handling; }
+    std::size_t handlingEngineSlots() const { return m_handlingEngineSlots; }
+
+    /**
      * Acceleration of all engines accumulated;
      */
     Acceleration currentAcceleration() const;
@@ -87,6 +97,14 @@ public:
     void fireGunsWithLead(WorldObject& target, bool checkFriendlyFire);
 
     void fireAtObject(WorldObject* worldObject);
+
+    // The rocket launcher mount: a bay of rockets fired from the ship's nose, the target optional.
+    // launchRocket fires the next rocket in inventory order (false while cooling down or empty);
+    // launchRocketAi only fires when the AI judges the shot worth it, judging worse with low accuracy.
+    rockets::Bay& rocketBay() { return m_rocketBay; }
+    const rockets::Bay& rocketBay() const { return m_rocketBay; }
+    bool launchRocket(WorldObject* target);
+    bool launchRocketAi(WorldObject* target, float accuracy);
     void configureWeaponEnergy(float capacity, float regeneration, float delay);
     float weaponEnergy() const;
     float weaponEnergyCapacity() const;
@@ -98,6 +116,11 @@ public:
     float effectiveGunEnergyCost(float amount) const;
     void setWeaponEnergyUpgradeBonuses(float regenerationMultiplier, float shieldedDiscount);
     void refillWeaponEnergy();
+    // Reactor mod with a risk: drain per hit taken and blackouts while in a fight.
+    void setReactorMod(gear::Mod mod, std::uint32_t seed);
+    bool blackedOut() const { return m_blackoutRemaining > 0; }
+    // Queues enough damage to destroy one energy core voxel, picked by the seed.
+    void breakEnergyCore(std::uint32_t seed);
     float energyGeneratorFraction() const;
     const std::vector<Voxel*>& energyGenerators() const;
 
@@ -142,6 +165,8 @@ protected:
 
     std::list<std::shared_ptr<EngineSlot>> m_engineSlots;
     std::list<std::shared_ptr<Hardpoint>> m_hardpoints;
+    rockets::Bay m_rocketBay;
+    unsigned m_rocketShots = 0;
     std::list<std::shared_ptr<ShieldSlot>> m_shieldSlots;
     std::vector<Voxel*> m_shieldGenerators;
     std::size_t m_totalShieldGenerators = 0;
@@ -149,12 +174,17 @@ protected:
     std::size_t m_totalEnergyGenerators = 0;
 
     std::unique_ptr<ComponentsInfo> m_componentsInfo;
+    ShipHandling m_handling;
+    std::size_t m_handlingEngineSlots = 0;
 
     EngineState m_engineState;
     float m_weaponEnergy = 0, m_weaponEnergyCapacity = 0, m_weaponEnergyRegeneration = 0;
     float m_weaponEnergyDelay = 0, m_weaponEnergyRechargeRemaining = 0;
     float m_energyRegenerationMultiplier = 1, m_shieldedEnergyDiscount = 0;
     std::size_t m_fireOffset = 0;
+    gear::ReactorModifier m_reactorRisk;
+    std::uint32_t m_reactorSeed = 0, m_reactorRolls = 0;
+    float m_fightSeconds = 0, m_blackoutRemaining = 0;
 
 
     virtual void updateObserver();

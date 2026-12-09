@@ -40,8 +40,8 @@ sources:
     resource: repo://test/server/testtcpserver.cpp
 generated: { by: "copilot", at: "2026-11-19T09:46:20.407Z" }
 verified:
-  - by: openwiki/0.7.2
-    at: 2026-11-19T09:46:20.407Z
+  - by: openwiki/0.9.0
+    at: 2026-12-09T20:56:10.071Z
 ---
 
 # Lua scenarios and mission scripting
@@ -71,6 +71,12 @@ engine. Scripts can run in headless worlds, but presentation-dependent APIs
 need to handle the absence of a player ship and UI. Other scenario scripts
 reside under `data/scripts/scenarios`; mission scripts reside under
 `data/scripts/missions`.
+
+This is the local demo selection, not the normal main-menu startup scenario.
+Contracts and Conquest construct native `CombatSpec` scenes and consume
+`CombatResult`; there is currently no Lua loader for these specifications.
+Do not confuse a scripted `Mission` with campaign route, reward or strategic
+state. See [campaigns and combat](../architecture/campaigns-and-combat.md).
 
 ## Bindings and script identity
 

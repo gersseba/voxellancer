@@ -210,7 +210,9 @@ void GamePlayNormalInput::applyUpdates() {
     if (m_rocketUpdate && !remotePreviewActive &&
         World::instance()->player().ship()) {
         World::instance()->player().ship()->components().fireAtObject(World::instance()->player().ship()->targetObject());
+        World::instance()->player().ship()->components().launchRocket(World::instance()->player().ship()->targetObject());
     }
+    const bool fireRockets = m_rocketUpdate;
     m_rocketUpdate = false;
 
     if (glm::length(m_moveUpdate) > 1.0f) {
@@ -227,7 +229,8 @@ void GamePlayNormalInput::applyUpdates() {
         m_moveUpdate,
         m_rotateUpdate,
         firePrimary,
-        suspendAutoLevel
+        suspendAutoLevel,
+        fireRockets
     );
 #endif
 

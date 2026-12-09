@@ -43,7 +43,7 @@ void ShieldShowcaseScenario::populateWorld() {
     Faction& policeFaction = factions.policeFaction();
     factions.getRelationToPlayer(policeFaction).setFriendliness(100.0f);
 
-    Ship* hullShieldCruiser = worldObjectBuilder("bc304").buildShip();
+    Ship* hullShieldCruiser = worldObjectBuilder("bastion").buildShip();
     hullShieldCruiser->transform().setPosition(glm::vec3(-450.0f, 0.0f, 0.0f));
     hullShieldCruiser->transform().setOrientation(
         glm::angleAxis(-glm::half_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f)));
@@ -54,7 +54,7 @@ void ShieldShowcaseScenario::populateWorld() {
     setShieldHitCapacity(*hullShieldCruiser, 100);
     m_world->god().scheduleSpawn(hullShieldCruiser);
 
-    Ship* sphereShieldCruiser = worldObjectBuilder("normandy").buildShip();
+    Ship* sphereShieldCruiser = worldObjectBuilder("lumen").buildShip();
     sphereShieldCruiser->transform().setPosition(glm::vec3(450.0f, 0.0f, 0.0f));
     sphereShieldCruiser->transform().setOrientation(
         glm::angleAxis(glm::half_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f)));
@@ -65,7 +65,7 @@ void ShieldShowcaseScenario::populateWorld() {
     setShieldHitCapacity(*sphereShieldCruiser, 100);
     m_world->god().scheduleSpawn(sphereShieldCruiser);
 
-    Ship* playerShip = worldObjectBuilder("f302").buildShip();
+    Ship* playerShip = worldObjectBuilder("mistral").buildShip();
     playerShip->transform().setPosition(glm::vec3(0.0f, 0.0f, 0.0f));
     playerShip->info().setName("Player fighter");
     playerShip->info().setShowOnHud(true);

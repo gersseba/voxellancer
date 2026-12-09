@@ -34,6 +34,8 @@ public:
     float maxHP() const;
     void applyDamage(float deltaHp);
     void restoreHP();
+    // Rescales the current and maximum hit points, e.g. to tune a whole ship's durability.
+    void scaleHP(float factor);
 
     virtual float damageForwardingDestructionDamage();
 

@@ -149,7 +149,7 @@ void PirateScenario::createArmada() {
             glm::vec3(1400, 500, 0),
         }));
 
-    Ship* chief = worldObjectBuilder("normandy").buildShip();
+    Ship* chief = worldObjectBuilder("lumen").buildShip();
     chief->transform().setPosition(glm::vec3(700, 0, 0));
     chief->info().setName("Normandy");
     chief->info().setShowOnHud(true);

@@ -115,6 +115,12 @@ bool validSnapshot(const EntitySnapshot& snapshot) {
         snapshot.scale > 0.0f &&
         std::isfinite(snapshot.maxMass) &&
         snapshot.maxMass >= 0.0f &&
+        std::isfinite(snapshot.energyFraction) &&
+        snapshot.energyFraction >= 0.0f &&
+        snapshot.energyFraction <= 1.0f &&
+        std::isfinite(snapshot.rocketReady) &&
+        snapshot.rocketReady >= 0.0f &&
+        snapshot.rocketReady <= 1.0f &&
         finiteVector(snapshot.engineState) &&
         glm::all(glm::lessThanEqual(glm::abs(snapshot.engineState), glm::vec3(1.0f)));
 }
@@ -205,7 +211,7 @@ bool readCompressedQuaternion(const std::uint8_t* source, glm::quat& value) {
 bool validInputCommand(const InputCommand& command) {
     const bool targetGenerationValid =
         command.target.generation != 0 || command.target.index == 0;
-    const bool targetRequired = (command.buttons & (FireSecondary | FireWithLead)) != 0;
+    const bool targetRequired = (command.buttons & FireWithLead) != 0;
     const bool leadModeValid = (command.buttons & FireWithLead) == 0 ||
         (command.buttons & FirePrimary) != 0;
     return command.sequence != 0 &&
@@ -375,6 +381,9 @@ bool EntitySnapshot::operator==(const EntitySnapshot& other) const {
         scale == other.scale &&
         maxMass == other.maxMass &&
         engineState == other.engineState &&
+        energyFraction == other.energyFraction &&
+        rocketRounds == other.rocketRounds &&
+        rocketReady == other.rocketReady &&
         hostile == other.hostile;
 }
 
@@ -1756,6 +1765,11 @@ bool encodeSnapshotFrame(const SnapshotFrame& frame, std::vector<std::uint8_t>& 
                 std::lround(glm::clamp(value, -1.0f, 1.0f) * 127.0f));
             encoded[offset++] = static_cast<std::uint8_t>(quantized);
         }
+        encoded[offset++] = static_cast<std::uint8_t>(
+            std::lround(snapshot.energyFraction * 255.0f));
+        encoded[offset++] = snapshot.rocketRounds;
+        encoded[offset++] = static_cast<std::uint8_t>(
+            std::lround(snapshot.rocketReady * 255.0f));
         encoded[offset++] = snapshot.hostile;
     }
     for (EntityId id : frame.removals) {
@@ -1851,6 +1865,9 @@ DecodeError decodeSnapshotFrame(
         }
         snapshot.engineState =
             glm::vec3(engineState[0], engineState[1], engineState[2]);
+        snapshot.energyFraction = static_cast<float>(data[offset++]) / 255.0f;
+        snapshot.rocketRounds = data[offset++];
+        snapshot.rocketReady = static_cast<float>(data[offset++]) / 255.0f;
         const auto hostile = data[offset++];
         if (hostile > 1) {
             return DecodeError::InvalidValue;

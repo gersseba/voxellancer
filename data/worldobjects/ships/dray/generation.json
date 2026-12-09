@@ -1,0 +1,54 @@
+{
+  "name": "dray",
+  "faction": "Outlaws",
+  "files": {
+    "voxelcluster": "dray.vxl",
+    "definition": "dray.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 9,
+    "h": 5,
+    "d": 29
+  },
+  "design": {
+    "contactName": "DRAY",
+    "shipType": "fighter",
+    "hullThreat": 0.15,
+    "mobilityThreat": 0.5,
+    "weaponEnergyCapacity": 60.0,
+    "weaponEnergyRegeneration": 30.0,
+    "hardpointGroups": 2,
+    "weapons": [
+      "pulselaser",
+      "pulselasermk2"
+    ],
+    "engines": [
+      "enginemk1"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ],
+    "shape": "small stripped engine frame with a cargo pod strapped underneath, lashed crates, lopsided."
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "978ef6c9-040d-4d36-bfd3-e7acdbf518fa",
+    "source": "https://api.pixellab.ai/mcp/images/978ef6c9-040d-4d36-bfd3-e7acdbf518fa/download",
+    "parameters": {
+      "styleGuide": "outlaws-style-guide",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "detailed shading",
+      "seed": 404
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference; viewed top first, nose toward -Z."
+}

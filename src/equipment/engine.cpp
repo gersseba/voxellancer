@@ -50,6 +50,13 @@ void Engine::setEngineSound(const SoundProperties& engineSound) {
 }
 
 EnginePower Engine::power() const {
+    const WorldObjectComponents* components = m_engineSlot ? m_engineSlot->components() : nullptr;
+    if (components && components->handling().defined() && components->worldObject()) {
+        const Physics& physics = components->worldObject()->physics();
+        return components->handling().power(ShipHandling::engineThrust(equipmentKey()),
+            components->handlingEngineSlots(), physics.maxMass(),
+            physics.directionalDampening(), physics.angularDampening());
+    }
     return m_power;
 }
 

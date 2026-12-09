@@ -12,3 +12,6 @@ struct CatalogShield {
 
 constexpr std::uint8_t ShieldCatalogSize = 3;
 CatalogShield catalogShield(std::uint8_t id);
+std::uint8_t catalogShieldId(const std::string& key);
+// The key of a catalog shield without reading its properties.
+std::string catalogShieldKey(std::uint8_t id);

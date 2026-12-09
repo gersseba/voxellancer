@@ -1,0 +1,56 @@
+{
+  "name": "cutlass",
+  "faction": "Outlaws",
+  "files": {
+    "voxelcluster": "cutlass.vxl",
+    "definition": "cutlass.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 22,
+    "h": 5,
+    "d": 30
+  },
+  "design": {
+    "contactName": "CUTLASS",
+    "shipType": "fighter",
+    "hullThreat": 0.6,
+    "mobilityThreat": 0.5,
+    "weaponEnergyCapacity": 150.0,
+    "weaponEnergyRegeneration": 45.0,
+    "hardpointGroups": 3,
+    "weapons": [
+      "pulselaser",
+      "pulselasermk2",
+      "heavyautocannon",
+      "scattercannon"
+    ],
+    "engines": [
+      "enginemk1"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ],
+    "shape": "curved crescent frame of welded beams carrying three mismatched cannons, cockpit off-centre."
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "3a3b3dce-a396-4bf7-81df-f63c8faedaee",
+    "source": "https://api.pixellab.ai/mcp/images/3a3b3dce-a396-4bf7-81df-f63c8faedaee/download",
+    "parameters": {
+      "styleGuide": "outlaws-style-guide",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "detailed shading",
+      "seed": 403
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference; viewed top first, nose toward -Z."
+}

@@ -1,0 +1,32 @@
+# Conquest crew: buy a ship, hire its captain at the bar, see the wage bill.
+conquest
+wait 6
+expect mode Map
+key D
+wait 1
+expect mode Docked
+credits 5000
+key 3
+wait 0.5
+# Enter buys the first ship for sale.
+key ENTER
+wait 0.5
+expect ships 2
+expect fielded 1
+key 6
+wait 0.5
+expect tab 5
+shot 01_bar_before
+# The captain is always the first offer.
+key ENTER
+wait 0.5
+expect fielded 2
+shot 02_bar_hired
+key 4
+wait 0.5
+shot 03_hangar
+key U
+wait 1
+expect mode Map
+shot 04_map
+dump

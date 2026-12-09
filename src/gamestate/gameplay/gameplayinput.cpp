@@ -61,6 +61,7 @@ void GamePlayInput::onKeyEvent(int key, int scancode, int action, int mods) {
             }
         }
         if (!m_waitingOnly && m_gamePlay.scene().stationKey(key)) return;
+        if (!m_waitingOnly && m_gamePlay.scene().combatKey(key, mods)) return;
         if (key == GLFW_KEY_M) {
             m_gamePlay.setMouseCursorFree(!m_gamePlay.mouseCursorFree());
             return;
@@ -111,6 +112,10 @@ void GamePlayInput::onKeyEvent(int key, int scancode, int action, int mods) {
             m_gamePlay.loadScenario(key - GLFW_KEY_F1);
         }
     }
+}
+
+void GamePlayInput::onScrollEvent(double, double offsetY) {
+    m_gamePlay.scene().stationScroll(offsetY);
 }
 
 void GamePlayInput::onMouseButtonEvent(int button, int action, int mods) {

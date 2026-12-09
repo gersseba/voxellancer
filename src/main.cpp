@@ -167,10 +167,15 @@ static void onMouseButtonEvent(GLFWwindow* window, int button, int action, int m
     game->inputHandler().onMouseButtonEvent(button, action, mods);
 }
 
+static void onScrollEvent(GLFWwindow* window, double offsetX, double offsetY) {
+    game->inputHandler().onScrollEvent(offsetX, offsetY);
+}
+
 void setGLFWCallbacks(GLFWwindow* window) {
     glfwSetKeyCallback(window, onKeyEvent);
     glfwSetWindowSizeCallback(window, resizeCallback);
     glfwSetMouseButtonCallback(window, onMouseButtonEvent);
+    glfwSetScrollCallback(window, onScrollEvent);
 }
 
 static bool miscSettings(bool enableVsync) {

@@ -29,7 +29,8 @@ VoxelRenderer::VoxelRenderer() :
     m_prepared(false),
     m_voxelMesh(new VoxelMesh()),
     m_modelMatrixUniform(nullptr),
-    m_emissivenessUniform(nullptr)
+    m_emissivenessUniform(nullptr),
+    m_fadeUniform(nullptr)
 {
     glow::debug("Create Voxelrenderer");
     createAndSetupShaders();
@@ -45,6 +46,8 @@ void VoxelRenderer::prepareDraw(const Camera& camera, bool withBorder) {
 
     m_modelMatrixUniform = m_program->getUniform<glm::mat4>("model");
     m_emissivenessUniform = m_program->getUniform<float>("emissiveness");
+
+    m_fadeUniform = m_program->getUniform<float>("fade");
 
     assert(m_modelMatrixUniform != nullptr);
     assert(m_emissivenessUniform != nullptr);
@@ -63,6 +66,7 @@ void VoxelRenderer::draw(VoxelCluster& cluster, glm::vec3 visualOffset) {
     m_modelMatrixUniform->set(visualOffset == glm::vec3(0) ? model :
         glm::translate(glm::mat4(1),visualOffset) * model);
     m_emissivenessUniform->set(cluster.emissiveness());
+    m_fadeUniform->set(cluster.fade());
 
     VoxelRenderData* renderData = cluster.voxelRenderData();
 

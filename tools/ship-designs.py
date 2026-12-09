@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Generate original ship proposals and render voxel-model comparison PNGs.
+"""Voxel-model tools: read/write clusters, check layouts, render PNGs, convert formats.
 
-Uses only Python's standard library. Old models supply counts and module
-inventory, never geometry. Proposals remain separate from active ship assets.
+Uses only Python's standard library.
 
 Internally a voxel is a legacy code: hull voxels are their RGB, module voxels
 are ``prefix << 8 | group``. Visual colors are tracked separately. Typed CSVs
@@ -30,12 +29,8 @@ def ship_csv(name):
 
 def ship_ini(name):
     return ROOT / "data/worldobjects/ships" / name / f"{name}.ini"
-DESIGNS = {
-    "lumen": ("normandy", (35, 13, 55), "LUMEN / SURVEY CRUISER"),
-    "bastion": ("bc304", (43, 23, 65), "BASTION / ARMORED CRUISER"),
-    "kestrel": ("f301", (9, 5, 13), "KESTREL / LIGHT FIGHTER"),
-    "mistral": ("f302", (15, 7, 19), "MISTRAL / STRIKE FIGHTER"),
-}
+# Ships whose layout rules are validated by test/loader/test_ship_designs.py.
+DESIGNS = ("lumen", "bastion", "kestrel", "mistral")
 
 
 def voxel_roles():
@@ -211,48 +206,6 @@ def neighbors(cell):
     return [tuple(a + b for a, b in zip(cell, direction)) for direction in DIRECTIONS]
 
 
-def module_counts(voxels):
-    """Count modules by role, and by group only where groups are meaningful."""
-    return collections.Counter(
-        color if color >> 8 in GROUPED_PREFIXES else color & ~255
-        for color in voxels.values() if color >> 8 in ROLE_PREFIXES)
-
-
-def shape_score(name, x, y, z):
-    """Independent normalized constructive solids; smaller scores are interior."""
-    if name == "lumen":
-        # Broad faceted kite, tapering at both ends; recessed stern and dorsal spine.
-        width = 2.5 + 13 * max(0, 1 - abs(z - 24) / 27)
-        height = 2 + 2.4 * max(0, 1 - abs(z - 29) / 30)
-        hull = (abs(x) / width) ** 1.25 + (abs(y) / height) ** 1.6
-        ridge = max(abs(x) / 2.5, abs(y - 2) / 3.5, abs(z - 27) / 17)
-        return min(max(hull, abs(z - 27) / 26), ridge)
-    if name == "bastion":
-        # Forked bow, hexagonal armored section, raised aft command block.
-        width = 6 + 12 * min(1, max(0, (z + 2) / 24))
-        height = 3 + 4 * min(1, max(0, z / 24))
-        hull = max(abs(x) / width, abs(y) / height,
-                   abs(x) / width * 0.6 + abs(y) / height * 0.65, abs(z - 32) / 30)
-        if z < 20 and abs(x) < 3.5:
-            hull = max(hull, 1.8)
-        tower = max(abs(x) / 7, abs(y - 6) / 3, abs(z - 43) / 10)
-        return min(hull, tower)
-    if name == "kestrel":
-        # Compact dorsal canopy on a narrow dart, with small aft stabilizers.
-        body = max(abs(x) / 1.1, abs(y) / 1.7, abs(z - 6) / 5.5)
-        canopy = max(abs(x) / 0.8, abs(y - 1) / 1.3, abs(z - 4.5) / 2.5)
-        fins = max(abs(x) / 3.2, abs(y) / 0.4, abs(z - 8) / 1.4)
-        return min(body, canopy, fins)
-    if name == "mistral":
-        # Blunt delta-wing strike craft; rear engine bar, raised central canopy.
-        width = 0.8 + max(0, min(5.8, (z - 2) * 0.5))
-        wing = max(abs(x) / width, abs(y) / 0.5, abs(z - 8.5) / 7.5)
-        body = max(abs(x) / 1.6, abs(y) / 2.0, abs(z - 8) / 7)
-        canopy = max(abs(x) / 1.1, abs(y - 1) / 1.5, abs(z - 6) / 3)
-        return min(wing, body, canopy)
-    raise ValueError(f"Unknown proposal: {name}")
-
-
 def weapon_directions(definition):
     config = configparser.ConfigParser()
     if not config.read(ship_ini(definition)):
@@ -289,157 +242,6 @@ def edge_mount(cell, occupied, rows):
     return (x, y + 1, z) not in occupied and min(x - low, high - x) <= 1
 
 
-def assign_modules(voxels, counts, directions):
-    """Assign one exclusive role per cell, keeping generators in a surface cluster."""
-    occupied = set(voxels)
-    available = set(voxels)
-    center = tuple(sum(c[i] for c in occupied) / len(occupied) for i in range(3))
-    extent = max(max(c[i] for c in occupied) - min(c[i] for c in occupied)
-                 for i in range(3)) + 2
-    mirror_x = min(c[0] for c in occupied) + max(c[0] for c in occupied)
-    rows = row_bounds(occupied)
-
-    def distance(cell):
-        return sum((cell[i] - center[i]) ** 2 for i in range(3))
-
-    def place(color, count, score, eligible=None):
-        candidates = available if eligible is None else available & eligible
-        chosen = sorted(candidates, key=lambda c: (score(c), c))[:count]
-        if len(chosen) != count:
-            raise ValueError("Not enough distinct module positions")
-        for cell in chosen:
-            voxels[cell] = color
-            available.remove(cell)
-
-    surface = {c for c in occupied if any(n not in occupied for n in neighbors(c))}
-    generator_colors = {color: count for color, count in counts.items() if color >> 8 == 0x000B}
-    generator_count = sum(generator_colors.values())
-    cluster = None
-    for seed in sorted(surface, key=lambda c: (abs(c[2] - center[2]), -c[1], distance(c), c)):
-        seen = {seed}
-        queue = collections.deque([seed])
-        while queue and len(seen) < generator_count:
-            for n in neighbors(queue.popleft()):
-                if n in surface and n not in seen:
-                    seen.add(n)
-                    queue.append(n)
-                    if len(seen) == generator_count:
-                        break
-        if len(seen) == generator_count:
-            cluster = seen
-            break
-    if generator_count and cluster is None:
-        raise ValueError("No connected exposed generator cluster")
-    for color, count in generator_colors.items():
-        place(color, count, distance, cluster)
-    for color, count in sorted(counts.items(), key=lambda item: (
-            {0x0010: 0, 0xC00C: 1, 0x000C: 2, 0x000D: 3, 0x000E: 4}.get(item[0] >> 8, 5),
-            item[0])):
-        prefix = color >> 8
-        if prefix == 0x000B:
-            continue
-        if prefix == 0xC00C:
-            score = distance
-        elif prefix == 0x000C:
-            score = lambda c: abs(c[0] - center[0]) * 2 - c[1] * 2 + c[2] * 0.1
-        elif prefix == 0x000D:
-            group = color & 255
-            direction = directions[group]
-            candidates = [c for c in available if edge_mount(c, occupied, rows)
-                          and clear_ray((c[0], c[1] + 1, c[2]), direction, occupied, extent)
-                          and clear_ray((c[0], c[1] + 1, c[2]), (0, 0, -1), occupied, extent)]
-            for _ in range(count):
-                placed = [c for c, value in voxels.items() if value >> 8 == 0x000D]
-                candidates = [c for c in candidates if c in available and all(
-                    sum((c[i] - p[i]) ** 2 for i in range(3)) >= 9 for p in placed)]
-                def unobstructed(candidate):
-                    raised = [(p[0], p[1] + 1, p[2]) for p in placed + [candidate]]
-                    geometry = occupied | set(raised)
-                    groups = [voxels[p] & 255 for p in placed] + [group]
-                    return all(
-                        clear_ray(p, directions[g], geometry, extent)
-                        and clear_ray(p, (0, 0, -1), geometry, extent)
-                        for p, g in zip(raised, groups))
-                candidates = [c for c in candidates if unobstructed(c)]
-                if not candidates:
-                    raise ValueError(f"No clear, separated edge mount for weapon group {group}")
-                left = sum(c[0] < center[0] for c in placed)
-                right = sum(c[0] > center[0] for c in placed)
-                side = -1 if direction[0] < 0 else 1 if direction[0] > 0 else (
-                    -1 if left <= right else 1)
-                compatible = [
-                    p for p in placed
-                    if (voxels[p] == color or
-                        directions[voxels[p] & 255][0] == -direction[0])
-                    and (mirror_x - p[0], p[1], p[2]) not in placed
-                ]
-                mirrors = {(mirror_x - p[0], p[1], p[2]) for p in compatible}
-                chosen = min(candidates, key=lambda c: (
-                    0 if (c[0] - center[0]) * side > 0 else 1,
-                    0 if c in mirrors else 1,
-                    -min((sum((c[i] - p[i]) ** 2 for i in range(3))
-                          for p in placed), default=0),
-                    -abs(c[0] - center[0]), -c[1], c[2], c))
-                voxels[chosen] = color
-                available.remove(chosen)
-            continue
-        elif prefix == 0x000E:
-            score = lambda c: -c[2] * 5 + abs(c[1] - center[1]) + abs(c[0] - center[0]) * 0.1
-        else:
-            score = distance
-        place(color, count, score, surface if prefix in (0x000C, 0x000D, 0x000E) else None)
-
-
-def make_design(name, dimensions, reference_count, counts, directions):
-    width, height, depth = dimensions
-    candidates = []
-    for z in range(depth):
-        for y in range(height):
-            for x in range(width):
-                score = shape_score(name, x - (width - 1) / 2, y - (height - 1) / 2, z)
-                candidates.append((score, (x, y, z)))
-    pairs = []
-    for score, (x, y, z) in candidates:
-        reflected = width - 1 - x
-        if x <= reflected:
-            pair = [(x, y, z)] if x == reflected else [(x, y, z), (reflected, y, z)]
-            pairs.append((score, pair))
-    cells = []
-    for _, pair in sorted(pairs):
-        if len(cells) + len(pair) <= reference_count:
-            cells.extend(pair)
-        if len(cells) == reference_count:
-            break
-    if len(cells) != reference_count:
-        raise ValueError(f"{name}: unable to construct a symmetric hull")
-    voxels = {}
-    for x, y, z in cells:
-        if name in ("lumen", "kestrel"):
-            color = 0xCCD4DA if y >= height // 2 else 0x667782
-            if name == "lumen":
-                if y >= height // 2 and (z // 7) % 2:
-                    color = 0xB6C4CE
-                if abs(x - (width - 1) / 2) > 7 and height // 2 <= y < height // 2 + 2:
-                    color = 0x304650
-            if abs(x - (width - 1) / 2) < 1 and z > depth * 0.65:
-                color = 0x329B9A
-        else:
-            color = 0x8E9AA4 if y >= height // 2 else 0x465561
-            if name == "bastion":
-                if y >= height // 2 and (z // 8) % 2:
-                    color = 0x778994
-                if abs(x - (width - 1) / 2) > 9 and abs(y - height // 2) < 2:
-                    color = 0x253742
-                if abs(x - (width - 1) / 2) < 3 and z > 38:
-                    color = 0xC3934F
-            if (x < 3 or x >= width - 3) and z > depth * 0.55:
-                color = 0xC3934F
-        voxels[x, y, z] = color
-    assign_modules(voxels, counts, directions)
-    raise_mounts(voxels, dimensions)
-    return voxels
-
-
 def connected(voxels):
     if not voxels:
         return False
@@ -451,38 +253,6 @@ def connected(voxels):
                 seen.add(n)
                 pending.append(n)
     return len(seen) == len(voxels)
-
-
-def raise_mounts(voxels, dimensions):
-    """Build one-voxel-high mounts, reclaiming only nonstructural hull cells."""
-    mounts = [c for c, color in voxels.items() if color >> 8 == 0x000D]
-    if not mounts:
-        return
-    supports = set(mounts)
-    for cell in mounts:
-        raised = (cell[0], cell[1] + 1, cell[2])
-        if raised in voxels or raised[1] >= dimensions[1]:
-            raise ValueError(f"Cannot raise mount {cell} by one voxel")
-        voxels[raised] = voxels[cell]
-        voxels[cell] = 0x667782
-    center = tuple(sum(c[i] for c in voxels) / len(voxels) for i in range(3))
-    candidates = sorted(
-        (c for c, color in voxels.items() if color >> 8 not in ROLE_PREFIXES
-         and c not in supports),
-        key=lambda c: (-sum((c[i] - center[i]) ** 2 for i in range(3)), c))
-    remaining = len(mounts)
-    for cell in candidates:
-        if all(n in voxels for n in neighbors(cell)):
-            continue
-        color = voxels.pop(cell)
-        if connected(voxels):
-            remaining -= 1
-            if not remaining:
-                return
-        else:
-            voxels[cell] = color
-    if remaining:
-        raise ValueError("Cannot reclaim hull cells without disconnecting the ship")
 
 
 def check_layout(name, voxels, directions):
@@ -512,26 +282,6 @@ def check_layout(name, voxels, directions):
                     raise ValueError(f"{name}: generator {cell} is outside the central hull")
     if name in ("kestrel", "mistral") and bounds[1][1] - bounds[1][0] + 1 < 4:
         raise ValueError(f"{name}: fighter hull is less than four voxels deep")
-
-
-def generate():
-    for name, (old, dimensions, _) in DESIGNS.items():
-        _, reference = read_cluster(ship_csv(old))
-        voxels = make_design(name, dimensions, len(reference), module_counts(reference),
-                             weapon_directions(old))
-        if not connected(voxels):
-            raise ValueError(f"{name}: disconnected hull")
-        check_layout(name, voxels, weapon_directions(old))
-        ship_csv(name).parent.mkdir(parents=True, exist_ok=True)
-        write_cluster(ship_csv(name), dimensions, voxels)
-        config = configparser.ConfigParser()
-        config.optionxform = str
-        config.read(ship_ini(old))
-        config["general"]["voxelcluster"] = f"{name}.csv"
-        config["general"]["contactName"] = name.upper()
-        with (ship_ini(name)).open("w") as stream:
-            config.write(stream, space_around_delimiters=False)
-        print(f"{old} -> {name}: {len(voxels)} voxels; {sum(module_counts(voxels).values())} module voxels")
 
 
 def functional_colors(voxels):
@@ -630,63 +380,19 @@ def compose(rows, width=800, height=600, gap=8):
     return total_width, len(rows) * height + (len(rows) - 1) * gap, image
 
 
-def previews(output):
-    """Each image: functional (left) and visual (right); reference top, proposal bottom."""
-    output.mkdir(parents=True, exist_ok=True)
-    for name, (old, _, _) in DESIGNS.items():
-        models = [read_cluster(ship_csv(ship), True)[1:]
-                  for ship in (old, name)]
-        for view in ("three-quarter", "top"):
-            rows = [[render(functional_colors(voxels), view=view), render(visuals, view=view)]
-                    for voxels, visuals in models]
-            write_png(output / f"{old}-vs-{name}-{view}.png", *compose(rows))
-        print(f"Rendered {old} (top) / {name} (bottom), functional left / visual right")
-
-
-def check():
-    for name, (old, _, _) in DESIGNS.items():
-        _, reference = read_cluster(ship_csv(old))
-        _, proposal = read_cluster(ship_csv(name))
-        if len(proposal) != len(reference) or module_counts(proposal) != module_counts(reference):
-            raise ValueError(f"{name}: voxel count or equipment-role inventory differs")
-        if not connected(proposal):
-            raise ValueError(f"{name}: disconnected hull")
-        check_layout(name, proposal, weapon_directions(name))
-        generators = {c: color for c, color in proposal.items() if color >> 8 == 0x000B}
-        if not connected(generators) or any(
-                all(n in proposal for n in neighbors(c)) for c in generators):
-            raise ValueError(f"{name}: generators must form one exposed cluster")
-        original_config, proposal_config = configparser.ConfigParser(), configparser.ConfigParser()
-        original_config.optionxform = proposal_config.optionxform = str
-        original_config.read(ship_ini(old))
-        proposal_config.read(ship_ini(name))
-        for field in ("voxelcluster", "contactName"):
-            original_config["general"].pop(field, None)
-            proposal_config["general"].pop(field, None)
-        if {s: dict(original_config[s]) for s in original_config.sections()} != {
-                s: dict(proposal_config[s]) for s in proposal_config.sections()}:
-            raise ValueError(f"{name}: loadout or general properties differ")
-        print(f"PASS {name}: count, connectivity, module inventory, loadout, mount clearance")
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("generate", "render", "check", "convert", "pack", "unpack"))
+    parser.add_argument("command", choices=("convert", "pack", "unpack"))
     parser.add_argument("files", nargs="*", type=pathlib.Path,
                         help="convert: legacy CSVs to rewrite in the typed format; "
                              "pack: CSVs to write as .vxl; unpack: .vxl files to write as CSV")
-    parser.add_argument("--output", type=pathlib.Path, help="Directory for rendered comparison PNGs")
     args = parser.parse_args()
-    if args.command == "generate":
-        generate()
-    elif args.command == "check":
-        check()
-    elif args.command == "convert":
+    if args.command == "convert":
         for path in args.files:
             dimensions, voxels, visuals = read_cluster(path, True)
             write_cluster(path, dimensions, voxels, visuals)
             print(f"Converted {path} to the typed format")
-    elif args.command in ("pack", "unpack"):
+    else:
         for path in args.files:
             target = path.with_suffix(".vxl" if args.command == "pack" else ".csv")
             if args.command == "pack":
@@ -694,10 +400,6 @@ def main():
             else:
                 target.write_text("\n".join(decode_vxl(path.read_bytes())) + "\n")
             print(f"{path} -> {target} ({target.stat().st_size} bytes)")
-    elif args.output:
-        previews(args.output)
-    else:
-        parser.error("render requires --output")
 
 
 if __name__ == "__main__":

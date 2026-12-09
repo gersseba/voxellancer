@@ -1,10 +1,14 @@
+#include "voxel/voxelclusterbounds.h"
 #include "conquestmapview.h"
 
 #include <algorithm>
 #include <cmath>
 #include <climits>
 #include <cstdint>
+#include <fstream>
+#include <map>
 #include <memory>
+#include <sstream>
 #include <set>
 #include <stdexcept>
 #include <tuple>
@@ -23,6 +27,8 @@
 #include "utils/handle/handleowner.h"
 #include "voxel/voxel.h"
 #include "world/god.h"
+#include "voxeleffect/voxelexplosiongenerator.h"
+#include "voxeleffect/voxelparticleengine.h"
 #include "world/world.h"
 #include "worldobject/ship.h"
 #include "worldobject/worldobject.h"
@@ -42,7 +48,17 @@ namespace {
     };
 
     constexpr float VoxelScale = 5.0f;
-    constexpr float ShipScale = 4.5f;
+    // Every ship is drawn with about the same bounding diameter, bigger classes only a little larger,
+    // so a cruiser does not dwarf the planets while a fighter stays visible.
+    constexpr float ShipDiameter = 26.0f;
+
+    float sizeFactor(const std::string& archetype) {
+        if (archetype == "Cruiser") return 1.5f;
+        if (archetype == "Frigate") return 1.35f;
+        if (archetype == "Corvette" || archetype == "Freighter") return 1.2f;
+        if (archetype == "Gunship" || archetype == "Miner") return 1.1f;
+        return 1.0f;
+    }
 
     std::uint32_t hash(std::uint32_t value) {
         value ^= value >> 16; value *= 0x7feb352dU;
@@ -107,6 +123,35 @@ namespace {
             cells.add({0, 1, sign * 4}, light);
         }
         return cells;
+    }
+
+    // The typed voxel layouts of data/voxelcluster/bases; a missing file leaves the plain station.
+    Cells baseLayout(BaseType type) {
+        static std::map<BaseType, Cells> cache;
+        const auto found = cache.find(type);
+        if (found != cache.end()) return found->second;
+        Cells cells;
+        std::ifstream file(std::string("data/voxelcluster/bases/") + baseLayoutKey(type) + ".csv");
+        std::string line;
+        int width = 0, height = 0, depth = 0;
+        if (file && std::getline(file, line)) {
+            char comma;
+            std::istringstream header(line);
+            header >> width >> comma >> height >> comma >> depth;
+        }
+        for (int layer = 0; layer < height && width > 0; ++layer) {
+            for (int z = 0; z < depth; ++z) {
+                if (!std::getline(file, line)) break;
+                std::istringstream row(line);
+                std::string token;
+                for (int x = 0; std::getline(row, token, ','); ++x)
+                    if (token.size() == 9 && token != "#00000000")
+                        cells.add({x - width / 2, height - 1 - layer, z - depth / 2}, static_cast<std::uint32_t>(std::stoul(token.substr(3), nullptr, 16)));
+            }
+            std::getline(file, line);   // blank line between layers
+        }
+        if (cells.voxels.empty()) cells = station();
+        return cache[type] = cells;
     }
 
     Cells belt(NodeId id) {
@@ -174,10 +219,10 @@ namespace {
         object.collisionDetector().updateGeode();
     }
 
-    const char* hullKey(const ConquestSession& session, FleetId id, const Fleet& fleet) {
-        if (session.playerFleet() == id && !session.ships().empty()) return hullInfo(session.ships().front().hull).key;
-        const auto* info = factionInfo(fleet.faction);
-        return info ? info->hull : "contractgunner";
+    // The fleet is drawn as its flagship: the strongest ship (the first one) of the fleet.
+    const HullInfo& leadHull(const ConquestSession& session, FleetId id, const Fleet& fleet) {
+        if (session.playerFleet() == id && !session.ships().empty()) return hullInfo(session.ships().front().hull);
+        return hullInfo(fleet.ships.empty() ? std::uint8_t(0) : fleet.ships.front().hull);
     }
 
 }
@@ -191,22 +236,15 @@ void ConquestMapView::clear() {
 namespace {
     mapspace::Frame frameOf(const ConquestSession& session) { return {session.viewCenter(), session.viewZoom()}; }
 
-    // Stations, yards and moons orbit a planet and are only shown while that planet is in focus.
-    bool orbitsPlanet(const ConquestWorld& world, const Node& node) {
-        const auto* parent = world.node(node.orbit.parent);
-        return parent && parent->kind == NodeKind::Planet;
-    }
-
-    constexpr int FineDetail = 2;   // the focused planet is rebuilt with this many times the voxels per axis
+    constexpr float SunBase = 0.5f;
+    constexpr int FineDetail = 2;   // planets are rebuilt with this many times the voxels per axis when zoomed in
 }
 
 void ConquestMapView::syncNode(World& world, const ConquestSession& session, const Node& node) {
-    const auto& map = session.world();
-    const bool child = orbitsPlanet(map, node);
-    // The sun is left out of detail views; it would only intrude at the edge.
-    const bool wanted = node.kind == NodeKind::Sun ? !session.focus() : (!child || session.focus() == node.orbit.parent);
+    // The sun is left out of the zoomed-in view; it would only intrude at the edge.
+    const bool wanted = node.kind == NodeKind::Sun ? !session.detailed() : session.nodeShown(node);
     auto& slot = m_nodes[node.id];
-    const bool fine = node.kind == NodeKind::Planet && session.focus() == node.id;
+    const bool fine = node.kind == NodeKind::Planet && session.detailed();
     if (slot.object.valid() && (!wanted || slot.tag != std::uint32_t(fine))) remove(world, slot.object);
     if (!wanted) return;
     const auto frame = frameOf(session);
@@ -214,12 +252,13 @@ void ConquestMapView::syncNode(World& world, const ConquestSession& session, con
         Cells cells;
         float emissive = 0.0f;
         switch (node.kind) {
-        case NodeKind::Sun: cells = sun(11); emissive = 1.0f; break;
+        case NodeKind::Sun: cells = sun(11); emissive = SunBase; break;
         case NodeKind::Planet: cells = planet(node.id, (node.id % 3 == 0 ? 9 : 7) * (fine ? FineDetail : 1)); break;
         case NodeKind::Moon: cells = planet(node.id + 1, 5); break;
-        case NodeKind::Station: cells = station(); break;
+        case NodeKind::Station: cells = baseLayout(node.base); break;
         case NodeKind::Belt: cells = belt(node.id); break;
         case NodeKind::JumpPoint: cells = jumpPoint(); emissive = 1.0f; break;
+        case NodeKind::Wreck: cells = belt(node.id); break;
         }
         auto* object = makeObject(world, cells, VoxelScale, mapspace::toWorld(node.position, frame), node.name.c_str(), emissive);
         spawn(world, object);
@@ -229,11 +268,14 @@ void ConquestMapView::syncNode(World& world, const ConquestSession& session, con
     // Zooming scales the bodies about the screen centre; small bodies are drawn smaller than
     // their planet so they stay clear of it.
     float size = VoxelScale * frame.zoom;
-    if (node.kind == NodeKind::Station) size *= 0.4f;
+    if (node.kind == NodeKind::Station) size *= node.base == BaseType::Outpost ? 0.5f : 0.34f;
     if (node.kind == NodeKind::Moon) size *= 0.6f;
+    if (node.kind == NodeKind::Wreck) size *= 0.35f;
     if (fine) size /= FineDetail;
     auto* object = slot.object.get();
     object->transform().setScale(size);
+    // The sun pulses slowly; the extra emissiveness on top of its base glows through the bloom.
+    if (node.kind == NodeKind::Sun) object->setEmissiveness(0.25f + 0.25f * std::sin(session.world().time() * 1.6f));
     move(*object, mapspace::toWorld(node.position, frame));
 }
 
@@ -269,12 +311,14 @@ void ConquestMapView::placeCamera(World& world) {
 
 void ConquestMapView::syncFleet(World& world, const ConquestSession& session, FleetId id, const Fleet& fleet) {
     auto& entry = m_fleets[id];
-    const auto key = hullKey(session, id, fleet);
+    const auto& hull = leadHull(session, id, fleet);
+    const std::string key = hull.key;
     const auto hullTag = std::uint32_t(std::hash<std::string>()(key));
     if (!entry.object.valid() || entry.tag != hullTag) {
         remove(world, entry.object);
         std::unique_ptr<Ship> ship(WorldObjectBuilder(key, world).buildShip());
-        ship->transform().setScale(ShipScale);
+        const float diameter = ship->bounds().minimalGridSphere().radius() * 2.0f;
+        ship->transform().setScale(diameter > 0 ? ShipDiameter * sizeFactor(hull.archetype) / diameter : 1.0f);
         ship->setCollisionFilter(new CollisionFilter(ship.get(), 0));
         Ship* raw = ship.release();
         spawn(world, raw);
@@ -284,6 +328,105 @@ void ConquestMapView::syncFleet(World& world, const ConquestSession& session, Fl
     entry.object.get()->transform().setOrientation(
         glm::angleAxis(std::atan2(-fleet.heading.x, -fleet.heading.y), glm::vec3(0, 1, 0)));
     move(*entry.object.get(), mapspace::toWorld(fleet.position, frameOf(session)));
+    // A fleet at the edge of detection fades in rather than appearing.
+    entry.object.get()->setFade(session.fleetReveal(id));
+}
+
+float ConquestMapView::random(float low, float high) {
+    return std::uniform_real_distribution<float>(low, high)(m_random);
+}
+
+namespace {
+    int rgb(glm::vec3 color) {
+        const auto c = glm::clamp(color, glm::vec3(0), glm::vec3(1));
+        return (int(c.r * 255) << 16) | (int(c.g * 255) << 8) | int(c.b * 255);
+    }
+
+    // A few voxels flung from a point; `drift` is added to every particle's speed.
+    void puff(World& world, glm::vec3 position, glm::vec3 drift, int color, float emissiveness, int count, float scale,
+        float force, float lifetime) {
+        VoxelExplosionGenerator generator(nullptr, &world);
+        generator.setPosition(position);
+        generator.setRadius(0.0f);
+        generator.setCount(count);
+        generator.setColor(color);
+        generator.setEmissiveness(emissiveness);
+        generator.setScale(scale, 0.4f);
+        generator.setForce(force, 0.3f);
+        generator.setLifetime(lifetime, 0.3f);
+        generator.setImpactVector(drift);
+        generator.spawn();
+    }
+}
+
+void ConquestMapView::updateEffects(World& world, const ConquestSession& session) {
+    const float now = world.particleEngine().time();
+    const float delta = std::clamp(now - m_effectTime, 0.0f, 0.1f);
+    m_effectTime = now;
+    if (delta <= 0.0f) return;
+    const auto frame = frameOf(session);
+
+    // Corona: embers leave the sun's surface and drift outward.
+    m_sunTimer += delta;
+    if (!session.detailed() && m_sunTimer > 0.06f) {
+        m_sunTimer = 0;
+        for (const auto& entry : session.world().nodes()) {
+            if (entry.second.kind != NodeKind::Sun) continue;
+            const float angle = random(0.0f, 6.2831853f);
+            const glm::vec3 out(std::cos(angle), 0.0f, std::sin(angle));
+            const auto center = mapspace::toWorld(entry.second.position, frame);
+            puff(world, center + out * (11.0f * VoxelScale * frame.zoom), out * random(12.0f, 30.0f),
+                random(0, 1) > 0.5f ? 0xffb347 : 0xffe066, 1.0f, 1, 3.0f * frame.zoom, 0.1f, 1.6f);
+        }
+    }
+
+    // Exhaust behind every fleet under way.
+    m_trailTimer += delta;
+    if (m_trailTimer > 0.05f) {
+        m_trailTimer = 0;
+        for (const auto& entry : m_fleets) {
+            const auto* fleet = session.world().fleet(entry.first);
+            if (!fleet || !fleet->moving || session.fleetReveal(entry.first) < 1.0f) continue;
+            const glm::vec3 direction = glm::normalize(glm::vec3(fleet->heading.x, 0.0f, fleet->heading.y) + glm::vec3(1e-4f));
+            puff(world, mapspace::toWorld(fleet->position, frame) - direction * (ShipDiameter * 0.5f), -direction * 18.0f,
+                0x66aaff, 0.9f, 1, 2.0f, 0.2f, 0.7f);
+        }
+    }
+
+    // Fleets locked in a fight trade tracers; each shot ends in a burst of voxels on the target.
+    m_shotTimer += delta;
+    if (m_shotTimer > 0.11f) {
+        m_shotTimer = 0;
+        for (const auto& combat : session.world().pendingCombats()) {
+            const auto* first = session.world().fleet(combat.first);
+            const auto* second = session.world().fleet(combat.second);
+            if (!first || !second) continue;
+            const bool swap = (m_shots++ & 1) != 0;
+            const auto* shooter = swap ? second : first;
+            const auto* target = swap ? first : second;
+            const glm::vec3 offset(random(-12.0f, 12.0f), 0.0f, random(-12.0f, 12.0f));
+            const auto from = mapspace::toWorld(shooter->position, frame) + offset;
+            auto to = mapspace::toWorld(target->position, frame) + glm::vec3(random(-12.0f, 12.0f), 0.0f, random(-12.0f, 12.0f));
+            glm::vec3 line = to - from;
+            // Fleets that sit on one spot still shoot across a visible distance.
+            if (glm::length(line) < 45.0f) {
+                const float angle = random(0.0f, 6.2831853f);
+                line = glm::vec3(std::cos(angle), 0.0f, std::sin(angle)) * 45.0f;
+                to = from + line;
+            }
+            constexpr float Flight = 0.3f;
+            const auto color = shooter->player ? 0x4dd8ff : rgb(factionColor(shooter->faction));
+            puff(world, from, line / Flight, color, 1.0f, 1, 2.2f, 0.0f, Flight);
+            m_hits.push_back({now + Flight, to});
+        }
+    }
+    for (auto it = m_hits.begin(); it != m_hits.end();) {
+        if (it->time > now) { ++it; continue; }
+        puff(world, it->position, glm::vec3(0), 0xffb040, 1.0f, 7, 2.0f, 3.0f, 0.5f);
+        puff(world, it->position, glm::vec3(0), 0xffffff, 1.0f, 2, 1.5f, 4.0f, 0.3f);
+        it = m_hits.erase(it);
+    }
+    if (m_hits.size() > 200) m_hits.clear();
 }
 
 void ConquestMapView::update(World& world, const ConquestSession& session) {
@@ -303,6 +446,7 @@ void ConquestMapView::update(World& world, const ConquestSession& session) {
     for (const auto& entry : session.world().nodes()) syncNode(world, session, entry.second);
     std::set<FleetId> alive;
     for (const auto& entry : session.world().fleets()) {
+        if (entry.second.docked || !session.fleetVisible(entry.first)) continue;
         alive.insert(entry.first);
         syncFleet(world, session, entry.first, entry.second);
     }
@@ -314,6 +458,7 @@ void ConquestMapView::update(World& world, const ConquestSession& session) {
         remove(world, it->second.object);
         it = m_fleets.erase(it);
     }
+    updateEffects(world, session);
 }
 
 }

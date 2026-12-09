@@ -15,11 +15,9 @@ constexpr FactionId PlayerFaction = 1;
 // fleet, its corporations ...) that belong to it for good: they share its relations and the
 // player's standing with it.
 namespace faction {
-    constexpr FactionId Concord = 10, Marshals = 11, FleetCommand = 12, Aegis = 13, Helios = 14;
-    constexpr FactionId Orion = 20, OrionFreight = 21, OrionEscorts = 22;
-    constexpr FactionId Deepcore = 30, Haulers = 31, Prospectors = 32;
-    constexpr FactionId Crimson = 40, Raiders = 41, Smugglers = 42;
-    constexpr FactionId BlackSun = 50, Enforcers = 51, Runners = 52;
+    constexpr FactionId Confederation = 10, ConfedPolice = 11, ConfedNavy = 12, ConfedEnergy = 13, ConfedShipyards = 14;
+    constexpr FactionId Alliance = 20, AlliancePolice = 21, AllianceNavy = 22, AllianceMining = 23, AllianceTrade = 24;
+    constexpr FactionId Outlaws = 30, Raiders = 31, Pirates = 32, Rebels = 33, Smugglers = 34;
 }
 
 enum class Alignment { Player, Lawful, Neutral, Criminal };
@@ -43,7 +41,7 @@ struct FactionInfo {
     Alignment alignment;
     Role role;              // Role::None for major factions
     glm::vec3 color;
-    const char* hull;       // ship definition used for its fleets on the map
+    const char* hull;       // roster ship (never `legacy`) that stands for its fleets on the map
 };
 
 const std::vector<FactionInfo>& allFactions();
@@ -58,7 +56,8 @@ const char* factionName(FactionId id);
 glm::vec3 factionColor(FactionId id);
 Role factionRole(FactionId id);
 
-// -100..100 between two major factions (sub factions resolve to their major faction).
+// -100..100 between two major factions (sub factions resolve to their major faction unless
+// a pair of sub factions has a relation of its own, like the pirates and the rebels).
 // A faction is friends with itself; the player and unowned things are neutral to everybody:
 // the player's standing is tracked separately.
 float factionRelation(FactionId a, FactionId b);

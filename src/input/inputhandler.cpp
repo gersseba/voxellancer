@@ -11,6 +11,10 @@ void InputHandler::onMouseButtonEvent(int button, int action, int mods) {
 
 }
 
+void InputHandler::onScrollEvent(double offsetX, double offsetY) {
+
+}
+
 void InputHandler::onResizeEvent(const unsigned int width, const unsigned int height) {
 
 }

@@ -16,7 +16,7 @@
 namespace voxellancer {
 namespace protocol {
 
-constexpr std::uint8_t ProtocolVersion = 37;
+constexpr std::uint8_t ProtocolVersion = 38;
 constexpr std::size_t ContractActionPacketSize = 23;
 constexpr std::size_t MaxContractMounts = 32;
 constexpr std::size_t ContractWeaponKinds = 6;
@@ -50,7 +50,7 @@ constexpr std::size_t MaxEquipmentKeyBytes = 63;
 constexpr std::size_t MaxEntityDefinitionKeyBytes = 63;
 constexpr std::size_t MaxMissionKeyBytes = 63;
 constexpr std::size_t SnapshotHeaderSize = 30;
-constexpr std::size_t SnapshotEntitySize = 66;
+constexpr std::size_t SnapshotEntitySize = 69;
 constexpr std::size_t SnapshotEntityIdSize = 8;
 constexpr std::size_t LobbyStatusPacketSize = 7;
 constexpr std::size_t MaxSnapshotEntries = 4096;
@@ -185,6 +185,10 @@ struct EntitySnapshot {
     float scale = 1.0f;
     float maxMass = 0.0f;
     glm::vec3 engineState{0.0f};
+    float energyFraction = 0.0f;
+    // The rocket bay: rockets aboard and how far the launcher has recovered (1 = ready to fire).
+    std::uint8_t rocketRounds = 0;
+    float rocketReady = 1.0f;
     bool hostile = false;
 
     bool operator==(const EntitySnapshot& other) const;

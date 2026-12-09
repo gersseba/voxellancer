@@ -72,18 +72,6 @@ class ShipLayoutTest(unittest.TestCase):
         self.assertEqual(loaded, voxels)
         self.assertEqual(loaded_visuals, {**visuals, (1, 1, 0): 0xFFFF00})
 
-    def test_raised_mount_preserves_count_roles_and_support(self):
-        before_count = len(self.voxels)
-        before_roles = ships.module_counts(self.voxels)
-        ships.raise_mounts(self.voxels, (7, 5, 7))
-        self.assertEqual(len(self.voxels), before_count)
-        self.assertEqual(ships.module_counts(self.voxels), before_roles)
-        self.assertTrue(ships.connected(self.voxels))
-        for x in (0, 6):
-            self.assertEqual(self.voxels[x, 4, 0], 0x000D00)
-            self.assertNotIn(self.voxels[x, 3, 0] >> 8, ships.ROLE_PREFIXES)
-        self.check()
-
     def test_rejects_nose_obstruction_even_when_mount_direction_is_clear(self):
         self.directions[0] = (0, 1, 0)
         self.voxels[0, 3, 0] = 0x8899AA

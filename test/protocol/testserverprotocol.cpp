@@ -321,6 +321,27 @@ go_bandit([]() {
             AssertThat(encodeContractStatus(state,packet),IsFalse());
         });
 
+        it("replicates weapon energy changes", []() {
+            EntitySnapshot previous;
+            previous.id = EntityId{1, 1};
+            previous.kind = EntitySnapshot::Kind::Ship;
+            EntitySnapshot drained = previous;
+            drained.energyFraction = 0.5f;
+            drained.rocketRounds = 12;
+            drained.rocketReady = 0.5f;
+            SnapshotFrame frame;
+            AssertThat(buildSnapshotDelta(2, 1, 1, {drained}, {previous}, frame), IsTrue());
+            AssertThat(frame.updates.size(), Equals(std::size_t(1)));
+            std::vector<std::uint8_t> packet;
+            AssertThat(encodeSnapshotFrame(frame, packet), IsTrue());
+            SnapshotFrame decoded;
+            AssertThat(decodeSnapshotFrame(packet.data(), packet.size(), decoded),
+                Equals(DecodeError::None));
+            AssertThat(decoded.updates.front().energyFraction, EqualsWithDelta(0.5f, 0.003f));
+            AssertThat(decoded.updates.front().rocketRounds, Equals(static_cast<std::uint8_t>(12)));
+            AssertThat(decoded.updates.front().rocketReady, EqualsWithDelta(0.5f, 0.003f));
+        });
+
         it("replicates hostility-only changes and rejects noncanonical contact flags", []() {
             EntitySnapshot previous;
             previous.id = EntityId{1, 1};

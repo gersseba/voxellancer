@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:0b87965fb6b16d3ea932c33c0f14abffce274e998d8ada991cab3bb64150271e",
+  "pageVersion": "sha256:7926b5d110c60b17e9f73461cdfe9c5e5456db4c390add1c81450b0b4f5b2a27",
   "claims": [
     {
       "id": "claim_7083a2d67caa4aa2b49d742fcfab50cd",
@@ -30,11 +30,11 @@
     },
     {
       "id": "claim_12cd15f04ef0446fb98e1ff70796a0fb",
-      "statement": "GamePlay::loadScenario selects the demo ScriptedScenario and Lua path. BaseScenario populates the world, spawns scheduled objects, and starts that world's ScriptEngine; ScriptedScenario schedules mox, assigns it as player ship only when presentation exists, and adds a GamePlayScript to the same engine.",
+      "statement": "GamePlay scenario zero selects demo.lua; BaseScenario populates its World and starts scripts, while ScriptedScenario schedules mox and assigns a player only with presentation before loading GamePlayScript in the same engine.",
       "evidence": [
         {
-          "resource": "repo://src/gamestate/gameplay/gameplay.cpp#L185-L202",
-          "version": "repo-lines-v1:sha256:7b1ce1c047b94bc0e608fe8418628872b9e97b786359aa5c7e63f7f42b4a3c43:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3ZTI1ZDI0Y2QxZDkxYjE2OGQwNjVkMWI1OTNkMTRmNWU4NjlkZWZhOTA3ZDM4NzU1ZTFiYTg1MWMzYWYyM2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxNzQ4NTE3NzAyZTg3NWRkNWUyOWI3YmIwMjdhZjQ4MjI3NjcwY2I4YTQ4OGEyOTc0MGY1ZTlhYTg2OTAwMjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3OGU4MzA3ZWQ3NjJmMDI4MDk4MjdlYjk5NDQxMTc2ZTViM2FhMTFhYjI1NDk1MzU1OTdhZTViYmJlYmMyODEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJlM2IyZTgxYTljMjIzZWE0NTUxNGViMDdlNWQxODE2N2M4OTA5Y2YyZjUxNWU3MDhkYjcxYjFjYWRmM2Y1ZTEifQ"
+          "resource": "repo://src/gamestate/gameplay/gameplay.cpp#L242-L246",
+          "version": "repo-lines-v1:sha256:330d88eed35fdaf02b2081e24a6d53f3939ace4feba1ed93dd67e8d84fd47acf:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzUxNjdmMDYwMmM1N2I4NGY4YmM2ZGRhODY0NzQ0MmNlNjc0MDZlMDQ3Njc1ODU0N2U1MDZiOThlMTMzYjQzYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzAwYmNiMDkyODdlZmFhNTg0Yzk5NGUwMTZjMTBjZWMwMGMwOGYzMTg1YzU4YWY5MDhiZGI5NDVjNjUxYTZkYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWZiZTYwOGE0YTgzZDc4ZGNkZWIwOTFmODUxMDdlZDY5NGRlMDcyMjk0NjRmMGNkZDdjYTg0MDFhYzg5NjZhMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2ZkZGJlNzdjYWY1MzE1NGEzOWM2ZmJlMDI1MzI0ZTY4MjgyNjhjOWM1ZDI1YTcxZTJmZmIzN2ViODJhMWI5YyJ9"
         },
         {
           "resource": "repo://src/scenarios/basescenario.cpp#L20-L34",
@@ -73,7 +73,7 @@
           "version": "repo-lines-v1:sha256:41fd0823429e1509b974e4c3ede3c975b4a273b6f122988c85e1843fbc0ac7e1:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhNWNhZDAwZjg0ZDM4YTUwYmRmYjNjMDRlNWMwMjNiN2U3NGY5MjRjZDY5MGJmNTdkZWY4MDc3MmYzODVlMGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjExYzUwMWJkZDE1NzIwZmNhNDI0YTM4MDYwY2UyMmEzZGM0YTIzZWIzZWQxOGEzYzMwMGU2N2U1YjkwYjI4YmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY2ZDg1YmMxYTE5MDhiMzgyMGNlNWE4NjM4MjBhNGE1ZWFiYjZkOWFlNTJmNzhmZmNiYjg4YjAwNjRlMTgxNWUifQ"
         },
         {
-          "resource": "repo://src/world/world.cpp#L182-L235",
+          "resource": "repo://src/world/world.cpp#L199-L252",
           "version": "repo-lines-v1:sha256:ed40df28c2c6e6490aa0e797710e4f85d8758304892f57f682462a1874693d43:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2ZjQ3MGM3NGE1NmFlMDU4NDFjZGI3NDliYzZlZjEwNTBkNGM1NGMzYmNiOWZjOWUyNjA0MzYxMWJkOWM5MTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2YjliZjE4MzU5NzIzZGNmYWZhMjcyY2E2NThiNzI3OGFlNjI5YmExMGE2OWM4NTEwY2FkNjk5ZTE3Y2RlYzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg1M2Y2NGNhNWUxZDZjMTE0MjM2YmI1MGRjODFlOGQyZTMzYzNlYWZiZDdiYTdmYmRiZDg0NGM0MWRiZDE3ODEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRkNGMwMTA3M2VlNTUxNGEyNTE2MWJlMWU0YWY4YzU2YTk3NDlmYWI0YjZmYzlkZWQzOTdmNDY0NTdlZDE4YjIifQ"
         }
       ]
@@ -149,15 +149,15 @@
       "statement": "A World owns its ScriptEngine, and World::update advances that engine as part of world simulation. Scripts using a server-mode world's engine resolve gameplay APIs against that world; scripting tests verify server-world ship creation and callbacks do not affect the global client world.",
       "evidence": [
         {
-          "resource": "repo://src/world/world.cpp#L139-L141",
+          "resource": "repo://src/world/world.cpp#L149-L151",
           "version": "repo-lines-v1:sha256:43deb1da5c781928c32b3501be5fb117d5aa930f4b280774f0d1314b82330d59:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzRlNmU4YTdjM2U0ZGU2Y2I4ZjRkN2ExYzgzYjhhMmE0YjdjZjE4MWI3NTQ2YTg3MTRjZjc5MmVlYTFkYjVmMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjUxNTdkMmExNWYzZjM5MDQwZThkYjc1ZWY2MWM1OGY5ZjNlY2U5ZTZjZDM0MzgyMDFhNWM2ZGYwNzFhMDY0ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzI0ZWY5YTJkYzNjNWZiNDBlYjQwNDhlZDYxNGRiOWRhN2U2NTk4YWE1MjY5Zjk3YmM1ZGYxNDkxYzVjMmI2YSJ9"
         },
         {
-          "resource": "repo://src/world/world.cpp#L182-L210",
+          "resource": "repo://src/world/world.cpp#L199-L227",
           "version": "repo-lines-v1:sha256:5d948b304370a5fb0d82579d5fb21e892f7b5e4877deccd0019139a0e6b97063:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2ZjQ3MGM3NGE1NmFlMDU4NDFjZGI3NDliYzZlZjEwNTBkNGM1NGMzYmNiOWZjOWUyNjA0MzYxMWJkOWM5MTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg1M2Y2NGNhNWUxZDZjMTE0MjM2YmI1MGRjODFlOGQyZTMzYzNlYWZiZDdiYTdmYmRiZDg0NGM0MWRiZDE3ODEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ5Mjg5NjU4ZWFmZjM1ZGM3ZTk2MGFiM2Q0ZDFlMzJhMzZlYjA5ODY1NWRlMGM3MDhkNmQwOWRjNTVmZjlhYzIifQ"
         },
         {
-          "resource": "repo://src/world/world.cpp#L48-L56",
+          "resource": "repo://src/world/world.cpp#L49-L57",
           "version": "repo-lines-v1:sha256:bdc9c3127108c3c9e64e753b418e8ebd82fac7a38e0adde43cf048ecffa9f9ef:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDVmMmI2YTgxMTYzNDE1ZmQzYmRjZDQ3YTlhYzEwOWY0Y2U1ZTlmZTMyZTZkMzVkYjAzNDM1ZTU5MmRjM2UzZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzRmYzNkZjA3YTJlYjcyODcwNmU4ZjEwMzkzNWRjMzIzNWQ2MjcwOGVkYzViYWY1ZmNhMDg2ZDM1MmRhYTViOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjA1MzZhM2NlMmM3ZDY1ZmU2YzY4MmE1ZGFiYzIyOWFjYjU1OTdkY2RhNjkxMzgxNTFhYzQ4MmRkMGYxNTdiYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTAyOWQ0N2E3MGRlMzQxNDkwMTllZWU0NTc5NmFjZmQ1YTQ0N2EyZWQxNDdmMzkxODRhYjUyMTI0YzJhODY3YSJ9"
         },
         {
@@ -168,7 +168,7 @@
     },
     {
       "id": "claim_429d71c4da2142799a9d8417f4e67c23",
-      "statement": "Mission-state replication is an explicit C++ path: Mission records start, success, and failure transitions; MissionSystem queues events only when replication is enabled; TcpServer enables the queue for its lifetime, drains it, and sends protocol events to clients. Events contain the mission key, state, and tick, not Lua script memory.",
+      "statement": "Mission-state replication is an explicit C++ path: Mission records transitions, MissionSystem queues events when enabled, and TcpServer enables, drains and sends mission-key/state/tick events rather than Lua memory.",
       "evidence": [
         {
           "resource": "repo://src/missions/mission.cpp#L29-L68",
@@ -179,26 +179,40 @@
           "version": "repo-lines-v1:sha256:794624b565dd3ab518802ca12832016bb194c472e347ea020d3e0dcd0ab60c6a:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YWNhMTBmY2NhYTNkNjRhMTJjMGNmYmE2YjUzNGZkNmVlNTM2NWViODIwMDk1ZWM1YzYzMjE1ZDAzYmJkYjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxZDg2ZDM3NzJhMTVjMzc4Nzk1OTlkN2M1NWM3OTlhOGQ3ZTE0MjkxNTI4MmQ0NGZkYjkzYTgxMmY1NDhmMDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
         },
         {
-          "resource": "repo://src/server/tcpserver.cpp#L129-L170",
-          "version": "repo-lines-v1:sha256:d086cc8ea1cf308d757ed9b9319376e1e2ddd42c538173da4c6d236cd1863093:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4Njk0ODk4YWM5NWUwNjJmOWY4MjYwMjcwNTdiOWJiNGVkZWQ0YWQyMTY5YWEyNWQ3MDkxNDJmYWQxZjNhMDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhkMmMxOTliMTkzZDdjMzhmMTNmOGU5ZTliMjNmZTIwMzI5MDA0YWQ3ZmQ1MjU1YjY4MTg4ZDJiODNjNjBiMDYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRiYTI2N2FlMTNjZmI3YzI0NTA2ZGI0MmZhNDZiZWZiODNmYmRlZDVkNDI5OTZiNWM1MGVlNWY1YTk4NmE0OTAifQ"
+          "resource": "repo://src/server/tcpserver.cpp#L196-L209",
+          "version": "repo-lines-v1:sha256:6fceb32b509a43f72cc72c37734f1762426d814e55327b392af9c906869d27f7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwNTE2MTJjZmQ3MzM0NmU4MDI3ZWNmOWIwYTkwNDljYmNkYzM4ZjE5ZDczMjk4OGVjZWM1Y2Q1YWI4YjNhMTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ5MjJhODExNjRiM2NjNGJmMzNiMDE0MjI3ZjVlNjQyNjNhNDU5YTNhZDY5Mjg0ZGRkMDg0ZTMxMDkwYzcyNDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM0MzBhZGYzMGM5YmNiNWE5YjQwZjU5ZWEwM2UzMzZlZWI4NDM1NDg2N2I1ODE5ODE2YWM4YTA1MDg4ZTc4NTQifQ"
         },
         {
-          "resource": "repo://src/server/tcpserver.cpp#L260-L274",
-          "version": "repo-lines-v1:sha256:49743b0886f56a2e32cbe8764aafe3826dfea1bb59a1ca31d34ff437c0504b56:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ2ZmRiMTYyN2MyMDA5YTI0ZjRiYWFhNWZiMTRlZjU1Y2Y1YzVmYjYzOTBjNjk5ZjU0NzFhYmQ4MTZiMTg5YTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjMDMzNTFkZTE5YzA2NDBmN2JhMjA2YmY2MzcwZjY1ODVmNjAwZTU5M2I5Y2NhNzRlZWQ1ZDc5N2JmYjFkMTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZiY2UyMTJkOWY0MTEyZGNmN2I0NDY5MjQwNDkxYWRiMWI0OTQzMzM0ZDBiNTYyZDcwOTdmNjIyMGVjNGMyZGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYzODM2ODk2NTE5MTM3MzMwMWI3YmUzNDgwNmI3ODE3ZWYzZTM3MjhkMzg4YTBiOGI2MGRmOTM1ZGM4ZGZhYzMifQ"
+          "resource": "repo://src/server/tcpserver.cpp#L345-L352",
+          "version": "repo-lines-v1:sha256:85285b5ae26f6b172c33ddc033200cbe1586c3a41863b9619228b085b4e38d19:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmYzN2I1ZDZkY2I1M2UxNGI1MDBmNjExYTQ1MGExN2U2MTViMWQ5NzlmMDhhN2Q1NDE1MjAxMzllNTg3MmRmMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzMxM2RmNjg5MGY1MjdiMjUxNGQ0M2M2N2Q5YjI4ZDhjYmY2ZTA4OTFkZTMyZmE3MGI2ZmI4MTdiMzhkZTRmYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTkzM2EzNWVjMzM0MTAxYmNjNDAxODI4ODI0YmQxODU3ZTU5ZDMzYTBiZjg4N2U3YTYxZmY1YjIwNjU4OTBhNCJ9"
         },
         {
-          "resource": "repo://src/server/tcpserver.cpp#L729-L750",
-          "version": "repo-lines-v1:sha256:0564fbab7968245b5bc2ea238eddb30e10801c1573f42ed5bf9bcb640c662e97:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhhOTdjZjczODYxMDlmOGRkZGYzM2RmNjkwMTk1NjU2YjRiZWE1NmU0YWY1Zjc2ZTQwMzBjZjQ3ODRmM2E0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUifQ"
+          "resource": "repo://src/server/tcpserver.cpp#L871-L894",
+          "version": "repo-lines-v1:sha256:049782239e2188c0b34f21d2d314f478e9fdcffceab40f786c93307a546b1587:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhhOTdjZjczODYxMDlmOGRkZGYzM2RmNjkwMTk1NjU2YjRiZWE1NmU0YWY1Zjc2ZTQwMzBjZjQ3ODRmM2E0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBlYjJjNDg0ZjI0YTM4OWFjMDVkMWY0MDFjMDZmNjdmZjk2OGQyZDgzNTJkZGQxNDMzOWZhYjE1NWZlNzIxMzUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3b2e830c7f474404b9f14e84326f4f02",
+      "statement": "Campaign combat specifications are currently constructed in native code and remain separate from the Lua Mission lifecycle.",
+      "evidence": [
+        {
+          "resource": "repo://src/campaign/conquest/conquestcombatscenario.cpp",
+          "version": "repo-file-v1:sha256:5fa8b12db69e50f1b816e434b83e5d6e4a75e4b15ef2097f76d92db6d05da7a0"
         },
         {
-          "resource": "repo://test/server/testtcpserver.cpp#L1021-L1080",
-          "version": "repo-lines-v1:sha256:773f4b145aa32019dc7d0ea6f3d3f50144a538aafec3665cf32a186bc222669f:eyJzZWxlY3RlZExpbmVDb3VudCI6NjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2Y2Y2MTk4NWViOGE5ZmFjMTBhYjAzYjMzYzY4OTQ5MjE3YmNkOTVkYTY3YTVmMTBlMDMxOTUyZTZmM2E2NjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhNDkzZWEzNTcyMzg2NjljNzZiYTE1MmU5YmI3MDQxNzQxNjIyMDJiYjRjZDJjOWQ2YTJhNTFhZTJhNzgzZTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBkODFkOWVkZDQyOTFhZDZhYjkzYjcyZjI5NDhhNzYzZjVkMTllZjk0YzliNGQwNDQyMDI5NmE4NjA0YWRmMTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkODFkOWVkZDQyOTFhZDZhYjkzYjcyZjI5NDhhNzYzZjVkMTllZjk0YzliNGQwNDQyMDI5NmE4NjA0YWRmMTkifQ"
+          "resource": "repo://src/campaign/contracts/contractrun.cpp#L959-L1015",
+          "version": "repo-lines-v1:sha256:200081bea44a21033da397d9036fa06190fbb9c8fd460b67e5c42dc82b851a7d:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliZTExNGI3OTBmNjdlN2VhOTI1YWIwYzRiNzMxMmViOTA2NDk4ODRkODQ5NGJjNTg5OTNjNGI3YzY5MzI1NjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJlMzEwMjlkMGY3MzliZDA2ZThhYTExOTg3YzQzMWQwOTE2ZDU5MjlhZWQ3YmY5MWNlM2MxOWVhYWM2NjBlMzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUxNGY0OTkwYWY5ZGY2Y2ZlYzVjMjJmNWIzNjY0NWMyNGY0ZjlhNDJmY2FhNDY3OWVhOTliNWMxZWU5NWY0YTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA3OGQyMDg1ZWNiODM1YjNkMGVmZGE3OTQxMjIyMDBmODYyNmFiOTgzNzk1ODkxNWU3YjQ5ZDQ1MTUyMWIwMDcifQ"
+        },
+        {
+          "resource": "repo://src/combat/combat.h",
+          "version": "repo-file-v1:sha256:2ca49c499e482786239ac56acf7a6327763848bc07403eb9063a850604499567"
         }
       ]
     }
   ],
   "verification": {
-    "by": "openwiki/0.7.2",
-    "at": "2026-11-19T09:46:20.407Z"
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-09T20:56:10.071Z"
   }
 }

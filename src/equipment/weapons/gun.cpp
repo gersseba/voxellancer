@@ -92,7 +92,8 @@ void Gun::fireAtPoint(const glm::vec3& point, bool checkFriendlyFire,
         return;
     }
 
-    const auto& profile = m_profile;
+    WeaponProfile profile = m_profile;
+    profile.scatter += m_shot.scatter;
     if (record && record->statistics) ++record->statistics->shots;
     for (int i = 0; i < profile.pellets; ++i) {
         Bullet *bullet = WorldObjectBuilder(projectileName(), *world).buildBullet();
@@ -185,6 +186,9 @@ void Gun::update(float deltaSec) {
 
 void Gun::setupBullet(Bullet* bullet, const glm::vec3& point) {
     bullet->profile = m_profile;
+    bullet->profile.shield *= m_gearDamage * m_shot.damage * m_shot.shield;
+    bullet->profile.armor *= m_gearDamage * m_shot.damage * m_shot.hull;
+    bullet->profile.normal *= m_gearDamage * m_shot.damage * m_shot.hull;
     bullet->setLifetime(m_bulletLifetime);
     Transform bulletTransform(bullet->transform());
 

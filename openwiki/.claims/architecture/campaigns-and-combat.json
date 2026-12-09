@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:bd85e9e7913cac49cd28d9a3bfcf1209bf8b75dd5f47861b9c0c11c7ef5c6bbf",
+  "claims": [
+    {
+      "id": "claim_7596200cd9a6412db2ee35e8b7dce247",
+      "statement": "CombatSpec and CombatRunner isolate scene setup and outcomes from campaign route, economy and reward policy.",
+      "evidence": [
+        {
+          "resource": "repo://src/combat/combat.cpp",
+          "version": "repo-file-v1:sha256:42f2fde6ca2b4555bd644926ea08da194411986f22dc0065702b5f15eccf9f23"
+        },
+        {
+          "resource": "repo://src/combat/combat.h",
+          "version": "repo-file-v1:sha256:2ca49c499e482786239ac56acf7a6327763848bc07403eb9063a850604499567"
+        }
+      ]
+    },
+    {
+      "id": "claim_e48dd6966e36427996a8d5c1eba83eaf",
+      "statement": "ContractsCampaign adapts ContractRun actions and status to the Campaign interface used by TcpServer; ContractRun owns loadouts and reward application.",
+      "evidence": [
+        {
+          "resource": "repo://src/campaign/contracts/contractrun.cpp#L1110-L1205",
+          "version": "repo-lines-v1:sha256:3cf5abee86e329c6e5a69661c4f273c08538c8e50bbeedf8e9cf2d76b688ed01:eyJzZWxlY3RlZExpbmVDb3VudCI6OTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyYjkxNmE5ZGU4MGFjMzkwMmY1YzFjYjU0OGU3OTViMGFmMTBkNTdlYmUyOGU2MmE5MmQ2NjBhOGQ1ZjJiNTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllMTFmMmRhMWNiYmE2NDFhYjgyNTBjZmZiYjkzMDRmNjQ0YTAzYmVlMWQxMDM3ZGNjZDI1MmUwZGMwZjY2OWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk5ZDI3Yjg5N2M1NWJiOWI5NmJiNDU2Y2FkMDc5NjkxYTZlMDJmNGUxZTlhMTEyNjIwYTJhOGI3OGRlMTUxNGYifQ"
+        },
+        {
+          "resource": "repo://src/campaign/contracts/contractscampaign.cpp",
+          "version": "repo-file-v1:sha256:a6f3c1599989501274617d4c7d3bcf9ac09628eceb30857d0839702db87d5c38"
+        }
+      ]
+    },
+    {
+      "id": "claim_12301905bb194636acafa5be6a7b55ea",
+      "statement": "ConquestHost advances a one-player strategic session at fixed steps while connected and creates a separate authoritative combat arena with a temporary port.",
+      "evidence": [
+        {
+          "resource": "repo://src/campaign/conquest/conquestarena.cpp#L35-L104",
+          "version": "repo-lines-v1:sha256:a9e56a0e418d87fdb1e9a0ce29395c5891b7e492686faa01a144a1fabefa2a3c:eyJzZWxlY3RlZExpbmVDb3VudCI6NzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmMjkyYjUxNTBhYjJhNDllMmIzMGM3MzY4YWJjYzM4ZThiNjBiN2JkNTQ5ZTg2NzcyZmNjYzMyZjM3ODQxMGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcyNGVmMjc0YjcyZDA5ZTYzZmVkNTg1NDk3MzRlMGU0Y2I2MTVmNTQ0OTVmNmU0Zjc0NzdmMzcwODMzNDZjYjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRmODY5MjFkODliZmVkY2I4ODA4NGIwMWJiY2VkYzBmOWMyZmY4Y2EzYTRkNmJkMDNmMzFlYzZlMzg4NDEwZmYifQ"
+        },
+        {
+          "resource": "repo://src/campaign/conquest/conquesthost.cpp#L78-L190",
+          "version": "repo-lines-v1:sha256:4eb16d14d88f8e7858d4e8f1379ffb0b2382ef269a2e6131e0eb9525b266af1d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI5NDNlNjM5NzJhNjg4NTQyYTVjMzQ4ZGMzZTVlOThkYjA0ZmU5YTVlZDIxMGE3ODA0NWNjZjkxMzI0MjZkOTM3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIwZmM1ZDhlYzdkNTNhOTE5MzMyNTY2M2RjMGU3Y2JmYmQ4M2U4N2RmNzdlMWM5NjZiNjY1N2ZlNjU3ODQwZTBkIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_09774038349b4e508592c81dce716a6b",
+      "statement": "ConquestArena waits for a client before simulation; a never-joined encounter preserves fleets, while a joined player's disconnect loses the flagship.",
+      "evidence": [
+        {
+          "resource": "repo://src/campaign/conquest/conquestarena.cpp#L66-L123",
+          "version": "repo-lines-v1:sha256:cb1c218dee107396935a41e210216d69582102a1fa22855208cdc200cc37a600:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY4MzBmZWQ5ZmYzYjMxMTUzYTJmYzUyNWFkMTBhZjIzYmQ1ZGUwNzVlZTBjMTdiNTk3ZTIyMTEyNzBkYWVjMjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI5YTcxYjRhY2ZmNDJlZTQ4MDFhZWUzODAxMzYwYTQ2NGU2NjkyOTViZjk2MWUzNTcxZjQ3ZWFiNTg5MWQwYmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmYzVkOGVjN2Q1M2E5MTkzMzI1NjYzZGMwZTdjYmZiZDgzZTg3ZGY3N2UxYzk2NmI2NjU3ZmU2NTc4NDBlMGQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_fab49dd5d2974c41ae285cd8d2faff92",
+      "statement": "ConquestHost uses versioned saves, connected-play autosaving and a temporary output file; invalid saves leave the newly built campaign and save errors are not consistently reported.",
+      "evidence": [
+        {
+          "resource": "repo://src/campaign/conquest/conquesthost.cpp#L17-L79",
+          "version": "repo-lines-v1:sha256:f4e7bf826c0823a2c49d31181e49e2cc1b612e27a26506c16c14c3050a78cef8:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3OThiZmY0NzcyZjA5MGRlNmM4Mjk0NmUwMDg0ZTUwOTg3MjdjOWJjNDBmNzdhNGI2MzViODZhNjQ0Mjg4YTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhNDE2MjgzMTRjMDI0YjZlNTUwN2FiMjljN2Q2ZTMzYzkyNTQ1NjM0ZGM2NzE4YjliZDY2ZjhhMzJjZThmMmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE1OWZkNTIyZjgzZTk3N2FjMWI3OGNkMzkwNWIwMTIxZjM4N2Y0YWZjNjQ1Yjk5NmY3NzZmNDBjNjcyZTg0MmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkwMmU3Njk3Nzk4N2I1ZTY1ZmI2ZTQxMzU4MGFjNWVkYWMxMWRmMWE3Mjc2ZjMzODg3ZDRhZTk1MzAwOWIxNDIifQ"
+        },
+        {
+          "resource": "repo://src/campaign/conquest/conquesthost.cpp#L172-L190",
+          "version": "repo-lines-v1:sha256:9fd4a4401a0f3a471ae0d8b1f462509d1222bba5b8f3d4cb53d1ef4d2f7a932d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkzNDYyZDViZjMzNzFkMDc4YWMwNmNmNWRmYjcyZjc3ZGIyYTUwYWY5NzgyODk1MTEyOTc1ZThhNTE1YTMyOWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ5OTM1NmJmZDMxZTViNDY3ZDUxYzA2MGE5MGQ0MDNkYWQ4NTJjODAyMTZkYTkyY2FjYzExYjk4M2NiY2RjNmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmYzVkOGVjN2Q1M2E5MTkzMzI1NjYzZGMwZTdjYmZiZDgzZTg3ZGY3N2UxYzk2NmI2NjU3ZmU2NTc4NDBlMGQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_35ac488e9ea34151b3a65fa6285e4454",
+      "statement": "The campaign boundary check keeps combat variant-neutral and restricts campaign includes to explicit integration seams.",
+      "evidence": [
+        {
+          "resource": "repo://tools/check-contract-boundary.cmake",
+          "version": "repo-file-v1:sha256:46bf570c6eab3862198a2036063eaf0f40b41487d7e4f7bed01c2f8e83048cda"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-09T20:56:10.071Z"
+  }
+}

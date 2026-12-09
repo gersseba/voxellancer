@@ -29,6 +29,10 @@ public:
     void setFunctional(bool functional);
     bool functional() const;
 
+    // Front looks along the model's z axis, top looks down its y axis (like the conquest map).
+    void setTopView(bool top);
+    bool topView() const;
+
     void rotate(float yawRadians, float pitchRadians);
     void zoom(float factor);
     void resetView();
@@ -51,5 +55,6 @@ private:
     float m_radius;
     float m_zoom;
     bool m_functional;
+    bool m_top;
     std::string m_error;
 };

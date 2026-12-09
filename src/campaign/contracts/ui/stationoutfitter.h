@@ -10,6 +10,7 @@
 
 #include "etc/contextdependant.h"
 #include "protocol/serverprotocol.h"
+#include "equipment/rockettuning.h"
 #include "equipment/weapontuning.h"
 #include "ui/configurationmenu.h"
 
@@ -60,12 +61,14 @@ private:
     bool m_defense = false;
     bool m_market = false, m_bar = false;
     bool m_developer = false, m_tuning = false;
-    bool m_effects = false;
+    bool m_effects = false, m_rockets = false;
     bool m_saveAttempted = false;
     std::string m_saveError;
     std::size_t m_effectGroup = 0;
     int m_tuningField = 0, m_slider = -1;
     std::map<std::string, WeaponTuning> m_tunings;
+    std::map<std::uint8_t, RocketTuning> m_rocketTunings;
+    RocketTuning& rocketTuning();
     std::uint8_t m_shieldSelection = 1;
     int m_mount = -1, m_weapon = 0, m_pressed = -1, m_hover = -1;
     int m_rewardSelection = 0;

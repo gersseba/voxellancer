@@ -1,4 +1,5 @@
 #include <bandit/bandit.h>
+#include <filesystem>
 #include <memory>
 #include <set>
 #include <tuple>
@@ -6,6 +7,7 @@
 #include "resource/clusterloader.h"
 #include "resource/colorcoder.h"
 #include "voxel/specialvoxels/hardpointvoxel.h"
+#include "resource/shiparchetype.h"
 #include "resource/worldobjectbuilder.h"
 #include "equipment/engine.h"
 #include "equipment/engineslot.h"
@@ -93,7 +95,7 @@ go_bandit([]() {
             for (Voxel* voxel : packed) delete voxel;
         });
 
-        it("builds original ship proposals with the reference module loadouts", []() {
+        it("builds every Confederation, Alliance and Outlaws ship with a full default loadout", []() {
             PropertyManager::instance()->reset();
             PropertyManager::instance()->load("data/config.ini");
             PropertyManager::instance()->load("data/voxels.ini", "voxels");
@@ -103,57 +105,11 @@ go_bandit([]() {
             PropertyDirectory("data/equipment/weapons").read();
             PropertyDirectory("data/equipment/projectiles").read();
 
-            const auto weapons = [](Ship& ship) {
-                std::multiset<std::tuple<int, std::string, float, float, float, float>> result;
-                for (const auto& slot : ship.components().hardpoints()) {
-                    AssertThat(slot->weapon() != nullptr, IsTrue());
-                    const auto& direction = slot->direction();
-                    result.emplace(slot->group(), slot->weapon()->equipmentKey(),
-                        slot->fieldOfAim(), direction.x, direction.y, direction.z);
-                }
-                return result;
-            };
-            const auto engines = [](Ship& ship) {
-                std::multiset<std::pair<int, std::string>> result;
-                for (const auto& slot : ship.components().engineSlots()) {
-                    AssertThat(slot->engine() != nullptr, IsTrue());
-                    result.emplace(slot->group(), slot->engine()->equipmentKey());
-                }
-                return result;
-            };
-            for (const auto& pair : {
-                    std::make_pair("normandy", "lumen"), std::make_pair("bc304", "bastion"),
-                    std::make_pair("f301", "kestrel"), std::make_pair("f302", "mistral")}) {
-                World world(World::Mode::Server);
-                std::unique_ptr<Ship> reference(WorldObjectBuilder(pair.first, world).buildShip());
-                std::unique_ptr<Ship> proposal(WorldObjectBuilder(pair.second, world).buildShip());
-                AssertThat(proposal->voxelCount(), Equals(reference->voxelCount()));
-                AssertThat(proposal->cockpitVoxels().size(), Equals(reference->cockpitVoxels().size()));
-                AssertThat(proposal->crucialVoxel() != nullptr, IsTrue());
-                AssertThat(proposal->components().shieldGenerators().size(),
-                    Equals(reference->components().shieldGenerators().size()));
-                AssertThat(weapons(*proposal) == weapons(*reference), IsTrue());
-                AssertThat(engines(*proposal) == engines(*reference), IsTrue());
-                AssertThat(proposal->components().shieldSlots().size(),
-                    Equals(reference->components().shieldSlots().size()));
-                const auto& shield = proposal->components().shieldSlots().front()->shield();
-                const auto& referenceShield = reference->components().shieldSlots().front()->shield();
-                AssertThat(shield != nullptr, IsTrue());
-                AssertThat(shield->equipmentKey(), Equals(referenceShield->equipmentKey()));
-                AssertThat(shield->maxHP(), Equals(referenceShield->maxHP()));
-            }
-        it("builds every Confederation ship with a full default loadout", []() {
-            PropertyManager::instance()->reset();
-            PropertyManager::instance()->load("data/config.ini");
-            PropertyManager::instance()->load("data/voxels.ini", "voxels");
-            PropertyDirectory("data/worldobjects").read();
-            PropertyDirectory("data/equipment/engines").read();
-            PropertyDirectory("data/equipment/shields").read();
-            PropertyDirectory("data/equipment/weapons").read();
-            PropertyDirectory("data/equipment/projectiles").read();
-
-            for (const char* name : {"confswift", "conflance", "confguardian", "confshuttle", "confwarden",
-                    "confatlas", "confhelio", "confsentinel", "conframpart", "confcapital"}) {
+            for (const char* name : {"swift", "lance", "guardian", "shuttle", "warden",
+                    "atlas", "helio", "sentinel", "rampart", "capital",
+                    "bolt", "talon", "hammer", "crate", "bulwark", "hauler", "borer", "ironclad", "anvil",
+                    "dreadnought", "scrapper", "needle", "cutlass", "dray", "marauder", "barge", "rigger",
+                    "reaver", "liberator", "warlord"}) {
                 World world(World::Mode::Server);
                 std::unique_ptr<Ship> ship(WorldObjectBuilder(name, world).buildShip());
                 AssertThat(ship->cockpitVoxels().empty(), IsFalse());
@@ -167,7 +123,14 @@ go_bandit([]() {
             }
         });
 
-//            AssertThat(vzox->voxelMap().size(), Equals(0));
+        it("gives every ship folder a known archetype", []() {
+            PropertyManager::instance()->reset();
+            PropertyDirectory("data/worldobjects").read();
+
+            for (const auto& folder : std::filesystem::directory_iterator("data/worldobjects/ships")) {
+                const std::string name = folder.path().filename().string();
+                AssertThat(shiparchetype::valid(WorldObjectBuilder::archetype(name)), IsTrue());
+            }
         });
     });
 });

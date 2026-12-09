@@ -1,0 +1,55 @@
+{
+  "name": "scrapper",
+  "faction": "Outlaws",
+  "files": {
+    "voxelcluster": "scrapper.vxl",
+    "definition": "scrapper.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 10,
+    "h": 4,
+    "d": 29
+  },
+  "design": {
+    "contactName": "SCRAPPER",
+    "shipType": "fighter",
+    "hullThreat": 0.4,
+    "mobilityThreat": 0.6,
+    "weaponEnergyCapacity": 100.0,
+    "weaponEnergyRegeneration": 40.0,
+    "hardpointGroups": 2,
+    "weapons": [
+      "pulselaser",
+      "pulselasermk2",
+      "scattercannon"
+    ],
+    "engines": [
+      "enginemk1"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ],
+    "shape": "small cobbled cockpit pod bolted to a mismatched engine block, one oversized cannon on one side only, patched plates, loose wiring."
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "ac993a84-ed82-4b61-b125-1ff379242df0",
+    "source": "https://api.pixellab.ai/mcp/images/ac993a84-ed82-4b61-b125-1ff379242df0/download",
+    "parameters": {
+      "styleGuide": "outlaws-style-guide",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "detailed shading",
+      "seed": 401
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference; viewed top first, nose toward -Z."
+}

@@ -54,6 +54,8 @@
 #include "campaign/conquest/conquestsession.h"
 #include "campaign/conquest/ui/conquestmap.h"
 #include "campaign/contracts/contractlevel.h"
+#include "ui/hud/combathud.h"
+#include "ui/hud/combattargets.h"
 #include "ui/hud/hudoverlay.h"
 #include "ui/contactmarker.h"
 #include "campaign/contracts/ui/stationoutfitter.h"
@@ -117,6 +119,7 @@ GamePlayScene::GamePlayScene(GamePlay& gamePlay):
     m_fps(0.0f)
 #ifndef VOXELLANCER_HEADLESS_SERVER
     , m_hudOverlay(new HudOverlay())
+    , m_combatHud(new CombatHud())
 #endif
 {
 #ifndef VOXELLANCER_HEADLESS_SERVER
@@ -173,11 +176,8 @@ void GamePlayScene::update(float deltaSec) {
     } else {
         m_particlePhase.reset();
     }
-    {
-        const auto* conquest = m_gamePlay.conquest();
-        const bool combat = conquest && conquest->mode() == conquest::ConquestSession::Mode::Combat;
-        m_outfitter->setLocalFlight(combat && !m_gamePlay.freecamActive() ? World::instance()->player().ship() : nullptr);
-    }
+    updateCombatTarget();
+    World::instance()->player().hud().setStatusLabels(!conquestCombat());
     const bool conquestMap = m_gamePlay.conquestMapVisible();
     if (conquestMap) m_gamePlay.setMouseCursorFree(true);
     else if (m_conquestMapShown) m_gamePlay.setMouseCursorFree(false);
@@ -222,6 +222,10 @@ bool GamePlayScene::stationKey(int key) {
     const bool captured = m_outfitter->key(key);
     if (captured) m_gamePlay.setMouseCursorFree(m_outfitter->visible());
     return captured;
+}
+
+void GamePlayScene::stationScroll(double offset) {
+    if (m_gamePlay.conquestMapVisible()) m_conquestMap->scroll(offset, *m_gamePlay.conquest());
 }
 
 bool GamePlayScene::stationMouse(int button, int action, glm::vec2 pointer) {
@@ -793,6 +797,8 @@ void GamePlayScene::drawRemoteContacts(const Camera& camera) const {
     const glm::vec3 crosshairRay = glm::normalize(player.hud().crossHair().worldPosition() - origin);
     const auto& contents = m_gamePlay.running().remoteEntityContents();
     using SlotKind = voxellancer::protocol::EquipmentSlotKind;
+    const bool combat = conquestCombat();
+    CombatHudFrame hudFrame;
     for (const auto& contact : m_gamePlay.running().remoteReplicaSnapshots()) {
         if (!contact.hostile && contract &&
             contract->phase == voxellancer::protocol::ContractPhase::Mission &&
@@ -817,12 +823,12 @@ void GamePlayScene::drawRemoteContacts(const Camera& camera) const {
         }
         const auto marker = projectContactMarker(
             camera.viewProjection() * glm::vec4(contact.position, 1.0f));
-        if (marker.onScreen) {
+        if (!combat && marker.onScreen) {
             font->drawScreen("(", marker.position + glm::vec2(-0.02f, -0.014f),
                 0.028f, color, FontAlign::CENTER);
             font->drawScreen(")", marker.position + glm::vec2(0.02f, -0.014f),
                 0.028f, color, FontAlign::CENTER);
-        } else {
+        } else if (!combat) {
             font->drawScreen("!", marker.position - glm::vec2(0.0f, 0.018f),
                 0.028f, color, FontAlign::CENTER);
         }
@@ -833,14 +839,21 @@ void GamePlayScene::drawRemoteContacts(const Camera& camera) const {
         const auto root = content != contents.end() ? content->definitionKey + ".general." : std::string();
         const auto name = root.empty() ? std::string("ENEMY") :
             Property<std::string>::get(root + "contactName", "ENEMY");
-        const std::string label = name + (marker.behind ? " BEHIND - " : " - ") +
-            std::to_string(distance) + " U";
-        font->drawScreen(label,
-            glm::vec2(glm::clamp(marker.position.x, 0.15f, 0.85f),
-                marker.position.y + 0.02f),
-            0.017f, color, FontAlign::CENTER, 0.28f);
+        if (combat) {
+            hudFrame.contacts.push_back({contact.id, name, glm::distance(actor->position, contact.position),
+                marker.position, marker.onScreen, contact.hullFraction, contact.shieldFraction});
+            if (!m_selectedTarget || *m_selectedTarget != contact.id) continue;
+        } else {
+            const std::string label = name + (marker.behind ? " BEHIND - " : " - ") +
+                std::to_string(distance) + " U";
+            font->drawScreen(label,
+                glm::vec2(glm::clamp(marker.position.x, 0.15f, 0.85f),
+                    marker.position.y + 0.02f),
+                0.017f, color, FontAlign::CENTER, 0.28f);
+        }
 
-        if (showLead && marker.onScreen && distance < 450 && !root.empty() &&
+        // The module legend teaches the contract tutorial; other fights stay uncluttered.
+        if (showLead && contract && marker.onScreen && distance < 450 && !root.empty() &&
             proxy != m_remoteVoxelProxyIndex.end() && proxy->second->cluster) {
             const bool hasGenerators = std::any_of(content->equipment.begin(), content->equipment.end(),
                 [](const auto& slot) { return slot.kind == SlotKind::ShieldGenerator ||
@@ -903,9 +916,99 @@ void GamePlayScene::drawRemoteContacts(const Camera& camera) const {
                 FontAlign::CENTER);
         }
     }
+    if (combat && !m_gamePlay.freecamActive()) {
+        std::sort(hudFrame.contacts.begin(), hudFrame.contacts.end(),
+            [](const auto& a, const auto& b) { return a.distance < b.distance; });
+        hudFrame.selected = m_selectedTarget;
+        hudFrame.own = combatHudShip(*actor, true);
+        const auto selected = std::find_if(m_gamePlay.running().remoteReplicaSnapshots().begin(),
+            m_gamePlay.running().remoteReplicaSnapshots().end(),
+            [this](const auto& entry) { return m_selectedTarget && entry.id == *m_selectedTarget; });
+        if (selected != m_gamePlay.running().remoteReplicaSnapshots().end()) {
+            hudFrame.target = combatHudShip(*selected, false);
+        }
+        m_combatHud->draw(hudFrame);
+    }
+}
+
+bool GamePlayScene::conquestCombat() const {
+    const auto* conquest = m_gamePlay.conquest();
+    return conquest && conquest->mode() == conquest::ConquestSession::Mode::Combat;
+}
+
+CombatHudShip GamePlayScene::combatHudShip(
+    const voxellancer::protocol::EntitySnapshot& snapshot, bool own) const {
+    CombatHudShip ship;
+    ship.hull = snapshot.hullFraction;
+    ship.shield = snapshot.shieldFraction;
+    ship.energy = snapshot.energyFraction;
+    ship.hasEnergy = own;
+    ship.rocketRounds = own ? snapshot.rocketRounds : 0;
+    ship.rocketReady = snapshot.rocketReady;
+    const auto& contents = m_gamePlay.running().remoteEntityContents();
+    const auto content = std::find_if(contents.begin(), contents.end(),
+        [&snapshot](const auto& entry) { return entry.id == snapshot.id; });
+    if (content != contents.end()) {
+        ship.definitionKey = content->definitionKey;
+        ship.voxels = &content->voxels;
+        if (!own) ship.title = Property<std::string>::get(content->definitionKey + ".general.contactName", "ENEMY");
+    }
+    return ship;
+}
+
+std::vector<TargetCandidate> GamePlayScene::combatTargetCandidates() const {
+    std::vector<TargetCandidate> candidates;
+    const auto actor = m_gamePlay.running().remotePreviewSnapshot();
+    if (!actor) return candidates;
+    auto& player = World::instance()->player();
+    const glm::vec3 origin = player.cameraHead().position();
+    const glm::vec3 crosshair = glm::normalize(player.hud().crossHair().worldPosition() - origin);
+    for (const auto& contact : m_gamePlay.running().remoteReplicaSnapshots()) {
+        if (!contact.hostile || contact.id == actor->id ||
+            contact.kind != voxellancer::protocol::EntitySnapshot::Kind::Ship) continue;
+        const glm::vec3 offset = contact.position - origin;
+        const float distance = glm::length(offset);
+        candidates.push_back({contact.id, glm::distance(actor->position, contact.position),
+            distance > 1e-4f ? glm::dot(offset / distance, crosshair) : 1.0f});
+    }
+    return candidates;
+}
+
+void GamePlayScene::updateCombatTarget() {
+    if (!conquestCombat()) {
+        m_selectedTarget.reset();
+        return;
+    }
+    const auto candidates = combatTargetCandidates();
+    const bool present = m_selectedTarget && std::any_of(candidates.begin(), candidates.end(),
+        [this](const auto& c) { return c.id == *m_selectedTarget; });
+    // A destroyed target hands the selection to the next nearest enemy.
+    if (!present) m_selectedTarget = cycleTarget(candidates, std::nullopt, 1);
+}
+
+bool GamePlayScene::combatKey(int key, int mods) {
+    if (!conquestCombat() || m_gamePlay.conquestMapVisible() || m_gamePlay.freecamActive()) return false;
+    switch (key) {
+    case GLFW_KEY_TAB:
+        m_selectedTarget = cycleTarget(combatTargetCandidates(), m_selectedTarget,
+            mods & GLFW_MOD_SHIFT ? -1 : 1);
+        return true;
+    case GLFW_KEY_T:
+        m_selectedTarget = targetNearestCrosshair(combatTargetCandidates());
+        return true;
+    case GLFW_KEY_L: m_combatHud->toggleList(); return true;
+    case GLFW_KEY_V: m_combatHud->togglePanel(); return true;
+    case GLFW_KEY_B: m_combatHud->toggleOwnShip(); return true;
+    default: return false;
+    }
 }
 
 void GamePlayScene::updateRemoteInfoOverlay() {
+    // The combat HUD replaces the text overlay in Conquest fights.
+    if (conquestCombat()) {
+        m_hudOverlay->setVisible(false);
+        return;
+    }
     if (m_gamePlay.running().contractSessionEnded()) {
         m_hudOverlay->setPrimaryAction("", false, {});
         m_hudOverlay->setVisible(true);

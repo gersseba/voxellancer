@@ -1,0 +1,56 @@
+{
+  "name": "anvil",
+  "faction": "Alliance",
+  "files": {
+    "voxelcluster": "anvil.vxl",
+    "definition": "anvil.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 27,
+    "h": 10,
+    "d": 37
+  },
+  "design": {
+    "contactName": "ANVIL",
+    "shipType": "cruiser",
+    "hullThreat": 0.9,
+    "mobilityThreat": 0.3,
+    "weaponEnergyCapacity": 280.0,
+    "weaponEnergyRegeneration": 55.0,
+    "hardpointGroups": 6,
+    "weapons": [
+      "pulselasermk2",
+      "kineticrailgun",
+      "heavyautocannon",
+      "plasmamortar"
+    ],
+    "engines": [
+      "enginemk3"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ],
+    "shape": "very wide, flat armored plate covered with six squat gun turrets, small command cube at the rear, row of four thrusters."
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "e9a137be-df7c-4f3e-b906-956e4200fddc",
+    "source": "https://api.pixellab.ai/mcp/images/e9a137be-df7c-4f3e-b906-956e4200fddc/download",
+    "parameters": {
+      "styleGuide": "alliance-style-guide-v4",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "detailed shading",
+      "seed": 309
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference; viewed top first, nose toward -Z."
+}

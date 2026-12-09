@@ -1,18 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:e39fabcd27a9ee436a3085af4ee791c11cbf0beda91bcd0788e60003c68f54aa",
+  "pageVersion": "sha256:5e33bd566eaec71ca5805041e19491fb5f739067d0a36627e068f51fadff5fd6",
   "claims": [
     {
       "id": "claim_5a26f220dc5e4d659a5ab24718779a58",
-      "statement": "PropertyDirectory enumerates regular files directly inside the requested directory, loads matching .ini files, and uses each filename's basename as the property prefix.",
+      "statement": "PropertyDirectory recursively loads matching INI files and uses each basename, not directory path, as the property prefix.",
       "evidence": [
         {
-          "resource": "repo://src/property/propertydirectory.cpp#L21-L34",
-          "version": "repo-lines-v1:sha256:2e9038e84b965f8b68f8eb85b602b84034e9bc6d98b9b36d8a71e5f2ca93c2fb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA3ZTM3YTNhMzk4ZDkwM2ZmNzA5M2EyYjgxZGUyNTVhYTQ1Njk1MmM5ZDU2ZDQ1OWNiMzBiZGI0MTFmYmVkYTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBmYzVkOGVjN2Q1M2E5MTkzMzI1NjYzZGMwZTdjYmZiZDgzZTg3ZGY3N2UxYzk2NmI2NjU3ZmU2NTc4NDBlMGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA5ZjkzMDgzYzE5NzEyMWI5ODI3MDBiYThhZmFiZDE3MjJjZjFkM2U3NDA0NTA5ZTgwZWZhMjcyNDdmNjJmMDcifQ"
-        },
-        {
-          "resource": "repo://src/utils/directoryreader.cpp#L32-L40",
-          "version": "repo-lines-v1:sha256:6307cb766fedd570e1dd65a79a3f2e22b62527d1f66aeb703c8cbc82de0b0d69:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWIwMTc2MGMwOTFhYWQ0YjhkODk0MTNmN2Y3N2NlZjZmN2FkZTNjYTBhMDIzNjUwZTIzZDQ4MGQ1NDY4MTdkNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTZiMDQ0OTE0Njk3MjJlODM2M2E5NGU0MDQ0NTM4ZTAxM2EyYTIxN2UzNmIxZTU2OGJhNjBhY2I3YjRjOGYyZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzk1NDEyYjQzN2M4ODRhMjEzZDY1NDhjMmFiN2VlYjNhNDBmY2YwMmEwOWMzNmRkZTEyMjdjOTY2ZDQyMDJlNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjQxODIxYjY4NDY4NjQ1NjI5YWY1YTc2OTMwNDg1MjhkYjYyNWEwZTI4YWUwZjdlNDE2MDU5ZjU1MmRkMDQ3NiJ9"
+          "resource": "repo://src/property/propertydirectory.cpp",
+          "version": "repo-file-v1:sha256:6a900229938651753d5593b4dd020a824717d90f53e1d024dabbf68739261478"
         }
       ]
     },
@@ -36,73 +32,53 @@
     },
     {
       "id": "claim_fde12368c2444445a2df5761cde084aa",
-      "statement": "WorldObjectBuilder dispatches on general.type, loads the referenced voxel cluster, and defaults scale to 1.0. It configures hardpoint and engine groups from voxel indexes, creates contiguous shieldslot groups from properties, and automatically equips the first mountable entry in each nonempty slot.",
+      "statement": "WorldObjectBuilder dispatches by type, defaults scale to one, configures voxel groups and contiguous shield slots, and equips validated group/cell weapon defaults and shield defaults or first mountable fallbacks; engines use the first mountable.",
       "evidence": [
         {
-          "resource": "repo://src/resource/colorcoder.cpp#L19-L37",
-          "version": "repo-lines-v1:sha256:9bd60a7f348992ecc22099787435e6403d9ffabda42abbbc6570b1b5966d0b88:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4ZmI5MDM4M2ExNDhkZWIyZDVmMDAxY2RjOTk4NDIyMTFmZTY4NzdhYzJlODBkNTQ3OTAxNWQ0MzdkMGY2ZTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiMmEzYWQxY2NjYmY0MWU4YzlkZjVkOTk4ZmFkNWU0M2M0MDlhOTNjNzUwODY3NTAzMGRlYjRmM2FkZmZlMTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBhZWVmNmM4ZmQwMmQ0YjBmYmVhZWU0YjFmYmQzMmQ3ZTA4ZDE2ZTE2MDgxYzY5YmRlMzg4ZmRjNDc5MzBmNmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZiYjUxZjhkYjU2ZDQzMTUwYmM4MzM2NWM5ZTc5MGUwYTUyNjViYTliYmQ5MGRhZWM5MzI3ODc3ODRkYjliODUifQ"
+          "resource": "repo://src/resource/worldobjectbuilder.cpp#L201-L310",
+          "version": "repo-lines-v1:sha256:c00b4d920054c75d0d1aa5c00f3a7f323561a0ee9b5a24c03b753ceef1a0c5e7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjZGVkMWFjNWVhNDkyNDkyMjBlMTY3NWQ3NTMyNDNkZTZjMTNiY2U0OWYzOWYxMmE0ZDhlNDlhMjAxNjIwMjA2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJiNjI4NTIwYWQyMjEwMTliNTlhMDE2ODZiMWI3ZTEzYmFkNzc4MzUyZjNlMjJjNzgxMTY0NTFjYjZkZDM3ZjU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         },
         {
-          "resource": "repo://src/resource/worldobjectbuilder.cpp#L175-L180",
-          "version": "repo-lines-v1:sha256:e177922cece32c13038422ee5eff7ef166920e0f847648691e0572b60418f358:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2RlZDFhYzVlYTQ5MjQ5MjIwZTE2NzVkNzUzMjQzZGU2YzEzYmNlNDlmMzlmMTJhNGQ4ZTQ5YTIwMTYyMDIwNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDliY2YxZjIwOWExNWJkYjZhZWQzYmIyNTlkZGZmNzBkNTNiMzM0M2I2MDg1NjczMWJiN2EyMzA5ZjBlYjA5ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjYyODUyMGFkMjIxMDE5YjU5YTAxNjg2YjFiN2UxM2JhZDc3ODM1MmYzZTIyYzc4MTE2NDUxY2I2ZGQzN2Y1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTA5N2UxMThhNDRkZjM4ODYzYzA5MTA3ZDg0YmE1ZTIyN2Q2NjJlMGUyZmIxYjZiMDZmMDk5MWJhNzY5M2VhNiJ9"
-        },
-        {
-          "resource": "repo://src/resource/worldobjectbuilder.cpp#L189-L228",
-          "version": "repo-lines-v1:sha256:cadfd67bd92ad813d13c2cd6cac7172c20653ca0b88d357dbc1fd62951b21bbb:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1N2E2NWRmZWJjNTQ5NjFiMTEyZGE5YTEzODExNjBlMjUxZWQ3YTZmM2ZlYmFlZWFiY2JkZTdhMjQyMzViOTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZiNmM3ZmEzODU5NTQ3YzY0Y2ZmNDhhZmM4YTViMjRlMzQ1ZGUyMWIwMGNmMzU4OWI0ZjJiMWEwMzI3ZDRiMmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYzNjU4NWViNzE3N2NhMTA4MjU2NmY1NzNhMWRkNDA3ZDk0YzI1Nzc5ODhiY2QyMWNkZmNjZWU2NWQ4NzMwODAifQ"
-        },
-        {
-          "resource": "repo://src/resource/worldobjectbuilder.cpp#L231-L252",
-          "version": "repo-lines-v1:sha256:8a8dadc2e78d784a804116a0e8a675a6f08383cab900aa1c07c20f60371e4d60:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU4NmNkNGIxMDM2ZWJkOTBhZjhkMzQyMzYxY2Q2MmIwNzIzYzY4NjAxNmRmNTE2NzFlY2YwN2FjZDdjMWNkNzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
-        },
-        {
-          "resource": "repo://src/resource/worldobjectbuilder.cpp#L45-L60",
-          "version": "repo-lines-v1:sha256:ae55b95a3a26ad30774cec4957f80c3d52fb57d690fa08e4f603667b6a2550a0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjMGFiYjViYmQ3OWRkYTZlYzkxNDJjZmJhMTI0ZmQyZTM1ZTMwZGNjZjE4NmZlZTk0NDQ2ODk4ZTFiNTExYTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYwNTM2YTNjZTJjN2Q2NWZlNmM2ODJhNWRhYmMyMjlhY2I1NTk3ZGNkYTY5MTM4MTUxYWM0ODJkZDBmMTU3YmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQzNjFlNDcxNDg0YjZhOGYzMmQ2OThkOGE3ZDkyNjY2MWYzZjg0MTE5ZGIwOTY1MDY4NGM0NTYzZTBkMzg4YTAifQ"
+          "resource": "repo://src/resource/worldobjectbuilder.cpp#L51-L65",
+          "version": "repo-lines-v1:sha256:eb8c141d444b7af5f28ee4d2716ed724e974a05d67253c2e2d0abb350337d766:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjMGFiYjViYmQ3OWRkYTZlYzkxNDJjZmJhMTI0ZmQyZTM1ZTMwZGNjZjE4NmZlZTk0NDQ2ODk4ZTFiNTExYTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1NGE5NzI2M2RiODBhMzJmNzgzMWZiOTA3MWM4ZTcxMzYzMGY0Y2E3ZTk2ODEwYzY2Y2IwOTczYmU0NDg1MmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYwNTM2YTNjZTJjN2Q2NWZlNmM2ODJhNWRhYmMyMjlhY2I1NTk3ZGNkYTY5MTM4MTUxYWM0ODJkZDBmMTU3YmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUifQ"
         }
       ]
     },
     {
       "id": "claim_a2c514c42ed447feaab6e327e85ecde3",
-      "statement": "ClusterCache caches loaded voxel source data by filename and clones voxels when filling a VoxelCluster or WorldObject; world-object fills pass the clones through ColorCoder.",
+      "statement": "ClusterCache caches source voxels per filename; fillObject constructs role-coded clones and supports missing-only restoration, while fillCluster copies visual voxels.",
       "evidence": [
         {
-          "resource": "repo://src/resource/clustercache.cpp#L34-L50",
-          "version": "repo-lines-v1:sha256:89f6cee35c4c3cd42427d629c8e78f1c96e3bc35b98d2ef98495c85f41cec164:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI0OWNjNjgyYTQ0M2YxNmVhNWYwY2VjNzI5NjAzM2FlZGYxMDA0NDE4MGU2ZGE5ZjY0OTk5NzYyMDNmODE1MmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3ZDczY2E5OWExYWY5MzY1M2Q5NWQ2MjQ5YmM2ZjE5MzhmNGY3NTUxYzQyZWZkZDA5N2MzNDFhZjg2NzY2NjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIxN2M5ZTBlOTI2NGU2YTNmMGFkMTAzYjNiMGNlMGZlMjQzMmQ2NGVjZDBmYjMyZDUzMzQzYWY3ZjI4MDQ2ZTgifQ"
-        },
-        {
-          "resource": "repo://src/resource/clustercache.cpp#L59-L69",
-          "version": "repo-lines-v1:sha256:4f549557c64a9503483913a6fae69db2eaa8b4f0f2356b953af25a26a6428b46:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1NDI4YjRiMDBiOTk2ZDRkZWM5NWZhMmJhZmYzMGNkMGY3NDBmZjk4OTY2ZjVkYTNhNzlkZWU0M2E0OTYxYTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdkNWFlOWEyMWQxM2E3YzkxN2NhMWQ0N2E2ZmIxMjA3MGJkMmY2MjU1M2FhZDVhMTM5NDFkNmE5NTRiMTk2MGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
+          "resource": "repo://src/resource/clustercache.cpp#L34-L71",
+          "version": "repo-lines-v1:sha256:c4b51a5ebb0ee5453c908e954dd1289dacb7658d279a790da2b3c3c858905d2b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI0OWNjNjgyYTQ0M2YxNmVhNWYwY2VjNzI5NjAzM2FlZGYxMDA0NDE4MGU2ZGE5ZjY0OTk5NzYyMDNmODE1MmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3ZDczY2E5OWExYWY5MzY1M2Q5NWQ2MjQ5YmM2ZjE5MzhmNGY3NTUxYzQyZWZkZDA5N2MzNDFhZjg2NzY2NjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     },
     {
       "id": "claim_c1c0c94973114484a7b39000d9c9e74d",
-      "statement": "The mox world-object definition selects a fighter ship with spherical shield behavior backed by mox.csv, configures a shield slot, two weapon groups, and an engine group.",
+      "statement": "The mox ship definition is a legacy-faction Freighter archetype with fighter simulation type, relative mox.vxl, one shield slot, two weapon groups and an engine group.",
       "evidence": [
         {
-          "resource": "repo://data/worldobjects/mox.ini#L1-L22",
-          "version": "repo-lines-v1:sha256:b35f7fc724d45bc89278d040005b101d7eab5c1dff7dc715417d073858535ef9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3Zjg5MmMzMDlkNTVjMmYzNzQ2ZTdiYzY0NWYyM2M0Yzg4MGY1YzkyYTUzYWJlNzlmMGFjZjQ2Mjk3M2IwMzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVhZjgxNGU2MTkwOWYxOTdmMDUxMzc4OTUyMzU0MjZlZGVmYWI4Mjg2MDc3YmUyZmVjNzM5OGFhZDE4YjdmM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://data/worldobjects/ships/mox/mox.ini",
+          "version": "repo-file-v1:sha256:24731f927609996751eef9e5e27bf6b34b98a8caf291163aa89085777d09e5a1"
         }
       ]
     },
     {
       "id": "claim_84f48b878523429ca00ee976ed6fb7bd",
-      "statement": "The graphical client and headless server load the same world-object and equipment definitions; server startup loads these simulation inputs before constructing its server-mode World.",
+      "statement": "Graphical client and headless server load the shared world-object/equipment definitions, with server simulation data loaded before its World is constructed.",
       "evidence": [
         {
-          "resource": "repo://src/main.cpp#L326-L333",
-          "version": "repo-lines-v1:sha256:0992bfdcdf229a0922dc5911131d74131e24598435879c79a4e8a8c74d63a456:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzY4YTc2NTVkNjVmNGQ4NmZkZDc4NjhlNWRmMzU2YWRhMTQyMDFhNDE4MjRkZDA3ZDQ2ZmQ5Zjc4NzhiMDNlNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGRkNDBlYThhNzlhZTQ4NWY3OGFmZDRhNmUzYjhmZTE2ZTYwMDI2NDYzYTQ4ZDFmYmI4YmJlOWRjYmQyYzA2MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWI2NWM2YTA5N2FkMTUwYTdjMDI4MGQwMDM2YjAxOTE2Mzk1MTIxZGRjMmJmYjJkYWE3NjE4ODZlYTMyMDk3NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWFkYmI0NDUwMTVkYmU0YjU0MjRkMjVmNDYxY2FiOTExNmEwM2FjNDY2N2ExNzczMjBhODdmNWE1ZWI3YjE2ZiJ9"
+          "resource": "repo://src/main.cpp#L478-L492",
+          "version": "repo-lines-v1:sha256:56972d119d65e08b4283234d6e87af65b7678382c7fed26cf3cbc4831db24bc9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0Njk5ZmZhZGVmOGMxNzRmOGNlNTAzNDcyM2NhYTQ1MWFjYTY2ODdkYTFhMjA3MTUyNGEyNzk2MjcwZTNhNzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5NTAzN2ZhNGIxYmY5ODVhYzhjYWYzMWRhZDYxOWE5MjQ5ZTE3MGVjMDMyOTZjZjk0ZjAxYzFkOWRjODA1ZjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5OTkxOTRjNWYyM2RkNjAyMTBkNmY1ZmQ2YTc1MWZjNjRjNTQ0NjM2ZTYwNTk5Yzg4M2YwYmZlYzgwNTc3YWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRkMTYxMjBjYjJjNGIyNmRlZTdmNWRkNzlhOGJmZTJmMDY4YmE3YmZkYmRmNzAyMGZlMmNjMzc1YzRlOTg0NjQifQ"
         },
         {
-          "resource": "repo://src/main.cpp#L404-L412",
-          "version": "repo-lines-v1:sha256:8738486f6f118e6adb6d38de65d864034459843a69d2a8b62bbfbf281db7a597:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOThiMGMyNTMxNzc1ZDM1OGU3MTRkZWIyMDEwZmNlM2Q1NmQ1ZTMxMDA5NzhjNzI1ZGU4YmJhMTZhMzNkMjFiNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzcwYTllMzY1ZWY5N2RkMmJkNTlhNzY5MzcwN2Y0OTE4NGRiNzY1ZTNlYmI1Y2UxMGQ0MGI3ZjVhYjA3Y2M4YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTA0MDkyZTlhMWUxZWI0OGJkZmU0ZjU3NWQzMGQ5YzVkMGM2NzI1NWFiZDAzYTA2YmFiOTczOGJiNjVhY2VkZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjVlZDBhYWVlMjM1OTIyZWEzNTBjMDY0NTU3MGE3Y2FmODk5OWY4YzAxYTllM2NiOGJmZGRlMzM1NmY3NjZlMCJ9"
+          "resource": "repo://src/server/main.cpp#L244-L257",
+          "version": "repo-lines-v1:sha256:2bf2c7be90c3486ccf26039d9f3a4e5fcc013010d476ae315ab9cb8c3d869aa5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4MmE1ZjQ0M2EzZWVmNGNhZDhmNGU4MzJkOTljNWE5MmUxMWM3YjNkNjkwNWZlYTA0NmE3YTc5OTYxZGIyMGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5ZWJlOTkyMDc4YzMyYWJhMTdhNjQ4ZTg3MTYyYTcwNjY0MDgxMDMwY2QyYTBlNjdjYzczMzBhMzZlYWZmYmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY2YjFjYThiYWYzZWUwM2JmYjcwNjFmYzZmNDNiNTVjMmYyYmJjMzY5NzVkYWI3ZWJjYzEzZmRlYWE2ZjA0ODIifQ"
         },
         {
-          "resource": "repo://src/server/main.cpp#L216-L223",
-          "version": "repo-lines-v1:sha256:dc4659772ab34a02d76d1272e145bb7e1cc8148444881764686634b4068be07d:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDgyYTVmNDQzYTNlZWY0Y2FkOGY0ZTgzMmQ5OWM1YTkyZTExYzdiM2Q2OTA1ZmVhMDQ2YTdhNzk5NjFkYjIwYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzcwYTllMzY1ZWY5N2RkMmJkNTlhNzY5MzcwN2Y0OTE4NGRiNzY1ZTNlYmI1Y2UxMGQ0MGI3ZjVhYjA3Y2M4YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzllYmU5OTIwNzhjMzJhYmExN2E2NDhlODcxNjJhNzA2NjQwODEwMzBjZDJhMGU2N2NjNzMzMGEzNmVhZmZiYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTIxODFkNDJkNGUwNGUxODcyNWYwY2QyODVjMjAyODg1ZDM2YWJmNzM4YTMyNWI3MzYwZDliZmQ5MjU5ZGZiNSJ9"
-        },
-        {
-          "resource": "repo://src/server/main.cpp#L457-L460",
-          "version": "repo-lines-v1:sha256:afa78b2a4a5966ab33a854a817d7c1ce59985f4d00b4b29007d3df7a2705f65a:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWEwOTI5NjhiNzcwNDZkYjFjOWMyZTY0M2VlNWMzNGVlMzFiNGJmM2Y0MjQ5MGRiZDI5MGVjYjUxMjY0MTBiOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjIwMDFhNjg2MmVmMzcyNGY4YTU1NzcyMjljMTg1YTQzZmM1MGVlNDRmYWFlYWYyYjIwM2RhMTU3NjllNmVkMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzA2MWM3ZDQ4NzAwM2NlMWM4NWM0NDE4ZmI2NmExMjkyNzA2MzM3ZDdkN2JkNWIwMWFlYzc2M2E1NzliZWIxMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWIxYTM0OTcwYTE0NjhiODkyNGJkMjFlYzNmNTBjZGY0MTYwZGVjMTIzMzdmMTFhNWI5NzA4NmRmNTAwMjRjYyJ9"
+          "resource": "repo://src/server/main.cpp#L525-L536",
+          "version": "repo-lines-v1:sha256:d046079d46ffffd022da69dd321ec73a8f78bc6d0a0bddb5013bc3f12ed62f66:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyZGQ0MTA2YWQxM2QzOWIzNmVjYmEzZGVmNTY3YzgyOWQ2M2QyNmU3ODhlMzE4NDM4N2RkODU5NTc5OTUxOTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhlNmI1NWZkMGE3ZGI4NGU2MmMzMWQ5ZTMyZDQzOTJmYmU1NDk3YzUzNGVmODlkNjQyZWIyYWUyNjY0MDY0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRiZTllZjk5NmExMDk4ODgwNDg4NWYyZGI4NTcwYTljNzBkMDg0NzFiZmU0MTIwZTY5NDI4YWRiOTFjODViZjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFmNGViODk2YTE1Y2JiMDM3MjFmMmE2ZmU2Y2EyOTk4N2I0ZjJmNGY4OWY2Mzg3ZTQ2MGE1ODU5YzNlYWZiNTcifQ"
         }
       ]
     },
@@ -111,15 +87,15 @@
       "statement": "WorldObjectBuilder accepts an explicit World and binds constructed objects to it. Building a ship or rocket without an explicit World throws, and BaseScenario's builder helper always passes its own World.",
       "evidence": [
         {
-          "resource": "repo://src/resource/worldobjectbuilder.cpp#L103-L106",
+          "resource": "repo://src/resource/worldobjectbuilder.cpp#L110-L113",
           "version": "repo-lines-v1:sha256:00a947432550687a00451e5211a8849051d33130f89f9022d97e7020ed5ec917:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWMwY2U1YTBjMjkyMjUyNGZkY2NjODQ5MGYzMDQ2OTY1ZTFiNzA1Mzc4Zjc0NWYzOWM5ZjNjNWUzNzgyYjk5MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTQwMjNkOWNiZDAyYjViNDE4MzY1NmZkZjQwMGIxYjY2MDRjMjQzMzgyOTFjY2NkMmJhMzg4MjBkY2E4NjgwZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODg5YjAxMTFhMmUwOTA1MzY1ZGUyZjJmY2Y0YWVjZGUzZDRjN2U3NGUxYWU4N2Q5ZDJhMDgxMjVjZWFiODEwZCJ9"
         },
         {
-          "resource": "repo://src/resource/worldobjectbuilder.cpp#L148-L156",
+          "resource": "repo://src/resource/worldobjectbuilder.cpp#L174-L182",
           "version": "repo-lines-v1:sha256:c67c2a01a7c8cb38659b23f413d2f7221c8cf7b9e723ce3cd7efe7faafd0bfcf:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTA2NWViMWJlYzI4NTdlNjdhMDk3ZjIwNzAzY2YxYzMwYzc1MThhZmNmZDE1ZWY4ZWQ1YzM0MDczM2QyMzA1ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2EyZjE1YTI5MmNlYTBiNGI3YTBkNDhiNWVjYjgxZTg2ZDY0ZThiNTQxNjE5NDY1ZGEzNTIyMDhmZjk1MGIwZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGFlNzI3NjU5Yzk1MzRhN2QzNzMxNDczNTViMmYxNDNmMGQ3ZmQwNDQ0NGYyM2RkZjU1NDc5YmRmZjQ0MjYzZCJ9"
         },
         {
-          "resource": "repo://src/resource/worldobjectbuilder.cpp#L73-L76",
+          "resource": "repo://src/resource/worldobjectbuilder.cpp#L80-L83",
           "version": "repo-lines-v1:sha256:e84cab7ac26a70681f6212bbded694855c118c7e0398afadc35724c0ba948d1a:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmIyOWU1YzlhNDBlODAzMjJjZDdjMDkzOGNmMTJlYmFkNzMyMzNkNjg1YTIxZTEwZjMxOWYwYWZlZDkzNjJjMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2YxZjE0YTEzNzU0ZjlkMzlkZTZmZjVkNTVkMTM5N2M1ZGM3M2ZjMDdmODJkMDU2MjgwNDMxN2Y5OTcwMzdjNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTc4NTIwODRlMTRhZjc1M2EwZjZlNmNkMWNlNGFlMWQ2NjIwYWVkMGYwYmI0ZmUzODE5ZDZiYTZiOTExN2U0NCJ9"
         },
         {
@@ -130,53 +106,45 @@
     },
     {
       "id": "claim_abbaaff1c25e4c29bb240b238b1d0908",
-      "statement": "Ship definitions require general.ship_type=fighter|cruiser and general.shield_type=HULL|SPHERE|NONE; unsupported values throw std::invalid_argument. Missing crucial-voxel or cockpit markers warn without failing construction.",
+      "statement": "Ship definitions require fighter/cruiser and HULL/SPHERE/NONE values, reject unknowns and warn for missing crucial/cockpit markers; enabled shields adopt the world shape.",
       "evidence": [
         {
-          "resource": "repo://src/resource/worldobjectbuilder.cpp#L103-L140",
-          "version": "repo-lines-v1:sha256:84f163ee707f6350c2eacafaf51ab7a5c510ff4e9e2e51409ec192abd2f45f36:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjMGNlNWEwYzI5MjI1MjRmZGNjYzg0OTBmMzA0Njk2NWUxYjcwNTM3OGY3NDVmMzljOWYzYzVlMzc4MmI5OTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzMjMxMDQ1NjQwNzcwOTY5ODA0MGJiYzI0YmE0NGQ4NDIzMGFhYTdjZGU2YzU1MGM4MjllZTZkY2Y3YjgwM2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE0MDIzZDljYmQwMmI1YjQxODM2NTZmZGY0MDBiMWI2NjA0YzI0MzM4MjkxY2NjZDJiYTM4ODIwZGNhODY4MGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVjMTBkMWM3YjdiYTM1MTljNzgxOGNjZjU1MWFmNjFmMjBiNTA0ZmZiZjI5ZGY1YzZjN2Q0NmYxNzM2YTZjZjEifQ"
+          "resource": "repo://src/resource/worldobjectbuilder.cpp#L110-L151",
+          "version": "repo-lines-v1:sha256:c114cc70d13bbd842ab7d48609c73e4afef1d0706ff5d475fff84ac2f4b77fbf:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjMGNlNWEwYzI5MjI1MjRmZGNjYzg0OTBmMzA0Njk2NWUxYjcwNTM3OGY3NDVmMzljOWYzYzVlMzc4MmI5OTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzMjMxMDQ1NjQwNzcwOTY5ODA0MGJiYzI0YmE0NGQ4NDIzMGFhYTdjZGU2YzU1MGM4MjllZTZkY2Y3YjgwM2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE0MDIzZDljYmQwMmI1YjQxODM2NTZmZGY0MDBiMWI2NjA0YzI0MzM4MjkxY2NjZDJiYTM4ODIwZGNhODY4MGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVjMTBkMWM3YjdiYTM1MTljNzgxOGNjZjU1MWFmNjFmMjBiNTA0ZmZiZjI5ZGY1YzZjN2Q0NmYxNzM2YTZjZjEifQ"
         }
       ]
     },
     {
       "id": "claim_99d5037d544443ef8c16248ad02c26a7",
-      "statement": "ClusterLoader supports CSV and ZOX inputs; CSV clusters begin with dimensions, interpret subsequent color cells as voxels, and omit black cells.",
+      "statement": "ClusterLoader supports CSV, VXL and ZOX; typed CSV/VXL cells separate type/group from RGB, while legacy CSV uses color prefixes and omits black cells.",
       "evidence": [
         {
-          "resource": "repo://src/resource/clusterloader.cpp#L19-L40",
-          "version": "repo-lines-v1:sha256:6c8bc1080bd2eae7fa2d604e3c2b0aaccf46941f3122dc14acf5fc12ef8293ed:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwNmEzZmY0YzY0MmM3YmZmMzBhZDlkZWYyODFhNjQ3YmUwNzEzNDhkYzkxZTA3ZTNhOTdjYmVlYjllNGZmY2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0NDkwOGRjYjkzODE5MWJmNzA5N2I3YjFkOTQ5NzQ5MjNlODQ0ZTQ5N2JhZDZjMThiZjk3YTAwOTIwODdhZDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY5MWFjMzdiNjZiMTJiOTczODZiM2FiYzU0Y2JiZWJjNWM2NjVlYjVjZjc4ZDE2NjI0Y2FhYmViZGUwNmMxN2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5Yjk5Y2ZhNjNjZDNmMDBiMjc3OTRhY2RiMTFhMDIzYzRmZWM4YjliZDA4YThiNzZkZTA2NzljYjViOTE3YTEifQ"
+          "resource": "repo://src/resource/clusterloader.cpp#L150-L209",
+          "version": "repo-lines-v1:sha256:35c115a6f1f5a6ba2e453b5cdff109a3e49b5ab2b8a008ff514c47fedae218c8:eyJzZWxlY3RlZExpbmVDb3VudCI6NjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdiZDZmY2MzZDZhZmZkYTYwMmM4M2Y1M2JhZWUyNjA5NGM5YmZjMjFmM2FmNTdjZGZiZmFiZTRkNWU2NDgyODAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIzMmEwOTM1ZDJkNjFmMWZlZDBiMjY3YWYwOGFhMjhiYmUyNzNjYjcxMTI4MGI0ODkwNGM1YTI3ZWMwMjJlYzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkzOGRlNzRiZTk3YmYzYWJhNzg3MmE2MWJhMGU0MjA4NDAwOGM4MWU4YTIwMmE2MTIxMzRjNzU1YWFmN2ZhMDYifQ"
         },
         {
-          "resource": "repo://src/resource/clusterloader.cpp#L83-L115",
-          "version": "repo-lines-v1:sha256:ca7b1e696bf63f8c68f3acfeb8f4ad5818208c343394c48a2848113621fd2894:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5Yzc0ODU4MzY0MTRmOTg1NzZjMmE3ZWQ2OGE2MjNjZDgxODJlNzYyZTAyZTliYzlkNzQxZmM4MWMxNzBlZTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxNDk2NmJkZDQwZDhjYzgxOGE1ZTk1M2U3MjIzMjRhNWJhMWE4ODNkZWEwMjkxYmY3Y2NhMWY5Mjk5MDFlYjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY5MWFjMzdiNjZiMTJiOTczODZiM2FiYzU0Y2JiZWJjNWM2NjVlYjVjZjc4ZDE2NjI0Y2FhYmViZGUwNmMxN2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE5NDA5ODQ3MDAwNzQxYmQ0MzllODc3YTY0YmQ3Zjk4Y2Y4OWRkMDU3NTNjMTVmZjI0OWM3ZDZmNmE5ZmE2M2IifQ"
-        },
-        {
-          "resource": "repo://test/loader/testclusterloader.cpp#L15-L33",
-          "version": "repo-lines-v1:sha256:d5149e416c5800af0719fa09d22e6df655ec8191ad2466e056e06e2b2a2a3020:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxNTljYmFhZWM5MmZlYmM4YjRhM2ViNWFmYTYxNTQyNmJjMjdiZDg4OTcxOTZhNjA0MGUyZWQ4YTFjMTA3ZGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlYjcwMjU3NTkzZGEwNmY2ODJhM2RkZGE1NGE5ZDI2MGQ0ZmM1MTRmNjQ1MjM3ZjVjYTc0YjA4ZjhkYTYxYTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU1MmVlOGM3NGNhNmVmZGI2NWFiY2Q4ZWJiZjc2Mjk3MDZlMDg0YzA2NGEwMjcyN2E0MmNlNGE4OGZlZDEzYWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc1OTFmMjcxZDM1ODU0MmE3MWUyZTI4ZDY3ZGY4YjgxNTI5MDFhMDI4MjNhYmEwMWQzYWY4M2EyMWU3NzBmNTQifQ"
+          "resource": "repo://src/resource/clusterloader.cpp#L22-L108",
+          "version": "repo-lines-v1:sha256:7e7be4343af9445d38602a042d076ddc00e93a12f41606844129d65114d09770:eyJzZWxlY3RlZExpbmVDb3VudCI6ODcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhkZGNjZWRjYjU2M2UzZTA1NDE4YTcyYzJmYjRkOGFlYjA3YTM2MTIwYTMxMmY3NzEyODRhYWExZjhjNzFiMDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2Y2QxNmUwNzQ0YjNiNjBjODllMWU0OWQ1YjBhYWUxNzEzNGRlNTk5MDM3MTdmN2I1ZTg0YTM1MmY2NWJhMTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBmYzVkOGVjN2Q1M2E5MTkzMzI1NjYzZGMwZTdjYmZiZDgzZTg3ZGY3N2UxYzk2NmI2NjU3ZmU2NTc4NDBlMGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFjNDU3NzBlMmJhNGNjNmUxMjZjOWRlYjI1MGE1YjMwZTBiZjk3YjBiOTk3NjhlMmI4MjBhYjliMTJhODczYmIifQ"
         }
       ]
     },
     {
       "id": "claim_dca8b1d42adc4356bfd28e073477469f",
-      "statement": "ShieldBuilder reads general.hp and general.regeneration from a shield definition, setting both maximum HP and initial current HP; thinshield.ini provides both values.",
+      "statement": "ShieldBuilder initializes maximum/current HP and regeneration from equipment properties and reads an optional recharge delay defaulting to zero.",
       "evidence": [
         {
-          "resource": "repo://data/equipment/shields/thinshield.ini#L1-L3",
-          "version": "repo-lines-v1:sha256:2d0d0a2f3d786e4941a7b78a207817f78b6a535630002d968de20de76fd422d2:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODdmODkyYzMwOWQ1NWMyZjM3NDZlN2JjNjQ1ZjIzYzRjODgwZjVjOTJhNTNhYmU3OWYwYWNmNDYyOTczYjAzOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2U0MGI5MzliNGE0MjM2YTI3Njc5NjFjMDI3OWYyZjg1ODA3MjA5MmYzZjNjNjdlZDExNmVhODA3NjhiMTlhMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
-        },
-        {
-          "resource": "repo://src/resource/shieldbuilder.cpp#L14-L24",
-          "version": "repo-lines-v1:sha256:8f377c1e193e266fc37645126bf3f68984677bc5284e221065cf53f6deae7bc5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllOTcyZTAxNmYxODU1MTYzZjZjN2JlYjA1Y2ExZWEwNDhkOGU5OGI4MzBlNGE3NmZmMTdlZjg2ZmZlYjk4MGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBmYzVkOGVjN2Q1M2E5MTkzMzI1NjYzZGMwZTdjYmZiZDgzZTg3ZGY3N2UxYzk2NmI2NjU3ZmU2NTc4NDBlMGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZmMDVhYzgwNjE4ZDQ2NzkzOTVlYjQzYWJmNDM4NDU0YzRjZjJkNWM0MzI1MmI0Y2Y2NmU3Y2M0OTczNjIxNjUifQ"
+          "resource": "repo://src/resource/shieldbuilder.cpp",
+          "version": "repo-file-v1:sha256:449003c64b1ed0789bfbc5c48d1343f1c2e5a7b2db935d96e43318ae4996500a"
         }
       ]
     },
     {
       "id": "claim_8978dbd936374bc7bfb288ecb1f31419",
-      "statement": "The shield-definition test loads ShieldShowcaseScenario into a server-mode World and verifies ship shield types and attached shield values from the data definitions.",
+      "statement": "The shield-definition test runs ShieldShowcaseScenario in server worlds, checks world-selected HULL/SPHERE geometry, NONE opt-out and populated shield values.",
       "evidence": [
         {
-          "resource": "repo://test/equipment/testshield.cpp#L171-L213",
-          "version": "repo-lines-v1:sha256:5a1450339a23514e3f86e501b48a4034f542ab97536bd61336bd6e1abb29a6d5:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiYTEwMTFkMDM0ZjQ5MWQxYjU4NTA1NWM3NDA0MmU1YTI5ZmM1Y2E5MGIwNTE3NjdhMmRjMGJmMTRmOGUyNzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhlNjRmMmNlNjdhZmZiNzZiN2UyYTM3NjM3YTM1MjVmZWFkZWVlZjFlNWMyMmQ0YTViZGFkNTQ1YmI3MDU5YzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJkZDhiZTk4YjdmNDYwMzNhODdlM2NlODYyNzA5YjdjZjE0MDFiMWQ1YjFhYzA4Mzc3ODliMDg2ZjUyNTUxNGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFjY2M2YzU1MTc0OTA4MmNiM2VkNDFhODY4MDk0MDAzMGVhMDM3YTRjY2MxOGQ1NjVjZWZmOTIyOTA5NDMwMjQifQ"
+          "resource": "repo://test/equipment/testshield.cpp#L492-L531",
+          "version": "repo-lines-v1:sha256:c0128cf2275d6cd582f32b123032efb24e081869acf6414f9634ab3565f09822:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNGY1MjYzN2Q2NTUxYzI1MDA0NTEwZWFlYWM4NTU3OTdhODU1ODA1MWYxNzIxNDYzNDJmMmYyM2U4NTJlNjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5YzEzNTkwNjY1NjMyM2QxYzVlYTQxNjU0ZWU2NmFmYjU4NWFjZGNmYWVhY2ExMjFkNWUzMGJmMTkzZWVkZDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVjODA2NDZiZDgwZDBkZGMzNDhiNzY3ZGI1ZDFlMTAwOGFkMjkwMzdkODU0MWQzM2IyOWMyZjg2MDNlYzRjMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRlYmU0NGUxYWYwMDM2YmIwM2I3NjI3MzMyMmVkMzZiNzBjYzU2YTQ3ZTVjYWVhMTc5ODAyOWZiNzg2NzA5ZmUifQ"
         }
       ]
     },
@@ -189,10 +157,34 @@
           "version": "repo-lines-v1:sha256:a9fff70cbc4b08b2aa1fb73d72d7cb0f5a82bb47773c36cac3926652b1ca93fa:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI0ZjZmZmI1MWMyNmE0MjQ1YWY0YzNkMDk2ZmUwY2ZiMzQ1NTI4YzcyYTczN2Y2ZTNhNmM2MWZlZjI3Y2E1ZDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmYWIxMmJkODU0YjNkN2I1YjE2MzM4YTQwYmM2MGEwMDE5NWQzNDAxZmE3Njc4ZTFjOWM3YzNkZWVkN2JhNzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlNmQ0NmQ5M2QyYThlMjNjNGI0NzhlYTEwMjE5MjFhMzQ1NzlhMjlmMjQ3YjE0OTcyMzkxMzJjYjVhN2U0OWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ2MWZiYTg2ZmI4YzRjOGNkZWUxZjJhNjA3ZDg5NmEzM2RlODZlZjA1ZjJjZmVhM2M0Nzg2ZTBiYWI1OTVlODYifQ"
         }
       ]
+    },
+    {
+      "id": "claim_12c815b2ce3d4df59dc344c745c6cad5",
+      "statement": "Model paths first resolve relative to the ship folder and then fall back to data/voxelcluster; faction defaults to legacy and archetype is separate metadata.",
+      "evidence": [
+        {
+          "resource": "repo://src/resource/worldobjectbuilder.cpp#L209-L221",
+          "version": "repo-lines-v1:sha256:efb5366d9497967fac1fd97cd5949ab76f29197bd13fd8b38e772c0b97654b7b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxNDBiM2U1NzNjOTdkZjRjOTA0YjY5OTgxNzlmZWNmNGNhYmZkNTdmOGRkYmMyYjhlNjFkODYwMTA4OGViYjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY5YWFhNDc3OGU2NTc0ZjAzNTJiMGNjZWJjMjg0ZjhmNDYxN2IxMzlhOTNiMmRhMWU0NTUxY2EzMmNlOTFjYzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU2YWM2OWQ4OGViOWIyYzMwNDVkM2FjYTE5MjE0ZTVlMzg0NDNmY2JiNjM5NTY3MGRmMGRkOTk2YjYzNmNmMzAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_42c5e904e3bb40e69996c2093de0ee54",
+      "statement": "Typed role construction keeps one functional role per cell independently of visual color, allowing functional previews to ignore aesthetics.",
+      "evidence": [
+        {
+          "resource": "repo://src/resource/colorcoder.cpp#L54-L84",
+          "version": "repo-lines-v1:sha256:70d1703245edcee7253e369aac6783176c01c3f86b5756e95214bc6ffe0912fa:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlODFkOTlhYTdmYTk1ODdmYjE0NWU5YmFhMjAyYWI0OTBmZjM3N2Y2NWNkYjllM2ZmODQ0NDMwYzUzZWVjMTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM0NTNkODdkNTFhMzk1YTk3MTQ0ZjQ0YjQyYzUxNGVmN2ExOTYyYTJkZGU5OGJiMGIyZjU0M2NiYzVhMzgyYjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://tools/ship-designs.py",
+          "version": "repo-file-v1:sha256:018fedf25117b5263c1ead0e61629dc5915748fe062feafda6613c863b1cc466"
+        }
+      ]
     }
   ],
   "verification": {
-    "by": "openwiki/0.7.2",
-    "at": "2026-11-19T09:46:20.407Z"
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-09T20:56:10.071Z"
   }
 }

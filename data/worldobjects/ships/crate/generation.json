@@ -1,0 +1,54 @@
+{
+  "name": "crate",
+  "faction": "Alliance",
+  "files": {
+    "voxelcluster": "crate.vxl",
+    "definition": "crate.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 13,
+    "h": 9,
+    "d": 29
+  },
+  "design": {
+    "contactName": "CRATE",
+    "shipType": "fighter",
+    "hullThreat": 0.15,
+    "mobilityThreat": 0.5,
+    "weaponEnergyCapacity": 60.0,
+    "weaponEnergyRegeneration": 30.0,
+    "hardpointGroups": 2,
+    "weapons": [
+      "pulselaser",
+      "pulselasermk2"
+    ],
+    "engines": [
+      "enginemk1"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ],
+    "shape": "one large striped cargo container with a tiny cockpit module on the front, two thruster nozzles at the rear, docking collar on top."
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "74ffafe1-c630-4a1c-8cf3-494e905885ce",
+    "source": "https://api.pixellab.ai/mcp/images/74ffafe1-c630-4a1c-8cf3-494e905885ce/download",
+    "parameters": {
+      "styleGuide": "alliance-style-guide-v4",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "detailed shading",
+      "seed": 304
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference; viewed top first, nose toward -Z."
+}

@@ -63,6 +63,23 @@ namespace {
             : 0.0f;
     }
 
+    std::uint8_t rocketRounds(WorldObject& worldObject) {
+        return static_cast<std::uint8_t>(std::min(255u, worldObject.components().rocketBay().total()));
+    }
+
+    float rocketReady(WorldObject& worldObject) {
+        const auto& bay = worldObject.components().rocketBay();
+        if (bay.ready() || bay.cooldownLength() <= 0) return 1.0f;
+        return glm::clamp(1.0f - bay.cooldownLeft() / bay.cooldownLength(), 0.0f, 1.0f);
+    }
+
+    float energyFraction(WorldObject& worldObject) {
+        const auto& components = worldObject.components();
+        const float capacity = components.weaponEnergyCapacity();
+        return capacity > 0.0f && std::isfinite(capacity)
+            ? glm::clamp(components.weaponEnergy() / capacity, 0.0f, 1.0f) : 0.0f;
+    }
+
     float hullFraction(WorldObject& worldObject) {
         float current = 0.0f;
         float maximum = 0.0f;
@@ -231,7 +248,10 @@ bool SimulationSession::createSnapshotState(
             hullFraction(*worldObject),
             worldObject->transform().scale(),
             worldObject->physics().maxMass(),
-            engineState
+            engineState,
+            energyFraction(*worldObject),
+            rocketRounds(*worldObject),
+            rocketReady(*worldObject)
         });
     }
     state.swap(current);
@@ -338,9 +358,9 @@ void SimulationSession::applyInputCommands(std::uint64_t tick) {
             }
             if ((command->buttons & FireSecondary) != 0) {
                 WorldObject* target = m_world.worldObject(command->target);
-                if (target != nullptr && target != ship) {
-                    ship->components().fireAtObject(target);
-                }
+                if (target == ship) target = nullptr;
+                if (target != nullptr) ship->components().fireAtObject(target);
+                ship->components().launchRocket(target);
             }
         }
         ++input;

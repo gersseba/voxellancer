@@ -13,13 +13,21 @@
 #include "equipment/shieldslot.h"
 #include "equipment/weapon.h"
 #include "equipment/weapons/gun.h"
+#include "equipment/weapons/rocket.h"
 #include "equipment/weapons/rocketlauncher.h"
+#include "equipment/rocketcatalog.h"
+#include "resource/worldobjectbuilder.h"
+#include "world/god.h"
+#include "voxel/voxelclusterbounds.h"
 #include "physics/physics.h"
 #include "voxel/specialvoxels/hardpointvoxel.h"
 #include "worldobject/helper/componentsinfo.h"
 #include "worldobject/helper/hardpointaimhelper.h"
 #include "worldobject/worldobject.h"
 #include "worldobject/worldobjectinfo.h"
+#include "world/world.h"
+#include "world/worldlogic.h"
+#include "voxel/voxel.h"
 
 
 WorldObjectComponents::WorldObjectComponents(WorldObject* worldObject):
@@ -51,6 +59,11 @@ void WorldObjectComponents::removeEngineSlot(EngineSlot* engineSlot) {
 
 std::list<std::shared_ptr<EngineSlot>>& WorldObjectComponents::engineSlots() {
     return m_engineSlots;
+}
+
+void WorldObjectComponents::setHandling(const ShipHandling& handling, std::size_t engineSlots) {
+    m_handling = handling;
+    m_handlingEngineSlots = engineSlots;
 }
 
 EnginePower WorldObjectComponents::enginePower() const {
@@ -157,6 +170,17 @@ void WorldObjectComponents::configureWeaponEnergy(float capacity, float regenera
     refillWeaponEnergy();
 }
 
+void WorldObjectComponents::setReactorMod(gear::Mod mod, std::uint32_t seed) {
+    m_reactorRisk = gear::reactorModifier(mod);
+    m_reactorSeed = seed;
+}
+
+void WorldObjectComponents::breakEnergyCore(std::uint32_t seed) {
+    if (m_energyGenerators.empty() || !m_worldObject || !m_worldObject->world()) return;
+    Voxel* core = m_energyGenerators[seed % m_energyGenerators.size()];
+    m_worldObject->world()->worldLogic().queueVoxelDestruction(m_worldObject, core->cell());
+}
+
 float WorldObjectComponents::weaponEnergy() const { return m_weaponEnergy; }
 float WorldObjectComponents::weaponEnergyCapacity() const {
     return m_weaponEnergyCapacity * energyGeneratorFraction();
@@ -209,6 +233,64 @@ void WorldObjectComponents::fireAtObject(WorldObject* worldObject) {
             rocketLauncher.fireAtObject(worldObject);
         }
     }
+}
+
+namespace {
+    void spawnBayRocket(WorldObject& owner, const rockets::Type& type, WorldObject* target) {
+        World* world = owner.world();
+        if (!world) return;
+        Rocket* rocket = WorldObjectBuilder(type.projectile, *world).buildRocket();
+        const glm::quat orientation = owner.transform().orientation();
+        const glm::vec3 forward = orientation * glm::vec3(0, 0, -1);
+        const float shipLength = owner.bounds().minimalGridAABB().extent(ZAxis) * owner.transform().scale();
+        const float rocketLength = rocket->bounds().minimalGridAABB().extent(ZAxis) * rocket->transform().scale();
+        rocket->transform().setOrientation(orientation);
+        rocket->transform().setPosition(owner.transform().position() + forward * (shipLength * 0.5f + rocketLength));
+        rocket->setCreator(&owner);
+        rocket->setWarheadDamage(type.damage);
+        const float authoredTurn = rockets::defaults(static_cast<std::uint8_t>(&type - &rockets::type(0))).turnRate;
+        if (authoredTurn > 0 && type.turnRate != authoredTurn) {
+            for (const auto& slot : rocket->components().engineSlots()) {
+                if (!slot->engine()) continue;
+                auto power = slot->engine()->power();
+                power.setAngular(power.angular() * (type.turnRate / authoredTurn));
+                slot->engine()->setPower(power);
+            }
+        }
+        rocket->setLifetime(type.range / type.speed);
+        Speed launch = owner.physics().speed();
+        launch.setDirectional(launch.directional() + glm::vec3(0, 0, -type.speed));
+        rocket->physics().setSpeed(launch);
+        if (rockets::homing(type) && target) {
+            const glm::vec3 toTarget = target->transform().position() - owner.transform().position();
+            const float distance = glm::length(toTarget);
+            const float angle = distance > 0 ? glm::degrees(std::acos(glm::clamp(glm::dot(forward, toTarget / distance), -1.0f, 1.0f))) : 0.0f;
+            if (angle <= type.seekerCone && distance <= type.range) rocket->setTarget(target);
+        }
+        world->god().scheduleSpawn(rocket);
+    }
+}
+
+bool WorldObjectComponents::launchRocket(WorldObject* target) {
+    if (!m_rocketBay.ready() || m_rocketBay.next() < 0) return false;
+    const auto id = m_rocketBay.launch();
+    if (id == rockets::TypeCount) return false;
+    spawnBayRocket(*m_worldObject, rockets::type(id), target);
+    return true;
+}
+
+bool WorldObjectComponents::launchRocketAi(WorldObject* target, float accuracy) {
+    if (!target || m_rocketBay.next() < 0 || !m_rocketBay.ready()) return false;
+    rockets::Situation situation;
+    const glm::vec3 toTarget = target->transform().position() - m_worldObject->transform().position();
+    situation.distance = glm::length(toTarget);
+    const glm::vec3 forward = m_worldObject->transform().orientation() * glm::vec3(0, 0, -1);
+    situation.angle = situation.distance > 0 ?
+        glm::degrees(std::acos(glm::clamp(glm::dot(forward, toTarget / situation.distance), -1.0f, 1.0f))) : 0.0f;
+    situation.targetRadius = target->bounds().minimalGridAABB().extent(ZAxis) * target->transform().scale() * 0.5f;
+    const float noise = gear::roll(m_reactorSeed + 40503u * ++m_rocketShots) * 2.0f - 1.0f;
+    if (rockets::choose(m_rocketBay, situation, accuracy, noise) < 0) return false;
+    return launchRocket(target);
 }
 
 void WorldObjectComponents::addShieldSlot(std::shared_ptr<ShieldSlot>& shieldSlot) {
@@ -293,11 +375,25 @@ float WorldObjectComponents::compensateDamage(float damage) {
 }
 
 void WorldObjectComponents::noteShipHit(float tickDuration) {
+    if (m_reactorRisk.hitDrain > 0)
+        m_weaponEnergy = std::max(0.0f, m_weaponEnergy - m_reactorRisk.hitDrain * weaponEnergyCapacity());
     for (const auto& slot : m_shieldSlots)
         if (slot && slot->shield()) slot->shield()->noteShipHit(tickDuration);
 }
 
 void WorldObjectComponents::update(float deltaSec) {
+    m_rocketBay.update(deltaSec);
+    if (m_reactorRisk.blackoutChancePerSecond > 0) {
+        if (m_blackoutRemaining > 0) {
+            m_blackoutRemaining = std::max(0.0f, m_blackoutRemaining - deltaSec);
+            m_weaponEnergyRechargeRemaining = std::max(m_weaponEnergyRechargeRemaining, deltaSec);
+        } else if (m_weaponEnergy < weaponEnergyCapacity() * 0.999f) {
+            // Only a reactor under load can fail.
+            m_fightSeconds += deltaSec;
+            if (gear::roll(m_reactorSeed + 7919u * ++m_reactorRolls) < m_reactorRisk.blackoutChancePerSecond * deltaSec)
+                m_blackoutRemaining = m_reactorRisk.blackoutSeconds;
+        }
+    }
     const float blocked = std::min(deltaSec, m_weaponEnergyRechargeRemaining);
     m_weaponEnergyRechargeRemaining -= blocked;
     m_weaponEnergy = std::min(weaponEnergyCapacity(),

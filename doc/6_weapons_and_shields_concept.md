@@ -48,10 +48,12 @@ ships, avoiding a half-drawn shell on large ships.
   remain compatible with existing ships. Special module voxels retain their HP.
 - Reference shield: **200 HP**, matching
   [the Starter shield](../data/equipment/shields/thinshield.ini).
-- Baseline gun: **Pulse Repeater I**, 10 shield and 10 hull damage per shot,
-  10 energy, 0.5 s interval: 20 damage and 20 energy per second.
-- Damage values are target HP removed, not joules. Shield and block HP use
-  the same small-number scale, so a Pulse I shot removes 10 of either.
+- Baseline gun: **Pulse Repeater I**, 10 shield and 25 hull damage per shot
+  (half of a 50 HP block), 10 energy, 0.5 s interval: 20 shield damage and
+  20 energy per second. The other guns' hull damage is scaled by the same
+  factor (x2.5) so their ratios hold; shield damage is unchanged.
+- Damage values are target HP removed, not joules. A Pulse I shot removes 10
+  shield HP or 25 block HP.
 - Reference tests use stationary targets, direct perpendicular impacts,
   no shield regeneration, and invulnerability off. Block tests use no shield.
 

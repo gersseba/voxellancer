@@ -143,13 +143,18 @@ void HUD::update(float deltaSec) {
     updateFov();
     updateScanner(deltaSec);
 
-    if (m_target.get()) {
+    if (!m_statusLabels) {
+        m_elements->setTargetName("");
+        m_elements->setSpeed("");
+        m_elements->setShieldStatus("");
+    } else if (m_target.get()) {
         m_elements->setTargetName(m_target->info().name());
     } else {
         m_elements->setTargetName("no target");
     }
 
-    if (m_player->ship()) {
+    if (!m_statusLabels) {
+    } else if (m_player->ship()) {
         m_elements->setSpeed(std::to_string((int)(glm::length(m_player->ship()->physics().speed().directional()))));
         m_elements->setShieldStatus(m_player->ship()->info().shieldStatus());
     } else {

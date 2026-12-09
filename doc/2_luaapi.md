@@ -123,7 +123,11 @@ These skills apply to guns, not existing homing-rocket guidance. See the
 [AI comparison guide](7_dogfight_ai.md) for the sixteen-pair controlled
 evaluation scenario, calibration, and limitations.
 Ship definitions require `ship_type=fighter` or `ship_type=cruiser` in the
-`[general]` section. Existing assets use their CSV dimension product as an
+`[general]` section. `maxSpeed` (units/s straight ahead) and `turnRate`
+(degrees/s) there set a hull's base handling independent of its mass and engine
+slot count; engines only scale it through an optional `thrust=` rating
+(default 1) in their ini, which is the hook for engine upgrades. Hulls without
+both keys keep the raw engine accelerations. Existing assets use their CSV dimension product as an
 upper-bound size estimate, with the legacy 10,000-cell cutoff; this is not a
 count of occupied voxels. Ships assigned to the same squad share the squad
 leader's primary target when their `ship_type` matches; mixed-type members
@@ -184,22 +188,19 @@ Ini Objects
 
 ## ships
 
- * basicship
- * bc304
- * c306
- * eagle
- * f301
- * f302
- * flyingtortress
- * mox
- * normandy
- * piratefrigatte
- * pirategunboat
- * pirateheavy
- * piratelight
- * smallpolice
- * specialbasicship
- * startortress
+ * atlas, capital, guardian, helio, lance, rampart, sentinel, shuttle, swift, warden
+   (faction `confederation`)
+ * anvil, bolt, borer, bulwark, crate, dreadnought, hammer, hauler, ironclad, talon
+   (faction `alliance`)
+ * barge, cutlass, dray, liberator, marauder, needle, reaver, rigger, scrapper, warlord
+   (faction `outlaws`)
+ * basicship, bastion, eagle, flyingtortress, kestrel, lumen, mistral, mox,
+   piratefrigatte, pirategunboat, pirateheavy, piratelight, smallpolice,
+   specialbasicship, startortress and the `contract*` ships (faction `legacy`)
+
+Each ship's `[general] faction` names its roster. `legacy` marks ships outside
+every faction roster: they stay usable in scenarios, contracts and scripts, but
+never in the conquest campaign.
 
 
 ## colorcodess

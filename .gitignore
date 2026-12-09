@@ -33,3 +33,5 @@ codeblocks/
 .idea/
 doxygen/
 doc/*.html
+/conquest.sav
+/conquest.sav.tmp

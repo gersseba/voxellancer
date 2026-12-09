@@ -42,7 +42,7 @@ void GameScenario::populateWorld() {
 
     spawnPirateFleet();
 
-    Ship *testCluster = worldObjectBuilder("f302").buildShip();
+    Ship *testCluster = worldObjectBuilder("mistral").buildShip();
     testCluster->transform().setPosition(glm::vec3(0, 0, 10));
     testCluster->info().setName("player");
     testCluster->info().setShowOnHud(false);
@@ -66,9 +66,9 @@ void GameScenario::createArmada() {
             glm::vec3(1400, 500, 0),
         }, 500.0f));
 
-    Ship* chief = worldObjectBuilder("normandy").buildShip();
+    Ship* chief = worldObjectBuilder("lumen").buildShip();
     chief->transform().setPosition(glm::vec3(700, 0, 0));
-    chief->info().setName("Normandy");
+    chief->info().setName("Lumen");
     chief->info().setShowOnHud(true);
     chief->info().setCanLockOn(true);
     chief->squadLogic()->joinSquad(armada);
@@ -101,7 +101,7 @@ void GameScenario::spawnPoliceFleet() {
         glm::vec3(-600, 0, -400), glm::vec3(0, 100, -600),
         glm::vec3(-100, 150, -900) }, 500.0f));
 
-    Ship* capital = worldObjectBuilder("c306").buildShip();
+    Ship* capital = worldObjectBuilder("capital").buildShip();
     capital->character()->setFaction(m_world->factionMatrix().policeFaction());
     capital->transform().setPosition(glm::vec3(0, 0, -200));
     capital->info().setName("Capital");
@@ -110,7 +110,7 @@ void GameScenario::spawnPoliceFleet() {
     capital->squadLogic()->joinSquad(squadA);
     m_world->god().scheduleSpawn(capital);
 
-    Ship* cruiser = worldObjectBuilder("bc304").buildShip();
+    Ship* cruiser = worldObjectBuilder("bastion").buildShip();
     cruiser->character()->setFaction(m_world->factionMatrix().policeFaction());
     cruiser->transform().setPosition(glm::vec3(-50, -50, -100));
     cruiser->info().setName("Cruiser");
@@ -121,7 +121,7 @@ void GameScenario::spawnPoliceFleet() {
 
     int nmember_count = 5;
     for (int i = 0; i < nmember_count; i++) {
-        Ship *follower = worldObjectBuilder("f302").buildShip();
+        Ship *follower = worldObjectBuilder("mistral").buildShip();
         follower->transform().setPosition(glm::vec3(100 * (-nmember_count / 2.0f + i), 50, 0));
         follower->character()->setFaction(m_world->factionMatrix().policeFaction());
         follower->info().setName("Fighter");

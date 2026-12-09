@@ -2,6 +2,9 @@
 
 #include "conquestarena.h"
 
+#include <stdexcept>
+
+#include "campaign/campaign.h"
 #include "property/property.h"
 #include "server/tcpserver.h"
 #include "simulation/simulationsession.h"
@@ -12,6 +15,23 @@ namespace conquest {
 namespace {
     constexpr float LingerSeconds = 2.0f;
     constexpr float InterestRadius = 1500.0f;
+
+    // Only tells the server which ships are enemies, so the client can mark and lead them.
+    class FightCampaign : public Campaign {
+    public:
+        explicit FightCampaign(const ConquestCombatScenario& scenario): m_scenario(scenario) {}
+        void update() override {}
+        bool contains(EntityId) const override { return false; }
+        void removePlayer(EntityId) override {}
+        bool combatActive() const override { return true; }
+        EntityId controlledActor(EntityId player) const override { return player; }
+        EntityId viewActor(EntityId player) const override { return player; }
+        bool isHostile(EntityId actor) const override { return m_scenario.isHostile(actor); }
+        bool handleAction(EntityId, const std::uint8_t*, std::size_t, std::vector<EntityId>&) override { return false; }
+        std::vector<std::uint8_t> statusPacket(EntityId) const override { return {}; }
+    private:
+        const ConquestCombatScenario& m_scenario;
+    };
 }
 
 ConquestArena::ConquestArena(ConquestCombatScenario::Plan plan, float joinTimeoutSeconds):
@@ -23,7 +43,11 @@ ConquestArena::ConquestArena(ConquestCombatScenario::Plan plan, float joinTimeou
     m_scenario = std::make_unique<ConquestCombatScenario>(*m_world, m_plan);
     m_scenario->load();
     const auto player = m_world->entityId(m_scenario->playerShip());
-    m_server = std::make_unique<TcpServer>(*m_world, *m_simulation, 0, InterestRadius, player);
+    if (!player) throw std::runtime_error("The conquest flagship has no entity.");
+    m_player = *player;
+    // A one-player lobby: the client shows its world only after the server announces that it started.
+    m_server = std::make_unique<TcpServer>(*m_world, *m_simulation, 0, InterestRadius, player, 1);
+    m_server->enableCampaign(std::make_unique<FightCampaign>(*m_scenario));
 }
 
 ConquestArena::~ConquestArena() {
@@ -43,6 +67,7 @@ void ConquestArena::update(float elapsedSeconds) {
         m_linger -= elapsedSeconds;
         return;
     }
+    if (m_server->clientCount() > 0 && !m_server->worldStarted()) m_server->startWorldForPlayers({m_player});
     if (m_server->clientCount() > 0) m_joined = true;
     if (!m_joined) {
         // Nobody to fight yet: the enemy waits, but not forever.
@@ -73,6 +98,19 @@ void ConquestArena::forceResult(bool victory) {
 bool ConquestArena::flagshipAlive() const {
     if (m_forced) return *m_forced;
     return !m_dropped && (neverJoined() || m_scenario->playerAlive());
+}
+
+float ConquestArena::nearestHostileDistance() const {
+    float nearest = -1.0f;
+    const auto* player = m_world->worldObject(m_player);
+    if (!player) return nearest;
+    for (Ship* ship : m_world->ships()) {
+        const auto id = m_world->entityId(ship);
+        if (!id || !m_scenario->isHostile(*id)) continue;
+        const float distance = glm::distance(ship->position(), player->position());
+        if (nearest < 0.0f || distance < nearest) nearest = distance;
+    }
+    return nearest;
 }
 
 unsigned ConquestArena::alliesSurvived() const {

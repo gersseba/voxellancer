@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 
 #include <SFML/Network/TcpListener.hpp>
 
@@ -17,7 +18,7 @@ namespace conquest {
 // Message types on the wire. Client to server: Hello, Command. Server to client: Layout, State,
 // Combat (the port of the combat server to join, 0 when there is no fight).
 enum class Message : std::uint8_t { Hello = 0, Command = 1, Layout = 2, State = 3, Combat = 4 };
-constexpr std::uint8_t ProtocolVersion = 2;
+constexpr std::uint8_t ProtocolVersion = 10;
 
 /**
  * The server side of a conquest game: owns the authoritative session, runs it in real time and
@@ -28,7 +29,10 @@ constexpr std::uint8_t ProtocolVersion = 2;
  */
 class ConquestHost {
 public:
-    ConquestHost(std::uint32_t seed, std::uint16_t port);
+    // With a save path the campaign is picked up from that file (if it holds one) and written
+    // back while the player is here and when the host ends; without one it is never saved.
+    ConquestHost(std::uint32_t seed, std::uint16_t port, std::string savePath = "");
+    ~ConquestHost();
 
     std::uint16_t port() const { return m_port; }
     bool playerConnected() const { return m_player && m_player->connected() && m_greeted; }
@@ -46,6 +50,8 @@ private:
     void receive();
     void publish();
     void updateCombat(float elapsedSeconds);
+    void loadGame();
+    void saveGame();
 
     ConquestSession m_session;
     sf::TcpListener m_listener;
@@ -56,7 +62,8 @@ private:
     bool m_greeted = false, m_hadPlayer = false, m_dirty = false;
     std::uint32_t m_ack = 0;
     unsigned m_sentLayout = 0;
-    float m_sinceState = 0, m_pending = 0;
+    float m_sinceState = 0, m_pending = 0, m_sinceSave = 0;
+    std::string m_savePath;
 };
 
 }

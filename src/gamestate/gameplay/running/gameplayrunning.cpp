@@ -267,17 +267,19 @@ void GamePlayRunning::submitRemoteInput(
     const glm::vec3& movement,
     const glm::vec3& aim,
     bool firePrimary,
-    bool suspendAutoLevel
+    bool suspendAutoLevel,
+    bool fireRockets
 ) {
     if (m_localScenarioActive) return;
-    queueRemoteInput(movement, aim, firePrimary, suspendAutoLevel);
+    queueRemoteInput(movement, aim, firePrimary, suspendAutoLevel, fireRockets);
 }
 
 void GamePlayRunning::queueRemoteInput(
     const glm::vec3& movement,
     const glm::vec3& aim,
     bool firePrimary,
-    bool suspendAutoLevel
+    bool suspendAutoLevel,
+    bool fireRockets
 ) {
     if (!m_remotePreview || !m_remotePreview->actor() ||
         m_remotePreview->snapshotSequence() == 0) {
@@ -334,6 +336,13 @@ void GamePlayRunning::queueRemoteInput(
                 command.buttons |= voxellancer::protocol::FireWithLead;
                 command.target = *target;
             }
+        }
+    }
+    if (fireRockets && !docked) {
+        // Rockets can be fired without a target; a locked or leading target lets them home.
+        command.buttons |= voxellancer::protocol::FireSecondary;
+        if (!command.target.valid()) {
+            if (const auto target = m_gamePlay->scene().remoteLeadTarget()) command.target = *target;
         }
     }
     const bool inputChanged = !m_lastRemoteInputCommand ||
@@ -554,14 +563,30 @@ void GamePlayRunning::update(float deltaSec) {
                 if (actorContent->equipment != m_remoteInputEquipment) {
                     m_remoteInputEquipment = actorContent->equipment;
                     m_remoteInputEnginePower = EnginePower();
+                    m_remoteInputThrust = 0.0f;
+                    m_remoteInputEngineSlots = 0;
                     for (const auto& equipment : m_remoteInputEquipment) {
                         if (equipment.kind ==
                             voxellancer::protocol::EquipmentSlotKind::Engine) {
                             m_remoteInputEnginePower += EnginePower::fromProperties(
                                 equipment.equipmentKey + ".general");
+                            m_remoteInputThrust += ShipHandling::engineThrust(
+                                equipment.equipmentKey);
+                            ++m_remoteInputEngineSlots;
                         }
                     }
+                    m_remoteInputHandling = ShipHandling::fromProperties(
+                        actorContent->definitionKey);
                 }
+                const float directionalDampening = Property<float>(
+                    "physics.globalDirectionalDampening").get();
+                const float angularDampening = Property<float>(
+                    "physics.globalAngularDampening").get();
+                const EnginePower inputPower = m_remoteInputHandling.defined()
+                    ? m_remoteInputHandling.power(m_remoteInputThrust,
+                        m_remoteInputEngineSlots, authoritativeActor->maxMass,
+                        directionalDampening, angularDampening)
+                    : m_remoteInputEnginePower;
 
                 std::vector<voxellancer::protocol::InputCommand> commands;
                 commands.reserve(
@@ -583,11 +608,9 @@ void GamePlayRunning::update(float deltaSec) {
                         tick,
                         predictionTargetTick(tick),
                         commands,
-                        m_remoteInputEnginePower,
-                        Property<float>(
-                            "physics.globalDirectionalDampening").get(),
-                        Property<float>(
-                            "physics.globalAngularDampening").get());
+                        inputPower,
+                        directionalDampening,
+                        angularDampening);
                 }
                 if (predicted) {
                     const auto actorSnapshot = std::find_if(

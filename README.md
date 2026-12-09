@@ -19,44 +19,21 @@ clusters describe ships and equipment.
 - [Dogfight AI and controlled shooting-skill comparisons](doc/7_dogfight_ai.md)
 - [Agent development guide](AGENTS.md)
 
-## Original ship proposals
+## Ships and factions
 
-Four additive ship designs are available for review; scenarios still use the
-existing ships. Each proposal preserves its reference's exact voxel count,
-exclusive module inventory, loadout, aim settings, scale and shield configuration.
-Their geometry is authored from independent constructive solids, not transformed
-from reference geometry. Shield and energy generators sit near the middle; weapon
-mounts are separated along exposed edges with clear default firing directions.
-The fighter hulls are at least four voxels deep.
-CSV layouts encode generic mount groups, never weapon identities. The separate
-worldobject INIs define compatible equipment and the default loadout; changing
-weapons does not require changing the layout. Mounts stand one voxel above their
-hull supports, with unobstructed paths toward the nose and along their default
-aim directions. Reclaimed ordinary hull cells keep the voxel counts unchanged.
-
-| Reference | Proposal | Voxels |
-|---|---|---:|
-| Normandy | Lumen, faceted survey cruiser | 4,329 |
-| BC-304 | Bastion, fork-bow armored cruiser | 14,740 |
-| F-301 | Kestrel, light dart fighter | 56 |
-| F-302 | Mistral, delta-wing strike fighter | 145 |
-
-Generate, validate and render the proposals using Python 3 (no dependencies):
-
-```sh
-python3 tools/ship-designs.py generate
-python3 tools/ship-designs.py check
-python3 tools/ship-designs.py render --output /tmp/voxellancer-ship-previews
-```
-
-`generate` rewrites only the four proposal CSV/INI pairs. `render` produces
-top and three-quarter PNG comparisons, reference on top and proposal below,
-each with its functional render left and visual render right.
-These are offline orthographic layout previews, not game
-screenshots: they omit engine lighting, effects and trails, and independently
-frame each model rather than showing relative world size.
-Proposals require
-visual approval before replacing active ship references.
+Ships are defined per folder (see below). Each ship's `[general] faction` names its
+roster: `confederation` for the playable roster ships (`atlas`, `capital`,
+`guardian`, `helio`, `lance`, `rampart`, `sentinel`, `shuttle`, `swift`, `warden`),
+`alliance` for the industrial Alliance ships (`anvil`, `bolt`, `borer`, `bulwark`,
+`crate`, `dreadnought`, `hammer`, `hauler`, `ironclad`, `talon`), `outlaws` for the scavenger Outlaws ships (`barge`, `cutlass`, `dray`,
+`liberator`, `marauder`, `needle`, `reaver`, `rigger`, `scrapper`, `warlord`) and `legacy` for every other ship. `legacy` is not a real faction; it marks ships
+outside the roster. They stay usable in scenarios, contracts and scripts, but the
+conquest campaign only uses roster ships. `[general] archetype` names a ship's
+purpose at a glance: Fighter, Interceptor, Gunship, Courier, Corvette, Freighter,
+Miner, Frigate or Cruiser (list in `src/resource/shiparchetype.cpp`). The ship viewer
+shows it as "Fighter: Bolt" and filters the list by faction (Left/Right or click the
+filter button). Layout helpers for authoring ships live
+in `tools/ship-designs.py` (Python 3, no dependencies).
 
 ### Ship folders
 

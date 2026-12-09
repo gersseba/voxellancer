@@ -69,7 +69,16 @@ void WorldLogic::update(float deltaSecs) {
 
         m_impulsor.parse(m_impulseGenerator.worldObjectImpulses());
 
-        processDamageImpacts(m_damageImpactGenerator.damageImpacts());
+        std::list<DamageImpact> impacts = m_damageImpactGenerator.damageImpacts();
+        for (const auto& queued : m_queuedDestructions) {
+            if (m_world.worldObjects().count(queued.first) == 0) continue;
+            const auto& map = queued.first->voxelMap();
+            const auto voxel = map.find(queued.second);
+            if (voxel == map.end() || !voxel->second) continue;
+            impacts.emplace_back(queued.first, voxel->second, glm::vec3(0, 0, voxel->second->hp() + 1.0f), 1.0f);
+        }
+        m_queuedDestructions.clear();
+        processDamageImpacts(std::move(impacts));
         m_mover.applyShieldHullImpacts();
         m_mover.moveProfiledProjectiles(deltaSecs);
     }
@@ -112,6 +121,10 @@ void WorldLogic::update(float deltaSecs) {
     }
     m_lastUpdateTimings.lifecycleMs +=
         std::chrono::duration<double, std::milli>(Clock::now() - sectionStart).count();
+}
+
+void WorldLogic::queueVoxelDestruction(WorldObject* worldObject, const glm::ivec3& cell) {
+    m_queuedDestructions.emplace_back(worldObject, cell);
 }
 
 void WorldLogic::processDamageImpacts(std::list<DamageImpact> damageImpacts) {

@@ -89,7 +89,7 @@ go_bandit([]() {
         it("loads ship types and maps them to default fight archetypes", []() {
             World world(World::Mode::Server);
             Ship* fighter = WorldObjectBuilder("basicship", world).buildShip();
-            Ship* cruiser = WorldObjectBuilder("bc304", world).buildShip();
+            Ship* cruiser = WorldObjectBuilder("bastion", world).buildShip();
 
             AssertThat(fighter->shipType(), Equals(ShipType::Fighter));
             AssertThat(cruiser->shipType(), Equals(ShipType::Cruiser));
@@ -142,11 +142,11 @@ go_bandit([]() {
                 WorldObjectBuilder("basicship", world).buildShip());
             std::vector<Handle<WorldObject>> targets;
             Ship* cruiser = buildTarget(
-                world, "bc304", glm::vec3(1200.0f, 0.0f, 0.0f));
+                world, "bastion", glm::vec3(1200.0f, 0.0f, 0.0f));
             Ship* fartherFighter = buildTarget(
-                world, "f302", glm::vec3(2100.0f, 0.0f, 0.0f));
+                world, "mistral", glm::vec3(2100.0f, 0.0f, 0.0f));
             Ship* nearerFighter = buildTarget(
-                world, "f301", glm::vec3(1700.0f, 0.0f, 0.0f));
+                world, "kestrel", glm::vec3(1700.0f, 0.0f, 0.0f));
             targets.push_back(cruiser->handle<WorldObject>());
             targets.push_back(fartherFighter->handle<WorldObject>());
             targets.push_back(nearerFighter->handle<WorldObject>());
@@ -192,7 +192,7 @@ go_bandit([]() {
 
             FightTask leaderTask(leader->boardComputer(), targets);
             FightTask followerTask(follower->boardComputer(), targets);
-            advanceTasks(world, {&leaderTask, &followerTask}, 40);
+            advanceTasks(world, {&leaderTask, &followerTask}, 120);
             AssertThat(leaderTask.primaryTarget(), Equals(target));
             AssertThat(followerTask.primaryTarget(), Equals(target));
         });

@@ -45,7 +45,8 @@ private:
     std::array<glow::ref_ptr<glow::Texture>, 4> m_backgrounds;
     std::vector<Hit> m_hits;
     glm::vec2 m_pointer{-1.0f};
-    std::size_t m_row = 0, m_ship = 0;
+    std::size_t m_row = 0, m_ship = 0, m_fleetScroll = 0, m_stockScroll = 0, m_itemScroll = 0;
+    bool m_rocketView = false;
 
     void initialize();
     void rectangle(glm::vec4 bounds, glm::vec3 color, float opacity = 1.0f);
@@ -57,6 +58,9 @@ private:
     void drawJobs(ConquestSession& session);
     void drawShipyard(ConquestSession& session);
     void drawHangar(ConquestSession& session);
+    void drawArmoury(ConquestSession& session);
+    void drawRockets(ConquestSession& session);
+    void drawBar(ConquestSession& session);
     std::size_t rowCount(const ConquestSession& session) const;
 };
 

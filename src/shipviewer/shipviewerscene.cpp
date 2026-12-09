@@ -14,40 +14,11 @@
 #include "property/property.h"
 #include "resource/clusterloader.h"
 #include "resource/colorcoder.h"
+#include "ui/functionalcolor.h"
 #include "voxel/voxel.h"
 #include "voxel/voxelcluster.h"
 #include "voxel/voxelrenderer.h"
 
-
-namespace {
-    // Role names in data/voxels.ini, matched against the typed voxel type id.
-    const char* const Roles[] = {
-        "default", "armor", "shieldGenerator", "cockpit", "hardpoint",
-        "engineSlot", "fuel", "energyGenerator", "crucial"
-    };
-
-    uint32_t functionalColor(const TypedVoxel& voxel) {
-        for (const char* role : Roles) {
-            const std::string key = std::string("voxels.") + role;
-            if (Property<uint32_t>(key + ".type") == voxel.type()) {
-                return Property<uint32_t>(key + ".color");
-            }
-        }
-        return voxel.visuals().color();
-    }
-
-    // Legacy files encode the role in the color's prefix (see ColorCoder).
-    uint32_t legacyFunctionalColor(uint32_t color) {
-        const uint32_t prefix = (color & 0xFFFF00) >> 8;
-        for (const char* role : Roles) {
-            const std::string key = std::string("voxels.") + role;
-            if (std::string(role) != "default" && Property<uint32_t>(key + ".prefix") == prefix) {
-                return Property<uint32_t>(key + ".color");
-            }
-        }
-        return color;
-    }
-}
 
 ShipViewerScene::ShipViewerScene():
     m_voxelRenderer(VoxelRenderer::instance()),
@@ -55,7 +26,8 @@ ShipViewerScene::ShipViewerScene():
     m_center(0.0f),
     m_radius(1.0f),
     m_zoom(1.0f),
-    m_functional(false)
+    m_functional(false),
+    m_top(false)
 {
     resetView();
 }
@@ -81,15 +53,9 @@ bool ShipViewerScene::load(const std::string& path) {
     glm::ivec3 low(source.front()->cell());
     glm::ivec3 high(low);
     for (Voxel* voxel : source) {
-        const auto* typed = dynamic_cast<TypedVoxel*>(voxel);
-        uint32_t visualColor = voxel->visuals().color();
-        uint32_t roleColor = visualColor;
-        if (typed) {
-            roleColor = functionalColor(*typed);
-        } else {
-            roleColor = legacyFunctionalColor(visualColor);
-            visualColor = roleColor;
-        }
+        const uint32_t roleColor = functionalVoxelColor(*voxel);
+        const uint32_t visualColor = dynamic_cast<TypedVoxel*>(voxel)
+            ? voxel->visuals().color() : roleColor;
         visual->addVoxel(new Voxel(voxel->cell(), visualColor));
         functional->addVoxel(new Voxel(voxel->cell(), roleColor));
         low = glm::min(low, voxel->cell());
@@ -131,8 +97,21 @@ void ShipViewerScene::zoom(float factor) {
     m_zoom = glm::clamp(m_zoom * factor, 0.25f, 4.0f);
 }
 
+void ShipViewerScene::setTopView(bool top) {
+    m_top = top;
+    resetView();
+}
+
+bool ShipViewerScene::topView() const {
+    return m_top;
+}
+
 void ShipViewerScene::resetView() {
     m_zoom = 1.0f;
+    if (m_top) {
+        m_orientation = glm::angleAxis(glm::half_pi<float>(), glm::vec3(1, 0, 0));
+        return;
+    }
     m_orientation = glm::angleAxis(0.35f, glm::vec3(1, 0, 0)) *
         glm::angleAxis(glm::pi<float>() - 0.6f, glm::vec3(0, 1, 0));
 }

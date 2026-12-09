@@ -1,0 +1,35 @@
+# Conquest armoury: buy a mod, fit it in the hangar, take it off again.
+conquest
+wait 6
+expect mode Map
+key D
+wait 1
+expect mode Docked
+key 5
+wait 0.5
+expect tab 4
+shot 01_armoury
+# Mods come first in the stock: Down selects Cold Start, Enter buys it.
+key DOWN
+key ENTER
+wait 0.5
+expect items 1
+shot 02_armoury_bought
+key 4
+wait 0.5
+shot 03_hangar
+# The MOD button of gun 1 fits it.
+click 0.75 0.26
+wait 0.5
+expect items 0
+shot 04_hangar_modded
+# NO MOD takes it off again.
+click 0.9 0.26
+wait 0.5
+expect items 1
+key R
+wait 0.5
+shot 05_hangar_after
+key U
+wait 1
+dump

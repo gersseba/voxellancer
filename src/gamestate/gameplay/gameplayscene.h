@@ -30,6 +30,8 @@ class WorldTreeRenderer;
 #ifndef VOXELLANCER_HEADLESS_SERVER
 #include "protocol/serverprotocol.h"
 class HudOverlay;
+#include "ui/hud/combathud.h"
+#include "ui/hud/combattargets.h"
 class StationOutfitter;
 namespace conquest { class ConquestMap; }
 #include "voxeleffect/combateffects.h"
@@ -49,7 +51,10 @@ public:
 #ifndef VOXELLANCER_HEADLESS_SERVER
     HudOverlay& hudOverlay();
     bool stationKey(int key);
+    // Target cycling and panel toggles of the Conquest combat HUD; true when the key was used.
+    bool combatKey(int key, int mods);
     bool stationMouse(int button, int action, glm::vec2 pointer);
+    void stationScroll(double offset);
     bool closeEquipment();
     bool developerConsoleVisible() const;
     void applyDeveloperConfiguration();
@@ -73,6 +78,8 @@ protected:
 #ifndef VOXELLANCER_HEADLESS_SERVER
     mutable std::unique_ptr<HudOverlay> m_hudOverlay;
     mutable std::unique_ptr<StationOutfitter> m_outfitter;
+    std::unique_ptr<CombatHud> m_combatHud;
+    std::optional<voxellancer::protocol::EntityId> m_selectedTarget;
     std::unique_ptr<conquest::ConquestMap> m_conquestMap;
     bool m_conquestMapShown = false;
     std::unique_ptr<CombatEffectRenderer> m_effectRenderer;
@@ -103,6 +110,10 @@ protected:
     void updateRemoteVoxelProxies();
     void updateRemoteInfoOverlay();
     void drawRemoteContacts(const Camera& camera) const;
+    bool conquestCombat() const;
+    CombatHudShip combatHudShip(const voxellancer::protocol::EntitySnapshot& snapshot, bool own) const;
+    std::vector<TargetCandidate> combatTargetCandidates() const;
+    void updateCombatTarget();
     void updateCombatEffects();
     void drawEffectPreview() const;
     void announceMission(const voxellancer::protocol::ContractStatus& contract);

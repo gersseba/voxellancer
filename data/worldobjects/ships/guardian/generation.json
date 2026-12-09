@@ -1,0 +1,55 @@
+{
+  "name": "guardian",
+  "faction": "Confederation",
+  "files": {
+    "voxelcluster": "guardian.vxl",
+    "definition": "guardian.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 21,
+    "h": 6,
+    "d": 26
+  },
+  "design": {
+    "contactName": "GUARDIAN",
+    "shipType": "fighter",
+    "hullThreat": 0.6,
+    "mobilityThreat": 0.5,
+    "weaponEnergyCapacity": 150.0,
+    "weaponEnergyRegeneration": 45.0,
+    "hardpointGroups": 4,
+    "weapons": [
+      "pulselaser",
+      "pulselasermk2",
+      "heavyautocannon",
+      "scattercannon"
+    ],
+    "engines": [
+      "enginemk1"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ]
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "3330dfab-81b1-4104-8d00-3196b6428f1a",
+    "source": "https://api.pixellab.ai/mcp/images/3330dfab-81b1-4104-8d00-3196b6428f1a/download",
+    "parameters": {
+      "description": "sci-fi gunship spaceship, white hull with azure blue stripes, rounded twin-boom design with two parallel hulls joined by a center cockpit pod, visible gun barrels, cyan engines, nose pointing up",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "medium shading",
+      "seed": 13
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference silhouette; viewed top first, nose toward -Z."
+}

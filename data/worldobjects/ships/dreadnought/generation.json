@@ -1,0 +1,56 @@
+{
+  "name": "dreadnought",
+  "faction": "Alliance",
+  "files": {
+    "voxelcluster": "dreadnought.vxl",
+    "definition": "dreadnought.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 23,
+    "h": 14,
+    "d": 70
+  },
+  "design": {
+    "contactName": "DREADNOUGHT",
+    "shipType": "cruiser",
+    "hullThreat": 1.0,
+    "mobilityThreat": 0.25,
+    "weaponEnergyCapacity": 350.0,
+    "weaponEnergyRegeneration": 65.0,
+    "hardpointGroups": 10,
+    "weapons": [
+      "pulselasermk2",
+      "kineticrailgun",
+      "heavyautocannon",
+      "plasmamortar"
+    ],
+    "engines": [
+      "enginemk3"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ],
+    "shape": "two long parallel armored beams joined by a tall command tower block, many gun turrets along both beams, a 3x2 thruster cluster at the rear."
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "c3ab661e-1b5a-4fd0-83d0-510a43835b0a",
+    "source": "https://api.pixellab.ai/mcp/images/c3ab661e-1b5a-4fd0-83d0-510a43835b0a/download",
+    "parameters": {
+      "styleGuide": "alliance-style-guide-v4",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "detailed shading",
+      "seed": 310
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference; viewed top first, nose toward -Z."
+}

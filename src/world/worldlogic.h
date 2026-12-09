@@ -46,6 +46,8 @@ public:
         const glm::ivec3& cell
     );
     void processDamageImpacts(std::list<DamageImpact> damageImpacts);
+    // Destroys the voxel at the cell in the next damage phase, if it still exists then.
+    void queueVoxelDestruction(WorldObject* worldObject, const glm::ivec3& cell);
     bool canDamage(WorldObject& object) const;
     void damageShieldContact(WorldObject& object, float damage, glm::vec3 position);
     std::vector<voxellancer::protocol::VoxelRemovalEvent>
@@ -68,6 +70,7 @@ public:
 protected:
     World &m_world;
     std::list<DamageImpact> m_damageImpacts;
+    std::vector<std::pair<WorldObject*, glm::ivec3>> m_queuedDestructions;
     std::vector<voxellancer::protocol::VoxelRemovalEvent> m_voxelRemovalEvents;
     std::vector<voxellancer::protocol::VoxelDamageEvent> m_voxelDamageEvents;
     std::vector<voxellancer::protocol::WeaponFiredEvent> m_weaponFiredEvents;

@@ -60,7 +60,7 @@ void FriendlyFireScenario::populateWorld() {
     pirate->squadLogic()->joinSquad(attacker);
     m_world->god().scheduleSpawn(pirate);
 
-    Ship *bigship = worldObjectBuilder("bc304").buildShip();
+    Ship *bigship = worldObjectBuilder("bastion").buildShip();
     bigship->transform().setPosition(glm::vec3(0, 0, 10));
     bigship->transform().setOrientation(glm::quat(glm::vec3(0, 0, 1)));
     bigship->info().setName("big");

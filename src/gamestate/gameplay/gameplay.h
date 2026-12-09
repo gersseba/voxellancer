@@ -109,7 +109,7 @@ protected:
     std::unique_ptr<conquest::ConquestMapView> m_conquestView;
     void createConquestPresentation();
     // Fleet sizes the next conquest combat is built from.
-    struct { unsigned hostiles = 1; std::vector<conquest::OwnedShip> fleet; } m_conquestPlan;
+    struct { unsigned hostiles = 1; std::vector<conquest::OwnedShip> fleet, hostileShips; } m_conquestPlan;
     bool m_conquestActive = false;
     void updateConquest(float deltaSec);
     void enterConquestCombatView();

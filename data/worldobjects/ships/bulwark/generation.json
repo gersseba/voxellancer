@@ -1,0 +1,56 @@
+{
+  "name": "bulwark",
+  "faction": "Alliance",
+  "files": {
+    "voxelcluster": "bulwark.vxl",
+    "definition": "bulwark.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 19,
+    "h": 8,
+    "d": 31
+  },
+  "design": {
+    "contactName": "BULWARK",
+    "shipType": "cruiser",
+    "hullThreat": 0.7,
+    "mobilityThreat": 0.4,
+    "weaponEnergyCapacity": 200.0,
+    "weaponEnergyRegeneration": 50.0,
+    "hardpointGroups": 4,
+    "weapons": [
+      "pulselaser",
+      "pulselasermk2",
+      "heavyautocannon",
+      "kineticrailgun"
+    ],
+    "engines": [
+      "enginemk1"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ],
+    "shape": "chunky stack of three rectangular armor blocks, short stubby gun turret block on top, two thrusters, radiator fin on each side."
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "3fce6610-4e23-4852-af5d-905614cafbb1",
+    "source": "https://api.pixellab.ai/mcp/images/3fce6610-4e23-4852-af5d-905614cafbb1/download",
+    "parameters": {
+      "styleGuide": "alliance-style-guide-v4",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "detailed shading",
+      "seed": 305
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference; viewed top first, nose toward -Z."
+}

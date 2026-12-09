@@ -30,30 +30,32 @@ sources:
     resource: repo://tools/agent-check.ps1
 generated: { by: "copilot", at: "2026-11-19T09:46:20.407Z" }
 verified:
-  - by: openwiki/0.7.2
-    at: 2026-11-19T09:46:20.407Z
+  - by: openwiki/0.9.0
+    at: 2026-12-09T20:56:10.071Z
 ---
 
 # Application runtime and game states
 
 `main` owns graphical process startup and shutdown. It parses command-line
 options and rejects incompatible scenario, benchmark, and remote-simulation
-modes. For `-local-singleplayer`, it first chooses a loopback port, starts the
-matching sibling server, and connects a `TcpClient`; failures to find/start the
-server, an early server exit, or a connection timeout are reported before the
-graphical setup continues. It then loads the base configuration, user controls,
-voxel properties, world objects, and equipment, initializes GLFW/OpenGL/GLEW,
-constructs `Game`, and enters the frame loop. Runtime data paths such as
-`data/config.ini` are relative to the repository root.
+modes. It loads configuration, controls, saved settings and voxel properties,
+initializes GLFW/OpenGL/GLEW, loads world-object/equipment properties, creates
+`Game`, and enters the frame loop. Runtime paths such as `data/config.ini` are
+relative to the repository root. Non-menu local benchmark paths establish their
+child-server connection before GLFW; ordinary menu startup does not.
 
-With no remote-simulation option, `voxellancer` runs its standalone local
-simulation. `-local-singleplayer` attaches the preconnected local server and
-selects the battle scenario. `-server-preview` connects a preview client to
-loopback port 27800, while `-multiplayer-client` connects to port 27801 and
-starts in the large-combat scenario. These modes are mutually exclusive.
-`-scenario shield-showcase` selects the shield showcase and cannot be combined
-with remote simulation or benchmark options. `-benchmark-large-combat` is
-supported only with local-singleplayer or multiplayer-client modes.
+With no special mode, `voxellancer` opens the main menu. Contracts singleplayer
+starts a sibling authoritative server when requested and connects asynchronously;
+the multiplayer menu path connects to port 27801. `-server-preview` bypasses
+the menu and connects to loopback port 27800. The large-combat benchmark retains
+its explicit local-singleplayer or multiplayer-client startup.
+
+Direct local scenarios include `-scenario shield-showcase`, `ai-comparison`
+and `weapon-range`; these bypass the menu and reject remote/benchmark mode
+combinations. Other local scenarios are selected through the menu or scenario
+input. `-scenario contracts` uses the menu Contracts path, not a local scripted
+battle. Conquest singleplayer launches a separate strategic host on demand and
+hands off to a combat server when a fight begins.
 
 `-fullscreen` requests a fullscreen context. `-nointro` skips the intro;
 otherwise it is shown only when `general.showIntro` is enabled and no benchmark
@@ -88,8 +90,9 @@ they override them, which lets the root render the currently active leaf state.
 
 `GamePlay` owns running and paused substates, normal/free-camera and
 lobby-waiting input handlers, the gameplay scene, and sound. Entering gameplay
-activates sound and loads its selected initial scenario; the default is
-scenario 0, the Lua-backed demo. The standalone client advances its local
+activates sound and loads its selected initial scenario. The main menu configures
+an empty scenario rather than loading the Lua demo into the menu. A local
+scenario advances its local
 `SimulationSession`. With remote preview active, the running state polls the
 TCP client, samples/interpolates replicated snapshots, and predicts the
 controlled actor for presentation without advancing the local world. While a
@@ -99,21 +102,41 @@ controls HUD visibility through `vfx.drawhud`. See
 [client-server simulation](client-server-simulation.md) for authority,
 replication, and lobby flow.
 
-The VS Code runtime tasks invoke `tools/agent-check.ps1`: **Start Server** and
-**Start Client** launch the normal multiplayer pair, **Start Shield Showcase
-Scenario** launches the authored showcase, and the two large-combat tasks run
-either one integrated local client/server or a server with two clients. The
-build and validation workflow is detailed in
-[build and test](../development/build-and-test.md).
+The main menu routes input away from flight controls and renders in place of
+the scene. Contracts requires lobby start, assigned world state and campaign
+status, not merely a connected socket. Local scenarios remain usable offline.
+Returning to Contracts rebuilds its presentation attachment; remote snapshots
+must not mutate an active local scenario. Menu visibility pauses local scenario
+advancement, not the independent authoritative server.
+
+VS Code's **start game** task invokes `tools/agent-check.cmake` with
+`MODE=Run` and `RUN=LocalServer`. Browser and effect-lab tasks use
+`tools/run-web.py`; multiplayer and benchmarks remain harness selectors.
+See [build and test](../development/build-and-test.md).
+
+## Browser and developer presentation
+
+`src/web/main.cpp` uses Emscripten's frame loop, browser file persistence and
+`LocalContractSession`, not a native server subprocess. It runs the same
+authoritative Contracts packet path over in-process streams. The isolated
+effect-lab startup is selected before normal game/session creation and does
+not start unrelated world, audio or campaign systems.
+
+The local developer console supports gun and combat-effect editing without
+tuning a remote server. It pauses the local simulation while preview effects
+continue. Saved settings are group-scoped; see
+[combat effects](../development/combat-effects.md).
 
 ## Shutdown and change boundaries
 
-After the GLFW loop exits, `main` deletes `Game`, shuts down the context
-provider, and terminates GLFW.
+After the GLFW loop exits, `main` cancels and waits for pending connections,
+deletes `Game`, stops owned Contracts and Conquest server processes, shuts down
+the context provider, and terminates GLFW.
 
 - Add runtime configuration or property-defined assets through the property
   loader and data files described in [content authoring](../workflows/content-authoring.md).
 - Make simulation changes through the update path documented in
   [world simulation](world-simulation.md), rather than viewer rendering.
-- Extend Lua scenarios through [Lua scripting](../integrations/lua-scripting.md);
-  gameplay currently selects the demo script by default.
+- Extend Lua scenarios through [Lua scripting](../integrations/lua-scripting.md).
+- Keep campaign progression outside combat; see
+  [campaigns and combat](campaigns-and-combat.md).

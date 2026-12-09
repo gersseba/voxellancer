@@ -51,6 +51,9 @@ public:
 
     float emissiveness() const;
     void setEmissiveness(float emissiveness);
+    // 1 draws the cluster solid; less dithers it away, 0 hides it.
+    float fade() const { return m_fade; }
+    void setFade(float fade) { m_fade = fade; }
 
 
 protected:
@@ -60,6 +63,7 @@ protected:
 #endif
     std::unique_ptr<VoxelClusterBounds> m_bounds;
     float m_emissiveness;
+    float m_fade = 1.0f;
     std::uint64_t m_voxelRevision;
     Transform m_transform;
 };

@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "runId": "cd911959-144d-4258-924e-da521c601def",
+  "mode": "update",
+  "phase": "planning",
+  "startedAt": "2026-12-09T20:56:10.071Z",
+  "language": "en",
+  "languageChanged": false,
+  "requiredRewritePages": [],
+  "initialPages": [
+    "/openwiki/architecture/client-server-simulation.md",
+    "/openwiki/architecture/runtime.md",
+    "/openwiki/architecture/world-simulation.md",
+    "/openwiki/concepts/voxel-ships-and-damage.md",
+    "/openwiki/development/build-and-test.md",
+    "/openwiki/integrations/lua-scripting.md",
+    "/openwiki/quickstart.md",
+    "/openwiki/workflows/content-authoring.md"
+  ],
+  "sourceFingerprint": "sha256:7a042399d9d0664bf55327f48a91052f9815f749d98b942b057a9b3c516d865e",
+  "targetGitHead": "751015a9b925d0768cd99a97ed850ab8ce78e07d",
+  "actor": {
+    "producerActor": "copilot",
+    "metadataModel": "host-agent/copilot"
+  },
+  "previousLastUpdate": {
+    "updatedAt": "2026-11-19T10:09:52.763Z",
+    "command": "update",
+    "gitHead": "71be36bf42c024d882f1f378359f99bd9910fd12",
+    "model": "host-agent/copilot",
+    "status": "complete",
+    "language": "en"
+  },
+  "baseGitHead": "71be36bf42c024d882f1f378359f99bd9910fd12",
+  "beforeContentSnapshot": "1b9a1be3a56c42f55dc83afb13010922f90ea9202d418e0c55905a431e6419b4",
+  "preparedWiki": {
+    "generatedProvenance": [
+      {
+        "page": "/openwiki/architecture/client-server-simulation.md",
+        "bodyHash": "516d823394a9b216022bb7fbd2f2908e0c0a3f4e9d008582c55fbfe61330b1c3",
+        "generated": {
+          "by": "copilot",
+          "at": "2026-11-19T09:46:20.407Z"
+        }
+      },
+      {
+        "page": "/openwiki/architecture/runtime.md",
+        "bodyHash": "4b3cb6bd8ad26109ba0f332934c5d24eef286bb9d4c1ecd5089224b75f874f4c",
+        "generated": {
+          "by": "copilot",
+          "at": "2026-11-19T09:46:20.407Z"
+        }
+      },
+      {
+        "page": "/openwiki/architecture/world-simulation.md",
+        "bodyHash": "1ac46ac680c099826eaf8053261f0873d98d763d2293d105d0662168c35a07c2",
+        "generated": {
+          "by": "copilot",
+          "at": "2026-11-19T09:46:20.407Z"
+        }
+      },
+      {
+        "page": "/openwiki/concepts/voxel-ships-and-damage.md",
+        "bodyHash": "ba26dd0ef7191d66d94a83922c4eff2623868ef97cd03b82bc391e95d30d0cd5",
+        "generated": {
+          "by": "copilot",
+          "at": "2026-11-19T09:46:20.407Z"
+        }
+      },
+      {
+        "page": "/openwiki/development/build-and-test.md",
+        "bodyHash": "65aa4922687294c6a97e9674046b744081db1f7bfc8af448c85a7aa09c59f492",
+        "generated": {
+          "by": "copilot",
+          "at": "2026-11-19T09:46:20.407Z"
+        }
+      },
+      {
+        "page": "/openwiki/integrations/lua-scripting.md",
+        "bodyHash": "6842f0b425edacc3051cbd7a26de3296385610eb7ddb45feaf086609a5cc0988",
+        "generated": {
+          "by": "copilot",
+          "at": "2026-11-19T09:46:20.407Z"
+        }
+      },
+      {
+        "page": "/openwiki/quickstart.md",
+        "bodyHash": "8dec9a93799d412b2b8207168b33c92911ef9de4accdea95691d4a297210d799",
+        "generated": {
+          "by": "copilot",
+          "at": "2026-11-19T09:46:20.407Z"
+        }
+      },
+      {
+        "page": "/openwiki/workflows/content-authoring.md",
+        "bodyHash": "e7c1e0479ac2e49baf540b8d75645eef39b57af5a6d0a118a4e5302f496cd569",
+        "generated": {
+          "by": "copilot",
+          "at": "2026-11-19T09:46:20.407Z"
+        }
+      }
+    ]
+  }
+}

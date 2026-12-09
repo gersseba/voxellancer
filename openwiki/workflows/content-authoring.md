@@ -1,128 +1,136 @@
 ---
 type: workflow
 title: Data-defined content authoring
-description: Explains INI property loading and how editable world-object, equipment, voxel-cluster, and script data becomes runtime content.
-tags: [content, properties, ini, voxel, authoring]
-sources:
-  - id: openwiki-source-35bd28a41bcfa5335465d092
-    resource: repo://data/equipment/shields/thinshield.ini
-  - id: openwiki-source-05e3ba2913d8b16b067f806a
-    resource: repo://data/worldobjects/mox.ini
-  - id: openwiki-source-d364d949938a433276255c32
-    resource: repo://src/main.cpp
-  - id: openwiki-source-042d34128dd3110958321569
-    resource: repo://src/property/propertycollection.inl
-  - id: openwiki-source-c77ad3ab0ea096c2ad79f31f
-    resource: repo://src/property/propertydirectory.cpp
-  - id: openwiki-source-62e72948d6c6a59756eeb9ae
-    resource: repo://src/property/propertymanager.cpp
-  - id: openwiki-source-ed5754f5e6bd466a90c9d3a3
-    resource: repo://src/resource/clustercache.cpp
-  - id: openwiki-source-4e54ad39628129720e79bf5b
-    resource: repo://src/resource/clusterloader.cpp
-  - id: openwiki-source-ecba07e7ff1617238fcf1460
-    resource: repo://src/resource/colorcoder.cpp
-  - id: openwiki-source-42346af5c16e3281a0739574
-    resource: repo://src/resource/shieldbuilder.cpp
-  - id: openwiki-source-f59b1c47d9e37da164ed7197
-    resource: repo://src/resource/worldobjectbuilder.cpp
-  - id: openwiki-source-8fe83e722ee9002df9b0f910
-    resource: repo://src/scenarios/basescenario.cpp
-  - id: openwiki-source-f3b131cfec992caceffcc7b6
-    resource: repo://src/server/main.cpp
-  - id: openwiki-source-7699a5d553f90bde4dd73218
-    resource: repo://src/utils/directoryreader.cpp
-  - id: openwiki-source-bd4b1081566fcaeb3305fe3d
-    resource: repo://test/equipment/testshield.cpp
-  - id: openwiki-source-f6d73f7f5f0aa6b26caea361
-    resource: repo://test/loader/testclusterloader.cpp
-  - id: openwiki-source-bfc735ecd358e18b58f4789b
-    resource: repo://test/property/testproperty.cpp
-generated: { by: "copilot", at: "2026-11-19T09:46:20.407Z" }
+description: Explains recursive INI loading, per-ship VXL models, exclusive voxel roles and dual colors, equipment defaults and runtime ownership.
+tags: [content, properties, ini, voxel, authoring, ships]
 verified:
-  - by: openwiki/0.7.2
-    at: 2026-11-19T09:46:20.407Z
+  - by: openwiki/0.9.0
+    at: 2026-12-09T20:56:10.071Z
 ---
 
 # Data-defined content authoring
 
-Reusable simulation content lives under `data/` and is loaded by both the
-graphical client and headless server. Startup loads `data/config.ini`,
-`data/voxels.ini`, and the world-object and equipment directories;
-`PropertyDirectory` scans regular files directly inside the requested directory
-and loads `.ini` files. It prefixes each file's properties with its basename, so
-[`mox.ini`](../../data/worldobjects/mox.ini) defines keys such as
-`mox.general.type`.
+Client and server load configuration, voxel roles and the world-object,
+weapon, engine, shield and projectile properties before constructing content.
+Runtime paths are relative to the repository root. `PropertyDirectory`
+recursively visits `.ini` files and prefixes properties with each file's
+basename, not its parent directory. Names must therefore be unique across
+the scanned tree.
 
 ## INI property model
 
-Section headings become groups and each `key=value` entry is stored as
-`<prefix>.<section>.<key>`. `PropertyManager` has typed collections for
-numbers, booleans, strings, vectors, input mappings, and string lists. The
-property system does not define a schema for each content file: the builder
-determines which properties are required and whether they have defaults.
-Explicit defaults are used for optional properties such as
-`general.scale` (1.0); unreadable files log a fatal error and throw.
+Sections and keys become `<basename>.<section>.<key>`. `PropertyManager`
+holds typed collections for numbers, booleans, strings, vectors, input mappings
+and string lists. There is no independent complete schema per content file:
+builders determine required values and explicit defaults. Unreadable property
+files log and throw; `general.scale` defaults to 1.0.
 
-## Voxel clusters and world objects
+`WorldObjectBuilder` dispatches `general.type` to bullet, rocket, ship or other
+construction. Ships and rockets require an explicit `World`; scenario helpers
+supply their owning world rather than a global presentation world.
 
-`WorldObjectBuilder` dispatches on `<name>.general.type`, which can be
-`bullet`, `rocket`, `ship`, or `other`. The object points to a cluster filename
-in `general.voxelcluster`; the builder loads it from
-`data/voxelcluster/<filename>`. `general.scale` defaults to 1.0. Missing cluster
-files fail during loading rather than producing a usable empty object, and an
-unknown object type is fatal.
+## Ship folders and model paths
 
-`ClusterLoader` reads CSV clusters and ZOX files. A CSV begins with its
-dimensions, followed by color-coded cells; black cells are empty. `ClusterCache`
-loads each source vector once per filename and clones voxels into each object or
-cluster. For world objects, the clones pass through `ColorCoder`, which turns
-recognized encoded colors into engine-slot, hardpoint, cockpit, fuel, and
-crucial voxels. Their prefixes are configured in `data/voxels.ini`.
+Ships live in `data/worldobjects/ships/<name>/` with `<name>.ini` and
+`<name>.vxl`. Generated ships also keep `reference.png` and `generation.json`.
+`WorldObjectBuilder::clusterPath` first resolves `general.voxelcluster` relative
+to that ship folder, then falls back to `data/voxelcluster/`. A reused model can
+be referenced as `../basicship/basicship.vxl`. Non-ship models still use the
+legacy cluster directory. Missing model files throw during loading.
 
-Ship definitions must set `general.ship_type` to `fighter` or `cruiser`, and
-`general.shield_type` to `HULL`, `SPHERE`, or `NONE`; unrecognized values throw
-`std::invalid_argument`. These are separate settings: the former classifies the
-ship, while the latter selects shield behavior. A ship with
-`shield_type=NONE` can still define shield equipment slots, but disables
-projectile interception geometry. A missing crucial-voxel or cockpit marker
-produces a warning during ship construction, not a build failure.
+`general.faction` identifies the roster; absent values default to `legacy`.
+The authored roster factions are confederation, alliance and outlaws.
+`legacy` marks other usable ships, not another strategic major faction.
+`general.archetype` is the player-facing role and is separate from the builder's
+`ship_type=fighter|cruiser`. The ship viewer filters by faction and displays
+archetype/name. Conquest's roster/economy table is a separate registration point;
+adding an INI does not automatically add a hull to that campaign or a scenario.
 
-## Equipment slots and shields
+## Typed CSV and compact VXL
 
-Colored hardpoint and engine-slot voxels carry group indexes. The matching
-`hardpointGroupN` properties define `direction`, `fieldOfAim`, and the
-`mountable` weapon list; `engineslotGroupN` defines `direction` and mountable
-engines. The builder installs the first mountable entry in each nonempty slot.
-Shield slots are property groups named `shieldslot0`, `shieldslot1`, and so on;
-number them contiguously from zero because construction stops at the first
-missing group. Each group can list mountable shields.
+`ClusterLoader` accepts CSV, VXL and ZOX inputs. For editable CSV:
 
-The [`mox.ini`](../../data/worldobjects/mox.ini) definition demonstrates the
-full path: it names a CSV cluster, selects fighter and spherical-shield
-behavior, maps weapon and engine groups, and mounts `thinshield`. A shield
-definition such as [`thinshield.ini`](../../data/equipment/shields/thinshield.ini)
-provides `general.hp` and `general.regeneration`; `ShieldBuilder` uses those
-values to initialize the shield's maximum and current HP.
+- The header is `width,height,depth,typed`.
+- Each occupied cell is `#TGRRGGBB`: one type nibble, one group nibble and
+  independent visual RGB. `#00000000` is empty.
+- Layers run from top Y downward; each has depth Z rows of width X cells,
+  followed by a blank separator. The nose is negative Z.
+- Types in `data/voxels.ini` are hull, armor, shield generator, cockpit, generic
+  weapon mount, engine slot, fuel, energy generator and crucial.
 
-## Loading, validation, and world ownership
+Legacy three-value CSV headers still load `#RRGGBBAA` cells, ignoring alpha.
+Their role prefixes are encoded in RGB and black is empty. Typed models avoid
+conflating paint with role; black plain-hull code zero still means empty.
 
-The client loads world-object, engine, shield, weapon, and projectile INI
-directories. Server startup loads the same simulation data before creating its
-server-mode `World`. Ship and rocket construction requires an explicit `World`;
-`BaseScenario`'s builder helper supplies the scenario's own world instead of
-falling back to the global client world.
+VXL stores the same cells compactly: `VXL1` magic, little-endian 16-bit
+dimensions, typed flag, varint palette count, 32-bit cell-code palette, then
+varint palette-index/run-length pairs in CSV traversal order. The loader
+rejects truncated headers/palettes, invalid varints and invalid runs.
 
-The focused tests cover CSV and ZOX parsing in
-[`testclusterloader.cpp`](../../test/loader/testclusterloader.cpp), shield
-geometry and loading ship shield types from definitions in
-[`testshield.cpp`](../../test/equipment/testshield.cpp). The property tests in
-[`testproperty.cpp`](../../test/property/testproperty.cpp) exercise typed
-properties, defaults, and file reloads. These tests and the builders are the
-authority for required fields and invalid-definition behavior; sample assets
-alone do not define a schema.
+```sh
+python3 tools/ship-designs.py pack <model.csv>
+python3 tools/ship-designs.py unpack <model.vxl>
+python3 tools/ship-designs.py convert <legacy.csv>
+```
 
-Lua scenario and mission scripts live in `data/scripts`; their runtime API and
-lifecycle are documented in [Lua scripting](../integrations/lua-scripting.md).
-Changing voxel arrangements affects the damage and splitting behaviors described
-in [voxel ships and damage](../concepts/voxel-ships-and-damage.md).
+`read_cluster`/`write_cluster` select encoding by extension. Preserve type,
+group and visual color when round-tripping, not just voxel count.
+`ClusterCache` caches source voxels per filename. `fillObject` creates coded
+role-specific clones; `fillCluster` creates plain visual clones for display.
+Do not treat a cached model edit as a guaranteed live reload.
+
+## Functional versus visual colors
+
+Every occupied voxel has exactly one role. `ColorCoder` constructs one
+corresponding voxel class (or plain/armored hull) and applies its independent
+visual RGB. Functional colors come from `data/voxels.ini`: every type has a
+distinct color, with default hull light gray. All generic mounts share the
+mount color regardless of equipped weapon.
+
+Visual previews use layout paint; functional previews use role colors over
+the identical geometry and camera. Equipped weapons/engines may draw their own
+visuals in game. Interior modules require slices or inventory checks rather
+than assuming an exterior render proves placement. See
+[reference-driven ship creation](ship-creation.md).
+
+## Equipment defaults and handling
+
+Every used hardpoint group needs `[hardpointGroupN]` direction, fieldOfAim and
+mountable weapon keys; engine groups need direction and mountable engine keys.
+The layout encodes generic mount groups, never weapon identities.
+
+Weapon defaults use group `.equipped`, optionally overridden per cell by
+`[hardpointCellX_Y_Z] equipped=...`; `none` leaves that mount empty.
+Shield defaults use `[shieldslotN] equipped=...`. Both defaults must be
+mountable. Without explicit values the builder uses the first entry returned
+by `mountables()`, not necessarily the first textual INI entry. Engines use
+that first-entry behavior without the same explicit equipped override.
+Shield slots must be numbered contiguously from zero.
+
+`general.maxSpeed`/`turnRate` can define hull handling through `ShipHandling`,
+separately from engine identities. Weapon-energy capacity/regeneration/delay
+are configured on components. Shield generators and shield equipment are
+different: generators provide distributed capacity, slots select the shield.
+`ShieldBuilder` initializes max/current HP, regeneration and optional recharge
+delay from equipment data.
+
+Ships must declare `shield_type=HULL|SPHERE|NONE`. Unknown ship/shield type
+values throw; missing cockpit or crucial voxels warn. Non-NONE ships adopt the
+world's selected shield shape during construction; NONE opts out of geometry.
+For example, `ships/mox/mox.ini` is a legacy-faction Freighter archetype with
+fighter simulation type, a relative VXL model, shield slot, two weapon groups
+and an engine group.
+
+## Validation and extension
+
+Use the builders and focused tests, not sample assets alone, as the schema
+authority. `test/loader/testclusterloader.cpp` covers CSV/VXL/ZOX and typed
+roles; Python ship tests cover tooling and layout checks. Property tests
+exercise typed access/defaults/reloads. `test/equipment/testshield.cpp` verifies
+world-selected geometry and NONE behavior in a server world.
+
+New ship assets must be connected and their groups must agree with the INI;
+inspect mount clearance and generator placement independently. See
+[voxel mechanics](../concepts/voxel-ships-and-damage.md) for generator loss and
+splitting, and [Lua scripting](../integrations/lua-scripting.md) for loading
+content from scripts.

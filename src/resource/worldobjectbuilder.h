@@ -30,6 +30,11 @@ public:
      * in data/worldobjects/ships/<name>/; other objects use data/voxelcluster/.
      */
     static std::string clusterPath(const std::string& definition);
+    // Faction roster a ship belongs to (`faction` in [general]). "legacy" marks ships
+    // outside every roster; the conquest campaign must not use them.
+    static std::string faction(const std::string& definition);
+    // Purpose of a ship (`archetype` in [general], see shiparchetype.h); empty if unset.
+    static std::string archetype(const std::string& definition);
     WorldObject* buildWorldObject();
     void restoreMissingVoxels(WorldObject& object);
 

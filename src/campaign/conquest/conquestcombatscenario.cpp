@@ -3,6 +3,8 @@
 #include <stdexcept>
 
 #include <glm/glm.hpp>
+#include <glm/gtc/constants.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 #include <algorithm>
 #include <string>
@@ -18,6 +20,7 @@
 #include "resource/shieldbuilder.h"
 #include "resource/weaponbuilder.h"
 #include "voxel/specialvoxels/hardpointvoxel.h"
+#include "voxel/voxel.h"
 #include "worldobject/worldobjectcomponents.h"
 #include "ai/character.h"
 #include "factions/factionmatrix.h"
@@ -35,11 +38,44 @@
 
 namespace {
     constexpr float EnemyDepth = 520.0f;
+    // The roster hulls have several hundred voxels, so a 10 damage bolt barely scratched them and the
+    // shields regenerated faster than the hull wore down; fights need hulls that give way.
+    constexpr float HullDurability = 0.2f;
+
+    // Room a ship needs around it (its shield bubble included) so a formation can spawn.
+    float spacing(const conquest::OwnedShip& ship) {
+        const std::string archetype = conquest::hullInfo(ship.hull).archetype;
+        if (archetype == "Cruiser") return 170.0f;
+        if (archetype == "Frigate") return 120.0f;
+        if (archetype == "Corvette" || archetype == "Freighter" || archetype == "Miner") return 90.0f;
+        return 60.0f;
+    }
+
+    // A V behind `z`: ships alternate left and right, each pair a little deeper than the last, and
+    // every ship is kept clear of its neighbour by their spacings.
+    std::vector<glm::vec3> formation(const std::vector<const conquest::OwnedShip*>& ships, float z, float step) {
+        std::vector<glm::vec3> result;
+        float reach[2] = {0.0f, 0.0f};
+        for (std::size_t i = 0; i < ships.size(); ++i) {
+            const float room = spacing(*ships[i]);
+            if (i == 0) {
+                reach[0] = reach[1] = room / 2;
+                result.push_back({0.0f, 0.0f, z});
+                continue;
+            }
+            const int side = i % 2;
+            const float x = reach[side] + room / 2;
+            reach[side] = x + room / 2;
+            result.push_back({(side ? -1.0f : 1.0f) * x, 0.0f, z + step * float(i / 2)});
+        }
+        return result;
+    }
 
     // Builds a ship of the given hull with the weapons and shield the player fitted.
     std::unique_ptr<Ship> buildOwned(World& world, const conquest::OwnedShip& owned, const char* name, glm::vec3 position) {
         std::unique_ptr<Ship> ship(WorldObjectBuilder(conquest::hullInfo(owned.hull).key, world).buildShip());
         auto& components = ship->components();
+        const auto crew = conquest::crewOf(owned);
         std::vector<std::shared_ptr<Hardpoint>> mounts(components.hardpoints().begin(), components.hardpoints().end());
         std::sort(mounts.begin(), mounts.end(), [](const auto& a, const auto& b) {
             const auto x = a->voxel()->cell(), y = b->voxel()->cell();
@@ -52,23 +88,56 @@ namespace {
             }
             const auto& key = catalogWeapon(owned.weapons[i]).key;
             mounts[i]->setMountable(key, true);
-            mounts[i]->setWeapon(std::shared_ptr<Weapon>(WeaponBuilder(key).build()));
+            std::shared_ptr<Weapon> weapon(WeaponBuilder(key).build());
+            const auto g = owned.weaponGearAt(i);
+            weapon->setGear(gear::power(g.mk) * crew.gunnery, static_cast<gear::Mod>(g.mod));
+            weapon->setEnergyCost(weapon->energyCost() * gear::gunEnergy(g.mk));
+            mounts[i]->setWeapon(weapon);
         }
-        if (!components.shieldSlots().empty())
-            components.shieldSlots().front()->setShield(std::shared_ptr<Shield>(
-                ShieldBuilder(catalogShield(owned.shield).key).build()));
+        if (!components.shieldSlots().empty()) {
+            auto shield = std::shared_ptr<Shield>(ShieldBuilder(catalogShield(owned.shield).key).build());
+            const auto shieldMod = gear::shieldModifier(static_cast<gear::Mod>(owned.shieldGear.mod));
+            const float shieldPower = gear::power(owned.shieldGear.mk);
+            shield->setMaxHP(shield->maxHP() * shieldPower * shieldMod.capacity);
+            shield->setRegeneration(shield->regeneration() * shieldPower * shieldMod.regeneration * crew.shield);
+            shield->setRechargeDelay(shield->rechargeDelay() * shieldMod.delay);
+            components.shieldSlots().front()->setShield(shield);
+            shield->refill();   // a built shield starts empty
+        }
         // Same finite weapon reserve as contract ships, so the flight HUD shows an energy bar.
         const auto key = ship->info().definitionKey() + ".general.";
-        components.configureWeaponEnergy(Property<float>::get(key + "weaponEnergyCapacity", 100.0f),
-            Property<float>::get(key + "weaponEnergyRegeneration", 40.0f),
+        const auto& tier = conquest::energyTier(owned.energy);
+        const auto reactorMod = gear::reactorModifier(static_cast<gear::Mod>(owned.energyGear.mod));
+        const float reactor = gear::power(owned.energyGear.mk);
+        components.configureWeaponEnergy(
+            Property<float>::get(key + "weaponEnergyCapacity", 100.0f) * tier.capacity * reactor * reactorMod.capacity,
+            Property<float>::get(key + "weaponEnergyRegeneration", 40.0f) * tier.regeneration * reactor *
+                reactorMod.regeneration * conquest::powerRatio(owned) * crew.energy,
             Property<float>::get(key + "weaponEnergyDelay", 0.0f));
+        if (owned.launcher) {
+            rockets::Bay bay(owned.launcher, std::max(rocketCapacity(owned), rocketsUsed(owned)));
+            for (const auto& stack : owned.rocketStock) bay.add(stack.type, stack.count);
+            components.rocketBay() = bay;
+        }
+        components.setReactorMod(static_cast<gear::Mod>(owned.energyGear.mod),
+            static_cast<std::uint32_t>(owned.hull) * 2654435761u + static_cast<std::uint32_t>(position.x * 31.0f));
+        for (const auto& entry : ship->voxelMap()) entry.second->scaleHP(HullDurability * (1.0f + 0.1f * (owned.grade - 1)));
         ship->info().setName(name);
         ship->transform().setPosition(position);
         return ship;
     }
 
-    std::unique_ptr<Ship> buildHostile(World& world, glm::vec3 position) {
-        return buildOwned(world, conquest::newShip(0), "RAIDER", position);
+    // The interceptor AI caps its speed by the weakest engine axis, which leaves single-engine hulls
+    // crawling; fighters simply fly at the target.
+    AiArchetype combatArchetype(const Ship& ship) {
+        return ship.shipType() == ShipType::Cruiser ? AiArchetype::Cruiser : AiArchetype::Fighter;
+    }
+
+    std::unique_ptr<Ship> buildHostile(World& world, const conquest::OwnedShip& owned, glm::vec3 position) {
+        auto ship = buildOwned(world, owned, "RAIDER", position);
+        // Ships point along -Z; the enemy starts at -Z and has to face the player.
+        ship->transform().setOrientation(glm::angleAxis(glm::pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f)));
+        return ship;
     }
 }
 
@@ -85,10 +154,13 @@ void ConquestCombatScenario::populateWorld() {
     if (m_plan.fleet.empty()) throw std::invalid_argument("A conquest combat needs a fleet.");
     auto flagship = buildOwned(*m_world, m_plan.fleet.front(), "Flagship", glm::vec3(0));
     Ship* player = flagship.release();
+    m_fleetHandles.assign(m_plan.fleet.size(), Handle<WorldObject>());
+    m_fleetHandles[0] = makeHandle<WorldObject>(player);
     player->character()->setFaction(factions.playerFaction());
     m_world->god().scheduleSpawn(player);
     m_world->god().spawn();
     m_player = player;
+    player->info().setInvulnerable(m_plan.invulnerable);
     const auto playerId = m_world->entityId(player);
     if (!playerId) throw std::runtime_error("Could not spawn the conquest player ship.");
 #ifndef VOXELLANCER_HEADLESS_SERVER
@@ -99,23 +171,47 @@ void ConquestCombatScenario::populateWorld() {
 #endif
 
     CombatSpec spec;
-    for (unsigned i = 0; i < m_plan.hostiles; ++i) {
+    // The fleets are in sight of each other from the start; without a range the enemy would only
+    // react once it was hit.
+    spec.engagementRange = EnemyDepth + 400.0f;
+    const auto hostiles = hostilesTotal();
+    std::vector<conquest::OwnedShip> hostileFits;
+    for (unsigned i = 0; i < hostiles; ++i)
+        hostileFits.push_back(m_plan.hostileShips.empty() ? conquest::newShip(conquest::hullByKey("scrapper"))
+            : m_plan.hostileShips[i]);
+    std::vector<const conquest::OwnedShip*> hostilePtrs;
+    for (const auto& fit : hostileFits) hostilePtrs.push_back(&fit);
+    const auto hostilePlaces = formation(hostilePtrs, -EnemyDepth, -60.0f);
+    for (unsigned i = 0; i < hostiles; ++i) {
         CombatShip hostile;
-        hostile.ship = buildHostile(*m_world,
-            {(i % 2 ? -1.0f : 1.0f) * 60.0f * ((i + 1) / 2), 0.0f, -EnemyDepth - 60.0f * (i / 2)});
+        hostile.ship = buildHostile(*m_world, hostileFits[i], hostilePlaces[i]);
+        hostile.archetype = combatArchetype(*hostile.ship);
         hostile.ship->character()->setFaction(factions.pirateFaction());
         spec.hostiles.push_back(std::move(hostile));
     }
+    // The flagship sits at the origin; wingmen form up beside and behind it.
+    std::vector<const conquest::OwnedShip*> allyPtrs;
+    for (const auto& fit : m_plan.fleet) allyPtrs.push_back(&fit);
+    const auto allyPlaces = formation(allyPtrs, 40.0f, 40.0f);
     for (unsigned i = 1; i < m_plan.fleet.size(); ++i) {
         CombatShip ally;
-        ally.ship = buildOwned(*m_world, m_plan.fleet[i], "WINGMAN",
-            {(i % 2 ? 1.0f : -1.0f) * 70.0f * ((i + 1) / 2), 0.0f, 40.0f});
-        if (ally.ship->shipType() == ShipType::Cruiser) ally.archetype = AiArchetype::Cruiser;
+        ally.ship = buildOwned(*m_world, m_plan.fleet[i], "WINGMAN", allyPlaces[i]);
+        m_fleetHandles[i] = makeHandle<WorldObject>(ally.ship.get());
+        ally.archetype = combatArchetype(*ally.ship);
         ally.ship->character()->setFaction(factions.playerFaction());
         spec.allies.push_back(std::move(ally));
     }
     m_runner = std::make_unique<CombatRunner>(*m_world, std::vector<voxellancer::protocol::EntityId>{*playerId}, std::move(spec));
     m_runner->start();
+}
+
+std::vector<std::vector<rockets::Stack>> ConquestCombatScenario::rocketsLeft() const {
+    std::vector<std::vector<rockets::Stack>> left;
+    for (std::size_t i = 0; i < m_plan.fleet.size(); ++i) {
+        const WorldObject* object = i < m_fleetHandles.size() ? m_fleetHandles[i].get() : nullptr;
+        left.push_back(object ? object->components().rocketBay().stacks() : m_plan.fleet[i].rocketStock);
+    }
+    return left;
 }
 
 void ConquestCombatScenario::update() {

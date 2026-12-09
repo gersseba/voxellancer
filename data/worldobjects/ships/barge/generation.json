@@ -1,0 +1,54 @@
+{
+  "name": "barge",
+  "faction": "Outlaws",
+  "files": {
+    "voxelcluster": "barge.vxl",
+    "definition": "barge.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 21,
+    "h": 9,
+    "d": 49
+  },
+  "design": {
+    "contactName": "BARGE",
+    "shipType": "cruiser",
+    "hullThreat": 0.3,
+    "mobilityThreat": 0.2,
+    "weaponEnergyCapacity": 80.0,
+    "weaponEnergyRegeneration": 30.0,
+    "hardpointGroups": 2,
+    "weapons": [
+      "pulselaser",
+      "pulselasermk2"
+    ],
+    "engines": [
+      "enginemk3"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ],
+    "shape": "open scaffold frame holding mismatched tanks and a battered container, tiny cabin, four unequal thrusters."
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "790d5ad4-105c-4197-8777-10bbb919d133",
+    "source": "https://api.pixellab.ai/mcp/images/790d5ad4-105c-4197-8777-10bbb919d133/download",
+    "parameters": {
+      "styleGuide": "outlaws-style-guide",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "detailed shading",
+      "seed": 406
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference; viewed top first, nose toward -Z."
+}

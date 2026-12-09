@@ -1,0 +1,56 @@
+{
+  "name": "marauder",
+  "faction": "Outlaws",
+  "files": {
+    "voxelcluster": "marauder.vxl",
+    "definition": "marauder.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 14,
+    "h": 7,
+    "d": 34
+  },
+  "design": {
+    "contactName": "MARAUDER",
+    "shipType": "cruiser",
+    "hullThreat": 0.7,
+    "mobilityThreat": 0.4,
+    "weaponEnergyCapacity": 200.0,
+    "weaponEnergyRegeneration": 50.0,
+    "hardpointGroups": 4,
+    "weapons": [
+      "pulselaser",
+      "pulselasermk2",
+      "heavyautocannon",
+      "kineticrailgun"
+    ],
+    "engines": [
+      "enginemk1"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ],
+    "shape": "blocky armored core with extra plates welded on one side, claw-like grappling prongs at the front, two big thrusters."
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "f311590a-fb8a-4220-9700-80ff04770f16",
+    "source": "https://api.pixellab.ai/mcp/images/f311590a-fb8a-4220-9700-80ff04770f16/download",
+    "parameters": {
+      "styleGuide": "outlaws-style-guide",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "detailed shading",
+      "seed": 405
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference; viewed top first, nose toward -Z."
+}

@@ -1,22 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:9f4265770e19708526784f2149acdc85344a4ef934d5e3b25de9bdff1533666a",
+  "pageVersion": "sha256:7a9d290bf04392d0af50b2f6b9119919b7f035028ea1e229e9dcff1c4c030529",
   "claims": [
     {
       "id": "claim_06ed6b0c8a1e4cf9898bcf379d354e4b",
-      "statement": "Startup parses command-line options; local singleplayer starts the matching sibling server and connects before loading client properties or initializing GLFW. It then loads client configuration and content, creates Game, and enters the GLFW loop.",
+      "statement": "Native startup loads configuration, initializes graphics, loads content and creates Game; ordinary menu Contracts starts its child server on demand with asynchronous connection rather than before GLFW.",
       "evidence": [
         {
-          "resource": "repo://src/client/localserverprocess.cpp#L17-L87",
-          "version": "repo-lines-v1:sha256:e806a9a737e627626eae47f7bd8a98d770426a4872c5f51210a301ece98e8e5e:eyJzZWxlY3RlZExpbmVDb3VudCI6NzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1MjM5YTkzNDBlZjk0NDAyMzRlYmYwYTE2YWUyNzZhNThjYWJiNjkyM2RmMDVmN2ZjNDliNjZjZDcwYWNlMjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkOTI3YjFmMTQwNTY2MDI3MWJiYjkwNzZlNTI0YTJjOTNlM2EwMWFjNjRjMzYyNTZhMDY5MmYzOWJlYjM3OTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU0MDVmM2E3MzMxYTljZGIzZjlkYzRhYjc3YmNkOWZkNjU1ODM0YTQ4ZTNmMGFjNDUwMDNjYzU1YTA5MDIzY2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMyZTA0OGY4ZDNkNmZhZGIwYWQxMDMzYjU0MzExNTc3YmU2ZjZjMzkzYTI4NTVjOTQzNDk1ZmExZDkxZTdjYTUifQ"
-        },
-        {
-          "resource": "repo://src/main.cpp#L238-L345",
-          "version": "repo-lines-v1:sha256:204f96fc97afe7c3722d61132fc704ebae52514e66bfc2b8a0e026b10ceeb3ae:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI5MmRkNDEwNmFkMTNkMzliMzZlY2JhM2RlZjU2N2M4MjlkNjNkMjZlNzg4ZTMxODQzODdkZDg1OTU3OTk1MTk5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI5YWM0MjU1Njg4ZDM4YmRlNWIxYzllNDZkZDMwYjFlYzQ3MjhlMzI0YTVlODc5ZDY1OGIwYmJiNzdhOWZlN2MyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlZmJiMjg5ZGU4OGE2YzVhZTcyZWVjMGQwMGM3ZGFmYjEwMWNkMTMwYzlhNTc0YTU0MjY5NzMyZWE2ZDg2NDE0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJmOGI0YWY0YTU4YTMwNmFhNDkwNTBjN2FhOTNkY2VlOTYzMWFlMTQwZDc4NDM5YTI2MTM0ZThhNWU0YjQzM2U4In0"
-        },
-        {
-          "resource": "repo://src/main.cpp#L395-L459",
-          "version": "repo-lines-v1:sha256:2365686fd8e818b315b706c86ede413621909de54962e721c594dbe09bf7adec:eyJzZWxlY3RlZExpbmVDb3VudCI6NjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxNDFiMmMwNTAyMzMxOTZlNWVlZjUzMDZhZDI1OWUzNTg5NzdjZGUzYTFmYTEzNGI5ZTEwYTRlMzFiNTdlNWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQwNWUyNTJmOWNmNjBjOTkyZTkyMGIxMDJmNDQxYTlhYWM0MDI2MDFmMWRiYzVlOTRkMDYwZWNmZDIwNWYwODMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZkYzkwNjhkZmE2YjIzNzgxZDljNDE2NDJhNzcyZGViOGQ3MzNjNzdjMjM3MmIwMjZlNjMxZDhiMzAxNmYwNTcifQ"
+          "resource": "repo://src/main.cpp#L381-L623",
+          "version": "repo-lines-v1:sha256:fa27558046b7c325fb4dff8a61e0b2bef356717ed8042ae71a6d05e3255a7782:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxNTk1ZmNiYzVhYTcyZDQ0OTdiZDY2ZWY1ZjMzM2VlMzY0YjhhNThlOWQ4NzJjOWE0ZmU2MjQ2ZTA3ZWJiMTE5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI1NTIyYzQyY2QxOWM2ZDAzZDgwOGM0NTI3MjA1NTI4MjViN2VhMWM1YjQ5MWIyMTg1MTFjYWM3NDE1Y2Y5ZDliIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI0N2Y5ZjI5YTIwNDFjNTI3YmU4OTVjNGQ0NzhhODc1OWY5M2E0ZjdlZDZiYWFhODhkODBjYjQ4NDM5ZWUyZmY2IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlOWZjMjMyYWQwMjEyM2EwNzRjMzQ2YWJiODVjNGZiZjBmMWJkZWFmNTE5YWJhNzc1OWNjZmRjNDZjMDE2ZmJjIn0"
         }
       ]
     },
@@ -25,34 +17,34 @@
       "statement": "The GLFW loop passes measured elapsed time to Game::update; Game delegates through the active state and updates its Viewer, while world simulation timing is controlled by a separate fixed-tick runner.",
       "evidence": [
         {
-          "resource": "repo://src/gamestate/game.cpp#L53-L65",
-          "version": "repo-lines-v1:sha256:1bbbf87fc03d095b6ad7715989bbd1157c37cf754d41bd7e464de14cf7f0f614:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1YTlhY2Q3MTE1YWMzMDRiNmVhOGIyMTA5MjRkNTU4Njk2OWFhMjg2YTBmYmYxZmNmOTdlYTczMTU5MTA4ZjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY1NWUxOTMyNmViNTRiODFlNjhkNjk3NTE4MDBjOWEwZTg3Yzg4NGU4YjkwMTFiNmJjMjBiNDM2ZDgyY2Y2MTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjOTYzMGM0YWEyNzU1YTIxNGI0YzgzOWQ2OTllMzI5ZmY3YmVjYTU2NjNhODlkMGExOWI4YjUxN2YyZDdlMzAifQ"
+          "resource": "repo://src/gamestate/game.cpp#L142-L180",
+          "version": "repo-lines-v1:sha256:7418c64f03d5ccc6aa1b375e0976b4b1c0a5b94bdb1dc0bfa9703f846c04f5e4:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4MmY3MTExY2FmNWQ1ZDk0OTA4N2VmZmUzMmJhY2Y4NzRiMDM1Zjk4Zjk3ZWNmOWYyYjRhNTIxMGVjZDJiNGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1OTNmZTAwNTNiMGM3OTM0MmE4Nzc4NjdhNzNhMWVmMTUyNTBkOTEzNmU4NmI1OTJkMWRmYTdkNzRlMjU3NDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQyNTJiZDgzNGE2YWY3NGYyOGI1ZTQyOWVkZmZjZTNhMmQ1OTA3YWJjN2UyMTRkYjc5YzY5ZWNlNDNlNjI5YjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJkZWMzZWY2ZThkY2RkM2JhNGE4OTA1MTE2NDAwY2NkMWJhZWM0NzZlMDExNjRkODQ0OGQ4MDFlYTM4YjA4YWYifQ"
         },
         {
-          "resource": "repo://src/main.cpp#L205-L220",
-          "version": "repo-lines-v1:sha256:3611394aa7294544cf874e2e5f50f07d6420d636ca229db039a301a23968868b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJkZThmYzZkZDBmMDdkNmRlMWJmNmQzM2NlNDgwZDk3NzRlYTM2NGJhNGUzZTAzMzYyYWNjNGUzOWU3OGQ5Y2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJmZDYyYmM2ZjI5ZjFiNWNjY2Q1MGQ1ZmJlMjkwYWFiNjJiNGUyMDk2ZTI0NjIwNzAzYzUzNmJiZDIxYTViYmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ0YjA4MzkyMzc0NDlmZmIyOTk5ODIzMGIwNzYzZDVlOGNlZTk4YTYyYzk3ODgxNTY2NDYyN2I0OWRlMTE2YzAifQ"
+          "resource": "repo://src/main.cpp#L250-L283",
+          "version": "repo-lines-v1:sha256:ed8cbdb0537822b15bf4753d2a97562b8997abf23295a28c9c62c17a890c095a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmMDhmM2QwOWY0OTg1YWQ1OTFhMzQ1MzQ3MjNkYWQ0MDk3YTU3NDdmMDBlZDU4ZGY0Zjc5NmMyNGRjODc5YjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ2NzZiYjc1ZGM5N2NkM2UwNjlkOTM4ODRmMzI3NjUyYTBjN2I5ZmVlOWEzZDg5ZmU5YzZkZGQyZjU5NzQzMzkifQ"
         },
         {
-          "resource": "repo://src/utils/simulationtickrunner.h#L8-L39",
-          "version": "repo-lines-v1:sha256:286dc89c29c09016b4e965a065c43cc36364356c320626a8c75a47e4e75f03c4:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjOGNlMTdlMTdjNmY0MjVhMTlmNjkwNTA4Zjc0YjJiZWNkMGRlZjcyYTE3ZmNjMzQyYWI3MTUzMTU0ODliM2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MjJjNDJjZDE5YzZkMDNkODA4YzQ1MjcyMDU1MjgyNWI3ZWExYzViNDkxYjIxODUxMWNhYzc0MTVjZjlkOWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE0ODZhMWFhM2FhZDc2MmVjMTBlNzhjNmMyNDBiZTMxM2RmMDlhOGY1NGEyMGFlYzljMmMwZDRhNjMyNTMxNWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE3OTQ0NjVkZTQzZTQwNmFhMThlNDA5MzQxZGUzODFkNzU1OTNhZWU4YTYzZDU4MTIzYzRhNGE1YWRiYTViNDYifQ"
+          "resource": "repo://src/utils/simulationtickrunner.h",
+          "version": "repo-file-v1:sha256:cf37258a318d7c0dc738da44b0caf0fcf9b90539ad402e0b1357859a35b51303"
         }
       ]
     },
     {
       "id": "claim_495b4829015a4f748f4ccb4518ebb826",
-      "statement": "GamePlay holds running and paused substates, gameplay scene, sound manager, and input handlers. Its running substate advances a local SimulationSession only without remote preview; with preview active it polls the TCP client and presents replicated snapshots instead.",
+      "statement": "GamePlay owns running/paused states and presentation; local scenarios advance a local SimulationSession while remote preview polls and presents authoritative replicas instead.",
       "evidence": [
         {
-          "resource": "repo://src/gamestate/gameplay/gameplay.cpp#L228-L275",
-          "version": "repo-lines-v1:sha256:bf694a4053a6828557dc3216749074319a4c429326e591c9d43567902b9772a3:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkYTE3ZjJmMDZjNzhhOTMyOTQ4MmMwYzg1OGNjYzIwOGZiZGQ5OWRhNTA2ZDgyNTMzMTcwMmJhOTRjNmI2OTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhMzQ5YmJkMWEyMTEwNGYwNTFlMzRiMmM4YTllNzBjYzdmYmI1MGJjMTlhNjc3ODFmMmExNDBjMzg2ZDk0MzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM1YTdkNGJhMmQzNzU2OGE3OGZiMmY3YWVjNmU3ZWJjNDc5ZWZjMzExZWU3MjBmMzIzZTllZjUxNjMxZjY1ZTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFiYTU2MWZhZDFiMGIxNjM4ZjRlYTAwOGI4NzFhOTdjNTI1NWNjMDFiYWY5Y2VjNTdiMjc3NGY4YjkxNWM4OTMifQ"
+          "resource": "repo://src/gamestate/gameplay/gameplay.cpp#L286-L321",
+          "version": "repo-lines-v1:sha256:5ee18b7e3a2349c1cc3bf7752bad34f2728deeb347f4f6599028ae72d6a33b9a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmN2IzZWU0ZTMzNTc4NWVhMDA4MTZmZTgxZGI1MmYxMDllOGExYjdiMDBiMDZiZTNkN2FjYjY5NDYyMjcwM2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc4MDMxMzgwMWFkNjhmNDg3NTEwZmZlYmViZTI4NzRlYjVhN2Y0MWZiZmIxNzRmZmQ5YzlkODUwYTE1M2ZjY2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjViNTlkZTZkNmY5ZTYzYzZmZGQ3NjRjZDY3YjhlZDA5MTE2YzUwYmZiMGQ1YWIzMzI4ZTU3MmI5OGUzYzgwNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ3YmJmMTQzOTliYjk0MjI0Y2UxMmExZmZjMjA2MGNiMmZlMWRhMjQ0ZGJmNjY0MjBiNjcxMTY2NTFlNDMxYTIifQ"
         },
         {
-          "resource": "repo://src/gamestate/gameplay/gameplay.h#L69-L80",
-          "version": "repo-lines-v1:sha256:f64776639f107e39b89bffda65d4e24dd1993738ac519d56b4fb8796297e779c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiOTczYzBkYThiNzg2ZGU0MWU4MDM5ODI5MzY3MjIyODMyYTM5NDQyNjk5ODc3YTJjYjkzMmVkMzExN2ZlNWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZmZDI0NzQ1ODYxNDNlZTk5NTJhZmYzZTg1MzRhNjE0NzEzYzkyMDQwYzkyOTEwN2IzYTU1NTYwZWFkNTY5OTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE0ZDhlODg3NzBlZTU2MzI4N2IyY2RiNjc3ZWRmZjJmMDMyYTJhZjU0YzUxYzFiODBmZWI2MmY3MGY2ZjhjNGIifQ"
+          "resource": "repo://src/gamestate/gameplay/gameplay.h",
+          "version": "repo-file-v1:sha256:b967bdc33d2041e5a46d26b41e73bbd74a011c55a1d8902b04644eafb6566667"
         },
         {
-          "resource": "repo://src/gamestate/gameplay/running/gameplayrunning.cpp#L242-L300",
-          "version": "repo-lines-v1:sha256:c6aef14f13aceabb24a3200dcdfaa8a7ceb1aa3a01fcab791fea4d341281460d:eyJzZWxlY3RlZExpbmVDb3VudCI6NTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMDc3ZDEyNzFkNDhkMjgyYjkxZWM2NjZmMjNmYzNhZDliZGI2NjNlYzA1YWY4ZGYzMjZhMTNjMzBlOTk5MGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZiZGIwMGY3N2MyYWEwYzI2MGUwMjQwNGQ2OGQzZTczMmE2NWY3ZDE5MzM5YzcyZGQxNmQwNTNiYmZkMDkwYzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI0NzVlNmM4YzRlYjNlYmMwZDNlZjlkY2VkZTdiN2QxNzdmNTcwMzBkMjBhZTNhMGE4N2U2MTNhMmRkYmUxZjEifQ"
+          "resource": "repo://src/gamestate/gameplay/running/gameplayrunning.cpp#L374-L405",
+          "version": "repo-lines-v1:sha256:d1e0547bada9c659ab3e483bb56901b6ac96782db5afd9745d5ee06dccda2f79:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMDc3ZDEyNzFkNDhkMjgyYjkxZWM2NjZmMjNmYzNhZDliZGI2NjNlYzA1YWY4ZGYzMjZhMTNjMzBlOTk5MGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZiZGIwMGY3N2MyYWEwYzI2MGUwMjQwNGQ2OGQzZTczMmE2NWY3ZDE5MzM5YzcyZGQxNmQwNTNiYmZkMDkwYzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjMTFjYjMyMDEwNDk0NTRkMjAwNmZiYWRmMDExMzViMTA4ZTkwODI4ZmYzZmQ3Yjc1MWY0NDQ4ZTU0M2YyNGYifQ"
         }
       ]
     },
@@ -79,50 +71,58 @@
           "version": "repo-lines-v1:sha256:01dafeb961150428a8967fab7ad0bee3eb754dfecf583097ee3e4177c0356f11:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTY0ZDAyZGViNjM1Y2I3OTlkMWZmZDk3NjU1MWZiNGViYmY0NTczMjBjMDUyN2Q4NzRkNzM0YWZlMDIwZjNhNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTllNzYzNTVjZjExOTk0ODBjM2Y5OTgzNmIxNDg2Yzg0MWQ4OTFmYWFkOTA0YzYwOGUwOTMwMjJkMzc1N2FlZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmRlOTJmMWQ4OTYzNTIxNzQyNjgwNWUwOTVhMGFhNTZmOTdiYTFmMDU3YWU4ODM5OTc0NWUwNmJlZWY5NmI5MCJ9"
         },
         {
-          "resource": "repo://src/main.cpp#L450-L451",
+          "resource": "repo://src/main.cpp#L584-L585",
           "version": "repo-lines-v1:sha256:a769464320496af2111d2d6988a58fadf8321da5fdc4069f28625203b23e4d65:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODk5NzM3MjFjZDJkNzQwODc3N2Q2MGM4YmNlNDUwNTU1ZjJlMWFkODFlZDc3OGE0YWVmY2VmNDZhM2Q2NTA4YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2FlOTE4ZWMzNDgzMDNhZTlmMjlmYjM1ZmU3OTZiZGY2NDA1ODcyM2VkMjAxNjM5Mjc2NzQzNWQ3NTQyZGM0OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGE5Zjg2ZDI4ZTc4NGY5ZmQzMWZiNzJkMTVmNjBjYmNlYWFmZGQ2NjljYmQ1YjZkYTc4ODhhMDIzMzIxZWJiOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTdmZWE2MzU5MTU1ZmE1MzUzNWI1MGQ4YjQ4ZDZkYzFjMDZiMzFjN2U2NzU0ZWE0ZTQzNGZkMmY1YzU2MzBmNSJ9"
         }
       ]
     },
     {
       "id": "claim_761075cb2404413589a06c1469e31832",
-      "statement": "The graphical executable supports standalone simulation, local singleplayer, server preview on loopback port 27800, and multiplayer-client mode on loopback port 27801; incompatible combinations are rejected during startup.",
+      "statement": "The graphical executable supports menu-driven local Contracts, offline scenarios, server preview on loopback 27800 and multiplayer connection on loopback 27801; incompatible direct scenario and remote/benchmark options are rejected.",
       "evidence": [
         {
-          "resource": "repo://src/etc/cli/commandlineparser.cpp#L27-L69",
-          "version": "repo-lines-v1:sha256:2fed62124b190b6888386bd7100c65b0e1386a636a35c4b6f29f1e401eced4e5:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5MTMyMzlhMjQwMGZkYjI2YWYwNWI0MGQ4ZThkNWI4ODUyMjljNDMxMmFlMDU3ZTM3MmVlYjY5OTVlMTNlYjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlhMGRhMDg2YjY1NGFhZDNlMWEyY2ZlMmRjNDk4Njk0NjdiYmI1NWQ1OGU2NzJkMTBkODA5ZTZkYzZkMTMyNWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE4NzIyN2Y4YWI3NzNmNzY5MjVhMjI4MjQwZDMwYTFmMjNhOWI4M2FmOWE2NDc2YThmYmFlNTg2OWYwMmNjMmQifQ"
+          "resource": "repo://src/main.cpp#L302-L381",
+          "version": "repo-lines-v1:sha256:646eebb01c088849f11368241959ef45d0412c81cca67d18c9b12961665c9aa0:eyJzZWxlY3RlZExpbmVDb3VudCI6ODAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyZGQ0MTA2YWQxM2QzOWIzNmVjYmEzZGVmNTY3YzgyOWQ2M2QyNmU3ODhlMzE4NDM4N2RkODU5NTc5OTUxOTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1OTVmY2JjNWFhNzJkNDQ5N2JkNjZlZjVmMzMzZWUzNjRiOGE1OGU5ZDg3MmM5YTRmZTYyNDZlMDdlYmIxMTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVmYmIyODlkZTg4YTZjNWFlNzJlZWMwZDAwYzdkYWZiMTAxY2QxMzBjOWE1NzRhNTQyNjk3MzJlYTZkODY0MTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUyNTUzNTIxODgzYzFlMmViYjA4N2UzNzkzYjM0YTljMGIzZWZkZTM2YmM0NmM2NzA2ZGM0NTU2YzAyNjE5MjQifQ"
         },
         {
-          "resource": "repo://src/main.cpp#L246-L286",
-          "version": "repo-lines-v1:sha256:e54919c1b2fae85dbd248f458fa79962e45fa18cf2d969054ac0f1aa520a6c1f:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0Njk5ZmZhZGVmOGMxNzRmOGNlNTAzNDcyM2NhYTQ1MWFjYTY2ODdkYTFhMjA3MTUyNGEyNzk2MjcwZTNhNzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwOThkMjZlY2JjNDYxNDkxNTE2ODU5NzEzMTQ0MTgwYThjOGIzMGEzYWUwM2EzNWFlNDhmNzdjNzUzM2E3OTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU0ZTU2OTFlNDIzNzVjOWUxZjhhYjA1MTQ2YWFlNTkxZTcxYTQwZjA1OGU2Mzk1NjM3ZWIzYzZjYmZmMmE0MWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQwNWUyNTJmOWNmNjBjOTkyZTkyMGIxMDJmNDQxYTlhYWM0MDI2MDFmMWRiYzVlOTRkMDYwZWNmZDIwNWYwODMifQ"
-        },
-        {
-          "resource": "repo://src/main.cpp#L432-L444",
-          "version": "repo-lines-v1:sha256:ad7c99e97f0dcca24531aa246160c296b66f66f387dc06b69bc6a9bead810975:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4MTZjNThhODk0ZTM3NWU0OGZlYTIyZmRhMDg4NzEzNDVkN2M3MTM0MDBmMWRkYjAxZjQ5YWMxNjhmM2IyYjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0NzBhNGFmOTgyZWNlN2EwNDhlZjk5NmQwYzVkNjY3OTg3MTg3ZmQ0ZDRlNTJkNjkzZWE4ZGZjNjhiZWE0ZTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZjZTljYjQ2MDVjZWE5ZDZlZTQzMmU1NjY0MDZhMTdmZGMwZGIxNDYzYjIwMTkzOGRhNTE5MzFkMzQ1NTgwMzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI2OWZjYTY4YTZmZjBiZGQ1NzUwMjA2NWY1NjU2ZGVkNzM1Njk3YWZkY2ZiMDA0M2NiOGI4NTMyMzkwMzYxMWQifQ"
+          "resource": "repo://src/main.cpp#L495-L598",
+          "version": "repo-lines-v1:sha256:85c2dc9f155cef719d408a737ad1d43ad386212894d82704c09170c38df87e3a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJmZDYyZWJmYjFiZWFjYWVkZjU0NDg0ZDJlNDY5NjMxNmIzZThkYjZmMDYxZmIwMWNmYWQzM2RkZWQ3YjU4N2UyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjZWRjOTAzMWIzMjQyNmU1ZDFhNDMwMDVmMDZmN2U2MDJjYjk2NDc0NGI1MGZmMTJiNGE0NDJiOTc2YWRiZjQ3IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzMjY2YTRhYzRjOTM5ZWM2OTY3YWJjNzEwMDk1YjhjYmEyN2E1MjU3ZmNmZjI4N2Q5NWZiNDI3ZTgyNjgwNjg3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI2NGI4MmMyOGQ1M2M1YTdiYTJmNmI3ZTE4ZjY0M2M4YWMzZTljOTFiYzRmNWIxOGJhODEzZjA3YjViYTJiZGNkIn0"
         }
       ]
     },
     {
       "id": "claim_f64dfcf240de43f6bebda7647c244aa6",
-      "statement": "VS Code runtime tasks route server/client launch, shield showcase, and the two large-combat run modes through tools/agent-check.ps1.",
+      "statement": "VS Code start game runs the CMake harness LocalServer selector; browser game and effect lab tasks use tools/run-web.py.",
       "evidence": [
         {
-          "resource": "repo://.vscode/tasks.json#L1-L109",
-          "version": "repo-lines-v1:sha256:a6f35e17f6f32bb7906400dd410a257f1b6d9fac5193696682558b67ea52c52e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhNmZiMDhmZGExYWNiOTU3YjYxMTZiZDM3ODExYTFmZTQxYTAxNjExYzA2MzFlZGJmNzg2ZDY4ODlhMjdhNTVjIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhZGQyNDQ1ODJiNmZiMDNkMjNiODQxNWFiZWNkMzQ2YjBjOWY0NjZiNmY3NTJiMDY4MTg5Y2U3ZTlhMmRjMzUwIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MSwiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIn0"
-        },
+          "resource": "repo://.vscode/tasks.json",
+          "version": "repo-file-v1:sha256:c498129c288116a83369df81643b372ae09f528e33c2ff4bc66b2aa06855aa81"
+        }
+      ]
+    },
+    {
+      "id": "claim_15ae21172bf643e9b071eb2060b6a8a8",
+      "statement": "Browser startup uses an Emscripten frame loop and LocalContractSession, while effect-lab startup returns before normal game/session creation.",
+      "evidence": [
         {
-          "resource": "repo://tools/agent-check.ps1#L1-L18",
-          "version": "repo-lines-v1:sha256:60444e0a22f4e4a31931e37a16c6a10ae66aab8174d3845635db5c7e7b551bf0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1MGJlMTgwZGE0ZDU4NTQyMzc0NTNmMzU5YzBkZThjMzhkNzQ3OTFlMjk4YTJlZGI2OTNjNjViMDg5YmIyMGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhNWJiNGY0NTZiNDQ3YmVmNjVlMTJjNWVmYjRjNjZiYzVhMGY0OTBlMGRkNTQyODFkMmM4ZTE5NDViOGIxY2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZmYjNiYjVjOTNjOGM4ZDdiNWVmYzQ0NWU1MDI4Nzg5MmM3NGNkZWZlZWFhZDMyNGFmMWQwYWRjOWJkZGE2ZWMifQ"
-        },
+          "resource": "repo://src/web/main.cpp#L110-L159",
+          "version": "repo-lines-v1:sha256:83f5e7295cf0e692854589ab25c827d091735213a1a2ed942def32c1340966d4:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiODUzNDFkMmExYzg4YzQ5NzEwYWZhOWMyZTdiZWE4OTdjMzk1ZTRkYWQ2YzZhNzkwMmEwNGYxMDJkZWQ1MmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNjZGRmYWI4ZjY3NjU5YTQzNzU3MDc4MGJlOGU0YWVlZWZhOGY4OWExMTA4M2MyMWYxMTUxMzk5YzEwNTMzZTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlYTEzM2IwY2NjNWJiMGMzZTBmMGJiZWRkNTg3MThlMzU2Yjk1ZTJjZjM0MGViMDgxZWJlNWYwMzQ0ZjBmYTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjYWY1YTgxNjk5ZGNkYjAzNjdmMTFlMzViZjc2MjMyMzk0ZDFiYTFhYTQ5NGZmYWUwOTFjYzRmZGI2NGM1OTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a6e91c065c764d1ba6017286f4943aa5",
+      "statement": "Native shutdown cancels and joins pending connections before deleting Game and stopping both owned server processes.",
+      "evidence": [
         {
-          "resource": "repo://tools/agent-check.ps1#L150-L189",
-          "version": "repo-lines-v1:sha256:b004ebb07802768874dc83efb70943330dee7848f1f5c4e04fecb09f3a28ae6f:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiZTI4OGNlOGU1N2Y2OTBhYzllY2U3MjM2NzM4ODQxYmU0NDNmYjBkMjZjMTQ5M2JmYTE2YTFlYWRhMmYyNTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzZWI0MGRiNGM5ZDJmODZlZmY1Yzc0Y2NiZGRkMmVhZWNiMDcyN2Y0MTI1NmM4Zjg1NjBkODczN2EzMjI4OTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJmMjM0MGE1ODdhNzY0N2M5N2I0YmRlYzI3YmZhMjQ1YWUxNmY2ZmUwM2ZkOTlmZTJmYjNmOGZiYmU5Zjc4MDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk0NDBmYjI0MjUzZjI1OGRiYWFiZDRkMDYwZTZjMDRkN2VhMDI2NDliMTM4NjAxMzBjYjQ1M2NiOTgzZDg4OTkifQ"
+          "resource": "repo://src/main.cpp#L656-L669",
+          "version": "repo-lines-v1:sha256:cc0b280907b0301379a20dcf5251e41c737ece182739c00e1caa6dc8495621f5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMzNjRiNjA0MzY1ZDE4NmU2ZDc2NDYwY2ZiZDNiMmNmYzI2MjcxZTEwMTU0NTdlMGZhOTJhODZiM2YxOTVhMGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA1YjlmM2M4NDhmZDMwNDlmZTllM2U2ZjUwZTRhYjA1OWVjZmNiYzU4MzVkZjEwM2U2NWZhN2ZlZmViZTM2NmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     }
   ],
   "verification": {
-    "by": "openwiki/0.7.2",
-    "at": "2026-11-19T09:46:20.407Z"
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-09T20:56:10.071Z"
   }
 }

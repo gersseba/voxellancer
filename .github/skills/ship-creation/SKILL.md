@@ -75,8 +75,7 @@ or use an existing ship's geometry as the new design.
   `functional_colors`, `render`, `compose`, `write_png`, `connected` and
   `check_layout` functions. Import it from a small task-specific script and
   render the actual new CSV after saving it, not just an in-memory model. Its
-  CLI `generate`, `check` and `render` commands are restricted to the four
-  existing proposals; they do **not** validate or render arbitrary new ships.
+  CLI only offers `convert`, `pack` and `unpack`; use the functions for checks and renders.
   Offline renders are not in-game screenshots. If actual game frames are needed,
   use the `ui-screenshot-testing` skill and obey its window-approval rules.
 

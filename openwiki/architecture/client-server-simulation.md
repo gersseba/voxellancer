@@ -4,8 +4,8 @@ title: Client-server simulation and replication
 description: Explains how Voxellancer runs an authoritative simulation server, connects the graphical client over TCP, and presents replicated state with interpolation and bounded prediction.
 tags: [architecture, networking, simulation, client, server]
 verified:
-  - by: openwiki/0.7.2
-    at: 2026-11-19T09:46:20.407Z
+  - by: openwiki/0.9.0
+    at: 2026-12-09T20:56:10.071Z
 sources:
   - id: openwiki-source-d44494ef3e497fea81240ef8
     resource: repo://CMakeLists.txt
@@ -57,14 +57,20 @@ and the selected scenario, and owns a `SimulationSession` and `TcpServer`.
 During normal operation, simulation advancement and network polling run
 sequentially on the same server thread.
 
-Local singleplayer is launched through the normal graphical executable with
-`-local-singleplayer`. Before initializing GLFW, it chooses a loopback port,
-starts the matching sibling `voxellancer-server` with the battle scenario, and
-connects a `TcpClient` to that port. Startup fails explicitly if the server
-cannot be found or started, exits while the client is connecting, or does not
-accept the connection before the timeout. The user launches one executable,
-but the client and server are separate processes. The graphical process remains
-responsible for rendering and input, and stops its child server when it exits.
+Normal graphical startup opens the main menu. Selecting Contracts singleplayer
+starts a sibling `voxellancer-server` with the contracts scenario on a free
+loopback port, then connects asynchronously without blocking the menu. The
+connection transfers back to the graphical thread for polling and presentation.
+The multiplayer menu path connects to port 27801 instead. Startup errors are
+shown and logged, and owned server processes are stopped on exit. The synchronous
+pre-GLFW connection remains for non-menu benchmark paths, not ordinary Contracts.
+
+The browser uses `LocalContractSession`: a separate server-mode `World`,
+`SimulationSession` and the same packet handlers connected through a paired
+`LocalStream`. This preserves the authority boundary without a child process or
+browser TCP listener. Conquest has a distinct strategic host/replica connection
+and a temporary combat-server hand-off; see
+[campaigns and combat](campaigns-and-combat.md).
 
 With `--target-players`, the server accepts clients into a lobby before loading
 the scenario or advancing simulation ticks. It waits for the configured number
@@ -95,7 +101,7 @@ render-frame timing.
 The current transport uses SFML TCP sockets. The server binds to the local host,
 and allows up to 16 clients. Each TCP frame has a four-byte little-endian
 payload length followed by a protocol-version byte and message-type byte. The
-current protocol version is 18; a version mismatch is rejected rather than
+current protocol version is 37; a version mismatch is rejected rather than
 negotiated. TCP supplies reliable, ordered delivery for all messages; there is
 no separate UDP snapshot channel.
 
@@ -106,8 +112,10 @@ large-combat server path uses 1,500. Snapshots are per-client baseline deltas.
 When an entity first becomes visible, the server also sends its definition key,
 voxel state, and equipment state. Subsequent equipment changes and authoritative
 voxel damage/removal, shield-hit, weapon-fired, and mission-state events use
-separate typed messages. Snapshot state includes transforms, velocities,
-shield/hull fractions, scale, maximum mass, and engine state.
+separate typed messages. Projectile impacts also have authoritative events.
+Snapshot state includes transforms, velocities, shield/hull/energy fractions,
+scale, maximum mass, and engine state. Campaign actions and status remain
+validated server-side rather than being inferred from presentation.
 
 If a client cannot apply a snapshot delta, it requests a resynchronization. The
 server clears that connection's snapshot and equipment baselines and sends a
@@ -134,6 +142,12 @@ authentication or encryption layer and is intended for local development, not
 internet hosting. The simulation and socket polling also share one thread, so
 network-load and hosting-capacity behavior must be measured before changing that
 ownership model.
+
+Solo Contracts can opt into `solo-contract.checkpoint` in the user config
+directory. It persists station progression, equipment and surviving hull cells,
+not an in-progress fight or individual voxel HP. Invalid/incompatible checkpoints
+are rejected rather than silently overwritten. Conquest saves are separate and
+have different failure behavior.
 
 Protocol encoding and validation are covered in `test/protocol`; server/client
 flows, lobby startup, actor assignment, snapshots, resynchronization, and event

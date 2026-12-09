@@ -23,6 +23,7 @@
 #include "property/propertydirectory.h"
 #include "property/propertymanager.h"
 #include "resource/worldobjectbuilder.h"
+#include "campaign/conquest/conquestbalance.h"
 #include "campaign/conquest/conquesthost.h"
 #include "scenarios/basescenario.h"
 #include "scenarios/battlescenario.h"
@@ -73,7 +74,7 @@ namespace {
         for (int i = 1; i < argc; ++i) {
             const std::string argument(argv[i]);
             if (argument == "--help") {
-                std::cout << "Usage: voxellancer-server [--scenario battle|benchmark|contracts|conquest|ai-comparison] "
+                std::cout << "Usage: voxellancer-server [--scenario battle|benchmark|contracts|conquest|conquest-balance|ai-comparison] "
                     << "[--listen] [--listen-port port] [--target-players count] [--solo-checkpoint] "
                     << "[--ships-per-team count] [--benchmark-ticks count] "
                     << "[--squad-size count] "
@@ -119,9 +120,9 @@ namespace {
                 options.squadSizeSpecified = true;
             } else if (argument == "--scenario") {
                 if (value != "benchmark" && value != "battle" && value != "contracts" &&
-                    value != "ai-comparison" && value != "conquest") {
+                    value != "ai-comparison" && value != "conquest" && value != "conquest-balance") {
                     throw std::invalid_argument(
-                        "--scenario must be benchmark, battle, contracts, conquest or ai-comparison.");
+                        "--scenario must be benchmark, battle, contracts, conquest, conquest-balance or ai-comparison.");
                 }
                 options.scenario = value;
                 scenarioSpecified = true;
@@ -186,7 +187,7 @@ namespace {
             throw std::invalid_argument(
                 "AI comparison is a standalone sixteen-pair experiment; omit networking and team-size options.");
         }
-        if (!options.listen && options.scenario != "ai-comparison") {
+        if (!options.listen && options.scenario != "ai-comparison" && options.scenario != "conquest-balance") {
             throw std::invalid_argument(
                 "The server requires --listen, --listen-port, or --target-players.");
         }
@@ -485,7 +486,11 @@ namespace {
 // ends with that player, or when nobody joins at all.
 int runConquest(std::uint16_t port) {
     constexpr auto JoinTimeout = std::chrono::seconds(120);
-    conquest::ConquestHost host(static_cast<std::uint32_t>(std::time(nullptr)), port);
+    // The campaign is kept in conquest.sav (delete it for a new one); VL_CONQUEST_SAVE=off or another
+    // path changes that.
+    std::string savePath = "conquest.sav";
+    if (const char* configured = std::getenv("VL_CONQUEST_SAVE")) savePath = std::string(configured) == "off" ? "" : configured;
+    conquest::ConquestHost host(static_cast<std::uint32_t>(std::time(nullptr)), port, savePath);
     std::cout << "Conquest listening on 127.0.0.1:" << host.port() << std::endl;
     const auto started = Clock::now();
     auto last = Clock::now();
@@ -498,6 +503,25 @@ int runConquest(std::uint16_t port) {
     return 0;
 }
 
+// Headless balance check of the conquest world: VL_BALANCE_SEEDS worlds (default 8) are run for
+// VL_BALANCE_HOURS game hours (default 4) and the pace of their events is printed.
+int runConquestBalance() {
+    const auto read = [](const char* name, double fallback) {
+        const char* value = std::getenv(name);
+        return value ? std::atof(value) : fallback;
+    };
+    if (std::getenv("VL_BALANCE_PROGRESSION")) {
+        std::cout << conquest::formatProgression(static_cast<unsigned>(read("VL_BALANCE_HOURS", 10)));
+        return 0;
+    }
+    const auto seeds = static_cast<unsigned>(read("VL_BALANCE_SEEDS", 8));
+    const float hours = static_cast<float>(read("VL_BALANCE_HOURS", 4));
+    std::vector<conquest::BalanceReport> reports;
+    for (unsigned seed = 1; seed <= seeds; ++seed) reports.push_back(conquest::simulateConquest(seed, hours));
+    std::cout << conquest::formatBalance(reports, hours);
+    return 0;
+}
+
 int main(int argc, char* argv[]) {
     try {
         const ServerOptions options = parseOptions(argc, argv);
@@ -506,6 +530,7 @@ int main(int argc, char* argv[]) {
         loadSimulationData();
         std::srand(LargeCombatScenario::SimulationRandomSeed);
         if (options.scenario == "conquest") return runConquest(options.port);
+        if (options.scenario == "conquest-balance") return runConquestBalance();
 
         World* world = World::instance(World::Mode::Server);
         world->setShieldShape(Property<std::string>("gameplay.shieldShape","SPHERE").get());

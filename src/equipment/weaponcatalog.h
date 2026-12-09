@@ -34,10 +34,12 @@ struct CatalogWeapon {
     float energyCost = 0;
 };
 
-constexpr std::uint8_t WeaponCatalogSize = 6;
+constexpr std::uint8_t WeaponCatalogSize = 8;
 constexpr float ShieldedEnergyDiscountPerStack = 0.10f;
 constexpr float MaxShieldedEnergyDiscount = 0.40f;
 glm::vec3 scatterDirection(const glm::vec3& forward, float halfAngleDegrees,
     std::uint32_t seed);
 CatalogWeapon catalogWeapon(std::uint8_t id);
 std::uint8_t catalogWeaponId(const std::string& key);
+// The key of a catalog weapon without reading its properties; empty for 0 (no weapon).
+std::string catalogWeaponKey(std::uint8_t id);

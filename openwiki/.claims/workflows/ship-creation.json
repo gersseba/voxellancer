@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:3801704d417ea053eca7e98879548f5ab4eb192d179a2b7e37a202e3c14e9784",
+  "claims": [
+    {
+      "id": "claim_125075007eb544908dad6cd012afe18d",
+      "statement": "The ship-creation skill uses an externally supplied style/brief, an approved PixelLab reference with at most one within-budget regeneration without renewed approval, and iterative saved-model visual/functional comparison before INI delivery.",
+      "evidence": [
+        {
+          "resource": "repo://.github/skills/ship-creation/SKILL.md",
+          "version": "repo-file-v1:sha256:f94c31e34841b35ad34218d7c607f1df4f2b62ed8a8a87d459c971af63381f94"
+        }
+      ]
+    },
+    {
+      "id": "claim_eff521402a834635854028e26624b9ce",
+      "statement": "Generated ships keep INI, VXL, reference.png and generation.json together in a unique named ship folder, preserving PixelLab parameters and design provenance.",
+      "evidence": [
+        {
+          "resource": "repo://.github/skills/ship-creation/SKILL.md#L20-L45",
+          "version": "repo-lines-v1:sha256:8723c0a451f67ae55721e22d24344653d820e242c0860a13133c1ab7266cdc22:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMzYmMzY2MwZWRmMzQ3MGFmNmVmMWFiNDM0OTVkNjBhZmFkNDhlYTBjYzUyZTRkNjE3N2U3YjA5ZjliOTU0YWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlYzU1MTJhMWU5YmViM2NhZTE5YzgzYzVmMTUyZjFmYzcwODM3ZGIyZmZjNDlkMmU3NTBlNTM1OGFkN2M4YTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgxOGY0MzY5MjZjMDNlODZhYzJmZDQxYTI3OGEwMTA0NWE1ZjJlN2NiZTgwOGY5ZDk4MDg2NDE4ODVhNzEzNjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjExNzA1MmYxZDRiMjdlMjI0ZGRjZWUxNzEzZmVhMmQ5YzE5YjA5ODU5MDNiYzAxMjJkMzJjNzI1NTlhMWI0ZDAifQ"
+        },
+        {
+          "resource": "repo://data/worldobjects/ships/atlas/generation.json",
+          "version": "repo-file-v1:sha256:0c2a9e374333ff5f316b3c8c799e0fad4c0146e1de6a74f4d194f729d71670ed"
+        }
+      ]
+    },
+    {
+      "id": "claim_f2f74dbc09c846909b64549149eec689",
+      "statement": "The ship tooling CLI exposes convert/pack/unpack, while imported functions provide format IO, independent functional colors, offline rendering, six-connectedness and mount/generator layout checks.",
+      "evidence": [
+        {
+          "resource": "repo://tools/ship-designs.py#L137-L205",
+          "version": "repo-lines-v1:sha256:6a1aed22fb6632af1b26634ba8f28a570d219b5b8573fe9d6fd8dad9ecac8e70:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhYzQzNGExMGJhZTFhYjU4M2M1YTQ3NGY1NjI2NzM3OWUyYWFmZDU2YzUxZWUxYzA5NjgzMzE1YjhkNTU4YzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlMDUzMjAxZDMzNjM3NTZjODAzNWM5NmMyM2YyODAyMGZlMWVmODZmY2RmNjk2MzZjNDExZmNhYmVhNTY5OWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEyMmNkYzQ2OTg2ODIyODg1ZmFiZDdmMTdiOWY2YWZkMmUyNTVjMGVjZjIyNWI5NzQ2YmJmZDFjMWI5ZDJiMjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlkNmU0Y2NkYjk4YTIyYzA0NWRmZTdmNzcxNTM4NWI1ODBmMzkzN2Y5YjA2MmRmNTI2MGJmZTIyMjcxY2YxNmMifQ"
+        },
+        {
+          "resource": "repo://tools/ship-designs.py#L245-L302",
+          "version": "repo-lines-v1:sha256:72ad0cb9ae05e50266042fc8dcdb85f891a36cb919c9c756b309b3a34c5b873e:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4MTgxYTEwNGFkNDk3ODM0M2M0YWJmYTg5OWMwNjhlZDU0NWY5NmM0NmM0Zjk2N2Y1Yjk4MzI4MThmMjllODMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwNTc1OGIwMWZjYmEzYzdkNDBjMDczMWY1NTIxOTBiZmVlZmJhOGFiOWI1MzRkZTcxMDQ2YzIxMmM3MWJhYzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNkOTdiYjI4NDdjOWQ2OTYwOWU4MzVlMzI0ZGNhYTlkZDE3YzNmMTk2YTMxODNjODMxOWE2NDgzYjczZmI2NzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFkZGZlZTRmNWRmZGE2ZmM5YjRmMjkwODExMGY0NjkyZGZhMWY5YjJiZGZlZWY2OTEwNzQxNjVkNmJjMjcxMzUifQ"
+        },
+        {
+          "resource": "repo://tools/ship-designs.py#L383-L404",
+          "version": "repo-lines-v1:sha256:5b0764f8fe43aa578a601752e93bdd6a159e7e2bf37b3657f6d9a1a46656fb12:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyZTMxMjU3ZGMwYWUxZDU5MzAzN2MyODBjOWFkNTA4MTliOGE2YzhjZjcyOGJlMDcxNmQwMGEzZWVjYzA0YmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQyOTljNDBmZjNiZjk2NTY5NDJiMWE0ZGFlMzAyMzg5ZDU3ZTI3MDA2NWMyMWZmZGExMzk1OWU4OTIyZDI1YTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlhNmE3ZmZlZWQxYWY4M2NlZDgzNzA1NDk0OWUwYjJmZGYwZTU2OGZlM2Q0YzJlMjBjMjI5ZWMwYTk3MDdjYzMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_451ade86a20b468b8dc2fbde2264d423",
+      "statement": "The graphical ship viewer scans named model folders, supports faction filtering and functional/top-view toggles, and is distinct from offline preview rendering.",
+      "evidence": [
+        {
+          "resource": "repo://src/shipviewer/main.cpp#L137-L153",
+          "version": "repo-lines-v1:sha256:a46a0c87d7541573c40b423f26ed76776815711bd166e79b4622ea7bb4411de5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MjJjNDJjZDE5YzZkMDNkODA4YzQ1MjcyMDU1MjgyNWI3ZWExYzViNDkxYjIxODUxMWNhYzc0MTVjZjlkOWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMyYjFkZjU5Yzc5N2I2MjY5YzAwOTU1NWYwOGRjYjgyODUzYTZhMjU3NzBiOTZhM2E3M2NlOGNmOWY5ZTdmYzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEwZDBkZjJiZDFlMzViNGM0M2I5MTY0N2MzYzEyMGI3YjRiOWNmZTJjZmM4NWVmNzU3NTY2MTZjYjI5N2RlZGEifQ"
+        },
+        {
+          "resource": "repo://src/shipviewer/main.cpp#L59-L91",
+          "version": "repo-lines-v1:sha256:3f2b91af3dd6caf164aa1cf9b319bf93e0448094033477ce0a1308cf6c71ecaf:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiN2ZjNDYyZmM3ZDdjYTdkOTMwYmVmZjM2YTkzMjYyNDgwYjM4NzhmNTY4MGRmNTQyNTU2YWQ1N2E5NzUzZjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI4ZTdjOGQwOWFiZDBiZDA4ZjhkOWVjZDQ5MDRhNjQxNTE0YmMwZDhjYTY3MWQ2MjdhZjJlNjdlYjJlNGY4NGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc5ZmU3NDVjOWEyMDIxMTQzMzAzODY3YmJmMjI3OGFmZjA5MjUxNGFlZGI3ZjJiMTI5MmY3YzA4NmIzNzk2MGEifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-09T20:56:10.071Z"
+  }
+}

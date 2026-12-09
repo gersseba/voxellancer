@@ -6,6 +6,7 @@
 #include "display/rendering/visuals.h"
 
 #include "equipment.h"
+#include "gear.h"
 
 class Sound;
 class Hardpoint;
@@ -32,6 +33,9 @@ public:
     void setCooldownTime(float cooldownTime);
     float energyCost() const;
     void setEnergyCost(float cost);
+    // Upgrade tier damage factor and the mod that shapes every shot.
+    void setGear(float damageFactor, gear::Mod mod);
+    gear::Mod mod() const { return m_mod; }
 
     const Visuals& visuals() const;
     void setVisuals(const Visuals& visuals);
@@ -54,6 +58,12 @@ protected:
     float m_cooldown;
     float m_cooldownTime;
     float m_energyCost = 0;
+    float m_gearDamage = 1;
+    gear::Mod m_mod = gear::Mod::None;
+    // What the mod does to the shot that canFire() last approved.
+    gear::ShotModifier m_shot;
+    float m_age = 0, m_sinceShot = 1e9f, m_burstStart = -1;
+    std::uint32_t m_shotCount = 0;
     Visuals m_visuals;
     std::string m_projectileName;
 

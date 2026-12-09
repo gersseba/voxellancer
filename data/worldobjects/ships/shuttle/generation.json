@@ -1,0 +1,53 @@
+{
+  "name": "shuttle",
+  "faction": "Confederation",
+  "files": {
+    "voxelcluster": "shuttle.vxl",
+    "definition": "shuttle.ini",
+    "reference": "reference.png"
+  },
+  "voxelDimensions": {
+    "w": 15,
+    "h": 7,
+    "d": 21
+  },
+  "design": {
+    "contactName": "SHUTTLE",
+    "shipType": "fighter",
+    "hullThreat": 0.15,
+    "mobilityThreat": 0.5,
+    "weaponEnergyCapacity": 60.0,
+    "weaponEnergyRegeneration": 30.0,
+    "hardpointGroups": 2,
+    "weapons": [
+      "pulselaser",
+      "pulselasermk2"
+    ],
+    "engines": [
+      "enginemk1"
+    ],
+    "shields": [
+      "thinshield",
+      "thinshieldmk2",
+      "bulwarkshield",
+      "fluxshield"
+    ]
+  },
+  "pixellab": {
+    "tool": "create_image_pixflux",
+    "jobId": "625446ee-3017-43ea-b0f2-af2e74cdacbe",
+    "source": "https://api.pixellab.ai/mcp/images/625446ee-3017-43ea-b0f2-af2e74cdacbe/download",
+    "parameters": {
+      "description": "small sci-fi passenger shuttle courier spaceship, white capsule-shaped hull with azure blue stripe, short small wings, big window row, cyan engine, nose pointing up",
+      "width": 128,
+      "height": 128,
+      "no_background": true,
+      "view": "high top-down",
+      "direction": "north",
+      "outline": "single color black outline",
+      "shading": "medium shading",
+      "seed": 14
+    }
+  },
+  "voxelGeneration": "Procedural voxel model derived from the reference silhouette; viewed top first, nose toward -Z."
+}

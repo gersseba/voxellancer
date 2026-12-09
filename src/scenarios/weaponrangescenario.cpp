@@ -49,7 +49,7 @@ void WeaponRangeScenario::populateWorld() {
     auto& factions = m_world->factionMatrix();
     factions.getRelationToPlayer(factions.pirateFaction()).setFriendliness(-100);
 
-    auto* target = worldObjectBuilder("c306").buildShip();
+    auto* target = worldObjectBuilder("bastion").buildShip();
     target->transform().setPosition(glm::vec3(0, 0, -300));
     target->transform().setOrientation(
         glm::angleAxis(glm::half_pi<float>(), glm::vec3(0, 1, 0)));

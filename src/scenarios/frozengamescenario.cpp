@@ -37,9 +37,9 @@ void FrozenGameScenario::populateWorld() {
     glow::debug("Create WorldObjects");
     std::shared_ptr<Squad> squadA = std::make_shared<Squad>();
 
-    Ship* normandy = worldObjectBuilder("normandy").buildShip();
+    Ship* normandy = worldObjectBuilder("lumen").buildShip();
     normandy->transform().setPosition(glm::vec3(0, 0, -100));
-    normandy->info().setName("Normandy");
+    normandy->info().setName("Lumen");
     normandy->info().setShowOnHud(true);
     normandy->info().setCanLockOn(true);
     normandy->squadLogic()->joinSquad(squadA);
