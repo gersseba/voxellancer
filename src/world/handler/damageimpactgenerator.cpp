@@ -1,4 +1,5 @@
 #include "damageimpactgenerator.h"
+#include "splash.h"
 
 #include "collision/voxelcollision.h"
 
@@ -35,25 +36,44 @@ void DamageImpactGenerator::parse(std::list<WorldObjectCollision>& worldObjectCo
             float speedDiff = glm::length(v1 - v2);
             float freedEnergy = ((m1 * m2) / (2*(m1 + m2))) * (speedDiff * speedDiff) * (1.0f - m_elasticity * m_elasticity);
 
-            // A warhead deals its fixed damage, shared by the voxels it touches, whatever its speed.
+            // A warhead splashes instead of dealing collision energy (see below).
             const float warheadA = voxelCollision.b().worldObject()->warheadDamage();
             const float warheadB = voxelCollision.a().worldObject()->warheadDamage();
-            const float energyA = warheadA > 0 ? warheadA / worldObjectCollision.voxelCollisions().size() : freedEnergy/2;
-            const float energyB = warheadB > 0 ? warheadB / worldObjectCollision.voxelCollisions().size() : freedEnergy/2;
+            const float energyA = freedEnergy/2;
+            const float energyB = freedEnergy/2;
 
-            if (voxelCollision.a().worldObject()->spawnState() != SpawnState::RemovalScheduled) {
+            if (warheadA <= 0 && voxelCollision.a().worldObject()->spawnState() != SpawnState::RemovalScheduled) {
                 m_damageImpactAccumulator.parse(DamageImpact(voxelCollision.a().worldObject(),
                                                              voxelCollision.a().voxel(),
                                                              glm::normalize(v2 - v1) * energyA,
                                                              voxelCollision.b().worldObject()->collisionFieldOfDamage()));
             }
-            if (voxelCollision.b().worldObject()->spawnState() != SpawnState::RemovalScheduled) {
+            if (warheadB <= 0 && voxelCollision.b().worldObject()->spawnState() != SpawnState::RemovalScheduled) {
                 m_damageImpactAccumulator.parse(DamageImpact(voxelCollision.b().worldObject(),
                                                              voxelCollision.b().voxel(),
                                                              glm::normalize(v1 - v2) * energyB,
                                                              voxelCollision.a().worldObject()->collisionFieldOfDamage()));
             }
         }
+
+        // One splash per struck object, centred on the first voxel the warhead touched.
+        const auto splashOnto = [&](VoxelCollision& voxelCollision, bool onA) {
+            auto& victim = onA ? voxelCollision.a() : voxelCollision.b();
+            auto& striker = onA ? voxelCollision.b() : voxelCollision.a();
+            const WorldObject* warhead = striker.worldObject();
+            if (warhead->warheadDamage() <= 0 || victim.worldObject()->spawnState() == SpawnState::RemovalScheduled) return;
+            splash::Params blast;
+            blast.point = victim.voxel()->position();
+            blast.direction = warhead->physics().speed().directional() - victim.worldObject()->physics().speed().directional();
+            blast.hitCell = victim.voxel()->cell();
+            blast.damage = warhead->warheadDamage();
+            blast.radius = warhead->splashRadius();
+            auto impacts = splash::spread(victim.worldObject(), blast, false, false);
+            parse(impacts);
+        };
+        auto& first = worldObjectCollision.voxelCollisions().front();
+        splashOnto(first, true);
+        splashOnto(first, false);
     }
 }
 

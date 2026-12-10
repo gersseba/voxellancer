@@ -28,7 +28,6 @@
 #include "worldobject/ship.h"
 #include "sound/soundmanager.h"
 #include "ui/hud/hud.h"
-#include "ui/hud/crosshair.h"
 #include "utils/safenormalize.h"
 
 #ifndef VOXELLANCER_HEADLESS_SERVER
@@ -317,7 +316,7 @@ void GamePlayRunning::queueRemoteInput(
         }
         auto& player = World::instance()->player();
         const auto origin = player.cameraHead().position();
-        const auto direction = safeNormalize(player.hud().crossHair().worldPosition() - origin,
+        const auto direction = safeNormalize(player.hud().crosshairPosition() - origin,
             player.cameraHead().orientation() * glm::vec3(0, 0, -1));
         const auto aimPoint = m_gamePlay->scene().remoteAimPoint(origin, direction);
         if (!aimPoint) {

@@ -248,6 +248,7 @@ namespace {
         rocket->transform().setPosition(owner.transform().position() + forward * (shipLength * 0.5f + rocketLength));
         rocket->setCreator(&owner);
         rocket->setWarheadDamage(type.damage);
+        rocket->setSplashRadius(type.blast);
         const float authoredTurn = rockets::defaults(static_cast<std::uint8_t>(&type - &rockets::type(0))).turnRate;
         if (authoredTurn > 0 && type.turnRate != authoredTurn) {
             for (const auto& slot : rocket->components().engineSlots()) {

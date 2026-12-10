@@ -27,3 +27,9 @@ inline ContactMarker projectContactMarker(const glm::vec4& clip) {
     }
     return {glm::vec2(0.5f) + offset, onScreen, behind};
 }
+
+inline bool contactMarkerContains(const ContactMarker& marker, glm::vec2 pointer,
+    float halfHeight, float aspect) {
+    const glm::vec2 offset = pointer - marker.position;
+    return std::abs(offset.x) * aspect <= halfHeight && std::abs(offset.y) <= halfHeight;
+}

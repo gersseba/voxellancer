@@ -7,6 +7,7 @@
 #include "equipment/weapontuning.h"
 #include "property/propertymanager.h"
 #include "settings/settingsstore.h"
+#include "ui/uistyle.h"
 #include "voxeleffect/combateffects.h"
 
 using namespace bandit;
@@ -52,6 +53,20 @@ go_bandit([]() {
                 SettingsStore::number(std::numeric_limits<float>::infinity()));
             std::ofstream(path) << "[audio]\neffectsEnabled=true\neffectsEnabled=false\n";
             AssertThrows(std::runtime_error,SettingsStore{path});
+        });
+
+        it("roundtrips UI appearance separately from unrelated saved groups", [&]() {
+            SettingsStore store(path);
+            store.save({{"audio", {{"musicEnabled", "false"}}}});
+            store.save({{"ui", {{"accent", "64D9B3"}, {"scale", "1.5"}, {"panelOpacity", "0.75"}}}});
+            const SettingsStore restored(path);
+            const auto& ui = restored.group("ui");
+            const auto theme = UiTheme::configured(ui.at("accent"), SettingsStore::number(ui.at("scale")),
+                SettingsStore::number(ui.at("panelOpacity")));
+            AssertThat(theme.accent.g, Equals(217.0f / 255));
+            AssertThat(theme.scale, Equals(1.5f));
+            AssertThat(theme.panelOpacity, Equals(0.75f));
+            AssertThat(restored.group("audio").at("musicEnabled"), Equals(std::string("false")));
         });
 
         it("reports failed writes without changing the saved snapshot",[&]() {

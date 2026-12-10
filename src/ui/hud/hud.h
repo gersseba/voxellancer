@@ -1,105 +1,62 @@
 #pragma once
 
-#include <algorithm>
-#include <list>
-#include <map>
-#include <set>
+#include <memory>
+#include <optional>
+#include <string>
 #include <vector>
 
-#include "geometry/sphere.h"
+#include <glm/glm.hpp>
 
 #include "property/property.h"
-
+#include "ui/contactmarker.h"
+#include "ui/timednotice.h"
 #include "utils/handle/handle.h"
 
-
-enum class ClickType {
-    None,
-    Selection
-};
-
 class Player;
-class Hudget;
-class WorldObject;
-class HUDElements;
-class HUDObjectDelegate;
-class HudgetAnimation;
-class HudgetHideAnimation;
-class AimHelperHudget;
-class Viewer;
-class WorldTreeScanner;
-class CrossHair;
-class TextFieldHudget;
+class Ray;
+class UiPainter;
 class View;
+class WorldObject;
+class WorldTreeScanner;
 
 class HUD {
 public:
-    HUD(Player* player);
+    explicit HUD(Player* player);
     ~HUD();
 
-    Player* player();
-    const Sphere& sphere() const;
-
-    CrossHair& crossHair();
-    AimHelperHudget& aimHelper();
-
-    glm::vec3 centerOfView() const;
-    glm::vec3 position() const;
-    glm::quat orientation() const;
-
-    void addHudget(Hudget* hudget);
-    void removeHudget(Hudget* hudget);
-
-    void addObjectDelegate(HUDObjectDelegate* objectDelegate);
-    void removeObjectDelegate(HUDObjectDelegate* objectDelegate);
-
-    HUDObjectDelegate* objectDelegate(WorldObject* worldObject);
-
+    glm::vec3 crosshairPosition() const;
+    void centerCrosshair();
+    void setFiring(bool active) { m_firing = active; }
     void setCrossHairOffset(const glm::vec2& mousePosition);
+    bool leadIsLinedUp(const Ray& ray, const WorldObject& target) const;
+    void selectAtCrosshair();
 
     void setTarget(WorldObject* target);
     WorldObject* target();
-
     void setView(const View* view);
-
-    // The speed, shield and target labels; a scene with its own readouts hides them.
     void setStatusLabels(bool visible) { m_statusLabels = visible; }
-    void onClick(ClickType clickType);
 
     void update(float deltaSec);
     void draw();
-
-    glm::vec3 applyTo(const glm::vec3 &vertex) const;
-
-    float fovy() const;
-    float fovx() const;
 
     void showMissionInfo(const std::string& title, const std::string& caption, float durationSec = 10.0f);
     void showMissionMessage(const std::string& message);
     void showMessage(const std::string& message);
 
-
-protected:
+private:
     Player* m_player;
-    const View* m_view;
-    Sphere m_sphere;
-    Handle<WorldObject> m_target;
+    const View* m_view = nullptr;
+    Handle<WorldObject> m_target, m_leadTarget;
     Property<bool> m_drawHud;
-    bool m_statusLabels = true;
-
-    float m_fovy;
-    float m_fovx;
-
-    CrossHair* m_crossHair;
-    AimHelperHudget* m_aimHelper;
-
+    bool m_statusLabels = true, m_firing = false;
+    glm::vec3 m_crosshairDirection{0, 0, -1};
+    std::optional<glm::vec3> m_leadPoint;
     std::unique_ptr<WorldTreeScanner> m_scanner;
-    std::unique_ptr<HUDElements> m_elements;
+    std::unique_ptr<UiPainter> m_painter;
+    std::vector<Handle<WorldObject>> m_contacts;
+    TimedNotice m_title, m_caption, m_message;
 
-    std::map<WorldObject*, HUDObjectDelegate*> m_objectDelegates;
-
-
-    void updateScanner(float deltaSec);
-    void updateFov();
+    glm::vec4 clipPoint(const glm::vec3& worldPoint) const;
+    float markerSize(WorldObject& object) const;
+    void updateLead();
 };
-

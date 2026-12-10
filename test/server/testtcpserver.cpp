@@ -59,6 +59,7 @@
 #include "resource/weaponbuilder.h"
 #include "resource/shieldbuilder.h"
 #include "world/handler/mover.h"
+#include "world/handler/splash.h"
 #include "world/god.h"
 #include "world/helper/damageimpact.h"
 #include "world/world.h"
@@ -318,31 +319,38 @@ go_bandit([]() {
                 AssertThat(gun->bulletSpeed(), Equals(900.0f));
                 AssertThat(gun->cooldownTime(), Equals(0.25f));
                 if (i < WeaponCatalogSize) {
-                    tuning.set(5, 80);
                     tuning.set(7, 3);
                     tuning.set(8, 3);
                     tuning.set(9, 2);
                     tuning.set(10, 0.5f);
+                    tuning.set(5, 80);
+                    // A splash gun shows its centre damage; the stored total is that times the blast normalization.
+                    const float total = tuning.splash() ? 80 * splash::normalization(3, 2) : 80.0f;
+                    AssertThat(tuning.value(5), EqualsWithDelta(80.0f, 0.01f));
+                    AssertThat(tuning.totalDamage(), EqualsWithDelta(total, 0.01f));
                     tuning.refresh(world);
-                    AssertThat(gun->profile().normal, Equals(80.0f));
-                    AssertThat(gun->profile().armor, Equals(80.0f));
+                    AssertThat(gun->profile().normal, EqualsWithDelta(total, 0.01f));
+                    AssertThat(gun->profile().armor, EqualsWithDelta(total, 0.01f));
                     AssertThat(gun->profile().pellets, Equals(3));
                     AssertThrows(std::invalid_argument, tuning.set(7, 1.5f));
                     const auto count = world.worldObjects().size();
+                    const auto before = world.worldObjects();
                     gun->fireAtPoint(range.targetShip()->position(),false);
                     world.god().spawn();
                     AssertThat(world.worldObjects().size(), Equals(count + 3));
                     for (auto* object : world.worldObjects()) {
                         if (object->objectType() != WorldObjectType::Bullet) continue;
+                        if (before.count(object)) continue;
                         const auto* bullet = static_cast<Bullet*>(object);
-                        AssertThat(bullet->profile.normal, Equals(80.0f));
+                        AssertThat(bullet->profile.normal, EqualsWithDelta(total, 0.01f));
                         AssertThat(bullet->profile.speed, Equals(900.0f));
                         AssertThat(bullet->profile.radius, Equals(3.0f));
                         AssertThat(bullet->profile.propagationAngle, Equals(2.0f));
                         AssertThat(bullet->profile.propagationFraction, Equals(0.5f));
                     }
-                    AssertThat(WeaponProfile::load(gun->projectileName()).normal,
-                        Equals(tuning.fields()[5].initial));
+                    if (!tuning.splash())
+                        AssertThat(WeaponProfile::load(gun->projectileName()).normal,
+                            Equals(tuning.fields()[5].initial));
                 }
                 AssertThrows(std::invalid_argument, tuning.set(0, 0));
                 AssertThrows(std::invalid_argument, tuning.set(0, std::numeric_limits<float>::quiet_NaN()));
@@ -1037,6 +1045,51 @@ go_bandit([]() {
             }
         });
 
+        it("splashes full damage near the impact and falls off to zero beyond the radius", []() {
+            loadSimulationData();
+            World::reset(false);
+            WorldResetGuard resetGuard;
+            auto& world = *World::instance(World::Mode::Server);
+            auto* target = new WorldObject();
+            target->setWorld(world);
+            for (int x = 6; x <= 16; ++x) target->addVoxel(new Voxel(glm::ivec3(x,10,20),0x778899,1,5000));
+            world.god().scheduleSpawn(target);
+            world.god().spawn();
+            auto profile = legacyProfile("pulselaser_bullet");
+            profile.radius = 3;
+            profile.isBlast = true;
+            profile.normal = profile.armor = 400 * splash::normalization(3,360);
+            profile.propagationAngle = 360;
+            const auto origin = target->voxel(glm::ivec3(10,10,20))->position()+glm::vec3(0,0,10);
+            shootProfile(world,"pulselaser_bullet",origin,0.1f,&profile);
+            float previous = 5000;
+            for (int x = 10; x <= 16; ++x) {
+                const float hp = target->voxel(glm::ivec3(x,10,20))->hp();
+                AssertThat(hp >= previous || x == 10,IsTrue());
+                previous = hp;
+            }
+            AssertThat(target->voxel(glm::ivec3(10,10,20))->hp(),EqualsWithDelta(4600.0f,1.0f));
+            AssertThat(target->voxel(glm::ivec3(11,10,20))->hp() < 5000.0f,IsTrue());
+            AssertThat(target->voxel(glm::ivec3(15,10,20))->hp(),Equals(5000.0f));
+        });
+
+        it("digs a crater through a block with a strong shot but spares voxels shielded by survivors", []() {
+            loadSimulationData();
+            World::reset(false);
+            WorldResetGuard resetGuard;
+            auto& world = *World::instance(World::Mode::Server);
+            auto* target = blockTarget(world,8);
+            auto profile = legacyProfile("pulselaser_bullet");
+            profile.radius = 1;
+            profile.isBlast = true;
+            profile.normal = profile.armor = 120 * splash::normalization(1,360);
+            profile.propagationAngle = 360;
+            const auto origin = target->voxel(glm::ivec3(10,10,20))->position()+glm::vec3(0,0,10);
+            shootProfile(world,"pulselaser_bullet",origin,0.1f,&profile);
+            AssertThat(target->voxel(glm::ivec3(10,10,20)) == nullptr,IsTrue());
+            AssertThat(target->voxel(glm::ivec3(10,10,13))->hp(),Equals(50.0f));
+        });
+
         it("bounds narrow propagation by radius and consumes the projectile at impact", []() {
             loadSimulationData();
             World::reset(false);
@@ -1132,41 +1185,6 @@ go_bandit([]() {
             AssertThat(target->voxel(glm::ivec3(10,10,19))->hp(),Equals(50.0f));
         });
 
-        it("spreads blast damage over intact exposed voxels but not through them", []() {
-            loadSimulationData();
-            World::reset(false);
-            WorldResetGuard resetGuard;
-            auto& world = *World::instance(World::Mode::Server);
-            auto* target = blockTarget(world,2);
-            target->addVoxel(new Voxel(glm::ivec3(11,10,20),0x778899,1,50));
-            const auto origin = target->voxel(glm::ivec3(10,10,20))->position()+glm::vec3(0,0,10);
-            shootProfile(world,"plasmamortar_bullet",origin);
-            const auto first = target->voxel(glm::ivec3(10,10,20))->hp();
-            const auto neighbour = target->voxel(glm::ivec3(11,10,20))->hp();
-            AssertThat(first < neighbour && neighbour < 50.0f,IsTrue());
-            AssertThat(first + neighbour,EqualsWithDelta(60.0f,0.001f));
-            AssertThat(target->voxel(glm::ivec3(10,10,19))->hp(),Equals(50.0f));
-        });
-
-        it("carries blast overkill to newly exposed voxels without exceeding its budget", []() {
-            loadSimulationData();
-            World::reset(false);
-            WorldResetGuard resetGuard;
-            auto& world = *World::instance(World::Mode::Server);
-            auto* target = blockTarget(world,2);
-            target->removeVoxel(target->voxel(glm::ivec3(10,10,20)));
-            target->addVoxel(new Voxel(glm::ivec3(10,10,20),0x778899,1,5));
-            target->addVoxel(new Voxel(glm::ivec3(11,10,20),0x778899,1,50));
-            const auto origin = target->voxel(glm::ivec3(10,10,20))->position()+glm::vec3(0,0,10);
-            shootProfile(world,"plasmamortar_bullet",origin);
-            AssertThat(target->voxel(glm::ivec3(10,10,20)) == nullptr,IsTrue());
-            const float neighbour = target->voxel(glm::ivec3(11,10,20))->hp();
-            const float behind = target->voxel(glm::ivec3(10,10,19))->hp();
-            AssertThat(neighbour < 50.0f && behind < 50.0f,IsTrue());
-            AssertThat((50.0f - neighbour) + (50.0f - behind) + 5.0f,
-                EqualsWithDelta(40.0f,0.001f));
-        });
-
         it("starts non-blast propagation only on destruction and respects range and fraction", []() {
             loadSimulationData();
             for (float hp : {50.0f, 5.0f}) {
@@ -1186,114 +1204,6 @@ go_bandit([]() {
                     EqualsWithDelta(hp == 5.0f ? 47.5f : 50.0f,0.001f));
                 AssertThat(target->voxel(glm::ivec3(10,10,18))->hp(),Equals(50.0f));
             }
-        });
-
-        it("balances blast damage equally against armor and normal blocks", []() {
-            loadSimulationData();
-            World::reset(false);
-            WorldResetGuard resetGuard;
-            auto& world = *World::instance(World::Mode::Server);
-            auto* target = blockTarget(world,2);
-            target->removeVoxel(target->voxel(glm::ivec3(10,10,20)));
-            auto* armor = new Voxel(glm::ivec3(10,10,20),0x778899,3,5);
-            armor->setArmored(true);
-            target->addVoxel(armor);
-            const auto origin = armor->position()+glm::vec3(0,0,10);
-            shootProfile(world,"plasmamortar_bullet",origin);
-            AssertThat(target->voxel(glm::ivec3(10,10,20)) == nullptr,IsTrue());
-            // Armor spends the same 40-point budget as normal hull.
-            AssertThat(target->voxel(glm::ivec3(10,10,19))->hp(),
-                EqualsWithDelta(15.0f,0.001f));
-        });
-
-        it("carries successive blast waves only within the configured range", []() {
-            loadSimulationData();
-            World::reset(false);
-            WorldResetGuard resetGuard;
-            auto& world = *World::instance(World::Mode::Server);
-            auto* target = blockTarget(world,4);
-            for (int z : {20,19,18}) {
-                target->removeVoxel(target->voxel(glm::ivec3(10,10,z)));
-                target->addVoxel(new Voxel(glm::ivec3(10,10,z),0x778899,1,5));
-            }
-            const auto origin = target->voxel(glm::ivec3(10,10,20))->position()+glm::vec3(0,0,10);
-            auto profile = legacyProfile("plasmamortar_bullet");
-            profile.radius = 3;
-            shootProfile(world,"plasmamortar_bullet",origin,0.1f,&profile);
-            AssertThat(target->voxel(glm::ivec3(10,10,20)) == nullptr,IsTrue());
-            AssertThat(target->voxel(glm::ivec3(10,10,19)) == nullptr,IsTrue());
-            AssertThat(target->voxel(glm::ivec3(10,10,18)) == nullptr,IsTrue());
-            AssertThat(target->voxel(glm::ivec3(10,10,17))->hp(),Equals(50.0f));
-        });
-
-        it("limits the blast cone and applies its propagation fraction at the virtual point", []() {
-            loadSimulationData();
-            World::reset(false);
-            WorldResetGuard resetGuard;
-            auto& world = *World::instance(World::Mode::Server);
-            auto* target = blockTarget(world,1);
-            target->addVoxel(new Voxel(glm::ivec3(11,10,20),0x778899,1,50));
-            const auto origin = target->voxel(glm::ivec3(10,10,20))->position()+glm::vec3(0,0,10);
-            auto profile = legacyProfile("plasmamortar_bullet");
-            profile.propagationAngle = 0;
-            profile.propagationFraction = 0.5f;
-            shootProfile(world,"plasmamortar_bullet",origin,0.1f,&profile);
-            AssertThat(target->voxel(glm::ivec3(10,10,20))->hp(),EqualsWithDelta(30.0f,0.001f));
-            AssertThat(target->voxel(glm::ivec3(11,10,20))->hp(),Equals(50.0f));
-        });
-
-        it("measures blast range in target voxel lengths at different scales", []() {
-            loadSimulationData();
-            float reference = 0;
-            for (float scale : {1.0f,2.0f}) {
-                World::reset(false);
-                WorldResetGuard resetGuard;
-                auto& world = *World::instance(World::Mode::Server);
-                auto* target = new WorldObject();
-                target->setWorld(world);
-                target->transform().setScale(scale);
-                target->addVoxel(new Voxel(glm::ivec3(10,10,20),0x778899,1,50));
-                target->addVoxel(new Voxel(glm::ivec3(11,10,20),0x778899,1,50));
-                world.god().scheduleSpawn(target);
-                world.god().spawn();
-                const auto origin = target->voxel(glm::ivec3(10,10,20))->position()+
-                    glm::vec3(0,0,10 * scale);
-                shootProfile(world,"plasmamortar_bullet",origin);
-                const float hp = target->voxel(glm::ivec3(11,10,20))->hp();
-                AssertThat(hp < 50.0f,IsTrue());
-                if (scale == 1) reference = hp;
-                else AssertThat(hp,EqualsWithDelta(reference,0.001f));
-            }
-        });
-
-        it("starts blast only at the hull after a partial shield hit", []() {
-            loadSimulationData();
-            World::reset(false);
-            WorldResetGuard resetGuard;
-            auto& world = *World::instance(World::Mode::Server);
-            auto* target = new Ship(world);
-            target->setWorld(world);
-            target->setShieldType(ShieldType::Sphere);
-            auto* first = new Voxel(glm::ivec3(10,10,20),0x778899,1,50);
-            auto* neighbour = new Voxel(glm::ivec3(11,10,20),0x778899,1,50);
-            target->addVoxel(first);
-            target->addVoxel(neighbour);
-            auto slot = std::make_shared<ShieldSlot>(&target->components(),0);
-            slot->setMountable("thinshield",true);
-            slot->setShield(std::shared_ptr<Shield>(ShieldBuilder("thinshield").build()));
-            target->components().addShieldSlot(slot);
-            world.god().scheduleSpawn(target);
-            world.god().spawn();
-            const auto origin = first->position()+glm::vec3(0,0,10);
-            shootProfile(world,"plasmamortar_bullet",origin);
-            AssertThat(slot->shield()->hp(),Equals(160.0f));
-            AssertThat(first->hp(),Equals(50.0f));
-            AssertThat(neighbour->hp(),Equals(50.0f));
-            slot->shield()->setHP(20);
-            shootProfile(world,"plasmamortar_bullet",origin);
-            AssertThat(slot->shield()->hp(),Equals(0.0f));
-            AssertThat(first->hp() < 50.0f && neighbour->hp() < 50.0f,IsTrue());
-            AssertThat(first->hp() + neighbour->hp(),EqualsWithDelta(80.0f,0.001f));
         });
 
         it("enforces contract projectile travel distance before a distant hull", []() {

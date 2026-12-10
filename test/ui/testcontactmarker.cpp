@@ -37,5 +37,15 @@ go_bandit([]() {
             AssertThat(std::isfinite(plane.position.x), IsTrue());
             AssertThat(plane.position.x, EqualsWithDelta(0.92f, 1e-6f));
         });
+
+        it("picks screen-space brackets and edge arrows with aspect-correct bounds", []() {
+            const auto center = projectContactMarker(glm::vec4(0, 0, 0, 1));
+            AssertThat(contactMarkerContains(center, {0.52f, 0.53f}, 0.05f, 2.0f), IsTrue());
+            AssertThat(contactMarkerContains(center, {0.53f, 0.50f}, 0.05f, 2.0f), IsFalse());
+            AssertThat(contactMarkerContains(center, {0.50f, 0.56f}, 0.05f, 2.0f), IsFalse());
+            const auto rear = projectContactMarker(glm::vec4(0, 0, 0, -1));
+            AssertThat(contactMarkerContains(rear, rear.position, 0.025f, 2.0f), IsTrue());
+            AssertThat(contactMarkerContains(rear, {0.5f, 0.5f}, 0.025f, 2.0f), IsFalse());
+        });
     });
 });

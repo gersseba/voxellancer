@@ -17,6 +17,8 @@ clusters describe ships and equipment.
 - [Lua API reference](doc/2_luaapi.md)
 - [Weapons, shields, and damage reference](doc/6_weapons_and_shields_concept.md)
 - [Dogfight AI and controlled shooting-skill comparisons](doc/7_dogfight_ai.md)
+- [HUD inventory and reusable UI components](doc/8_ui_elements.md)
+- [UI style guide and configuration policy](doc/9_ui_style_guide.md)
 - [Agent development guide](AGENTS.md)
 
 ## Ships and factions

@@ -28,7 +28,6 @@
 
 #include "ui/hud/hud.h"
 #include "ui/targetselector.h"
-#include "ui/hud/crosshair.h"
 
 #include "utils/safenormalize.h"
 
@@ -155,7 +154,7 @@ void GamePlayNormalInput::onMouseButtonEvent(int button, int action, int mods) {
 
     if (button == GLFW_MOUSE_BUTTON_RIGHT && action == GLFW_RELEASE) {
         if (m_currentTimePressed > 0 && m_currentTimePressed < m_maxClickTime) {
-            World::instance()->player().hud().onClick(ClickType::Selection);
+            World::instance()->player().hud().selectAtCrosshair();
         } else {
         }
         m_currentTimePressed = 0;
@@ -265,7 +264,7 @@ void GamePlayNormalInput::processMouseUpdate(float deltaSec) {
 
     bool pressed = glfwGetMouseButton(glfwGetCurrentContext(), GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
 
-    World::instance()->player().hud().crossHair().setActionActive(pressed);
+    World::instance()->player().hud().setFiring(pressed);
 
     glm::vec2 mousePos(x, y);
     if (glm::length(m_lastMousePos - mousePos) > 0.01f) {
@@ -274,7 +273,7 @@ void GamePlayNormalInput::processMouseUpdate(float deltaSec) {
     }
 
     if (m_centerCrosshair) {
-        World::instance()->player().hud().crossHair().pointToLocalPoint(glm::vec3(0, 0, -1));
+        World::instance()->player().hud().centerCrosshair();
     } else {
         placeCrossHair(x, y);
     }
@@ -373,7 +372,7 @@ float GamePlayNormalInput::getInputValue(InputMapping mapping) {
 }
 
 void GamePlayNormalInput::processFireActions() {
-    World::instance()->player().hud().crossHair().setActionActive(getInputValue(&fireAction) > 0.001);
+    World::instance()->player().hud().setFiring(getInputValue(&fireAction) > 0.001);
 
     if (getInputValue(&fireAction)) {
         m_fireUpdate = true;

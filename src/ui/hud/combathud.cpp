@@ -8,14 +8,7 @@
 
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
-#include <glow/Buffer.h>
-#include <glow/Program.h>
-#include <glow/VertexArrayObject.h>
-#include <glow/VertexAttributeBinding.h>
-#include <glowutils/global.h>
 
-#include "display/rendering/screenquad.h"
-#include "display/rendering/shaderloader.h"
 #include "resource/clusterloader.h"
 #include "resource/worldobjectbuilder.h"
 #include "ui/functionalcolor.h"
@@ -40,31 +33,8 @@ namespace {
     }
 }
 
-CombatHud::CombatHud(): m_quad(new ScreenQuad()) {}
+CombatHud::CombatHud() = default;
 CombatHud::~CombatHud() = default;
-
-void CombatHud::initialize() {
-    m_panel = new glow::Program();
-    m_panel->attach(createShaderFromFile(GL_VERTEX_SHADER, "data/shader/hud/hudoverlay.vert"),
-        createShaderFromFile(GL_FRAGMENT_SHADER, "data/shader/hud/hudoverlay.frag"));
-    m_wire = new glow::Program();
-    m_wire->attach(createShaderFromFile(GL_VERTEX_SHADER, "data/shader/ui/wire.vert"),
-        createShaderFromFile(GL_FRAGMENT_SHADER, "data/shader/ui/wire.frag"));
-    m_buffer = new glow::Buffer(GL_ARRAY_BUFFER);
-    m_array = new glow::VertexArrayObject();
-    auto* binding = m_array->binding(0);
-    binding->setAttribute(0);
-    binding->setBuffer(m_buffer, 0, sizeof(glm::vec2));
-    binding->setFormat(2, GL_FLOAT, GL_FALSE, 0);
-    m_array->enable(0);
-}
-
-void CombatHud::beforeContextDestroy() {
-    m_panel = nullptr;
-    m_wire = nullptr;
-    m_buffer = nullptr;
-    m_array = nullptr;
-}
 
 const CombatHud::Layout& CombatHud::layout(const std::string& definitionKey) {
     const auto found = m_layouts.find(definitionKey);
@@ -91,60 +61,29 @@ const CombatHud::Layout& CombatHud::layout(const std::string& definitionKey) {
 }
 
 void CombatHud::rectangle(glm::vec4 b, glm::vec3 color, float opacity) {
-    m_panel->use();
-    m_panel->setUniform("panelBounds", glm::vec4(b.x * 2 - 1, 1 - (b.y + b.w) * 2, b.z * 2, b.w * 2));
-    m_panel->setUniform("panelColor", color);
-    m_panel->setUniform("panelOpacity", opacity);
-    m_quad->draw();
+    m_painter.rectangle(b, color, opacity);
 }
 
 void CombatHud::outline(glm::vec4 b, glm::vec3 color, float opacity) {
-    const float t = 0.0025f, tx = t / m_aspect;
-    rectangle({b.x, b.y, b.z, t}, color, opacity);
-    rectangle({b.x, b.y + b.w - t, b.z, t}, color, opacity);
-    rectangle({b.x, b.y, tx, b.w}, color, opacity);
-    rectangle({b.x + b.z - tx, b.y, tx, b.w}, color, opacity);
+    m_painter.outline(b, color, opacity);
 }
 
 void CombatHud::bar(glm::vec4 b, float fraction, glm::vec3 color) {
-    rectangle(b, Surface * 2.0f);
-    fraction = glm::clamp(fraction, 0.0f, 1.0f);
-    if (fraction > 0) rectangle({b.x, b.y, b.z * fraction, b.w}, color);
+    m_painter.bar(b, fraction, color);
 }
 
 void CombatHud::text(const std::string& value, glm::vec2 position, float height, glm::vec3 color,
     float width, bool right) {
-    UiFont::instance()->drawScreen(value, position, height, glm::vec4(color, 1),
-        right ? FontAlign::RIGHT : FontAlign::LEFT, width);
+    m_painter.text(value, position, height, color, width,
+        right ? FontAlign::RIGHT : FontAlign::LEFT);
 }
 
 void CombatHud::brackets(glm::vec2 c, float halfHeight, glm::vec3 color) {
-    const float hx = halfHeight / m_aspect, hy = halfHeight;
-    const float lx = hx * 0.7f, ly = hy * 0.7f;
-    const float ty = std::max(0.003f, halfHeight * 0.09f), tx = ty / m_aspect;
-    for (int sx : {-1, 1}) for (int sy : {-1, 1}) {
-        const float x = c.x + sx * hx, y = c.y + sy * hy;
-        rectangle({sx < 0 ? x : x - lx, sy < 0 ? y : y - ty, lx, ty}, color);
-        rectangle({sx < 0 ? x : x - tx, sy < 0 ? y : y - ly, tx, ly}, color);
-    }
+    m_painter.brackets(c, halfHeight, color);
 }
 
 void CombatHud::arrow(glm::vec2 position, float size, glm::vec3 color) {
-    glm::vec2 direction((position.x - 0.5f) * m_aspect, position.y - 0.5f);
-    direction = glm::length(direction) > 1e-4f ? glm::normalize(direction) : glm::vec2(0, 1);
-    const glm::vec2 side(-direction.y, direction.x);
-    const auto point = [&](glm::vec2 offset) {
-        const glm::vec2 p = position + glm::vec2(offset.x / m_aspect, offset.y);
-        return glm::vec2(p.x * 2 - 1, 1 - p.y * 2);
-    };
-    // Tip leads, so the arrow points at the off-screen target.
-    const glm::vec2 vertices[]{
-        point(direction * size), point(-direction * size * 0.6f + side * size * 0.7f),
-        point(-direction * size * 0.6f - side * size * 0.7f)};
-    m_wire->use();
-    m_wire->setUniform("lineColor", glm::vec4(color, 0.95f));
-    m_buffer->setData(sizeof(vertices), vertices, GL_DYNAMIC_DRAW);
-    m_array->drawArrays(GL_TRIANGLES, 0, 3);
+    m_painter.arrow(position, size, color);
 }
 
 void CombatHud::drawMarkers(const CombatHudFrame& frame) {
@@ -294,34 +233,11 @@ void CombatHud::drawOwnStatus(const CombatHudShip& own) {
 }
 
 void CombatHud::draw(const CombatHudFrame& frame) {
-    GLint program, array, buffer, sourceRgb, destinationRgb, sourceAlpha, destinationAlpha;
-    glGetIntegerv(GL_CURRENT_PROGRAM, &program);
-    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &array);
-    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &buffer);
-    glGetIntegerv(GL_BLEND_SRC_RGB, &sourceRgb);
-    glGetIntegerv(GL_BLEND_DST_RGB, &destinationRgb);
-    glGetIntegerv(GL_BLEND_SRC_ALPHA, &sourceAlpha);
-    glGetIntegerv(GL_BLEND_DST_ALPHA, &destinationAlpha);
-    if (!m_panel) initialize();
-    const bool depth = glIsEnabled(GL_DEPTH_TEST), blend = glIsEnabled(GL_BLEND), cull = glIsEnabled(GL_CULL_FACE);
-    glDisable(GL_DEPTH_TEST);
-    glDisable(GL_CULL_FACE);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    int w = 0, h = 0;
-    glfwGetWindowSize(glfwGetCurrentContext(), &w, &h);
-    if (w > 0 && h > 0) m_aspect = static_cast<float>(w) / h;
-
-    drawMarkers(frame);
-    drawList(frame);
-    drawPanel(frame);
-    drawOwnStatus(frame.own);
-
-    glUseProgram(program);
-    glBindVertexArray(array);
-    glBindBuffer(GL_ARRAY_BUFFER, buffer);
-    glBlendFuncSeparate(sourceRgb, destinationRgb, sourceAlpha, destinationAlpha);
-    if (depth) glEnable(GL_DEPTH_TEST);
-    if (!blend) glDisable(GL_BLEND);
-    if (cull) glEnable(GL_CULL_FACE);
+    m_painter.draw([&]() {
+        m_aspect = m_painter.aspect();
+        drawMarkers(frame);
+        drawList(frame);
+        drawPanel(frame);
+        drawOwnStatus(frame.own);
+    });
 }

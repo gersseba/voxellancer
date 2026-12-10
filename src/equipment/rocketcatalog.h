@@ -15,7 +15,7 @@ struct Type {
     const char* key;
     const char* name;
     std::uint8_t tier;          // lowest launcher Mk that fires it
-    float damage;               // warhead damage (hull HP) dealt on impact, spread over neighbouring voxels
+    float damage;               // total warhead damage (hull HP), shared over the voxels of its blast sphere
     float range;
     float speed;
     float turnRate;             // multiplies the rocket engine's angular acceleration; 0 = unguided
@@ -25,6 +25,7 @@ struct Type {
     std::uint32_t price;        // per rocket
     const char* projectile;     // projectile INI key
     bool foundOnly;             // never sold (none yet)
+    float blast;                // splash radius in voxel cells; the damage falls off to 0 one cell beyond it
 };
 
 const Type& type(std::uint8_t id);

@@ -88,31 +88,39 @@ void WorldLogic::update(float deltaSecs) {
     sectionStart = Clock::now();
     {
         BenchmarkCpuScope scope(BenchmarkMetric::SpawnSplitCleanup);
-        m_splitDetector.searchSplitOffs(m_damager.worldObjectModifications());
-        if (m_voxelRemovalReplicationEnabled) {
-            for (const std::shared_ptr<SplitData>& split :
-                m_splitDetector.splitDataList()) {
-                const auto entity = m_world.entityId(split->exWorldObject());
-                if (!entity) {
-                    continue;
-                }
-                for (Voxel* voxel : split->splitOffVoxels()) {
-                    m_voxelRemovalEvents.push_back({*entity, voxel->cell()});
+        // Wrecking is a cheap flag check and stays immediate; the flood fill runs on a fixed interval.
+        for (auto& modification : m_damager.worldObjectModifications())
+            m_splitDirty.insert(modification.worldObject());
+        m_wrecker.detectWreckedObjects(m_damager.worldObjectModifications());
+        for (WorldObject* wrecked : m_wrecker.wreckedObjects()) m_splitDirty.erase(wrecked);
+
+        m_splitTimer += deltaSecs;
+        if (m_splitTimer >= SplitIntervalSec) {
+            m_splitTimer = 0;
+            std::list<WorldObjectModification> dirty;
+            for (WorldObject* object : m_splitDirty) dirty.emplace_back(object);
+            m_splitDirty.clear();
+            m_splitDetector.searchSplitOffs(dirty);
+            if (m_voxelRemovalReplicationEnabled) {
+                for (const std::shared_ptr<SplitData>& split :
+                    m_splitDetector.splitDataList()) {
+                    const auto entity = m_world.entityId(split->exWorldObject());
+                    if (!entity) {
+                        continue;
+                    }
+                    for (Voxel* voxel : split->splitOffVoxels()) {
+                        m_voxelRemovalEvents.push_back({*entity, voxel->cell()});
+                    }
                 }
             }
+            m_splitter.split(m_splitDetector.splitDataList());
+            m_world.god().scheduleSpawn(m_splitter.splitOffWorldObjects());
         }
-        m_splitter.split(m_splitDetector.splitDataList());
-
-        m_world.god().scheduleSpawn(m_splitter.splitOffWorldObjects());
-
-        m_wrecker.detectWreckedObjects(m_damager.worldObjectModifications());
-        //m_wrecker.applyOnWreckageHooks();
 
         m_world.god().scheduleRemovals(m_wrecker.wreckedObjects());
         m_world.god().scheduleSpawn(m_wrecker.newWreckages());
 
         m_garbageCollector.check(m_world.worldObjects()/*m_damager.modifiedVoxelClusters()*/);
-        //m_garbageCollector.applyOnGarbageHooks();
         m_world.god().scheduleRemovals(m_garbageCollector.garbageVoxelClusters());
 
         m_world.god().remove();
@@ -121,6 +129,10 @@ void WorldLogic::update(float deltaSecs) {
     }
     m_lastUpdateTimings.lifecycleMs +=
         std::chrono::duration<double, std::milli>(Clock::now() - sectionStart).count();
+}
+
+void WorldLogic::forget(WorldObject* object) {
+    m_splitDirty.erase(object);
 }
 
 void WorldLogic::queueVoxelDestruction(WorldObject* worldObject, const glm::ivec3& cell) {

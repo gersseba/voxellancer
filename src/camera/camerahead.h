@@ -7,7 +7,6 @@
 
 class HUD;
 class CameraDolly;
-class CrossHair;
 
 class CameraHead {
 public:

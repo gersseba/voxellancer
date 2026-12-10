@@ -32,6 +32,7 @@ public:
         const std::string& text, glm::vec2 position, float height,
         const glm::vec4& color = glm::vec4(1.0f),
         FontAlign align = FontAlign::LEFT, float maxWidth = 1.0f);
+    static float screenTextWidth(std::size_t characters, float height);
 
     int letterWidth(FontSize size) const;
     int letterHeight(FontSize size) const;

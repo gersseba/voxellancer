@@ -3,12 +3,15 @@
 #include <algorithm>
 #include <cmath>
 
-void ConfigurationMenu::slide(std::size_t index, float fraction) const {
+float configurationSliderValue(const ConfigurationField& field, float fraction) {
     if (!std::isfinite(fraction)) throw std::invalid_argument("Invalid slider position.");
-    const auto& field = fields.at(index);
     float next = field.minimum + std::clamp(fraction,0.0f,1.0f)*(field.maximum-field.minimum);
     if (field.integer) next = std::round(next);
-    set(index,next);
+    return next;
+}
+
+void ConfigurationMenu::slide(std::size_t index, float fraction) const {
+    set(index,configurationSliderValue(fields.at(index),fraction));
 }
 
 void ConfigurationMenu::nudge(std::size_t index, int direction) const {

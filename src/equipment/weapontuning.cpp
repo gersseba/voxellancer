@@ -7,6 +7,7 @@
 #include "equipment/weapons/gun.h"
 #include "property/property.h"
 #include "settings/settingsstore.h"
+#include "world/handler/splash.h"
 #include "world/world.h"
 #include "worldobject/ship.h"
 #include "worldobject/worldobjectcomponents.h"
@@ -35,36 +36,45 @@ WeaponTuning::WeaponTuning(const std::string& weapon):
         Property<float>(impact + "propagationFraction", 1);
         add("RANGE U", impact + "range", 1, 5000);
         add("SHIELD / PROJECTILE", impact + "shield", 0.1f, 500);
-        add("BLOCK / PROJECTILE", impact + "normal", 0.1f, 500);
+        m_splash = Property<bool>(impact + "isBlast", false);
+        add(m_splash ? "CENTER DAMAGE" : "BLOCK / PROJECTILE", impact + "normal", 0.1f, 500);
         add("SCATTER DEGREES", impact + "scatter", 0, 5);
         add("PELLETS / TRIGGER", impact + "pellets", 1, 8, true);
-        add("PROPAGATION RADIUS", impact + "radius",
-            Property<bool>(impact + "isBlast", false) ? 0.1f : 0, 10);
+        add(m_splash ? "SPLASH RADIUS" : "PROPAGATION RADIUS", impact + "radius", m_splash ? 0.1f : 0, m_splash ? 6 : 10);
         add("PROPAGATION DEGREES", impact + "propagationAngle", 0, 360);
-        add("PROPAGATION FRACTION", impact + "propagationFraction", 0, 1);
+        add(m_splash ? "PENETRATION" : "PROPAGATION FRACTION", impact + "propagationFraction", 0, 1);
+        if (m_splash) m_fields[5].initial = m_values[5] * centerShare();
     } else {
         add("LIFETIME SEC", m_projectile + ".general.lifetime", 0.02f, 30);
     }
 }
 
+float WeaponTuning::centerShare() const {
+    return 1.0f / splash::normalization(m_values.at(8), m_values.at(9));
+}
+
 float WeaponTuning::value(std::size_t index) const {
-    return m_values.at(index);
+    return m_splash && index == 5 ? m_values.at(5) * centerShare() : m_values.at(index);
 }
 
 void WeaponTuning::set(std::size_t index, float value) {
     const auto& field = m_fields.at(index);
     field.validate(value);
-    m_values[index] = value;
+    m_values[index] = m_splash && index == 5 ? value / centerShare() : value;
 }
 
 void WeaponTuning::reset() {
-    for (std::size_t i = 0; i < m_fields.size(); ++i) set(i, m_fields[i].initial);
+    // The centre damage is applied last: it depends on the radius and cone.
+    for (std::size_t i = 0; i < m_fields.size(); ++i) if (!m_splash || i != 5) set(i, m_fields[i].initial);
+    if (m_splash) set(5, m_fields[5].initial);
 }
 
 void WeaponTuning::restore(const SettingsStore& settings) {
     auto restored = *this;
     const auto& saved = settings.group("weapon_" + m_weapon);
-    for (std::size_t i = 0; i < m_fields.size(); ++i) {
+    // The centre damage is applied last: it depends on the radius and cone.
+    for (int pass = 0; pass < 2; ++pass) for (std::size_t i = 0; i < m_fields.size(); ++i) {
+        if ((i == 5 && m_splash) != (pass == 1)) continue;
         const auto value = saved.find(m_fields[i].property);
         if (value != saved.end()) restored.set(i,SettingsStore::number(value->second));
     }
@@ -85,7 +95,7 @@ void WeaponTuning::refresh(World& world) const {
         profile.speed = value(0);
         profile.range = value(3);
         profile.shield = value(4);
-        profile.normal = profile.armor = value(5);
+        profile.normal = profile.armor = m_values.at(5);
         profile.scatter = value(6);
         profile.pellets = static_cast<int>(value(7));
         profile.radius = value(8);

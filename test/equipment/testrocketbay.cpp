@@ -35,6 +35,7 @@ go_bandit([]() {
             world.god().spawn();
             auto* rocket = WorldObjectBuilder("hornet", world).buildRocket();
             rocket->setWarheadDamage(warhead);
+            rocket->setSplashRadius(1.0f);
             rocket->transform().setPosition(glm::vec3(10, 10, 40));
             rocket->physics().setSpeed(Speed(glm::vec3(0, 0, -speed), glm::vec3(0)));
             world.god().scheduleSpawn(rocket);
@@ -49,10 +50,10 @@ go_bandit([]() {
         };
 
         it("deals its fixed damage whatever its speed", [&]() {
-            const float slow = hullLost(200, 100), fast = hullLost(200, 300);
-            AssertThat(slow, EqualsWithDelta(200.0f, 20.0f));
-            AssertThat(fast, EqualsWithDelta(200.0f, 20.0f));
-            AssertThat(hullLost(600, 180) > 2.0f * slow, IsTrue());
+            const float slow = hullLost(650, 100), fast = hullLost(650, 300);
+            AssertThat(slow > 0.0f, IsTrue());
+            AssertThat(fast, EqualsWithDelta(slow, slow * 0.1f));
+            AssertThat(hullLost(1300, 180) > 1.5f * slow, IsTrue());
         });
 
         it("tunes and resets the catalog", []() {

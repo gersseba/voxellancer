@@ -10,6 +10,8 @@ struct ConfigurationLayout {
     float labelWidth, valueWidth, fontHeight;
 };
 
+float configurationSliderValue(const ConfigurationField& field, float fraction);
+
 struct ConfigurationMenu {
     const std::vector<ConfigurationField>& fields;
     std::function<float(std::size_t)> value;

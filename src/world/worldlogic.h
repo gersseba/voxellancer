@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <list>
+#include <set>
 #include <vector>
 
 #include "handler/mover.h"
@@ -48,6 +49,9 @@ public:
     void processDamageImpacts(std::list<DamageImpact> damageImpacts);
     // Destroys the voxel at the cell in the next damage phase, if it still exists then.
     void queueVoxelDestruction(WorldObject* worldObject, const glm::ivec3& cell);
+    // Drops an object that is about to be deleted from the pending split checks.
+    void forget(WorldObject* object);
+    static constexpr float SplitIntervalSec = 0.1f;
     bool canDamage(WorldObject& object) const;
     void damageShieldContact(WorldObject& object, float damage, glm::vec3 position);
     std::vector<voxellancer::protocol::VoxelRemovalEvent>
@@ -94,4 +98,6 @@ protected:
     VoxelHangman m_voxelHangman;
 
     void damageForwardLoop(std::list<DamageImpact> damageImpacts);
+    std::set<WorldObject*> m_splitDirty;
+    float m_splitTimer = 0;
 };

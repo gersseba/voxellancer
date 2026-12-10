@@ -11,9 +11,6 @@
 #include "gamestate/gameplay/gameplay.h"
 
 #include "ui/hud/hud.h"
-#include "ui/hud/hudget.h"
-#include "ui/hud/aimhelperhudget.h"
-#include "ui/hud/crosshair.h"
 #include "ui/targetselector.h"
 
 #include "utils/aimer.h"
@@ -77,10 +74,10 @@ HUD& Player::hud() {
 void Player::fire() {
     if (ship()) {
         auto* target = m_ship->targetObject();
-        const Ray crosshair = Ray::fromTo(cameraHead().position(), m_hud->crossHair().worldPosition());
+        const Ray crosshair = Ray::fromTo(cameraHead().position(), m_hud->crosshairPosition());
         const auto aim = m_aimer->aim(crosshair);
         if (!aim.hitVoxel && target && Property<bool>("vfx.drawhud") &&
-            m_hud->aimHelper().isLinedUp(crosshair, *target))
+            m_hud->leadIsLinedUp(crosshair, *target))
             m_ship->components().fireGunsWithLead(*target, false);
         else
             m_ship->components().fireGunsAtCrosshair(aim.point, false);
@@ -89,7 +86,7 @@ void Player::fire() {
 
 glm::vec3 Player::aimPoint() {
     const glm::vec3 direction = safeNormalize(
-        m_hud->crossHair().worldPosition() - cameraHead().position(),
+        m_hud->crosshairPosition() - cameraHead().position(),
         cameraHead().orientation() * glm::vec3(0.0f, 0.0f, -1.0f));
     return m_aimer->aim(Ray(cameraHead().position(), direction)).point;
 }

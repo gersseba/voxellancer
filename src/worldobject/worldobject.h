@@ -93,6 +93,9 @@ public:
     // Fixed damage this object deals to what it collides with (a rocket warhead); 0 = from the physical impact.
     float warheadDamage() const { return m_warheadDamage; }
     void setWarheadDamage(float damage) { m_warheadDamage = damage; }
+    // Splash radius of the warhead in voxel cells.
+    float splashRadius() const { return m_splashRadius; }
+    void setSplashRadius(float radius) { m_splashRadius = radius; }
     void setCollisionFieldOfDamage(float collisionFieldOfDamage);
 
     virtual bool passiveForCollisionDetection();
@@ -111,6 +114,7 @@ protected:
     bool m_crucialVoxelDestroyed;
     float m_collisionFieldOfDamage;
     float m_warheadDamage = 0.0f;
+    float m_splashRadius = 0.0f;
     SpawnState m_spawnState;
     World* m_world = nullptr;
 };

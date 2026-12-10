@@ -2,46 +2,46 @@
 #include "mainmenu.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
-#include <glow/Program.h>
 #include <glowutils/global.h>
 
-#include "display/rendering/screenquad.h"
-#include "display/rendering/shaderloader.h"
 #include "property/property.h"
-#include "ui/uifont.h"
+#include "ui/uipainter.h"
 #include "ui/scenariomenu.h"
 #include "settings/settingsstore.h"
 namespace {
     struct Preference {
-        std::string label, group, key;
+        std::string label, group, key, tooltip;
         std::vector<std::pair<std::string,std::string>> choices;
+        float minimum = 0, maximum = 0;
+        bool slider() const { return maximum > minimum; }
         std::string property() const { return group+"."+key; }
         std::string value() const {
-            return choices.empty() ? (Property<bool>(property()).get() ? "true" : "false") :
+            return choices.empty() && !slider() ? (Property<bool>(property()).get() ? "true" : "false") :
                 Property<std::string>(property()).get();
         }
     };
     const std::vector<Preference> Preferences{
-        {"VSync","window","vsync",{}},
-        {"Antialiasing","vfx","antialiasing",{{"ssaa","SSAA"},{"fxaa","FXAA"},{"none","Off"}}},
-        {"Flight HUD","vfx","drawhud",{}},
-        {"Invulnerability","general","playerShipUndestroyable",{}},
-        {"Unlimited funds (Conquest)","general","unlimitedFunds",{}},
-        {"Music","audio","musicEnabled",{}},
-        {"Sound effects","audio","effectsEnabled",{}},
-        {"Shield shape","gameplay","shieldShape",{{"SPHERE","Sphere"},{"HULL","Hull"}}}
+        {"VSync","window","vsync","Match frame presentation to the display refresh rate to prevent tearing.",{}},
+        {"Antialiasing","vfx","antialiasing","Smooth jagged edges. SSAA costs more GPU time than FXAA.",
+            {{"ssaa","SSAA"},{"fxaa","FXAA"},{"none","Off"}}},
+        {"Flight HUD","vfx","drawhud","Show aiming, target and flight status overlays.",{}},
+        {"Invulnerability","general","playerShipUndestroyable","Prevent the player ship from being destroyed.",{}},
+        {"Unlimited funds (Conquest)","general","unlimitedFunds","Make Conquest purchases free.",{}},
+        {"Music","audio","musicEnabled","Enable background music.",{}},
+        {"Sound effects","audio","effectsEnabled","Enable gameplay sound effects.",{}},
+        {"Shield shape","gameplay","shieldShape","Choose a spherical shield or one that follows the ship hull.",
+            {{"SPHERE","Sphere"},{"HULL","Hull"}}},
+        {"Menu accent","ui","accent","Change menu accent decoration without changing combat status colors.",
+            {{"4DD4E6","Cyan"},{"5EAEFF","Sky"},{"F5C45A","Amber"},{"64D9B3","Mint"}}},
+        {"Menu scale","ui","scale","Resize menu text, controls and spacing together. Long pages scroll.",
+            {{"0.75","75%"},{"1","100%"},{"1.25","125%"},{"1.5","150%"}}},
+        {"Panel opacity","ui","panelOpacity","Set menu control opacity. Text and outlines stay opaque.",{},0.6f,1}
     };
-    constexpr float ButtonLeft = 0.34f;
-    constexpr float ButtonWidth = 0.32f;
-    constexpr float ButtonHeight = 0.065f;
-    constexpr float ButtonStep = 0.09f;
-    const glm::vec3 Background(0.025f, 0.045f, 0.075f);
-    const glm::vec3 Surface(0.055f, 0.09f, 0.13f);
-    const glm::vec3 Accent(0.30f, 0.80f, 0.90f);
 }
 
 MainMenu::MainMenu(SettingsStore& settings, std::function<void()> contracts,
@@ -52,7 +52,8 @@ MainMenu::MainMenu(SettingsStore& settings, std::function<void()> contracts,
     m_conquest(std::move(conquest)),
     m_startLocalServer(std::move(startLocalServer)),
     m_scenario(std::move(scenario)),
-    m_quad(new ScreenQuad()) {}
+    m_theme(UiTheme::fromProperties()),
+    m_painter(new UiPainter()) {}
 MainMenu::~MainMenu() = default;
 
 bool MainMenu::visible() const {
@@ -60,6 +61,7 @@ bool MainMenu::visible() const {
 }
 
 void MainMenu::toggle() {
+    if (visible() && m_controls.dismissPopup()) return;
     if (m_state.page() == MainMenuState::Page::Mode) {
         m_state.show();
         m_selected = m_campaign;
@@ -74,7 +76,8 @@ void MainMenu::toggle() {
         m_state.show();
         m_selected = m_state.resumeEnabled() ? 3 : 1;
     }
-    m_pressed = -1;
+    m_controls.reset();
+    m_controlsPage = MainMenuState::Page::Playing;
 }
 
 void MainMenu::setConnection(bool ready, const std::string& note) {
@@ -86,7 +89,9 @@ void MainMenu::setConnection(bool ready, const std::string& note) {
         m_state.selectContracts();
     }
     if (!enabled(m_selected)) {
-        selectNext(1);
+        const int count = static_cast<int>(labels().size());
+        for (int attempt = 0; attempt < count && !enabled(m_selected); ++attempt)
+            m_selected = (m_selected + 1) % count;
     }
 }
 
@@ -103,16 +108,7 @@ std::vector<std::string> MainMenu::labels() const {
         return {"Contracts", "Conquest", "Scenarios", "Resume", "Settings", "Exit"};
     }
     std::vector<std::string> items;
-    for (const auto& preference : Preferences) {
-        const auto value = preference.value();
-        std::string label = value == "true" ? "On" : "Off";
-        if (!preference.choices.empty()) {
-            const auto found = std::find_if(preference.choices.begin(),preference.choices.end(),
-                [&](const auto& choice) { return choice.first == value; });
-            label = found == preference.choices.end() ? "Unknown: "+value : found->second;
-        }
-        items.push_back(preference.label+": "+label);
-    }
+    for (const auto& preference : Preferences) items.push_back(preference.label);
     items.emplace_back("Save settings");
     items.emplace_back("Back");
     return items;
@@ -126,82 +122,123 @@ bool MainMenu::enabled(int index) const {
     return index == 3 ? m_state.resumeEnabled() : true;
 }
 
-void MainMenu::selectNext(int direction) {
-    const int count = static_cast<int>(labels().size());
-    for (int attempt = 0; attempt < count; ++attempt) {
-        m_selected = (m_selected + direction + count) % count;
-        if (enabled(m_selected)) return;
+bool MainMenu::synchronizeControls() {
+    int width, height;
+    glfwGetFramebufferSize(glfwGetCurrentContext(), &width, &height);
+    if (width <= 0 || height <= 0) return false;
+    m_theme = UiTheme::fromProperties();
+    m_layout = UiLayout({width, height}, m_theme.scale);
+    const auto size = m_layout.size();
+    const bool settings = m_state.page() == MainMenuState::Page::Settings;
+    const bool dense = settings || m_state.page() == MainMenuState::Page::Scenarios;
+    const float top = dense ? 168 : size.y * 0.36f;
+    const float rowHeight = dense ? UiMetrics::rowHeight : UiMetrics::buttonHeight;
+    const float step = rowHeight + (dense ? UiMetrics::gap : 20);
+    const float rowWidth = std::min(settings ? 600.0f : 410.0f, size.x - 64);
+    const float left = (size.x - rowWidth) / 2;
+    std::vector<UiControl> controls;
+    const auto names = labels();
+    for (int index = 0; index < static_cast<int>(names.size()); ++index) {
+        UiControl item{index, {left, top + index * step, rowWidth, rowHeight}, names[index], enabled(index)};
+        if (m_state.page() == MainMenuState::Page::Main && index == 3)
+            item.tooltip = item.enabled ? "Return to the current game." : "Start a game before using Resume.";
+        if (settings && index == static_cast<int>(Preferences.size()))
+            item.tooltip = item.enabled ? "Write the current preferences to saved settings." : "Saving settings. Please wait.";
+        if (settings && index < static_cast<int>(Preferences.size())) {
+            const auto& preference = Preferences[index];
+            item.tooltip = preference.tooltip;
+            const auto value = preference.value();
+            if (preference.slider()) {
+                item.kind = UiControl::Kind::Slider;
+                item.range = {preference.label, preference.minimum, preference.maximum,
+                    preference.minimum, false, preference.property()};
+                item.value = SettingsStore::number(value);
+                item.step = 0.01f;
+                item.valueLabel = std::to_string(static_cast<int>(std::round(item.value * 100))) + "%";
+            } else if (preference.choices.empty()) {
+                item.kind = UiControl::Kind::Toggle;
+                item.checked = value == "true";
+            } else {
+                item.kind = UiControl::Kind::Select;
+                for (const auto& choice : preference.choices) {
+                    if (choice.first == value) item.selected = static_cast<int>(item.options.size());
+                    item.options.push_back({choice.second});
+                }
+                item.valueLabel = (preference.group == "ui" ? "Custom: " : "Unknown: ") + value;
+            }
+        }
+        controls.push_back(std::move(item));
     }
+    const bool changedPage = m_controlsPage != m_state.page();
+    if (changedPage) m_controls.reset();
+    m_controls.setItems(std::move(controls), {left, top, rowWidth, size.y - top - 76}, size);
+    if (changedPage) m_controls.focus(m_selected);
+    m_controlsPage = m_state.page();
+    m_selected = m_controls.focused();
+    return true;
 }
 
-float MainMenu::buttonTop() const {
-    return m_state.page() != MainMenuState::Page::Main &&
-        m_state.page() != MainMenuState::Page::Mode ? 0.31f : 0.36f;
-}
-
-float MainMenu::buttonStep() const {
-    return m_state.page() == MainMenuState::Page::Scenarios ? 0.047f
-        : m_state.page() == MainMenuState::Page::Settings ? 0.055f : ButtonStep;
-}
-
-float MainMenu::buttonHeight() const {
-    return m_state.page() == MainMenuState::Page::Scenarios ? 0.041f :
-        m_state.page() == MainMenuState::Page::Settings ? 0.052f : ButtonHeight;
-}
-
-int MainMenu::itemAtPointer() const {
-    auto* window = glfwGetCurrentContext();
+glm::vec2 MainMenu::pointer() const {
     int width, height;
     double x, y;
-    glfwGetWindowSize(window, &width, &height);
-    glfwGetCursorPos(window, &x, &y);
-    if (width <= 0 || height <= 0) return -1;
-    x /= width;
-    y /= height;
-    if (x < ButtonLeft || x > ButtonLeft + ButtonWidth) return -1;
-    const int index = static_cast<int>((y - buttonTop()) / buttonStep());
-    if (y < buttonTop() || y > buttonTop() + index * buttonStep() + buttonHeight() ||
-        index >= static_cast<int>(labels().size())) return -1;
-    return index;
+    glfwGetWindowSize(glfwGetCurrentContext(), &width, &height);
+    glfwGetCursorPos(glfwGetCurrentContext(), &x, &y);
+    if (width <= 0 || height <= 0) return {-1, -1};
+    return m_layout.logical({x / width, y / height});
+}
+
+void MainMenu::apply(const std::optional<UiAction>& action) {
+    m_selected = m_controls.focused();
+    if (action) activate(action->id, action->option, action->value);
 }
 
 void MainMenu::update(float deltaSec) {
-    (void)deltaSec;
+    if (!visible() || !synchronizeControls()) return;
+    if (!glfwGetWindowAttrib(glfwGetCurrentContext(), GLFW_FOCUSED)) {
+        m_controls.pointerLeave();
+        m_lastPointer = glm::dvec2(-1.0);
+        m_controls.update(deltaSec);
+        return;
+    }
     double x, y;
     glfwGetCursorPos(glfwGetCurrentContext(), &x, &y);
     const glm::dvec2 pointer(x, y);
     if (pointer != m_lastPointer) {
         m_lastPointer = pointer;
-        const int item = itemAtPointer();
-        if (enabled(item)) m_selected = item;
+        apply(m_controls.pointerMove(this->pointer()));
     }
+    m_controls.update(deltaSec);
 }
 
 void MainMenu::onKeyEvent(int key, int scancode, int action, int mods) {
     (void)scancode;
-    if (action != GLFW_PRESS) return;
-    if (key == GLFW_KEY_UP) selectNext(-1);
-    if (key == GLFW_KEY_DOWN) selectNext(1);
-    if (key == GLFW_KEY_TAB) selectNext(mods & GLFW_MOD_SHIFT ? -1 : 1);
+    if ((action != GLFW_PRESS && action != GLFW_REPEAT) || !synchronizeControls()) return;
     if (key == GLFW_KEY_P && m_state.page() == MainMenuState::Page::Main &&
-        m_state.scenarioActive()) m_state.resume();
-    if (key == GLFW_KEY_ENTER || key == GLFW_KEY_SPACE) activate(m_selected);
+        m_state.scenarioActive() && action == GLFW_PRESS) m_state.resume();
+    std::optional<UiKey> input;
+    if (key == GLFW_KEY_UP) input = UiKey::Up;
+    if (key == GLFW_KEY_DOWN) input = UiKey::Down;
+    if (key == GLFW_KEY_LEFT) input = UiKey::Left;
+    if (key == GLFW_KEY_RIGHT) input = UiKey::Right;
+    if (key == GLFW_KEY_HOME) input = UiKey::Home;
+    if (key == GLFW_KEY_END) input = UiKey::End;
+    if (key == GLFW_KEY_TAB) input = mods & GLFW_MOD_SHIFT ? UiKey::BackTab : UiKey::Tab;
+    if ((key == GLFW_KEY_ENTER || key == GLFW_KEY_SPACE) && action == GLFW_PRESS) input = UiKey::Activate;
+    if (input) apply(m_controls.key(*input));
 }
 
 void MainMenu::onMouseButtonEvent(int button, int action, int mods) {
     (void)mods;
-    if (button != GLFW_MOUSE_BUTTON_LEFT) return;
-    const int item = itemAtPointer();
-    if (action == GLFW_PRESS) {
-        m_pressed = enabled(item) ? item : -1;
-    } else if (action == GLFW_RELEASE) {
-        const int pressed = m_pressed;
-        m_pressed = -1;
-        if (pressed >= 0 && item == pressed) activate(item);
-    }
+    if (button != GLFW_MOUSE_BUTTON_LEFT || !synchronizeControls()) return;
+    apply(m_controls.pointerButton(action == GLFW_PRESS, pointer()));
 }
 
-void MainMenu::activate(int index) {
+void MainMenu::onScrollEvent(double offsetX, double offsetY) {
+    (void)offsetX;
+    if (synchronizeControls()) m_controls.scroll(static_cast<float>(-offsetY * UiMetrics::rowHeight * 3));
+}
+
+void MainMenu::activate(int index, int option, float value) {
     if (!enabled(index)) return;
     if (m_state.page() == MainMenuState::Page::Scenarios) {
         if (index == static_cast<int>(ScenarioMenuEntries.size())) {
@@ -270,14 +307,10 @@ void MainMenu::activate(int index) {
         }
         Property<bool>("window.vsync").set(vsync);
 #endif
+    } else if (preference.slider()) {
+        Property<std::string>(preference.property()).set(SettingsStore::number(value));
     } else if (!preference.choices.empty()) {
-        const auto current = std::find_if(preference.choices.begin(),preference.choices.end(),
-            [&](const auto& choice) { return choice.first == preference.value(); });
-        if (current == preference.choices.end())
-            glow::warning("Replacing unknown preference value for %;",preference.property());
-        const auto next = current == preference.choices.end() || current+1 == preference.choices.end()
-            ? preference.choices.begin() : current+1;
-        Property<std::string>(preference.property()).set(next->first);
+        Property<std::string>(preference.property()).set(preference.choices.at(option).first);
     } else {
         Property<bool> toggle(preference.property());
         toggle.set(!toggle.get());
@@ -287,8 +320,11 @@ void MainMenu::activate(int index) {
 void MainMenu::saveSettings() {
     try {
         SettingsStore::Groups groups;
-        for (const auto& preference : Preferences)
+        for (const auto& preference : Preferences) {
+            if (groups.count(preference.group) == 0)
+                groups[preference.group] = m_settings.group(preference.group);
             groups[preference.group][preference.key] = preference.value();
+        }
         m_settings.save(groups);
         m_saveAttempted = true;
         m_settingsError.clear();
@@ -298,70 +334,47 @@ void MainMenu::saveSettings() {
     }
 }
 
-void MainMenu::initialize() {
-    m_program = new glow::Program();
-    m_program->attach(
-        createShaderFromFile(GL_VERTEX_SHADER, "data/shader/hud/hudoverlay.vert"),
-        createShaderFromFile(GL_FRAGMENT_SHADER, "data/shader/hud/hudoverlay.frag"));
-}
-
-void MainMenu::rectangle(const glm::vec4& bounds, const glm::vec3& color) {
-    m_program->use();
-    m_program->setUniform("panelBounds", glm::vec4(
-        bounds.x * 2.0f - 1.0f, 1.0f - (bounds.y + bounds.w) * 2.0f,
-        bounds.z * 2.0f, bounds.w * 2.0f));
-    m_program->setUniform("panelColor", color);
-    m_program->setUniform("panelOpacity", 1.0f);
-    m_quad->draw();
-}
-
 void MainMenu::draw() {
-    if (!m_program) initialize();
+    if (!synchronizeControls()) return;
     int width, height;
     glfwGetFramebufferSize(glfwGetCurrentContext(), &width, &height);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, width, height);
-    glDisable(GL_DEPTH_TEST);
-    glDisable(GL_BLEND);
-    glDisable(GL_CULL_FACE);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    rectangle(glm::vec4(0, 0, 1, 1), Background);
     const bool scenarios = m_state.page() == MainMenuState::Page::Scenarios;
     const bool settings = m_state.page() == MainMenuState::Page::Settings;
-    const auto items = labels();
-    for (int index = 0; index < static_cast<int>(items.size()); ++index) {
-        const glm::vec4 bounds(ButtonLeft, buttonTop() + index * buttonStep(),
-            ButtonWidth, buttonHeight());
-        const bool selected = index == m_selected && enabled(index);
-        rectangle(bounds, selected ? Accent * 0.55f : Surface);
-        if (selected) {
-            rectangle(bounds + glm::vec4(0.002f, 0.002f, -0.004f, -0.004f),
-                glm::vec3(0.065f, 0.15f, 0.20f));
+    const auto size = m_layout.size();
+    m_painter->draw([&]() {
+        m_painter->rectangle({0, 0, 1, 1}, m_theme.background);
+        const auto text = [&](const std::string& value, float y, float height, glm::vec3 color) {
+            m_painter->text(value, m_layout.screen(glm::vec2(size.x / 2, y)), m_layout.textHeight(height),
+                color, 0.9f, FontAlign::CENTER);
+        };
+        text("VOXELLANCER", scenarios || settings ? 64 : size.y * 0.19f, UiMetrics::title, m_theme.text);
+        text(settings ? "SETTINGS" : m_state.page() == MainMenuState::Page::Mode ?
+            (m_campaign == 1 ? "CONQUEST" : "CONTRACTS") : scenarios ? "SCENARIO SELECTION" : "MAIN MENU",
+            scenarios || settings ? 120 : size.y * 0.285f, UiMetrics::heading, m_theme.accent);
+        m_controls.draw(*m_painter, m_layout, m_theme);
+        std::string status = m_note;
+        bool error = false;
+        if (settings) {
+            status = "Changes apply immediately. Save settings to keep them.";
+            if (!m_settingsError.empty()) { status = m_settingsError; error = true; }
+            else if (m_saveAttempted) {
+                if (m_settings.status() == SettingsStore::Status::Saving) status = "Saving settings...";
+                else if (m_settings.status() == SettingsStore::Status::Failed) {
+                    status = "Could not save settings. Retry Save settings.";
+                    error = true;
+                } else status = "Settings saved.";
+            }
         }
-    }
-    m_program->release();
-    auto* font = UiFont::instance();
-    font->drawScreen("VOXELLANCER", glm::vec2(0.5f, 0.19f), 0.052f,
-        glm::vec4(0.90f, 0.97f, 1.0f, 1), FontAlign::CENTER, 0.8f);
-    font->drawScreen(settings ? "SETTINGS" : m_state.page() == MainMenuState::Page::Mode
-            ? (m_campaign == 1 ? "CONQUEST" : "CONTRACTS") : scenarios ? "SCENARIO SELECTION" : "MAIN MENU",
-        glm::vec2(0.5f, scenarios || settings ? 0.265f : 0.285f), 0.019f, glm::vec4(Accent, 1),
-        FontAlign::CENTER, 0.8f);
-    for (int index = 0; index < static_cast<int>(items.size()); ++index) {
-        font->drawScreen(items[index],
-            glm::vec2(0.5f, buttonTop() + index * buttonStep() +
-                (scenarios || settings ? 0.010f : 0.019f)), scenarios || settings ? 0.019f : 0.025f,
-            enabled(index) ? glm::vec4(0.9f, 0.96f, 1, 1)
-                : glm::vec4(0.40f, 0.47f, 0.53f, 1),
-            FontAlign::CENTER, ButtonWidth - 0.03f);
-    }
-    font->drawScreen(m_note, glm::vec2(0.5f, 0.95f), 0.016f,
-        glm::vec4(0.75f, 0.85f, 0.90f, 1), FontAlign::CENTER, 0.88f);
-}
-
-void MainMenu::beforeContextDestroy() {
-    m_program = nullptr;
-}
-
-void MainMenu::afterContextRebuild() {
+        std::string hint = "Up/Down / Tab: focus   Enter / Space: select   Wheel: scroll   Esc: back";
+        if (m_controls.popupOpen())
+            hint = "Up/Down: option   Enter / Space: confirm   Wheel: scroll   Esc: cancel";
+        else if (settings && m_selected >= 0 && m_selected < static_cast<int>(Preferences.size()) &&
+            Preferences[m_selected].slider())
+            hint = "Left/Right: adjust   Home/End: limits   Up/Down / Tab: focus   Esc: back";
+        text(hint, size.y - 56, UiMetrics::small, m_theme.muted);
+        text(status, size.y - 30, UiMetrics::small, error ? m_theme.danger : m_theme.text);
+    });
 }

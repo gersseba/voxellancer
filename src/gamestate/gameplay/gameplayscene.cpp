@@ -49,7 +49,6 @@
 #include "sound/soundmanager.h"
 
 #include "ui/hud/hud.h"
-#include "ui/hud/crosshair.h"
 #ifndef VOXELLANCER_HEADLESS_SERVER
 #include "campaign/conquest/conquestsession.h"
 #include "campaign/conquest/ui/conquestmap.h"
@@ -674,7 +673,7 @@ std::optional<voxellancer::protocol::EntityId> GamePlayScene::remoteLeadTarget()
     // Both the cue and the crosshair are tested as viewing directions.
     const glm::vec3 origin = player.cameraHead().position();
     const glm::vec3 cue = m_remoteLeadCue->point - origin;
-    const glm::vec3 crosshair = player.hud().crossHair().worldPosition() - origin;
+    const glm::vec3 crosshair = player.hud().crosshairPosition() - origin;
     const float alignment = glm::dot(cue, crosshair);
     constexpr float cosTolerance = 0.9997f; // About 1.4 degrees.
     if (alignment > 0 && alignment * alignment >=
@@ -794,7 +793,7 @@ void GamePlayScene::drawRemoteContacts(const Camera& camera) const {
     glm::vec2 cueScreen(0.0f);
     auto& player = World::instance()->player();
     const glm::vec3 origin = player.cameraHead().position();
-    const glm::vec3 crosshairRay = glm::normalize(player.hud().crossHair().worldPosition() - origin);
+    const glm::vec3 crosshairRay = glm::normalize(player.hud().crosshairPosition() - origin);
     const auto& contents = m_gamePlay.running().remoteEntityContents();
     using SlotKind = voxellancer::protocol::EquipmentSlotKind;
     const bool combat = conquestCombat();
@@ -962,7 +961,7 @@ std::vector<TargetCandidate> GamePlayScene::combatTargetCandidates() const {
     if (!actor) return candidates;
     auto& player = World::instance()->player();
     const glm::vec3 origin = player.cameraHead().position();
-    const glm::vec3 crosshair = glm::normalize(player.hud().crossHair().worldPosition() - origin);
+    const glm::vec3 crosshair = glm::normalize(player.hud().crosshairPosition() - origin);
     for (const auto& contact : m_gamePlay.running().remoteReplicaSnapshots()) {
         if (!contact.hostile || contact.id == actor->id ||
             contact.kind != voxellancer::protocol::EntitySnapshot::Kind::Ship) continue;
@@ -1252,12 +1251,6 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
         std::ostringstream fpsText;
         const GLboolean depthTestEnabled = glIsEnabled(GL_DEPTH_TEST);
         glDisable(GL_DEPTH_TEST);
-        m_voxelRenderer->prepareDraw(camera);
-        if (depthTestEnabled) {
-            glEnable(GL_DEPTH_TEST);
-        } else {
-            glDisable(GL_DEPTH_TEST);
-        }
         if (!waitingForRemoteWorld) {
 #ifndef VOXELLANCER_HEADLESS_SERVER
             const auto contract = m_gamePlay.running().contractStatus();
@@ -1267,7 +1260,6 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
                 World::instance()->player().hud().draw();
             fpsText << "FPS: " << std::fixed << std::setprecision(1) << m_fps;
         }
-        m_voxelRenderer->afterDraw();
         glDisable(GL_DEPTH_TEST);
         if (!waitingForRemoteWorld) {
             UiFont::instance()->drawScreen(

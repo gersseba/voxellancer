@@ -5,18 +5,17 @@
 #include <string>
 #include <vector>
 
-#include <glow/ref_ptr.h>
 #include <glm/glm.hpp>
 
-#include "etc/contextdependant.h"
 #include "input/inputhandler.h"
+#include "ui/uicontrols.h"
+#include "ui/uistyle.h"
 #include "ui/mainmenustate.h"
 
-namespace glow { class Program; }
-class ScreenQuad;
+class UiPainter;
 class SettingsStore;
 
-class MainMenu : public InputHandler, public ContextDependant {
+class MainMenu : public InputHandler {
 public:
     MainMenu(SettingsStore& settings, std::function<void()> contracts,
         std::function<void()> conquest, std::function<void(int)> scenario,
@@ -34,27 +33,21 @@ public:
     void update(float deltaSec) override;
     void onKeyEvent(int key, int scancode, int action, int mods) override;
     void onMouseButtonEvent(int button, int action, int mods) override;
+    void onScrollEvent(double offsetX, double offsetY) override;
 
 private:
     std::vector<std::string> labels() const;
     bool enabled(int index) const;
-    int itemAtPointer() const;
-    float buttonTop() const;
-    float buttonStep() const;
-    float buttonHeight() const;
-    void activate(int index);
-    void selectNext(int direction);
+    glm::vec2 pointer() const;
+    bool synchronizeControls();
+    void apply(const std::optional<UiAction>& action);
+    void activate(int index, int option = -1, float value = 0);
     void saveSettings();
-    void rectangle(const glm::vec4& bounds, const glm::vec3& color);
-    void initialize();
-    void beforeContextDestroy() override;
-    void afterContextRebuild() override;
 
     MainMenuState m_state;
     SettingsStore& m_settings;
     bool m_saveAttempted = false;
     int m_selected = 1;
-    int m_pressed = -1;
     glm::dvec2 m_lastPointer = glm::dvec2(-1.0);
     std::string m_note = "Connecting to Contracts server. Scenarios are available offline.";
     std::string m_settingsError;
@@ -65,6 +58,9 @@ private:
     int m_campaign = 0;
     bool m_waitingForServer = false;
     std::function<void(int)> m_scenario;
-    std::unique_ptr<ScreenQuad> m_quad;
-    glow::ref_ptr<glow::Program> m_program;
+    MainMenuState::Page m_controlsPage = MainMenuState::Page::Playing;
+    UiTheme m_theme;
+    UiLayout m_layout;
+    UiControls m_controls;
+    std::unique_ptr<UiPainter> m_painter;
 };

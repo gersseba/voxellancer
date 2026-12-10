@@ -37,7 +37,7 @@ WeaponProfile WeaponProfile::load(const std::string& projectile) {
             throw std::invalid_argument("Invalid weapon impact profile: " + projectile);
         }
     }
-    if (!std::isfinite(p.radius) || p.radius < 0 || p.radius > 10 ||
+    if (!std::isfinite(p.radius) || p.radius < 0 || p.radius > (p.isBlast ? 6 : 10) ||
         (p.isBlast && p.radius <= 0) ||
         !std::isfinite(p.propagationAngle) || p.propagationAngle < 0 ||
         p.propagationAngle > 360 ||

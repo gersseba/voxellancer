@@ -1,4 +1,5 @@
 #include "conqueststation.h"
+#include "world/handler/splash.h"
 
 #include <algorithm>
 #include <cmath>
@@ -342,7 +343,7 @@ void ConquestStation::drawRockets(ConquestSession& session) {
         const bool tooLow = ship.launcher && !rockets::fires(ship.launcher, rocket);
         row({0.04f, y, 0.46f, RowHeight - 0.006f}, m_row == n, [n, this](ConquestSession&) { m_row = n; });
         text(std::string(rocket.name) + "  " + mk(rocket.tier), {0.055f, y + 0.008f}, 0.016f, White, 0.25f);
-        std::string stats = "DMG " + std::to_string(static_cast<int>(rocket.damage + 0.5f)) + "  RNG " + std::to_string(static_cast<int>(rocket.range)) +
+        std::string stats = "DMG " + std::to_string(static_cast<int>(rocket.damage / splash::normalization(rocket.blast, 360) + 0.5f)) + "  RNG " + std::to_string(static_cast<int>(rocket.range)) +
             "  CD " + std::to_string(static_cast<int>(rocket.cooldown * 10 + 0.5f) / 10) + "." +
             std::to_string(static_cast<int>(rocket.cooldown * 10 + 0.5f) % 10) + "S" + (rockets::homing(rocket) ? "  HOMING" : "  FREE");
         text(stats, {0.055f, y + 0.032f}, 0.011f, tooLow ? Warn : Muted, 0.4f);

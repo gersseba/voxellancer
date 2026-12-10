@@ -8,7 +8,7 @@
 class SettingsStore;
 
 // The developer tuning of one rocket type, like WeaponTuning is for a gun: live values for the
-// warhead, flight, homing, cooldown and price. refresh() applies them to the rocket catalog, so the next
+// warhead (shown as the damage at its centre), flight, homing, cooldown and price. refresh() applies them to the rocket catalog, so the next
 // launch (and the conquest price lists) use them; rockets::resetTuning() drops them again.
 class RocketTuning {
 public:
@@ -26,6 +26,7 @@ public:
 private:
     std::uint8_t m_rocket;
     std::string m_group;
+    float m_total = 0;  // warhead damage over the whole blast; field 0 shows its share at the centre
     std::vector<Field> m_fields;
     std::vector<float> m_values;
 };

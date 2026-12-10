@@ -1,3 +1,4 @@
+#include "worldlogic.h"
 #include "god.h"
 #include "collision/shieldcontact.h"
 #include "worldtree/worldtreequery.h"
@@ -151,6 +152,7 @@ void God::remove() {
         }
         m_world.worldTree().remove(worldObject->collisionDetector().geode());
         m_world.removeWorldObject(worldObject);
+        m_world.worldLogic().forget(worldObject);
         delete worldObject;
     }
 

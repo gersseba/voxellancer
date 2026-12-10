@@ -95,6 +95,10 @@ void UiFont::drawString(
     draw(vertices, m_viewProjection, glm::vec4(1.0f));
 }
 
+float UiFont::screenTextWidth(std::size_t characters, float height) {
+    return characters * height * Advance / CapHeight;
+}
+
 void UiFont::drawScreen(
     const std::string& text, glm::vec2 position, float height,
     const glm::vec4& color, FontAlign align, float maxWidth)
@@ -105,7 +109,7 @@ void UiFont::drawScreen(
         return;
     }
     const float aspect = static_cast<float>(viewport[2]) / viewport[3];
-    const float width = text.size() * height * Advance / CapHeight / aspect;
+    const float width = screenTextWidth(text.size(), height) / aspect;
     if (width > maxWidth) {
         height *= maxWidth / width;
     }

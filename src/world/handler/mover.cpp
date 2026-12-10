@@ -1,4 +1,5 @@
 #include "mover.h"
+#include "splash.h"
 #ifndef VOXELLANCER_HEADLESS_SERVER
 #include "voxeleffect/combateffects.h"
 #endif
@@ -330,124 +331,137 @@ void Mover::moveProfiledProjectile(Projectile &projectile, float deltaSec, unsig
             }
 #endif
             std::list<DamageImpact> impacts;
-            const auto damageVoxel = [&](Voxel *voxel, float fraction) {
-                const float materialDamage = voxel->armored() ? profile.armor : profile.normal;
-                const float capacity = materialDamage * fraction;
-                const float damage = capacity >= voxel->hp() - 1e-4f ? voxel->hp() : capacity;
-                impacts.emplace_back(target, voxel, direction * damage, 0, true);
-                impacts.back().setDamage(damage);
-                return damage / materialDamage;
-            };
-            std::unordered_set<Voxel *> destroyed;
-            std::unordered_set<Voxel *> affected;
-            float remaining = profile.isBlast
-                ? budgetBefore * profile.propagationFraction : budgetBefore;
-            if (!profile.isBlast) {
-                Voxel *first = found->second;
-                const float spent = damageVoxel(first, remaining);
-                remaining = std::max(0.0f, remaining - spent);
-                affected.insert(first);
-                if (spent * (first->armored() ? profile.armor : profile.normal) >=
-                    first->hp() - 1e-4f) {
-                    destroyed.insert(first);
-                    remaining *= profile.propagationFraction;
-                } else {
-                    remaining = 0;
-                }
-            }
-            if (profile.radius > 0 && remaining > 1e-6f) {
-                struct Surface {
-                    Voxel *voxel;
-                    float distance;
+            if (profile.isBlast) {
+                // Area damage: one shared splash, see splash.h.
+                splash::Params blast;
+                blast.point = point;
+                blast.direction = direction;
+                blast.hitCell = contact.cell;
+                blast.damage = profile.normal * budgetBefore;
+                blast.armorScale = profile.normal > 0 ? profile.armor / profile.normal : 1.0f;
+                blast.radius = profile.radius;
+                blast.coneDegrees = profile.propagationAngle;
+                blast.carry = profile.propagationFraction;
+                impacts = splash::spread(target, blast, true, false);
+            } else {
+                const auto damageVoxel = [&](Voxel *voxel, float fraction) {
+                    const float materialDamage = voxel->armored() ? profile.armor : profile.normal;
+                    const float capacity = materialDamage * fraction;
+                    const float damage = capacity >= voxel->hp() - 1e-4f ? voxel->hp() : capacity;
+                    impacts.emplace_back(target, voxel, direction * damage, 0, true);
+                    impacts.back().setDamage(damage);
+                    return damage / materialDamage;
                 };
-                const float scale = target->transform().scale();
-                const Sphere area(point, profile.radius * scale);
-                const auto nearby = VoxelTreeQuery(&target->collisionDetector().voxelTree(), &area)
-                                        .intersectingVoxels();
-                const auto origin = point - direction * (0.001f * scale);
-                const auto localOrigin = target->transform().inverseApplyTo(origin);
-                const auto localRayEnd = target->transform().inverseApplyTo(
-                    point + direction * (profile.radius * scale));
-                const float angleLimit = std::cos(glm::radians(profile.propagationAngle * 0.5f));
-                std::vector<Surface> candidates;
-                for (auto *voxel : nearby) {
-                    const auto offset = voxel->position() - point;
-                    const float length = glm::length(offset);
-                    const float distance = length / scale;
-                    if (distance >= profile.radius)
-                        continue;
-                    if (profile.propagationAngle < 360 && length > 1e-6f) {
-                        float t;
-                        // A narrow cone must still reach voxels crossed off-center by its axis.
-                        const bool onAxis = segmentIntersectsVoxel(
-                            localOrigin, localRayEnd, voxel->cell(), 0.5f, t);
-                        if (!onAxis &&
-                            glm::dot(offset / length, direction) + 1e-6f < angleLimit)
-                            continue;
+                std::unordered_set<Voxel *> destroyed;
+                std::unordered_set<Voxel *> affected;
+                float remaining = budgetBefore;
+                {
+                    Voxel *first = found->second;
+                    const float spent = damageVoxel(first, remaining);
+                    remaining = std::max(0.0f, remaining - spent);
+                    affected.insert(first);
+                    if (spent * (first->armored() ? profile.armor : profile.normal) >=
+                        first->hp() - 1e-4f) {
+                        destroyed.insert(first);
+                        remaining *= profile.propagationFraction;
+                    } else {
+                        remaining = 0;
                     }
-                    candidates.push_back({voxel, distance});
                 }
-                std::sort(candidates.begin(), candidates.end(),
-                          [&](const Surface &a, const Surface &b) {
-                              return a.distance != b.distance
-                                         ? a.distance < b.distance
-                                         : cellLess(a.voxel->cell(), b.voxel->cell());
-                          });
-                constexpr std::size_t MaxPropagationRecipients = 12;
-                std::size_t recipients = affected.size();
-                while (remaining > 1e-6f && recipients < MaxPropagationRecipients) {
-                    std::vector<Surface> surfaces;
-                    for (const auto &candidate : candidates) {
-                        auto *voxel = candidate.voxel;
-                        if (affected.count(voxel))
+                if (profile.radius > 0 && remaining > 1e-6f) {
+                    struct Surface {
+                        Voxel *voxel;
+                        float distance;
+                    };
+                    const float scale = target->transform().scale();
+                    const Sphere area(point, profile.radius * scale);
+                    const auto nearby = VoxelTreeQuery(&target->collisionDetector().voxelTree(), &area)
+                                            .intersectingVoxels();
+                    const auto origin = point - direction * (0.001f * scale);
+                    const auto localOrigin = target->transform().inverseApplyTo(origin);
+                    const auto localRayEnd = target->transform().inverseApplyTo(
+                        point + direction * (profile.radius * scale));
+                    const float angleLimit = std::cos(glm::radians(profile.propagationAngle * 0.5f));
+                    std::vector<Surface> candidates;
+                    for (auto *voxel : nearby) {
+                        const auto offset = voxel->position() - point;
+                        const float length = glm::length(offset);
+                        const float distance = length / scale;
+                        if (distance >= profile.radius)
                             continue;
-                        const glm::vec3 cell(voxel->cell());
-                        const auto nearest = glm::clamp(localOrigin, cell - glm::vec3(0.5f),
-                                                        cell + glm::vec3(0.5f));
-                        const auto toOrigin = localOrigin - nearest;
-                        const auto localSurface = glm::length(toOrigin) > 1e-6f
-                            ? nearest + glm::normalize(toOrigin) * 0.001f : nearest;
-                        const auto sight = Capsule::fromTo(origin,
-                            target->transform().applyTo(localSurface), 0.001f * scale);
-                        bool blocked = false;
-                        for (auto *obstacle :
-                             VoxelTreeQuery(&target->collisionDetector().voxelTree(), &sight)
-                                 .intersectingVoxels()) {
+                        if (profile.propagationAngle < 360 && length > 1e-6f) {
                             float t;
-                            if (obstacle != voxel && !destroyed.count(obstacle) &&
-                                segmentIntersectsVoxel(localOrigin, localSurface,
-                                                       obstacle->cell(), 0.5f, t)) {
-                                blocked = true;
-                                break;
+                            // A narrow cone must still reach voxels crossed off-center by its axis.
+                            const bool onAxis = segmentIntersectsVoxel(
+                                localOrigin, localRayEnd, voxel->cell(), 0.5f, t);
+                            if (!onAxis &&
+                                glm::dot(offset / length, direction) + 1e-6f < angleLimit)
+                                continue;
+                        }
+                        candidates.push_back({voxel, distance});
+                    }
+                    std::sort(candidates.begin(), candidates.end(),
+                              [&](const Surface &a, const Surface &b) {
+                                  return a.distance != b.distance
+                                             ? a.distance < b.distance
+                                             : cellLess(a.voxel->cell(), b.voxel->cell());
+                              });
+                    constexpr std::size_t MaxPropagationRecipients = 12;
+                    std::size_t recipients = affected.size();
+                    while (remaining > 1e-6f && recipients < MaxPropagationRecipients) {
+                        std::vector<Surface> surfaces;
+                        for (const auto &candidate : candidates) {
+                            auto *voxel = candidate.voxel;
+                            if (affected.count(voxel))
+                                continue;
+                            const glm::vec3 cell(voxel->cell());
+                            const auto nearest = glm::clamp(localOrigin, cell - glm::vec3(0.5f),
+                                                            cell + glm::vec3(0.5f));
+                            const auto toOrigin = localOrigin - nearest;
+                            const auto localSurface = glm::length(toOrigin) > 1e-6f
+                                ? nearest + glm::normalize(toOrigin) * 0.001f : nearest;
+                            const auto sight = Capsule::fromTo(origin,
+                                target->transform().applyTo(localSurface), 0.001f * scale);
+                            bool blocked = false;
+                            for (auto *obstacle :
+                                 VoxelTreeQuery(&target->collisionDetector().voxelTree(), &sight)
+                                     .intersectingVoxels()) {
+                                float t;
+                                if (obstacle != voxel && !destroyed.count(obstacle) &&
+                                    segmentIntersectsVoxel(localOrigin, localSurface,
+                                                           obstacle->cell(), 0.5f, t)) {
+                                    blocked = true;
+                                    break;
+                                }
+                            }
+                            if (!blocked) {
+                                surfaces.push_back(candidate);
+                                if (surfaces.size() == MaxPropagationRecipients - recipients)
+                                    break;
                             }
                         }
-                        if (!blocked) {
-                            surfaces.push_back(candidate);
-                            if (surfaces.size() == MaxPropagationRecipients - recipients)
-                                break;
-                        }
-                    }
-                    float totalWeight = 0;
-                    for (const auto &surface : surfaces)
-                        totalWeight += 1 - surface.distance / profile.radius;
-                    if (totalWeight <= 0)
-                        break;
+                        float totalWeight = 0;
+                        for (const auto &surface : surfaces)
+                            totalWeight += 1 - surface.distance / profile.radius;
+                        if (totalWeight <= 0)
+                            break;
 
-                    float overflow = 0;
-                    for (const auto &surface : surfaces) {
-                        const float share = remaining *
-                            (1 - surface.distance / profile.radius) / totalWeight;
-                        const float spent = damageVoxel(surface.voxel, share);
-                        affected.insert(surface.voxel);
-                        const float materialDamage =
-                            surface.voxel->armored() ? profile.armor : profile.normal;
-                        if (spent * materialDamage >= surface.voxel->hp() - 1e-4f) {
-                            destroyed.insert(surface.voxel);
-                            overflow += std::max(0.0f, share - spent);
+                        float overflow = 0;
+                        for (const auto &surface : surfaces) {
+                            const float share = remaining *
+                                (1 - surface.distance / profile.radius) / totalWeight;
+                            const float spent = damageVoxel(surface.voxel, share);
+                            affected.insert(surface.voxel);
+                            const float materialDamage =
+                                surface.voxel->armored() ? profile.armor : profile.normal;
+                            if (spent * materialDamage >= surface.voxel->hp() - 1e-4f) {
+                                destroyed.insert(surface.voxel);
+                                overflow += std::max(0.0f, share - spent);
+                            }
                         }
+                        recipients += surfaces.size();
+                        remaining = overflow * profile.propagationFraction;
                     }
-                    recipients += surfaces.size();
-                    remaining = overflow * profile.propagationFraction;
                 }
             }
             projectile.impactBudget = 0;

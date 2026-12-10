@@ -11,6 +11,9 @@ public:
     DamageImpact(WorldObject* worldObject, Voxel* voxel, const glm::vec3& damageVec,
         float fieldOfDamage, bool resolvedProjectile = false);
     bool resolvedProjectile() const { return m_resolvedProjectile; }
+    // A splash impact already spread its damage, so its dead voxels do not forward any leftover.
+    bool noForward() const { return m_noForward; }
+    void setNoForward() { m_noForward = true; }
 
     WorldObject* worldObject();
     const WorldObject* worldObject() const;
@@ -35,6 +38,7 @@ protected:
     float m_damage;
     float m_fieldOfDamage;
     bool m_resolvedProjectile;
+    bool m_noForward = false;
 
     void makeUniform();
 };

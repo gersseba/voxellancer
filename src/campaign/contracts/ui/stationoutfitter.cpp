@@ -1,4 +1,5 @@
 #include "stationoutfitter.h"
+#include "world/handler/splash.h"
 
 #include <algorithm>
 #include <cmath>
@@ -103,7 +104,7 @@ void StationOutfitter::setDeveloper(bool enabled) {
     m_rockets = false;
     m_visible = enabled;
     m_equipment = enabled;
-    m_tuning = false;
+    m_tuning = enabled;
     m_effects = false;
     m_station = false;
     m_weapon = enabled ? 1 : 0;
@@ -287,7 +288,7 @@ void StationOutfitter::layout() {
             m_effects ? "ARMORY / E" : "EFFECTS / E",52,true});
         m_buttons.push_back({{0.485f,0.855f,0.20f,0.06f},
             m_rockets ? "GUNS / K" : "ROCKETS / K",59,true});
-        if (m_rockets) {
+        if (m_rockets || (m_tuning && !m_effects)) {
             m_buttons.push_back({{0.065f,0.23f,0.08f,0.04f},"Q PREV",53,true});
             m_buttons.push_back({{0.53f,0.23f,0.08f,0.04f},"NEXT R",54,true});
         }
@@ -471,7 +472,7 @@ void StationOutfitter::activate(int id) {
         if (id == 1) m_visible = false;
         if (id == 50) { m_tuning = !m_tuning; m_effects = false; m_rockets = false; m_slider = -1; m_tuningField = 0; m_weapon = std::min(m_weapon, static_cast<int>(WeaponRangeScenario::GunCount)); }
         if (id == 59) {
-            m_rockets = !m_rockets; m_tuning = m_rockets; m_effects = false;
+            m_rockets = !m_rockets; m_tuning = true; m_effects = false;
             m_weapon = 1; m_slider = -1; m_tuningField = 0;
         }
         if (id == 51) configuration().reset();
@@ -480,8 +481,8 @@ void StationOutfitter::activate(int id) {
             if (m_effects) m_effectGroup = m_weapon-1;
             m_slider = -1; m_tuningField = 0;
         }
-        if (m_rockets && (id == 53 || id == 54)) {
-            const int count = rockets::TypeCount;
+        if ((m_rockets || (m_tuning && !m_effects)) && (id == 53 || id == 54)) {
+            const int count = m_rockets ? rockets::TypeCount : static_cast<int>(WeaponRangeScenario::GunCount);
             m_weapon = (m_weapon - 1 + (id == 53 ? count - 1 : 1)) % count + 1;
             m_slider = -1; m_tuningField = 0;
         } else if (id >= 53 && id <= 57) {
@@ -594,7 +595,7 @@ bool StationOutfitter::key(int key) {
         if (key == GLFW_KEY_T) activate(50);
         if (key == GLFW_KEY_K) { activate(59); return true; }
         if (key == GLFW_KEY_E) { activate(52); return true; }
-        if (m_effects || m_rockets) {
+        if (m_effects || m_tuning) {
             if (key == GLFW_KEY_Q) activate(53);
             if (key == GLFW_KEY_R) activate(54);
         }
@@ -838,8 +839,9 @@ void StationOutfitter::drawStats(std::uint8_t id, glm::vec2 position, std::uint8
     const auto old = comparison ? catalogWeapon(comparison).profile : p;
     const float bonus = 1.0f + m_status.damageUpgrades *
         Property<float>("contracts.damageRewardBonus").get();
-    const float values[]{p.speed,p.range,p.shield*p.pellets*bonus,p.armor*p.pellets*bonus,p.normal*p.pellets*bonus};
-    const float previous[]{old.speed,old.range,old.shield*old.pellets*bonus,old.armor*old.pellets*bonus,old.normal*old.pellets*bonus};
+    const auto center = [](const WeaponProfile& w) { return w.isBlast ? 1.0f / splash::normalization(w.radius,w.propagationAngle) : 1.0f; };
+    const float values[]{p.speed,p.range,p.shield*p.pellets*bonus,p.armor*p.pellets*bonus*center(p),p.normal*p.pellets*bonus*center(p)};
+    const float previous[]{old.speed,old.range,old.shield*old.pellets*bonus,old.armor*old.pellets*bonus*center(old),old.normal*old.pellets*bonus*center(old)};
     const char* names[]{"VELOCITY","TRAVEL DISTANCE","SHIELD DAMAGE","ARMOR DAMAGE","BLOCK DAMAGE"};
     for (int i = 0; i < 5; ++i) {
         std::string value = number(values[i],i >= 2 ? 1 : 0);
@@ -1195,8 +1197,24 @@ void StationOutfitter::drawDeveloper() {
     } else if (m_tuning) {
         text(m_rockets ? rocketTuning().name() : WeaponRangeScenario::gunName(m_weapon-1),{0.16f,0.24f},0.021f,Accent,0.35f);
         drawConfiguration();
+        if (m_rockets || tuning().splash()) {
+            const auto menu = configuration();
+            const auto find = [&](const char* label, float fallback) {
+                for (std::size_t i = 0; i < menu.fields.size(); ++i)
+                    if (menu.fields[i].label == label) return menu.value(i);
+                return fallback;
+            };
+            const float radius = find(m_rockets ? "BLAST RADIUS" : "SPLASH RADIUS", 0);
+            const float cone = find("PROPAGATION DEGREES", 360);
+            const float carry = find("PENETRATION", 1);
+            const float center = find("CENTER DAMAGE", 0);
+            const float total = center * splash::normalization(radius, cone);
+            const float depth = splash::estimateDepth(total, radius, cone, carry);
+            text("TOTAL "+number(total,0)+" HP OVER THE BLAST / DEPTH "+number(depth,1)+" VOXELS OF 50 HP",
+                {0.085f,0.78f},0.012f,Accent,0.83f);
+        }
         text(m_rockets ? "Q-R ROCKET / DRAG SLIDERS / UP-DOWN SELECT / LEFT-RIGHT FINE ADJUST" :
-            "DRAG SLIDERS / UP-DOWN SELECT / LEFT-RIGHT FINE ADJUST",
+            "Q-R GUN / DRAG SLIDERS / UP-DOWN SELECT / LEFT-RIGHT FINE ADJUST",
             {0.085f,0.81f},0.013f,Muted,0.83f);
     } else {
         background(1,{0.065f,0.26f,0.53f,0.55f});

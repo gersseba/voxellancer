@@ -1,19 +1,13 @@
 #pragma once
 
-#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 #include <glm/glm.hpp>
-#include <glow/ref_ptr.h>
-
-#include "etc/contextdependant.h"
 #include "protocol/serverprotocol.h"
-
-namespace glow { class Program; class Buffer; class VertexArrayObject; }
-class ScreenQuad;
+#include "ui/uipainter.h"
 
 struct CombatHudContact {
     voxellancer::protocol::EntityId id;
@@ -44,7 +38,7 @@ struct CombatHudFrame {
 
 // Unified combat HUD: target brackets and edge arrows, enemy list, ship status panel and own
 // shield/hull/energy bars. Pure presentation; selection state lives with the caller.
-class CombatHud : public ContextDependant {
+class CombatHud {
 public:
     CombatHud();
     ~CombatHud();
@@ -61,13 +55,9 @@ private:
 
     bool m_listMinimized = false, m_panelMinimized = false, m_showOwn = false;
     float m_aspect = 1.6f;
-    std::unique_ptr<ScreenQuad> m_quad;
-    glow::ref_ptr<glow::Program> m_panel, m_wire;
-    glow::ref_ptr<glow::Buffer> m_buffer;
-    glow::ref_ptr<glow::VertexArrayObject> m_array;
+    UiPainter m_painter;
     std::unordered_map<std::string, Layout> m_layouts;
 
-    void initialize();
     const Layout& layout(const std::string& definitionKey);
     void rectangle(glm::vec4 bounds, glm::vec3 color, float opacity = 1.0f);
     void outline(glm::vec4 bounds, glm::vec3 color, float opacity = 1.0f);
@@ -82,6 +72,4 @@ private:
     void drawShip(const CombatHudShip& ship, glm::vec4 area);
     void drawOwnStatus(const CombatHudShip& own);
 
-    void beforeContextDestroy() override;
-    void afterContextRebuild() override {}
 };

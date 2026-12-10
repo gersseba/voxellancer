@@ -1,4 +1,5 @@
 #include "contractthreat.h"
+#include "world/handler/splash.h"
 
 #include <algorithm>
 #include <cmath>
@@ -67,8 +68,8 @@ std::vector<ContractGunLoad> ContractThreat::guns(WorldObject& object) {
         const auto& profile = gun->profile();
         if (!std::isfinite(cooldown) || cooldown <= 0)
             throw std::invalid_argument("Invalid contract weapon cadence.");
-        // Shield and hull budgets remain equally weighted; pellet output is a ceiling.
-        const float points = (profile.shield + profile.normal) * profile.pellets /
+        // Shield and per-voxel hull budgets remain equally weighted; pellet output is a ceiling.
+        const float points = (profile.shield + (profile.isBlast ? profile.normal / splash::normalization(profile.radius, profile.propagationAngle) : profile.normal)) * profile.pellets /
             cooldown / 40.0f * object.info().weaponDamageMultiplier();
         result.push_back({cooldown, object.components().effectiveGunEnergyCost(gun->energyCost()), points});
     }

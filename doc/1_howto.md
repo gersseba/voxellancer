@@ -19,19 +19,28 @@ by holding the right mouse button suspend leveling, including when the mouse
 is centered. Your altitude is never automatically corrected.
 
 ## Controls
-For weapon balancing, **F2** opens the developer armory; **T** opens live stat
-sliders. All ten guns are available for free fitting. From Contracts this
+For weapon balancing, **F2** opens the developer console on live stat sliders for guns (**K** switches to rockets and back); **T** opens the armory. All ten guns are available for free fitting. From Contracts this
 enters the local weapon range without changing the saved contract run.
 The local simulation pauses while the console is open. Edits apply live;
 **SAVE GUN** persists only the selected gun across restart/reload.
 Unsaved edits are discarded on restart and do not change a remote server. See the
 [developer armory guide](../README.md#weapon-test-range).
 
-Catalog guns share **PROPAGATION RADIUS**, **PROPAGATION DEGREES**, and
-**PROPAGATION FRACTION** controls. Radius zero stops at the first voxel;
-zero degrees drills straight ahead using leftover damage, while a wider angle
-spreads it. Autocannon and rail start with zero-degree cones of radius 2 and 6.
-There is no separate penetration slider; legacy gun behavior is unchanged.
+Catalog guns come in two kinds. Drilling guns (heavy autocannon, railgun) keep
+**PROPAGATION RADIUS**, **DEGREES** and **FRACTION**: leftover damage after a
+destroyed voxel carries on to neighbours within that radius. Splash guns (plasma
+mortar) and rockets use **SPLASH RADIUS** / **BLAST RADIUS**, **PROPAGATION
+DEGREES** and **PENETRATION**. Their **CENTER DAMAGE** is the damage every voxel
+within one cell of the impact takes (50 destroys a voxel and hurts its
+neighbours); it falls to zero one cell beyond the radius (up to 6). Internally
+the weapon deals a total shared over the whole splash, so raising the radius at
+a fixed total lowers the centre damage the page shows, and the page also shows the
+total and how many 50 HP voxels deep the shot digs. **PENETRATION** is the share
+of a destroyed voxel's leftover damage that continues to the voxel behind it: 0%
+only scars the surface, 100% tunnels. Hidden voxels only take what survivors in
+front pass on. Radius zero hits only the first voxel, zero degrees drills
+straight ahead and a wider angle craters. Damage is wasted when the hit leaves
+part of the splash in open space.
 
 Inside that console, **E** opens the combat-effects editor. **Q/R** cycles the
 ten guns, hull shield, spherical shield, and global controls; the shield/global
