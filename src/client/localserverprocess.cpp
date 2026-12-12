@@ -45,7 +45,8 @@ bool LocalServerProcess::start(
     bool largeCombatBenchmark,
     const std::string& runId,
     bool contracts,
-    bool conquest)
+    bool conquest,
+    bool lobby)
 {
     if (contracts && largeCombatBenchmark) {
         m_lastError = "Contracts cannot run as a large-combat benchmark.";
@@ -87,7 +88,7 @@ bool LocalServerProcess::start(
             safeRunId;
         commandLine += L" --benchmark-client-id integrated-client";
     } else {
-        commandLine += conquest ? L" --scenario conquest"
+        commandLine += conquest ? (lobby ? L" --scenario conquest --lobby" : L" --scenario conquest")
             : contracts ? L" --scenario contracts --solo-checkpoint" : L" --scenario battle";
     }
     STARTUPINFOW startupInfo{};
@@ -156,7 +157,7 @@ bool LocalServerProcess::start(
         } else if (conquest) {
             execl(executable.c_str(), executable.c_str(),
                 "--listen-port", portArgument.c_str(), "--scenario", "conquest",
-                static_cast<char*>(nullptr));
+                lobby ? "--lobby" : "--listen", static_cast<char*>(nullptr));
         } else if (contracts) {
             execl(executable.c_str(), executable.c_str(),
                 "--listen-port", portArgument.c_str(), "--scenario", "contracts",

@@ -7,6 +7,7 @@
 
 #include "settings/configurationfield.h"
 #include "ui/uitooltip.h"
+#include "ui/uitextinput.h"
 
 class UiPainter;
 class UiLayout;
@@ -18,7 +19,7 @@ struct UiOption {
 };
 
 struct UiControl {
-    enum class Kind { Button, Toggle, Select, Slider };
+    enum class Kind { Button, Toggle, Select, Slider, TextInput };
     int id;
     glm::vec4 bounds;
     std::string label;
@@ -32,12 +33,15 @@ struct UiControl {
     float value = 0;
     float step = 0.01f;
     std::string tooltip;
+    std::string text;
+    std::size_t textLimit = 255;
 };
 
 struct UiAction {
     int id;
     int option = -1;
     float value = 0;
+    std::string text;
 };
 
 enum class UiKey { Up, Down, Left, Right, Tab, BackTab, Home, End, Activate, Cancel };
@@ -53,6 +57,12 @@ public:
     float scrollOffset() const { return m_scroll; }
     bool popupOpen() const { return m_popup >= 0; }
     bool dismissPopup();
+    bool editingText() const { return m_editing >= 0; }
+    bool cancelText();
+    std::optional<UiAction> commitText();
+    UiTextInput* textEditor() { return editingText() ? &m_editor : nullptr; }
+    const UiTextInput* textEditor() const { return editingText() ? &m_editor : nullptr; }
+    void textCharacter(unsigned int codepoint);
     void focus(int id);
     void update(float deltaSec);
     void pointerLeave();
@@ -64,6 +74,8 @@ public:
     glm::vec4 visibleBounds(int id) const;
     glm::vec4 popupBounds() const;
     glm::vec4 sliderTrack(const UiControl& item) const;
+    glm::vec4 textBounds(const UiControl& item) const;
+    std::size_t textFirst(const UiControl& item) const;
     void draw(UiPainter& painter, const UiLayout& layout, const UiTheme& theme) const;
 
 private:
@@ -83,7 +95,8 @@ private:
     std::vector<UiControl> m_items;
     glm::vec4 m_clip{0};
     glm::vec2 m_viewport{1280, 800};
-    int m_focus = -1, m_pressed = -1, m_popup = -1;
+    int m_focus = -1, m_pressed = -1, m_popup = -1, m_editing = -1;
+    UiTextInput m_editor;
     int m_popupOption = -1, m_popupFirst = 0, m_pressedOption = -1;
     float m_scroll = 0, m_maxScroll = 0, m_popupWheel = 0;
     std::optional<glm::vec2> m_pointer;

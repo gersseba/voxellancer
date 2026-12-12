@@ -62,15 +62,6 @@ namespace {
         return archetype == "Courier" || archetype == "Freighter" || archetype == "Miner";
     }
 
-    struct Combatant {
-        std::size_t index;
-        float power, attack, draw;
-        float hull, maxHull, shield, maxShield;
-        float recharge = 1;
-        float incoming = 0;
-        bool alive() const { return hull > 0; }
-    };
-
     std::vector<Combatant> assemble(const BattleSide& side) {
         std::vector<Combatant> result;
         // A tactician anywhere in the fleet sharpens every gun a little.
@@ -111,7 +102,7 @@ namespace {
     }
 
     // Every living ship of `from` shoots at a random living enemy, drawn by its draw weight.
-    void fire(const std::vector<Combatant>& from, std::vector<Combatant>& at, std::mt19937& random) {
+    void fire(const std::vector<Combatant>& from, std::vector<Combatant>& at, std::mt19937& random, float scale = 1.0f) {
         float total = 0;
         for (const auto& c : at) if (c.alive()) total += c.draw;
         if (total <= 0) return;
@@ -124,7 +115,7 @@ namespace {
                 target = &c;
                 if ((roll -= c.draw) < 0) break;
             }
-            target->incoming += shooter.attack * std::uniform_real_distribution<float>(0.7f, 1.3f)(random);
+            target->incoming += shooter.attack * scale * std::uniform_real_distribution<float>(0.7f, 1.3f)(random);
         }
     }
 
@@ -137,8 +128,8 @@ namespace {
         }
     }
 
-    void recharge(std::vector<Combatant>& side) {
-        for (auto& c : side) if (c.alive()) c.shield = std::min(c.maxShield, c.shield + c.maxShield * ShieldRecharge * c.recharge);
+    void recharge(std::vector<Combatant>& side, float scale = 1.0f) {
+        for (auto& c : side) if (c.alive()) c.shield = std::min(c.maxShield, c.shield + c.maxShield * ShieldRecharge * scale * c.recharge);
     }
 
     std::vector<float> healthOf(const std::vector<Combatant>& side) {
@@ -147,6 +138,54 @@ namespace {
         return result;
     }
 }
+
+std::size_t LiveBattle::add(bool first, const BattleSide& ships) {
+    auto& side = m_side[first ? 0 : 1];
+    const auto begin = side.size();
+    for (auto combatant : assemble(ships)) {
+        combatant.index += begin;
+        side.push_back(combatant);
+    }
+    return begin;
+}
+
+void LiveBattle::step(std::mt19937& random) {
+    fire(m_side[0], m_side[1], random, TickShare);
+    fire(m_side[1], m_side[0], random, TickShare);
+    apply(m_side[0]);
+    apply(m_side[1]);
+    recharge(m_side[0], TickShare);
+    recharge(m_side[1], TickShare);
+    m_elapsed += TickSeconds;
+}
+
+std::size_t LiveBattle::alive(bool first) const {
+    const auto& side = m_side[first ? 0 : 1];
+    return static_cast<std::size_t>(std::count_if(side.begin(), side.end(), [](const Combatant& c) { return c.alive(); }));
+}
+
+void LiveBattle::kill(bool first, std::size_t begin, std::size_t count) {
+    auto& side = m_side[first ? 0 : 1];
+    for (std::size_t i = begin; i < begin + count && i < side.size(); ++i) side[i].hull = 0;
+}
+
+bool LiveBattle::over() const { return !alive(true) || !alive(false); }
+
+// Neither side has a gun left that can reach anybody, so the fight can only end by timing out.
+bool LiveBattle::stalemate() const {
+    for (const auto& side : m_side)
+        for (const auto& c : side) if (c.alive() && c.attack > 0) return false;
+    return true;
+}
+
+std::vector<float> LiveBattle::health(bool first, std::size_t begin, std::size_t count) const {
+    const auto& side = m_side[first ? 0 : 1];
+    std::vector<Combatant> slice;
+    for (std::size_t i = begin; i < begin + count && i < side.size(); ++i) slice.push_back(side[i]);
+    return healthOf(slice);
+}
+
+float LiveBattle::rating(bool first) const { return conquest::rating(m_side[first ? 0 : 1]); }
 
 BattleSide battleSide(const std::vector<OwnedShip>& fits, const FleetShips& ships) {
     BattleSide side;

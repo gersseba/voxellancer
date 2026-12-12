@@ -229,3 +229,77 @@ unsigned ConquestCombatScenario::alliesSurvived() const {
 unsigned ConquestCombatScenario::hostilesRemaining() const {
     return m_runner ? static_cast<unsigned>(m_runner->result().hostilesRemaining()) : 0;
 }
+
+std::optional<voxellancer::protocol::EntityId> ConquestCombatScenario::wingman(std::size_t fleetIndex) const {
+    if (fleetIndex == 0 || fleetIndex >= m_fleetHandles.size()) return std::nullopt;
+    const WorldObject* object = m_fleetHandles[fleetIndex].get();
+    return object ? m_world->entityId(object) : std::nullopt;
+}
+
+std::size_t ConquestCombatScenario::addFleet(const std::vector<conquest::OwnedShip>& fleet) {
+    if (fleet.empty() || !m_runner) throw std::invalid_argument("A joining fleet needs ships and a running fight.");
+    auto& factions = m_world->factionMatrix();
+    // Beside and slightly behind the first fleet, further fleets farther out.
+    const float side = (m_joined.size() % 2 ? -1.0f : 1.0f) * (300.0f + 200.0f * float(m_joined.size() / 2));
+    const glm::vec3 anchor = (m_player ? m_player->position() : glm::vec3(0)) + glm::vec3(side, 0.0f, 120.0f);
+    std::vector<const conquest::OwnedShip*> pointers;
+    for (const auto& fit : fleet) pointers.push_back(&fit);
+    const auto places = formation(pointers, 0.0f, 40.0f);
+    std::vector<CombatShip> ships;
+    Joined joined;
+    joined.fleet = fleet;
+    for (std::size_t i = 0; i < fleet.size(); ++i) {
+        CombatShip entry;
+        entry.ship = buildOwned(*m_world, fleet[i], i == 0 ? "ALLY" : "WINGMAN", anchor + places[i]);
+        entry.archetype = combatArchetype(*entry.ship);
+        entry.ship->character()->setFaction(factions.playerFaction());
+        joined.handles.push_back(makeHandle<WorldObject>(entry.ship.get()));
+        ships.push_back(std::move(entry));
+    }
+    joined.actors = m_runner->addReinforcements(std::move(ships));
+    m_joined.push_back(std::move(joined));
+    return m_joined.size() - 1;
+}
+
+void ConquestCombatScenario::addHostiles(const std::vector<conquest::OwnedShip>& ships) {
+    if (ships.empty() || !m_runner) return;
+    std::vector<const conquest::OwnedShip*> pointers;
+    for (const auto& fit : ships) pointers.push_back(&fit);
+    const float lateral = (m_arrivals++ % 2 ? -1.0f : 1.0f) * 250.0f;
+    const auto places = formation(pointers, -(EnemyDepth + 500.0f), -60.0f);
+    std::vector<CombatShip> entries;
+    for (std::size_t i = 0; i < ships.size(); ++i) {
+        CombatShip entry;
+        entry.ship = buildHostile(*m_world, ships[i], places[i] + glm::vec3(lateral, 0.0f, 0.0f));
+        entry.archetype = combatArchetype(*entry.ship);
+        entry.ship->character()->setFaction(m_world->factionMatrix().pirateFaction());
+        entries.push_back(std::move(entry));
+    }
+    m_runner->addHostileReinforcements(std::move(entries));
+}
+
+std::vector<voxellancer::protocol::EntityId> ConquestCombatScenario::fleetActors(std::size_t joined) const {
+    return joined < m_joined.size() ? m_joined[joined].actors : std::vector<voxellancer::protocol::EntityId>();
+}
+
+std::vector<bool> ConquestCombatScenario::fleetAlive(std::size_t joined) const {
+    std::vector<bool> alive;
+    if (joined < m_joined.size())
+        for (const auto& handle : m_joined[joined].handles) alive.push_back(handle.get() != nullptr);
+    return alive;
+}
+
+std::vector<std::vector<rockets::Stack>> ConquestCombatScenario::fleetRockets(std::size_t joined) const {
+    std::vector<std::vector<rockets::Stack>> left;
+    if (joined >= m_joined.size()) return left;
+    const auto& fleet = m_joined[joined];
+    for (std::size_t i = 0; i < fleet.fleet.size(); ++i) {
+        const WorldObject* object = fleet.handles[i].get();
+        left.push_back(object ? object->components().rocketBay().stacks() : fleet.fleet[i].rocketStock);
+    }
+    return left;
+}
+
+void ConquestCombatScenario::resumeAi(voxellancer::protocol::EntityId actor) {
+    if (m_runner) m_runner->resumeAi(actor);
+}

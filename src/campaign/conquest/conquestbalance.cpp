@@ -24,6 +24,40 @@ namespace {
         return held;
     }
 
+    float meanStock(const ConquestWorld& world) {
+        double sum = 0;
+        unsigned count = 0;
+        for (const auto& entry : world.nodes()) {
+            if (!entry.second.trades) continue;
+            for (std::size_t i = 0; i + 1 < GoodCount; ++i) { sum += entry.second.market.stock[i]; ++count; }
+        }
+        return count ? static_cast<float>(sum / count) : 0.0f;
+    }
+
+    void sampleEconomy(const ConquestWorld& world, BalanceReport& report, double& priceSum, double& priceCount,
+        double& strained, double& blockaded, double& bases) {
+        for (const auto& entry : world.nodes()) {
+            const auto& node = entry.second;
+            if (!node.trades) continue;
+            ++bases;
+            strained += node.pressure >= 0.5f;
+            blockaded += node.blockaded;
+            report.maxPressure = std::max(report.maxPressure, node.pressure);
+            if (node.pressure < 0 || node.pressure > 1) ++report.rangeViolations;
+            for (std::size_t i = 0; i < GoodCount; ++i) {
+                const auto good = static_cast<Good>(i);
+                const float stock = node.market.stock[i];
+                if (stock < 0 || stock > Market::MaxStock) ++report.rangeViolations;
+                if (good == Good::Contraband) continue;
+                const float factor = node.market.priceFactor(good);
+                if (factor < 0.5f || factor > 4.0f) ++report.rangeViolations;
+                if (node.market.target[i] >= 55.0f && stock < ProductionFloor * node.market.target[i] - 1.0f) ++report.floorViolations;
+                priceSum += factor;
+                ++priceCount;
+            }
+        }
+    }
+
     unsigned lowest(const ConquestWorld& world, float& treasury) {
         for (const auto major : majorFactions()) treasury = std::min(treasury, world.treasury(major));
         return static_cast<unsigned>(world.fleets().size());
@@ -38,14 +72,25 @@ BalanceReport simulateConquest(std::uint32_t seed, float hours) {
     report.basesStart = basesHeld(world);
     report.treasuryMin = MaxTreasury;
     report.fleetsMin = report.fleetsMax = static_cast<unsigned>(world.fleets().size());
+    report.stockStart = meanStock(world);
+    double priceSum = 0, priceCount = 0, strained = 0, blockaded = 0, bases = 0;
     for (float played = 0; played < hours * 3600.0f; played += SampleSeconds) {
         world.catchUp(SampleSeconds);
         const auto fleets = lowest(world, report.treasuryMin);
         report.fleetsMin = std::min(report.fleetsMin, fleets);
         report.fleetsMax = std::max(report.fleetsMax, fleets);
+        sampleEconomy(world, report, priceSum, priceCount, strained, blockaded, bases);
+        report.mostEngagements = std::max(report.mostEngagements, static_cast<unsigned>(world.engagements().size()));
+        for (const auto& engagement : world.engagements()) report.longestEngagement = std::max(report.longestEngagement, engagement.battle.elapsed());
         report.mostOperations = std::max(report.mostOperations, static_cast<unsigned>(world.operations().size()));
         for (const auto& operation : world.operations()) report.longestOperation = std::max(report.longestOperation, operation.elapsed);
     }
+    report.meanPrice = priceCount ? priceSum / priceCount : 1.0;
+    report.strainedShare = bases ? strained / bases : 0.0;
+    report.blockadedShare = bases ? blockaded / bases : 0.0;
+    report.stockEnd = meanStock(world);
+    report.economyNews = static_cast<unsigned>(world.economyNews().size());
+    for (const auto& item : world.economyNews()) report.convoysLost += item.text.find("CONVOY") != std::string::npos;
     report.stats = world.stats();
     report.fleetsEnd = static_cast<unsigned>(world.fleets().size());
     report.basesEnd = basesHeld(world);

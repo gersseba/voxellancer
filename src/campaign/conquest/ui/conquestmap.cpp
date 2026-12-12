@@ -123,7 +123,7 @@ namespace {
         return std::string(taskVerb(fleet.faction)) + (at ? std::string(", HOLDING AT ") + at->name : ", HOLDING POSITION");
     }
 
-    glm::vec4 contactButton(int index) { return {0.30f, 0.46f + 0.058f * index, 0.40f, 0.045f}; }
+    glm::vec4 contactButton(int index) { return {0.30f, 0.50f + 0.058f * index, 0.40f, 0.045f}; }
     bool inside(glm::vec4 r, glm::vec2 p) { return p.x >= r.x && p.x <= r.x + r.z && p.y >= r.y && p.y <= r.y + r.w; }
 
     // Header and footer strips belong to the text, not the map.
@@ -213,9 +213,17 @@ bool ConquestMap::key(int key, ConquestSession& session) {
         return true;
     }
     if (session.mode() == ConquestSession::Mode::Contact) {
+        const auto* contact = session.world().fleet(session.contactFleet());
+        if (contact && contact->ward) {
+            if (key == GLFW_KEY_1) return session.escortContact();
+            if (key == GLFW_KEY_4 || key == GLFW_KEY_ESCAPE) { session.leaveContact(); return true; }
+            return false;
+        }
         if (key == GLFW_KEY_1) return session.attackContact();
-        if (key == GLFW_KEY_3 || key == GLFW_KEY_ESCAPE) { session.leaveContact(); return true; }
-        return key == GLFW_KEY_2;
+        if (key == GLFW_KEY_2 || key == GLFW_KEY_3) return session.demandContact(key == GLFW_KEY_3);
+        if (key == GLFW_KEY_4 || key == GLFW_KEY_ESCAPE) { session.leaveContact(); return true; }
+        if (key == GLFW_KEY_5) return session.scanContact();
+        return false;
     }
     if (session.mode() == ConquestSession::Mode::Briefing && key == GLFW_KEY_A) {
         session.autoResolve();
@@ -248,7 +256,7 @@ bool ConquestMap::mouse(int button, int action, glm::vec2 pointer, ConquestSessi
         else if (const auto node = pick(session, pointer)) session.travel(*node);
         else if (onMap(pointer)) session.travelTo(mapspace::fromScreen(pointer, aspect(), frameOf(session)));
     } else if (session.mode() == ConquestSession::Mode::Contact) {
-        for (int i = 0; i < 3; ++i)
+        for (int i = 0; i < 5; ++i)
             if (inside(contactButton(i), pointer)) key(GLFW_KEY_1 + i, session);
     } else {
         key(GLFW_KEY_ENTER, session);
@@ -262,6 +270,41 @@ void ConquestMap::scroll(double offset, ConquestSession& session) {
 }
 
 // Your standing with every major faction (and which sub factions belong to it), -100..100.
+// Escort mission: the waiting timer, the warning when the player falls behind, and the popups.
+void ConquestMap::drawEscort(const ConquestSession& session) {
+    const auto& world = session.world();
+    if (const auto* mission = session.escortMission()) {
+        const auto* ward = world.fleet(mission->ward);
+        const auto* node = world.node(mission->to);
+        const std::string place = node ? node->name : "THE DESTINATION";
+        std::string line;
+        glm::vec3 color = Accent;
+        if (mission->state == EscortState::Waiting) {
+            const int left = std::max(0, static_cast<int>(mission->timer + 0.999f));
+            char clock[16];
+            std::snprintf(clock, sizeof clock, "%d:%02d", left / 60, left % 60);
+            line = std::string("CONVOY WAITS OUTSIDE ") + clock + "  FLY TO IT AND CHOOSE ESCORT";
+        } else {
+            line = "ESCORTING TO " + place;
+            if (mission->outside > 1.0f) {
+                line = "FALLING BEHIND THE CONVOY " + std::to_string(std::max(0, static_cast<int>(EscortSlackSeconds - mission->outside))) + "S";
+                color = glm::vec3(0.95f, 0.45f, 0.35f);
+            }
+        }
+        (void)ward;
+        rectangle({0.28f, 0.145f, 0.44f, 0.04f}, Panel, 0.95f);
+        rectangle({0.28f, 0.145f, 0.004f, 0.04f}, color);
+        text(line, {0.295f, 0.156f}, 0.016f, color, 0.41f);
+    }
+    const auto& notice = session.notice();
+    if (notice.remaining > 0 && !notice.text.empty()) {
+        const glm::vec3 color = notice.kind == 1 ? glm::vec3(0.45f, 0.9f, 0.5f) : notice.kind == 2 ? glm::vec3(0.95f, 0.45f, 0.35f) : Accent;
+        rectangle({0.25f, 0.20f, 0.50f, 0.06f}, Panel, 0.97f);
+        rectangle({0.25f, 0.20f, 0.50f, 0.004f}, color);
+        text(notice.text, {0.265f, 0.222f}, 0.017f, White, 0.47f);
+    }
+}
+
 void ConquestMap::drawStanding(const ConquestSession& session) {
     const auto majors = majorFactions();
     const float top = 0.17f, rowHeight = 0.105f;
@@ -400,6 +443,11 @@ void ConquestMap::draw(ConquestSession& session) {
             m_lines = {{from.x * 2 - 1, 1 - from.y * 2}, {to.x * 2 - 1, 1 - to.y * 2}};
             drawLines({mapColor(target.faction), 0.8f});
         }
+        // Cargo can only be made out from close by.
+        if (const auto own = session.playerFleet(); own && target.cargo && !target.player &&
+            glm::length(world.fleet(*own)->position - target.position) <= ConquestSession::ScanRange)
+            rows.push_back(std::string("CARGO: ~") + std::to_string(target.cargo) + " " + goodInfo(target.cargoGood).name);
+        const std::size_t stanceRow = rows.size();
         if (majorFaction(target.faction) != PlayerFaction)
             rows.push_back(std::string(stanceName(stanceOf(session.standing(target.faction)))) + "   CLICK TO INTERCEPT");
         const auto p = point(target.position, frame);
@@ -409,7 +457,7 @@ void ConquestMap::draw(ConquestSession& session) {
         rectangle({x, y, 0.003f, h}, mapColor(target.faction));
         for (std::size_t i = 0; i < rows.size(); ++i)
             text(rows[i], {x + 0.012f, y + 0.012f + 0.03f * i}, i == 0 ? 0.018f : 0.015f,
-                i == 0 ? mapColor(target.faction) : i == 3 ? stanceColor(session.standing(target.faction)) : White, w - 0.02f);
+                i == 0 ? mapColor(target.faction) : i == stanceRow ? stanceColor(session.standing(target.faction)) : White, w - 0.02f);
     }
 
     text(session.message(), {0.07f, 0.84f}, 0.018f, session.mode() == ConquestSession::Mode::Ended
@@ -424,11 +472,14 @@ void ConquestMap::draw(ConquestSession& session) {
             text(node->name + owner, {0.07f, 0.875f}, 0.016f, mapColor(node->owner), 0.7f);
         }
     if (m_showStanding) drawStanding(session);
+    const auto* contactFleet = session.mode() == ConquestSession::Mode::Contact ? world.fleet(session.contactFleet()) : nullptr;
+    const bool escorted = contactFleet && contactFleet->ward;
     if (session.mode() == ConquestSession::Mode::Briefing) hint = "ENTER / CLICK  LAUNCH COMBAT   A AUTO-RESOLVE   R RETREAT";
-    if (session.mode() == ConquestSession::Mode::Contact) hint = "1 ATTACK   2 TRADE (NOT IMPLEMENTED)   3 LEAVE";
+    if (session.mode() == ConquestSession::Mode::Contact) hint = escorted ? "1 ESCORT   4 LEAVE" : "1 ATTACK   2 DEMAND CARGO   3 DEMAND RANSOM   4 LEAVE";
     if (session.mode() == ConquestSession::Mode::Report) hint = "ENTER / CLICK  BACK TO MAP";
     if (session.mode() == ConquestSession::Mode::Ended) hint = "ENTER / CLICK  NEW CAMPAIGN";
     text(hint, {0.07f, 0.92f}, 0.014f, Muted, 0.86f);
+    drawEscort(session);
 
     if (const auto* brief = session.briefing();
         brief && session.mode() == ConquestSession::Mode::Briefing) {
@@ -446,19 +497,29 @@ void ConquestMap::draw(ConquestSession& session) {
     if (session.mode() == ConquestSession::Mode::Contact) {
         const auto* target = world.fleet(session.contactFleet());
         const auto color = target ? mapColor(target->faction) : White;
-        rectangle({0.28f, 0.30f, 0.44f, 0.38f}, Panel, 0.97f);
+        rectangle({0.28f, 0.30f, 0.44f, 0.50f}, Panel, 0.97f);
         rectangle({0.28f, 0.30f, 0.44f, 0.004f}, color);
         text(target ? std::string(factionName(target->faction)) + " x" + std::to_string(target->ships.size()) : "FLEET",
             {0.30f, 0.33f}, 0.026f, White, 0.40f);
-        if (target) {
+        if (target && target->ward) {
+            text("A CONVOY UNDER YOUR CONTRACT. FOLLOW IT TO ITS DESTINATION.", {0.30f, 0.385f}, 0.016f, Muted, 0.40f);
+        } else if (target) {
             text(taskOf(world, *target), {0.30f, 0.385f}, 0.016f, Muted, 0.40f);
             text(std::string("STANDING: ") + stanceName(stanceOf(session.standing(target->faction))),
                 {0.30f, 0.415f}, 0.016f, stanceColor(session.standing(target->faction)), 0.40f);
         }
-        const char* labels[3] = {"1  ATTACK", "2  TRADE  (NOT IMPLEMENTED YET)", "3  LEAVE"};
-        for (int i = 0; i < 3; ++i) {
+        const auto demand = target ? session.demandOf(session.contactFleet()) : ConquestSession::Demand();
+        if (demand.possible) {
+            text("CARGO: " + std::string(demand.cargo ? "SCAN TO SEE" : "NOTHING WORTH TAKING") + "   RANSOM " + std::to_string(demand.ransom) + " CR",
+                {0.30f, 0.445f}, 0.016f, White, 0.40f);
+            text("CHANCE THEY GIVE IN " + std::to_string(static_cast<int>(demand.chance * 100 + 0.5f)) + "%  OTHERWISE THEY FIGHT",
+                {0.30f, 0.475f}, 0.016f, Muted, 0.40f);
+        }
+        const char* labels[5] = {escorted ? "1  ESCORT" : "1  ATTACK", "2  DEMAND CARGO", "3  DEMAND RANSOM", "4  LEAVE", "5  SCAN CARGO"};
+        for (int i = 0; i < 5; ++i) {
             const auto b = contactButton(i);
-            const bool disabled = i == 1, over = !disabled && inside(b, pointer);
+            if (escorted && (i == 1 || i == 2 || i == 4)) continue;
+            const bool disabled = (i == 1 || i == 2 || i == 4) && !demand.possible, over = !disabled && inside(b, pointer);
             rectangle(b, i == 0 && over ? glm::vec3(0.6f, 0.18f, 0.16f) : over ? Accent * 0.55f : Panel * 1.6f, disabled ? 0.5f : 0.98f);
             rectangle({b.x, b.y, 0.004f, b.w}, i == 0 ? glm::vec3(0.95f, 0.32f, 0.28f) : disabled ? Muted * 0.5f : Accent);
             text(labels[i], {b.x + 0.02f, b.y + 0.013f}, 0.019f, disabled ? Muted * 0.7f : White, b.z - 0.03f);

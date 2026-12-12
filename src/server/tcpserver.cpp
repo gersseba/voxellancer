@@ -152,7 +152,8 @@ TcpServer::TcpServer(
     float interestRadius,
     std::optional<voxellancer::protocol::EntityId> preferredActor,
     std::size_t targetPlayers,
-    std::unique_ptr<LocalStream> localStream
+    std::unique_ptr<LocalStream> localStream,
+    bool anyInterface
 ) :
     m_world(world),
     m_session(session),
@@ -178,7 +179,7 @@ TcpServer::TcpServer(
     } else {
 #ifndef __EMSCRIPTEN__
         const sf::Socket::Status listenStatus =
-            m_listener.listen(port, sf::IpAddress::LocalHost);
+            m_listener.listen(port, anyInterface ? sf::IpAddress::Any : sf::IpAddress::LocalHost);
         if (listenStatus != sf::Socket::Status::Done) {
             throw std::runtime_error("Could not listen on the requested local TCP port.");
         }
@@ -369,7 +370,7 @@ void TcpServer::poll() {
 bool TcpServer::acceptConnections() {
     const std::size_t connectionLimit = m_targetPlayers == 0
         ? MaxClients
-        : m_targetPlayers;
+        : (m_worldStarted ? std::max(m_targetPlayers, m_lateJoinLimit) : m_targetPlayers);
     while (m_connections.size() < connectionLimit) {
         Connection connection;
         std::unique_ptr<LocalStream> localStream;
@@ -393,7 +394,15 @@ bool TcpServer::acceptConnections() {
         }
         connection.localStream = std::move(localStream);
 
-        const auto actor = m_worldStarted ? availableActor() : std::nullopt;
+        std::optional<voxellancer::protocol::EntityId> actor;
+        if (m_worldStarted && m_campaign && m_lateJoinLimit) {
+            if (const auto join = m_campaign->nextJoin()) {
+                actor = join->actor;
+                connection.spectator = join->spectator;
+            }
+        } else if (m_worldStarted) {
+            actor = availableActor();
+        }
         if (m_worldStarted && !actor) {
             connection.disconnect();
             continue;
@@ -405,15 +414,17 @@ bool TcpServer::acceptConnections() {
 
         if (actor) {
             Ship* ship = static_cast<Ship*>(m_world.worldObject(*actor));
-            ship->character()->setTask(nullptr);
-            m_controlledActors.insert(entityIdKey(*actor));
+            if (!connection.spectator) {
+                ship->character()->setTask(nullptr);
+                m_controlledActors.insert(entityIdKey(*actor));
+            }
             connection.actor = *actor;
             voxellancer::protocol::EntityIdPacket actorPacket{};
             if (!voxellancer::protocol::encodeEntityId(*actor, actorPacket) ||
                 !queuePacket(connection, actorPacket.data(), actorPacket.size()) ||
                 !sendSnapshot(connection, ++m_snapshotSequence)) {
                 connection.disconnect();
-                m_controlledActors.erase(entityIdKey(*actor));
+                if (!connection.spectator) m_controlledActors.erase(entityIdKey(*actor));
                 continue;
             }
         }
@@ -520,6 +531,12 @@ bool TcpServer::processInputFrames(Connection& connection) {
                 );
             if (decodeResult != voxellancer::protocol::DecodeError::None) {
                 return false;
+            }
+            if (connection.spectator) {
+                connection.incoming.erase(
+                    connection.incoming.begin(),
+                    connection.incoming.begin() + static_cast<std::ptrdiff_t>(frameSize));
+                continue;
             }
             const auto actor = m_campaign
                 ? m_campaign->controlledActor(connection.actor) : connection.actor;
@@ -1071,7 +1088,7 @@ void TcpServer::broadcastLobbyStatus() {
     }
     const voxellancer::protocol::LobbyStatus status{
         static_cast<std::uint16_t>(m_connections.size()),
-        static_cast<std::uint16_t>(m_targetPlayers),
+        static_cast<std::uint16_t>(std::max(m_targetPlayers, m_connections.size())),
         m_worldStarted
     };
     voxellancer::protocol::LobbyStatusPacket packet{};
@@ -1121,14 +1138,20 @@ void TcpServer::removeConnection(std::size_t index, const char* reason) {
     std::cerr << "Client disconnected from local simulation at simulation "
         "interval " << m_session.tickIndex() << ": " << reason << ".\n";
     connection.disconnect();
-    if (connection.actor.valid()) {
+    const bool adopted = connection.spectator ||
+        (m_campaign && connection.actor.valid() && m_campaign->releasePlayer(connection.actor));
+    if (connection.actor.valid() && !connection.spectator) {
         m_controlledActors.erase(entityIdKey(connection.actor));
     }
-    if (!contractPlayer && connection.actor.valid() &&
+    if (!contractPlayer && !adopted && connection.actor.valid() &&
         !m_session.requestActorRemoval(connection.actor)) {
         std::cerr << "Could not queue disconnected actor removal.\n";
     }
     m_connections.erase(m_connections.begin() + static_cast<std::ptrdiff_t>(index));
+}
+
+void TcpServer::allowLateJoiners(std::size_t maxClients) {
+    m_lateJoinLimit = maxClients;
 }
 
 void TcpServer::enableCampaign(std::unique_ptr<Campaign> meta) {

@@ -13,7 +13,8 @@ namespace conquest {
 
 namespace {
     constexpr GoodInfo Goods[GoodCount]{
-        {"ORE", 20}, {"FUEL", 35}, {"FOOD", 25}, {"ELECTRONICS", 90}, {"MEDICINE", 120}};
+        {"ORE", 20}, {"FUEL", 35}, {"FOOD", 25}, {"ELECTRONICS", 90}, {"MEDICINE", 120},
+        {"ALLOYS", 55}, {"MUNITIONS", 70}, {"LUXURIES", 160}, {"CONTRABAND", 220}};
     constexpr auto Con = faction::Confederation, Ali = faction::Alliance, Out = faction::Outlaws;
     constexpr HullInfo Hulls[HullCount]{
         {"swift", "FIGHTER: SWIFT", Con, "Fighter", 700, 6, 2},
@@ -95,16 +96,30 @@ const HullInfo& hullInfo(std::uint8_t hull) {
     return Hulls[hull];
 }
 
-namespace {
-    // 1.6x at an empty store down to 0.4x at a full one.
-    float factor(float stock) {
-        return 1.6f - 1.2f * std::clamp(stock, 0.0f, Market::MaxStock) / Market::MaxStock;
+float Market::curve(float stock) {
+    const float s = std::clamp(stock, 0.0f, MaxStock) / MaxStock;
+    if (s <= 0.5f) {
+        const float t = 1.0f - 2.0f * s;
+        return 1.0f + 1.2f * t * t;
     }
+    return 1.0f - 0.45f * (2.0f * s - 1.0f);
+}
+
+float Market::priceFactor(Good good) const {
+    const auto i = static_cast<std::size_t>(good);
+    float factor = curve(stock[i]) * (1.0f + premium);
+    if (good == Good::Contraband && lawful) factor *= ContrabandFactor;
+    return factor;
+}
+
+float Market::shortage(Good good) const {
+    const auto i = static_cast<std::size_t>(good);
+    if (target[i] <= 1.0f) return 0.0f;
+    return std::clamp((target[i] - stock[i]) / target[i], 0.0f, 1.0f);
 }
 
 std::uint32_t Market::buyPrice(Good good) const {
-    const auto i = static_cast<std::size_t>(good);
-    return static_cast<std::uint32_t>(std::lround(Goods[i].basePrice * factor(stock[i])));
+    return static_cast<std::uint32_t>(std::lround(Goods[static_cast<std::size_t>(good)].basePrice * priceFactor(good)));
 }
 
 std::uint32_t Market::sellPrice(Good good) const {
@@ -124,10 +139,6 @@ bool Market::take(Good good, unsigned amount) {
     if (available(good) < amount) return false;
     stock[static_cast<std::size_t>(good)] -= static_cast<float>(amount);
     return true;
-}
-
-void Market::relax() {
-    for (std::size_t i = 0; i < GoodCount; ++i) stock[i] += (target[i] - stock[i]) * 0.05f;
 }
 
 std::uint8_t hullByKey(const std::string& key) {

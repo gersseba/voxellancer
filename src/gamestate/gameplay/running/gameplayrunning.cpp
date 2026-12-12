@@ -269,7 +269,7 @@ void GamePlayRunning::submitRemoteInput(
     bool suspendAutoLevel,
     bool fireRockets
 ) {
-    if (m_localScenarioActive) return;
+    if (m_localScenarioActive || m_spectating) return;
     queueRemoteInput(movement, aim, firePrimary, suspendAutoLevel, fireRockets);
 }
 
@@ -557,7 +557,7 @@ void GamePlayRunning::update(float deltaSec) {
                 [actor](const auto& content) {
                     return content.id == *actor;
                 });
-            if ((!contract || contract->alive) && authoritativeActor && actorContent !=
+            if (!m_spectating && (!contract || contract->alive) && authoritativeActor && actorContent !=
                     m_remotePreview->entityContents().end()) {
                 if (actorContent->equipment != m_remoteInputEquipment) {
                     m_remoteInputEquipment = actorContent->equipment;

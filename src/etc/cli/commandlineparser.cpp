@@ -54,6 +54,11 @@ std::string CommandLineParser::scenario() const {
     return option == m_options.end() ? std::string() : option->second;
 }
 
+std::string CommandLineParser::joinAddress() const {
+    const auto option = m_options.find("join");
+    return option == m_options.end() ? std::string() : option->second;
+}
+
 BenchmarkMode CommandLineParser::benchmarkMode() const {
     if (isSet("benchmark-rendering") || isSet("benchmark-combat") ||
         isSet("benchmark-multiplayer")) {
@@ -91,6 +96,7 @@ void CommandLineParser::checkHelp() {
         glow::debug("  -benchmark-large-combat  benchmark client rendering and replication during a server-side 800-ship battle");
         glow::debug("  -benchmark-run-id <id>   group server and client benchmark reports");
         glow::debug("  -benchmark-client-id <id> identify this client in its benchmark report");
+        glow::debug("  -join <host[:port]>  address used by Conquest > Join game (default 127.0.0.1:27802, or VL_JOIN_ADDRESS)");
         glow::debug("  -scenario shield-showcase  start the shield showcase scenario");
         glow::debug("  -scenario ai-comparison  observe ten legacy-versus-interceptor AI duels");
         glow::debug("  -scenario weapon-range  test guns against a large stationary ship");

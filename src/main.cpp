@@ -55,6 +55,7 @@
 #include "gamestate/gameplay/gameplayinput.h"
 #include "gamestate/gameplay/input/gameplayfreecaminput.h"
 #include "campaign/conquest/conquestclient.h"
+#include "campaign/conquest/conquesthost.h"
 #include "gamestate/game.h"
 #include "gamestate/gameplay/gameplayscene.h"
 
@@ -144,6 +145,10 @@ static void onKeyEvent(GLFWwindow* window, int key, int scancode, int action, in
         }
         glfwSetWindowShouldClose(window, GL_TRUE);
     }
+    if (game->inputHandler().wantsTextInput()) {
+        game->inputHandler().onKeyEvent(key, scancode, action, mods);
+        return;
+    }
     if ((key == GLFW_KEY_ENTER && action == GLFW_PRESS) &&
         ((glfwGetKey(window, GLFW_KEY_LEFT_ALT) == GLFW_PRESS) ||
         (glfwGetKey(window, GLFW_KEY_RIGHT_ALT) == GLFW_PRESS))) {
@@ -167,12 +172,17 @@ static void onMouseButtonEvent(GLFWwindow* window, int button, int action, int m
     game->inputHandler().onMouseButtonEvent(button, action, mods);
 }
 
+static void onTextEvent(GLFWwindow*, unsigned int codepoint) {
+    game->inputHandler().onTextEvent(codepoint);
+}
+
 static void onScrollEvent(GLFWwindow* window, double offsetX, double offsetY) {
     game->inputHandler().onScrollEvent(offsetX, offsetY);
 }
 
 void setGLFWCallbacks(GLFWwindow* window) {
     glfwSetKeyCallback(window, onKeyEvent);
+    glfwSetCharCallback(window, onTextEvent);
     glfwSetWindowSizeCallback(window, resizeCallback);
     glfwSetMouseButtonCallback(window, onMouseButtonEvent);
     glfwSetScrollCallback(window, onScrollEvent);
@@ -234,13 +244,44 @@ static std::unique_ptr<TcpClient> connectToLocalServer(
         lastConnectionError);
 }
 
+// Joins a lobby on another machine; the address is "host" or "host:port".
+static std::unique_ptr<conquest::ConquestClient> joinConquestServer(
+    const std::string& target, const std::atomic<bool>* cancelled)
+{
+    std::string address = target;
+    std::uint16_t port = conquest::DefaultMultiplayerPort;
+    const auto colon = target.rfind(':');
+    if (colon != std::string::npos) {
+        address = target.substr(0, colon);
+        const auto portText = target.substr(colon + 1);
+        if (portText.empty() || !std::all_of(portText.begin(), portText.end(),
+            [](unsigned char ch) { return ch >= '0' && ch <= '9'; }) || portText.size() > 5)
+            throw std::runtime_error("Invalid port. Use a number from 1 to 65535.");
+        const auto parsed = std::stoul(portText);
+        if (parsed == 0 || parsed > 65535) throw std::runtime_error("Invalid port. Use a number from 1 to 65535.");
+        port = static_cast<std::uint16_t>(parsed);
+    }
+    if (address.empty() || !std::all_of(address.begin(), address.end(), [](unsigned char ch) {
+        return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+            (ch >= '0' && ch <= '9') || ch == '.' || ch == '-';
+    })) throw std::runtime_error("Invalid server address. Use a hostname or IPv4 address.");
+    std::string error;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (std::chrono::steady_clock::now() < deadline) {
+        if (cancelled && cancelled->load()) throw std::runtime_error("Server connection cancelled.");
+        if (auto client = conquest::ConquestClient::connect(address, port, &error, conquest::ConquestClient::persistentIdentity())) return client;
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+    }
+    throw std::runtime_error(error.empty() ? "Timed out joining the game." : error);
+}
+
 static std::unique_ptr<conquest::ConquestClient> connectToConquestServer(
     LocalServerProcess& server, std::uint16_t port, const std::atomic<bool>* cancelled)
 {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
     while (std::chrono::steady_clock::now() < deadline) {
         if (cancelled && cancelled->load()) throw std::runtime_error("Server connection cancelled.");
-        if (auto client = conquest::ConquestClient::connectLocal(port)) return client;
+        if (auto client = conquest::ConquestClient::connectLocal(port, nullptr, conquest::ConquestClient::persistentIdentity())) return client;
         if (!server.isRunning()) {
             throw std::runtime_error("The Conquest server exited during startup. " + server.lastError());
         }
@@ -505,6 +546,12 @@ int main(int argc, char* argv[]) {
 
         if (showMainMenu) {
             game->enableMainMenu();
+            std::string joinAddress = clParser.joinAddress();
+            if (joinAddress.empty()) {
+                const char* configured = std::getenv("VL_JOIN_ADDRESS");
+                joinAddress = configured ? configured : "127.0.0.1";
+            }
+            game->setJoinAddress(joinAddress);
             const std::filesystem::path executable = std::filesystem::absolute(argv[0]);
             // Forks the local server and connects to it; runs when the player picks singleplayer.
             const auto connect = [executable, &localServer, &pendingConnection, &cancelConnection](bool fork) {
@@ -542,6 +589,31 @@ int main(int argc, char* argv[]) {
                     });
                 } catch (const std::exception& exception) {
                     glow::warning("Could not start Conquest: %;", exception.what());
+                    game->conquestFailed(exception.what());
+                }
+            });
+            // Hosting runs the lobby server on this machine and joins it; joining connects to the
+            // address given with -join <host[:port]> or VL_JOIN_ADDRESS (default 127.0.0.1).
+            game->setConquestMultiplayerLauncher([executable, &conquestServer, &pendingConquest, &cancelConnection](bool hosting, const std::string& target) {
+                if (pendingConquest.valid()) return;
+                try {
+                    if (hosting) {
+                        conquestServer.stop();
+                        std::uint16_t port = conquest::DefaultMultiplayerPort;
+                        if (const char* configured = std::getenv("VL_CONQUEST_PORT")) port = static_cast<std::uint16_t>(std::stoul(configured));
+                        if (!conquestServer.start(executable, port, false, {}, false, true, true)) {
+                            throw std::runtime_error(conquestServer.lastError());
+                        }
+                        pendingConquest = std::async(std::launch::async, [&conquestServer, port, &cancelConnection] {
+                            return connectToConquestServer(conquestServer, port, &cancelConnection);
+                        });
+                    } else {
+                        pendingConquest = std::async(std::launch::async, [target, &cancelConnection] {
+                            return joinConquestServer(target, &cancelConnection);
+                        });
+                    }
+                } catch (const std::exception& exception) {
+                    glow::warning("Could not start multiplayer: %;", exception.what());
                     game->conquestFailed(exception.what());
                 }
             });

@@ -6,6 +6,8 @@
 #include <stdexcept>
 
 #include "ui/configurationmenu.h"
+#include "ui/uifont.h"
+#include "ui/uistyle.h"
 
 namespace {
     bool contains(glm::vec4 bounds, glm::vec2 point) {
@@ -50,11 +52,13 @@ void UiControls::setItems(std::vector<UiControl> items, glm::vec4 clip, glm::vec
     const bool layoutChanged = clip != m_clip || viewport != m_viewport;
     const auto* oldPressed = find(m_pressed);
     const auto* oldPopup = find(m_popup);
+    const auto* oldEditor = find(m_editing);
     const auto sameKind = [&](int id, const UiControl* old) {
         const auto next = std::find_if(items.begin(), items.end(), [id](const auto& item) { return item.id == id; });
         return old && next != items.end() && next->enabled && next->kind == old->kind;
     };
     if (!sameKind(m_pressed, oldPressed)) m_pressed = -1;
+    if (editingText() && !sameKind(m_editing, oldEditor)) cancelText();
     if (popupOpen()) {
         const auto next = std::find_if(items.begin(), items.end(),
             [&](const auto& item) { return item.id == m_popup; });
@@ -109,6 +113,7 @@ void UiControls::focus(int id) {
     const auto* item = find(id);
     if (!item || !item->enabled) return;
     if (m_focus != id) {
+        cancelText();
         pointerLeave();
         dismissPopup();
         m_pressed = -1;
@@ -205,6 +210,36 @@ glm::vec4 UiControls::sliderTrack(const UiControl& item) const {
     return {bounds.x + bounds.z * 0.56f, bounds.y, bounds.z * 0.29f, bounds.w};
 }
 
+glm::vec4 UiControls::textBounds(const UiControl& item) const {
+    const auto b = visibleBounds(item.id);
+    return {b.x + b.z * 0.39f, b.y + 4, b.z * 0.61f - 12, b.w - 8};
+}
+
+std::size_t UiControls::textFirst(const UiControl& item) const {
+    const auto width = std::max(0.0f, textBounds(item).z - 20);
+    const auto count = static_cast<std::size_t>(width / UiFont::screenTextWidth(1, UiMetrics::body));
+    const auto caret = m_editor.caret();
+    return caret >= count ? caret - count + (count > 0) : 0;
+}
+
+bool UiControls::cancelText() {
+    const bool active = editingText();
+    m_editing = -1;
+    return active;
+}
+
+std::optional<UiAction> UiControls::commitText() {
+    if (!editingText()) return {};
+    UiAction result{m_editing};
+    result.text = m_editor.value();
+    m_editing = -1;
+    return result;
+}
+
+void UiControls::textCharacter(unsigned int codepoint) {
+    if (editingText()) m_editor.character(codepoint);
+}
+
 UiAction UiControls::slide(const UiControl& item, glm::vec2 point) const {
     const auto track = sliderTrack(item);
     return {item.id, -1, configurationSliderValue(item.range, (point.x - track.x) / track.z)};
@@ -216,12 +251,19 @@ std::optional<UiAction> UiControls::pointerMove(glm::vec2 point) {
     refreshTooltip();
     if (const auto* item = find(m_pressed); item && item->kind == UiControl::Kind::Slider)
         return slide(*item, point);
+    if (const auto* item = find(m_pressed); item && item->id == m_editing) {
+        const auto box = textBounds(*item);
+        const auto offset = static_cast<std::size_t>(std::max(0.0f,
+            std::round((point.x - box.x - 10) / UiFont::screenTextWidth(1, UiMetrics::body))));
+        m_editor.move(textFirst(*item) + offset, true);
+        return {};
+    }
     if (popupOpen()) {
         const int option = popupHit(point);
         if (option >= 0 && find(m_popup)->options[option].enabled) m_popupOption = option;
     } else {
         const int id = hit(point);
-        if (id >= 0) m_focus = id;
+        if (id >= 0 && !editingText()) m_focus = id;
     }
     return {};
 }
@@ -255,21 +297,38 @@ std::optional<UiAction> UiControls::pointerButton(bool down, glm::vec2 point) {
     }
     const int id = hit(point);
     if (down) {
+        std::optional<UiAction> committed;
+        if (editingText() && id != m_editing) committed = commitText();
         m_pressed = -1;
         if (id >= 0) {
             m_focus = id;
             const auto* item = find(id);
-            if (item->kind == UiControl::Kind::Slider) {
-                if (!contains(sliderTrack(*item), point)) return {};
+            if (item->kind == UiControl::Kind::TextInput) {
+                if (!editingText()) {
+                    m_editor = UiTextInput(item->text, item->textLimit);
+                    m_editing = id;
+                }
+                const auto box = textBounds(*item);
+                const auto first = textFirst(*item);
+                const float advance = UiFont::screenTextWidth(1, UiMetrics::body);
+                const auto offset = static_cast<std::size_t>(std::max(0.0f, std::round((point.x - box.x - 10) / advance)));
+                m_editor.move(first + offset);
                 m_pressed = id;
-                return slide(*item, point);
+                return committed;
+            }
+            if (item->kind == UiControl::Kind::Slider) {
+                if (!contains(sliderTrack(*item), point)) return committed;
+                m_pressed = id;
+                return committed ? committed : std::optional<UiAction>(slide(*item, point));
             }
             m_pressed = id;
         }
+        return committed;
     } else {
         const auto* pressed = find(m_pressed);
         m_pressed = -1;
         if (pressed && pressed->kind == UiControl::Kind::Slider) return slide(*pressed, point);
+        if (pressed && pressed->kind == UiControl::Kind::TextInput) return {};
         if (pressed && id == pressed->id) { m_focus = id; return activate(); }
     }
     return {};
@@ -292,12 +351,31 @@ std::optional<UiAction> UiControls::activate() {
         return {};
     }
     if (item->kind == UiControl::Kind::Slider) return {};
+    if (item->kind == UiControl::Kind::TextInput) {
+        m_editor = UiTextInput(item->text, item->textLimit);
+        m_editing = item->id;
+        return {};
+    }
     return UiAction{item->id, -1, item->checked ? 0.0f : 1.0f};
 }
 
 std::optional<UiAction> UiControls::key(UiKey key) {
     pointerLeave();
     m_pressed = -1;
+    if (editingText()) {
+        if (key == UiKey::Cancel) { cancelText(); return {}; }
+        if (key == UiKey::Activate) return commitText();
+        if (key == UiKey::Tab || key == UiKey::BackTab || key == UiKey::Up || key == UiKey::Down) {
+            auto result = commitText();
+            moveFocus(key == UiKey::BackTab || key == UiKey::Up ? -1 : 1);
+            return result;
+        }
+        if (key == UiKey::Left) m_editor.left();
+        if (key == UiKey::Right) m_editor.right();
+        if (key == UiKey::Home) m_editor.move(0);
+        if (key == UiKey::End) m_editor.move(m_editor.value().size());
+        return {};
+    }
     if (popupOpen()) {
         if (key == UiKey::Activate) {
             const UiAction action{m_popup, m_popupOption};
@@ -352,7 +430,7 @@ void UiControls::scroll(float pixels) {
 }
 
 void UiControls::refreshTooltip() {
-    const auto* item = m_pointer && !popupOpen() && m_pressed < 0 ? find(hit(*m_pointer, true)) : nullptr;
+    const auto* item = m_pointer && !popupOpen() && !editingText() && m_pressed < 0 ? find(hit(*m_pointer, true)) : nullptr;
     if (item && !item->tooltip.empty()) m_tooltip.hover(item->id, item->tooltip, *m_pointer);
     else m_tooltip.dismiss();
 }

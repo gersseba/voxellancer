@@ -79,6 +79,15 @@ public:
     bool started() const { return m_started; }
     bool finished() const { return m_result.outcome != CombatOutcome::Running; }
     bool isHostile(voxellancer::protocol::EntityId actor) const;
+    // Friendly AI ships that arrive after the scene started (a second fleet joining the fight). They fight
+    // on the players' side, the hostiles target them, and they are not part of the result's ally counts.
+    // The returned ids are in input order.
+    std::vector<voxellancer::protocol::EntityId> addReinforcements(std::vector<CombatShip> ships);
+    // Hostile ships that arrive after the scene started (another enemy fleet joining). They count as hostiles
+    // of the result, target the players and every friendly ship, and the friendly AI targets them.
+    std::vector<voxellancer::protocol::EntityId> addHostileReinforcements(std::vector<CombatShip> ships);
+    // Gives an ally (or reinforcement) back to the AI after a player stopped flying it.
+    void resumeAi(voxellancer::protocol::EntityId actor);
     const CombatResult& result() const { return m_result; }
     procedural::CoverLayout coverLayout() const { return m_spec.coverLayout; }
 
@@ -88,7 +97,9 @@ public:
 private:
     World& m_world;
     std::vector<voxellancer::protocol::EntityId> m_players;
-    std::vector<voxellancer::protocol::EntityId> m_hostiles, m_allies;
+    std::vector<voxellancer::protocol::EntityId> m_hostiles, m_allies, m_reinforcements;
+    std::vector<AiArchetype> m_archetypes;   // of the reinforcements
+    std::vector<ShootingSkill> m_skills;
     CombatSpec m_spec;
     std::uint64_t m_startTick = 0;
     bool m_started = false;

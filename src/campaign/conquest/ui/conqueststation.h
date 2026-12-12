@@ -47,6 +47,8 @@ private:
     glm::vec2 m_pointer{-1.0f};
     std::size_t m_row = 0, m_ship = 0, m_fleetScroll = 0, m_stockScroll = 0, m_itemScroll = 0;
     bool m_rocketView = false;
+    // The bar shows the crew market, the news of the base and the surroundings, or the pressure heat map.
+    int m_barView = 0;
 
     void initialize();
     void rectangle(glm::vec4 bounds, glm::vec3 color, float opacity = 1.0f);
@@ -61,6 +63,9 @@ private:
     void drawArmoury(ConquestSession& session);
     void drawRockets(ConquestSession& session);
     void drawBar(ConquestSession& session);
+    void drawNews(ConquestSession& session);
+    void drawHeatMap(ConquestSession& session);
+    void drawStrainBanner(ConquestSession& session);
     std::size_t rowCount(const ConquestSession& session) const;
 };
 

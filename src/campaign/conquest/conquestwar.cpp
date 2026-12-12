@@ -85,6 +85,24 @@ void ConquestWorld::raid(const Fleet& winner, const Fleet& loser, NodeId) {
     }
 }
 
+void ConquestWorld::takeCargo(FleetId id) {
+    const auto found = m_fleets.find(id);
+    if (found != m_fleets.end()) found->second.cargo = 0;
+}
+
+void ConquestWorld::plunder(FleetId id) {
+    const auto found = m_fleets.find(id);
+    if (found == m_fleets.end()) return;
+    auto& victim = found->second;
+    victim.grace = std::max(victim.grace, PlunderSeconds);
+    if (!lawful(victim.faction)) return;
+    if (const auto near = nearestNode(victim.position)) {
+        auto& node = m_nodes.at(near);
+        node.heat = std::min(MaxHeat, node.heat + RaidHeat);
+        report(std::string("A ") + factionName(majorFaction(victim.faction)) + " FLEET WAS ROBBED NEAR " + node.name);
+    }
+}
+
 bool ConquestWorld::busy(FactionId major) const {
     const auto cooldown = m_cooldown.find(major);
     if (cooldown != m_cooldown.end() && cooldown->second > 0) return true;

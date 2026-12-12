@@ -7,6 +7,9 @@ void InputHandler::onKeyEvent(int key, int scancode, int action, int mods) {
 
 }
 
+void InputHandler::onTextEvent(unsigned int codepoint) {
+}
+
 void InputHandler::onMouseButtonEvent(int button, int action, int mods) {
 
 }

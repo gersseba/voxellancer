@@ -59,6 +59,7 @@ library rather than a second UI system.
 | Buttons, toggles, selects and sliders | Shared `UiControls` interaction state and `uicontrolrenderer.cpp` presentation, used throughout `MainMenu`. Stable IDs, disabled states, press/release capture, focus traversal, explicit checked/value state and typed actions. Settings persistence stays in the owning screen. |
 | Scroll region and dropdown popup | `UiControls`: vertical clipping/scroll offset, wheel scrolling, keyboard-focus reveal; one dropdown per group, disabled options, keyboard/pointer selection, viewport-safe placement and Escape/outside dismissal. Not yet a general inventory/list model. |
 | Hover tooltips | Shared `UiTooltip` timing/wrapping/placement, attached through `UiControl::tooltip` and rendered by the control group. Half-second delay, disabled-control help, screen-edge flipping, normal-size wrapped text and overflow ellipsis. Passive: never captures focus or actions. Used by menu settings, Save and Resume. |
+| Single-line text input | `UiTextInput` and `UiControls`: caret, selection, editing, clipboard, length limit and clipped horizontal text. The Conquest menu uses it for the server address; the screen owns the committed value. |
 | Tabs and navigation cards | `StationOutfitter` and `ConquestStation`: active section, hotkeys and selected/disabled visuals. No shared tab-control API. |
 | Inventory/list/table rows | Station market, armoury, jobs, crew, shipyard and hangar screens: selected rows, quantities, buy/sell/fit/mod actions. Some Conquest lists have page/scroll indices, not a generic scroll container. |
 | Stat comparisons and equipment cards | Contracts weapon/shield displays; owned/stored state, prices, deltas and fit compatibility. Screen-specific. |
@@ -106,7 +107,7 @@ screens still own their bespoke controls. Remaining work:
 | Next | Searchable combo box | Basic dropdown is implemented. Search requires text input. |
 | Next | Radio group | Toggle is implemented; grouped mutually exclusive choices still need a shared API. |
 | Next | Numeric stepper | Slider rendering/capture/focus is shared and uses the same range mapping as `ConfigurationMenu`. Editable numeric fields/controller fine adjustment remain. |
-| Next | Text input | Caret, selection, editing, validation, focus, clipboard and text/IME events. Prerequisite for search/filter and editable numeric fields. |
+| Next | International text input | The single-line input currently supports only UI font glyphs, not Unicode or IME composition. |
 | Next | Tabs / segmented selection | Shared active tab, disabled state, content switching and keyboard navigation. |
 | Next | Popover / context menu | Basic hover tooltips are implemented. Interactive popovers, context actions and keyboard-focus descriptions still need a shared API. |
 | Next | Modal dialog | Focus/input trap, explicit confirm/cancel, restore prior focus; useful for destructive purchases/sales or starting a new run. |
@@ -144,6 +145,15 @@ returned `UiAction` values in the owning screen, then rebuild the snapshot.
 Popup dismissal intentionally emits no action. The menu's existing input
 routing consumes these events rather than forwarding them to flight controls.
 Call `dismissPopup` before handling a screen-level Escape/back action.
+
+For `Kind::TextInput`, supply `text` and `textLimit`; route GLFW character
+events separately from key events to `textCharacter` or `textEditor()`. Editing
+emits a `UiAction` with `text` on commit; Escape cancels. The owning screen
+routes editing keys, clipboard operations and errors, and handles validation.
+The current font supports English letters, digits, spaces and its punctuation
+only; unsupported characters and over-limit insertions are rejected rather
+than replaced. Unicode, IME composition, chat transport and browser clipboard
+compatibility are not implemented.
 
 Set `UiControl::tooltip` to add hover help; an empty string disables it. Advance
 `update(deltaSec)` once per frame, even when the pointer is stationary, and call

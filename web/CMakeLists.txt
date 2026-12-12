@@ -44,7 +44,7 @@ target_link_libraries(glowutils PUBLIC glow)
 
 file(GLOB_RECURSE GAME_SOURCES CONFIGURE_DEPENDS "${ROOT}/src/*.cpp")
 list(FILTER GAME_SOURCES EXCLUDE REGEX
-    "/src/main\\.cpp$|/client/main\\.cpp$|/server/main\\.cpp$|/server/headlesslogmessagebuilder\\.cpp$|/client/localserverprocess\\.cpp$|/sound/sound\\.cpp$|/web/contextid\\.cpp$")
+    "/src/main\\.cpp$|/client/main\\.cpp$|/server/main\\.cpp$|/shipviewer/main\\.cpp$|/server/headlesslogmessagebuilder\\.cpp$|/client/localserverprocess\\.cpp$|/sound/sound\\.cpp$|/web/contextid\\.cpp$")
 add_executable(voxellancer-web ${GAME_SOURCES})
 target_include_directories(voxellancer-web PRIVATE "${ROOT}/src" "${ROOT}" "${LUA_INCLUDE_DIR}")
 target_compile_options(voxellancer-web PRIVATE -fexceptions -sUSE_GLFW=3)

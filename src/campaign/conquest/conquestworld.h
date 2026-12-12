@@ -73,6 +73,14 @@ struct Node {
     // still decides what it stocks and who garrisons it.
     PlayerKey holder = 0;
     FactionId formerOwner = 0;
+    // Rough economy state, advanced by ConquestWorld::economyStep: how well supply arrives (1 = freely,
+    // falls under blockade and lost convoys), how long hostile ships have sat at the base, how strained the
+    // base is (0..1, drives prices and the response of police, traders and the military), for how long it has
+    // been strained, and (yards and military bases) how well supplied its workshops are.
+    float routeHealth = 1.0f, blockadeTime = 0, pressure = 0, strainedFor = 0, readiness = 1.0f;
+    bool blockaded = false;
+    // The good the base lacks most, for the news and the price overlay.
+    Good worst = Good::Food;
 };
 
 enum class Mission : std::uint8_t { None, Strike, Assault };
@@ -115,13 +123,34 @@ struct Fleet {
     // Part of a military operation against `missionTarget`; such a fleet does not roam.
     Mission mission = Mission::None;
     NodeId missionTarget = 0;
+    // A convoy's load (a lot taken from the base it left), where it is bound, and how notorious the fleet has
+    // become by blockading and robbing (it makes a bounty for whoever destroys it).
+    Good cargoGood = Good::Ore;
+    unsigned cargo = 0;
+    NodeId bound = 0;
+    float notoriety = 0;
+    // Escorting: the fleet this one guards (it keeps its place `guardSlot` beside it and joins every fight
+    // it is in), the fight it is heading for or is fighting in (0 = none), and whether this is the
+    // convoy of a player's escort job.
+    FleetId guard = 0;
+    glm::vec2 guardSlot{0};
+    std::uint32_t joining = 0, engagement = 0;
+    bool ward = false;
 };
 
 // A line of the world's news feed.
 struct NewsItem {
     float time;
     std::string text;
+    // The base it is about (0 = none); the bar lists the news of its own base first.
+    NodeId node = 0;
 };
+
+constexpr float EconomyStepSeconds = 25.0f;   // one "month" of the rough economy
+constexpr float BlockadeGraceSeconds = 75.0f; // hostile ships must sit this long at a base before it feels it
+constexpr float EscalationSeconds = 600.0f;   // the military only steps in after a base has been strained this long
+constexpr float ProductionFloor = 0.2f;       // a producing base never falls below this share of its output
+constexpr unsigned ConvoyLot = 10;            // what a convoy carries per trip
 
 // A strike (against a criminal base, after a run of raids) or an assault (against a base of a
 // rival faction at war) by the military fleets of one major faction.
@@ -137,6 +166,7 @@ struct Operation {
 
 constexpr float MaxHeat = 100.0f;
 constexpr float RaidHeat = 25.0f;
+constexpr float PlunderSeconds = 120.0f;   // a robbed fleet cannot be engaged again for this long
 constexpr float HeatDecayPerSecond = 0.4f;
 constexpr float PoliceHeat = 20.0f;      // police go and look at bases at least this hot
 constexpr unsigned StrikeRaids = 3;      // raids on one faction before it strikes back
@@ -145,6 +175,7 @@ constexpr float RivalryDrift = 0.25f;     // relation lost per check between law
 constexpr float CeasefireRelation = -10.0f;
 constexpr float OperationCooldown = 300.0f;
 constexpr std::size_t NewsLimit = 6;
+constexpr std::size_t EconomyNewsLimit = 40;
 // Every major faction pays for its new fleets from a treasury that its bases fill.
 constexpr float StartTreasury = 60.0f;
 constexpr float MaxTreasury = 150.0f;
@@ -182,12 +213,62 @@ struct PatrolSlot {
 
 // Two fleets of different factions met and at least one is a player. Both are locked
 // until the combat reports back or the time-out auto-resolves it.
+struct CombatJoiner {
+    FleetId fleet;
+    // Which of the two fleets it fights beside, and whether the played fight has been told about it.
+    bool withFirst;
+    bool told = false;
+};
 struct PendingCombat {
     std::uint32_t id;
     NodeId node;
     FleetId first, second;
     float remainingSeconds;
+    glm::vec2 position{0};
+    // Fleets that came by and took a side. Hostile ones are merged into the opposing fleet; friendly
+    // ones fight on and report back with the combat's outcomes.
+    std::vector<CombatJoiner> joiners;
+    // Ships of merged hostile fleets that the played fight has not been told about yet.
+    unsigned hostileArrivals = 0;
+    std::vector<FleetShips> pendingHostiles;
 };
+
+// A fight between fleets of the world, played out in ticks (LiveBattle) while the world runs. Fleets
+// that come by can join either side; the survivors of a fleet stay in the world, the rest are gone.
+struct EngagementMember {
+    FleetId fleet;
+    std::size_t begin = 0, count = 0;
+    FleetShips before;
+};
+struct Engagement {
+    std::uint32_t id = 0;
+    NodeId node = 0;
+    glm::vec2 position{0};
+    std::vector<EngagementMember> sides[2];
+    // What the leading fleet of each side was when the fight began, for the raid and loot rules.
+    Fleet leads[2];
+    LiveBattle battle;
+    float tickTimer = 0;
+};
+
+// The convoy a player has been asked to escort: it waits near the base (the player has `timer` seconds
+// to take it on), then sails to its destination with the player alongside.
+enum class EscortState : std::uint8_t { Waiting, Underway };
+struct EscortMission {
+    PlayerKey player = 0;
+    FleetId ward = 0;
+    NodeId from = 0, to = 0;
+    EscortState state = EscortState::Waiting;
+    float timer = 0;     // Waiting: time left to take the convoy on
+    float outside = 0;   // Underway: time spent too far from the convoy
+};
+constexpr float EscortWaitSeconds = 180.0f;
+constexpr float EscortRange = 0.10f;          // the player must stay this close to the convoy
+constexpr float EscortSlackSeconds = 45.0f;   // and may stray for this long altogether
+constexpr float JoinSightRange = 0.3f;        // armed fleets this close to a fight head for it
+constexpr float JoinRange = 0.06f;            // and take part once this close
+constexpr unsigned MaxJoinersPerSide = 3;
+constexpr float MaxEngagementSeconds = 240.0f;
 
 // What is left of a fleet after a played combat; a fleet without ships is destroyed.
 struct FleetOutcome {
@@ -195,7 +276,9 @@ struct FleetOutcome {
     FleetShips ships;
 };
 
-enum class EventKind { Arrived, Discovered, FleetDestroyed, CombatRequested, CombatResolved, Contact };
+// The escort events carry the player's fleet in `fleet`, the ward in `other` and the destination in `node`.
+enum class EventKind { Arrived, Discovered, FleetDestroyed, CombatRequested, CombatResolved, Contact,
+    EscortStarted, EscortAborted, EscortFailed, EscortCompleted };
 
 struct Event {
     std::uint64_t tick;
@@ -227,6 +310,11 @@ public:
     void setHidden(NodeId node, bool hidden);
     void setBase(NodeId node, BaseType base);
     void setLooted(NodeId node);
+    // The player robbed a fleet without destroying it: it is left alone for a while, and a lawful victim heats up
+    // the area (the police take notice).
+    void plunder(FleetId fleet);
+    // The player took a convoy's load.
+    void takeCargo(FleetId fleet);
 
     // The player's fleet storms a base it sits at. Its defenders (idle fleets of the owner and
     // the garrison) fight `attackers`; on a win the base is the player's. `health` is what is
@@ -250,6 +338,10 @@ public:
     unsigned raids(FactionId criminal, FactionId victim) const;
     const std::vector<Operation>& operations() const { return m_operations; }
     const std::deque<NewsItem>& news() const { return m_news; }
+    // The economy's own feed: blockades, shortages, convoys lost; the newest last.
+    const std::deque<NewsItem>& economyNews() const { return m_economyNews; }
+    // Why the prices of a base are off: a short text per cause (empty when all is well).
+    std::vector<std::string> strainCauses(NodeId node) const;
     // Runs the strategists now instead of at their next check.
     void think();
     // The money a major faction has for new fleets (never negative).
@@ -279,6 +371,23 @@ public:
     // A player fleet attacks another one: both are locked in a pending combat. False if either
     // is busy or the target is docked.
     bool engage(FleetId attacker, FleetId target);
+    // Orders a fleet to guard another: it follows it and fights wherever it fights. 0 stops guarding.
+    bool guard(FleetId guard, FleetId ward);
+    // A player's escort job: a convoy of the base's faction waits outside `from` bound for `to`.
+    FleetId spawnWard(PlayerKey player, NodeId from, NodeId to);
+    // The player reached the convoy and takes it on: it sails off and the player must stay with it.
+    bool startEscort(PlayerKey player);
+    // The player gives the job up (or leaves the map); the convoy carries on alone.
+    void abortEscort(PlayerKey player, bool failed = false);
+    const EscortMission* escort(PlayerKey player) const;
+    bool hostileFleets(const Fleet& a, const Fleet& b) const;
+    const std::vector<Engagement>& engagements() const { return m_engagements; }
+    // The played fight is still on: its time-out starts again.
+    void keepCombat(std::uint32_t combatId);
+    // Fleets that joined a played fight since it was last asked: hostile ones as the ships to spawn, and
+    // friendly ones by fleet.
+    std::vector<FleetShips> takeHostileArrivals(std::uint32_t combatId);
+    std::vector<FleetId> takeFriendlyArrivals(std::uint32_t combatId);
     void setShips(FleetId fleet, FleetShips ships);
     void setPace(FleetId fleet, float pace);
     // Gives a node a market (docking there lets the player trade).
@@ -328,6 +437,10 @@ public:
 
 private:
     void advance(float seconds);
+    void economyStep();
+    void loadConvoy(Fleet& fleet);
+    void unloadConvoy(Fleet& fleet, NodeId node);
+    void economyReport(NodeId node, std::string text);
     void earn(float seconds);
     void updateNodes();
     void advanceFleet(Fleet& fleet, float seconds);
@@ -335,7 +448,19 @@ private:
     glm::vec2 steer(glm::vec2 from, glm::vec2 goal, NodeId target) const;
     void arrive(Fleet& fleet);
     void resolveEncounters();
-    void autoResolve(FleetId first, FleetId second, NodeId node);
+    void openCombat(Fleet& a, Fleet& b, NodeId node);
+    void startEngagement(FleetId first, FleetId second, NodeId node);
+    void tickEngagements(float seconds);
+    void joinFights(float seconds);
+    void joinEngagement(Fleet& fleet, Engagement& engagement, int side);
+    void joinCombat(Fleet& fleet, PendingCombat& combat, bool withFirst);
+    void syncEngagement(Engagement& engagement);
+    void finishEngagement(Engagement& engagement);
+    void convertToPlayed(Engagement& engagement, FleetId player);
+    void tickEscorts(float seconds);
+    void endEscort(EscortMission& mission, EventKind kind);
+    void releaseWard(FleetId ward);
+    void assignGuards(Fleet& convoy);
     void removeFleet(FleetId id, NodeId node);
     void unlock(const PendingCombat& combat);
     void emit(EventKind kind, FleetId fleet, NodeId node, FleetId other = 0);
@@ -364,6 +489,9 @@ private:
     std::map<NodeId, Node> m_nodes;
     std::map<FleetId, Fleet> m_fleets;
     std::vector<PendingCombat> m_combats;
+    std::vector<Engagement> m_engagements;
+    std::vector<EscortMission> m_escorts;
+    float m_joinTimer = 0;
     std::vector<Event> m_events;
     std::vector<PatrolSlot> m_slots;
     std::map<PlayerKey, std::map<FactionId, float>> m_standing;
@@ -371,6 +499,7 @@ private:
     float m_strategyTimer = 0;
     std::vector<Operation> m_operations;
     std::deque<NewsItem> m_news;
+    std::deque<NewsItem> m_economyNews;
     std::map<std::pair<FactionId, FactionId>, unsigned> m_raids;
     std::map<std::pair<FactionId, FactionId>, float> m_relations;
     std::map<FactionId, float> m_cooldown;

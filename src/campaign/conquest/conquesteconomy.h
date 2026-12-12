@@ -11,8 +11,10 @@
 
 namespace conquest {
 
-enum class Good : std::uint8_t { Ore, Fuel, Food, Electronics, Medicine };
-constexpr std::size_t GoodCount = 5;
+enum class Good : std::uint8_t { Ore, Fuel, Food, Electronics, Medicine, Alloys, Munitions, Luxuries, Contraband };
+constexpr std::size_t GoodCount = 9;
+// Contraband is the one illegal good; jobs and demands only ever ask for the legal ones.
+constexpr std::size_t LegalGoodCount = 8;
 
 struct GoodInfo {
     const char* name;
@@ -21,18 +23,28 @@ struct GoodInfo {
 const GoodInfo& goodInfo(Good good);
 
 // Per-station trade. Stock drifts back to a target; a high target means the station
-// produces the good (cheap), a low one means it needs it (expensive).
+// produces the good (cheap), a low one means it needs it (expensive). The world's economy step moves the
+// stock (see ConquestWorld::economyStep); `premium` is the extra a base under pressure (blockade, lost
+// convoys) charges on everything, and `lawful` bases pay a multiple for contraband.
 struct Market {
     std::array<float, GoodCount> stock{};
     std::array<float, GoodCount> target{};
+    float premium = 0;
+    bool lawful = false;
 
     static constexpr float MaxStock = 100;
+    static constexpr float ContrabandFactor = 3.0f;
+    // 2.2x at an empty store, 1x at half full, 0.55x at a full one.
+    static float curve(float stock);
+    // The price relative to the good's base price, with the premium and the contraband multiple.
+    float priceFactor(Good good) const;
+    // How far the stock is below what this base usually holds (0 = as usual or better, 1 = empty).
+    float shortage(Good good) const;
     std::uint32_t buyPrice(Good good) const;
     std::uint32_t sellPrice(Good good) const;
     unsigned available(Good good) const;
     void add(Good good, unsigned amount);
     bool take(Good good, unsigned amount);
-    void relax();
 };
 
 struct HullInfo {
@@ -78,6 +90,7 @@ struct OwnedShip {
     std::vector<Gear> weaponGear;   // parallel to `weapons`; a missing entry is Mk I
     Gear shieldGear, energyGear;
     std::uint8_t grade = 1;     // refit grade of the hull, 1..MaxGrade
+    float condition = 1.0f;     // 1 = repaired; a routed fleet comes home badly damaged, docking repairs it
     // The player's ships carry hired crew; the ships of other fleets are taken as fully crewed.
     bool playerOwned = false;
     std::vector<CrewMember> crew;
@@ -140,13 +153,19 @@ OwnedShip newShip(std::uint8_t hull, std::size_t loadout = 0);
 // Hull price plus fitted equipment, at the catalog prices.
 std::uint32_t shipValue(const OwnedShip& ship);
 
-enum class JobKind : std::uint8_t { Deliver, Bounty };
+// Deliver: haul goods the issuer hands over. Bounty: destroy ships of a hostile major faction. Raid: rob or
+// destroy convoys (fleets of traders and miners) of a lawful faction. SearchDestroy: wipe out whole criminal
+// fleets. Collect: bring goods, bought or looted, to the base that asked for them.
+// Blockade: destroy `amount` ships of the major faction `faction` that cut off the base `destination` (pays 2-3x).
+// Escort: a convoy bound for the strained or dangerous base `destination` wants company; it is done on docking there.
+enum class JobKind : std::uint8_t { Deliver, Bounty, Raid, SearchDestroy, Collect, Blockade, Escort };
 
 struct Job {
     std::uint32_t id = 0;
     JobKind kind = JobKind::Deliver;
     std::uint32_t offeredAt = 0;
-    // Deliver: bring `amount` of `good` to `destination`. Bounty: destroy `amount` ships of the major faction `faction`.
+    // Deliver/Collect: bring `amount` of `good` to `destination`. Bounty: destroy `amount` ships of the major faction
+    // `faction`. Raid: rob or destroy `amount` convoys of it. SearchDestroy: wipe out `amount` fleets of it.
     Good good = Good::Ore;
     unsigned amount = 0;
     std::uint32_t destination = 0;

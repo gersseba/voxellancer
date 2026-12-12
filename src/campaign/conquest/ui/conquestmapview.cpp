@@ -397,10 +397,26 @@ void ConquestMapView::updateEffects(World& world, const ConquestSession& session
     m_shotTimer += delta;
     if (m_shotTimer > 0.11f) {
         m_shotTimer = 0;
+        std::vector<std::pair<const Fleet*, const Fleet*>> duels;
         for (const auto& combat : session.world().pendingCombats()) {
             const auto* first = session.world().fleet(combat.first);
             const auto* second = session.world().fleet(combat.second);
-            if (!first || !second) continue;
+            if (first && second) duels.emplace_back(first, second);
+        }
+        // Fights of the world: every fleet in one shoots at one of another faction's.
+        for (const auto& entry : session.world().fleets()) {
+            const auto& fleet = entry.second;
+            if (fleet.state != FleetState::InCombat || !fleet.engagement) continue;
+            const Fleet* enemy = nullptr;
+            for (const auto& other : session.world().fleets())
+                if (other.second.engagement == fleet.engagement && other.first != entry.first &&
+                    majorFaction(other.second.faction) != majorFaction(fleet.faction) && (!enemy || (m_shots + other.first) % 3 == 0))
+                    enemy = &other.second;
+            if (enemy && !fleet.player) duels.emplace_back(&fleet, enemy);
+        }
+        for (const auto& duel : duels) {
+            const auto* first = duel.first;
+            const auto* second = duel.second;
             const bool swap = (m_shots++ & 1) != 0;
             const auto* shooter = swap ? second : first;
             const auto* target = swap ? first : second;

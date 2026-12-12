@@ -34,10 +34,25 @@ namespace {
     std::string credits(std::uint32_t value) { return std::to_string(value) + " CR"; }
 
     std::string jobText(const ConquestSession& session, const Job& job) {
-        if (job.kind == JobKind::Deliver)
+        switch (job.kind) {
+        case JobKind::Deliver:
             return "DELIVER " + std::to_string(job.amount) + " " + goodInfo(job.good).name + " TO " +
                 session.world().node(job.destination)->name;
-        return "DESTROY " + std::to_string(job.amount) + " " + ConquestSession::factionName(job.faction) + " SHIPS";
+        case JobKind::Collect:
+            return "COLLECT " + std::to_string(job.amount) + " " + goodInfo(job.good).name + " FOR " +
+                session.world().node(job.destination)->name + " (BUY OR LOOT)";
+        case JobKind::Raid:
+            return "RAID " + std::to_string(job.amount) + " " + ConquestSession::factionName(job.faction) + " CONVOYS (ROB OR DESTROY)";
+        case JobKind::SearchDestroy:
+            return "SEARCH AND DESTROY " + std::to_string(job.amount) + " " + ConquestSession::factionName(job.faction) + " FLEETS";
+        case JobKind::Blockade:
+            return "BREAK THE BLOCKADE OF " + session.world().node(job.destination)->name + ": DESTROY " + std::to_string(job.amount) + " " +
+                ConquestSession::factionName(job.faction) + " SHIPS";
+        case JobKind::Escort:
+            return "ESCORT A CONVOY TO " + session.world().node(job.destination)->name + " (RISKY)";
+        default:
+            return "DESTROY " + std::to_string(job.amount) + " " + ConquestSession::factionName(job.faction) + " SHIPS";
+        }
     }
 
     std::string weaponName(std::uint8_t id) { return id ? catalogWeapon(id).name : "EMPTY"; }
@@ -171,28 +186,73 @@ void ConquestStation::drawMarket(ConquestSession& session) {
     text("SELL", {0.40f, 0.20f}, 0.014f, Muted, 0.1f);
     text("STOCK", {0.52f, 0.20f}, 0.014f, Muted, 0.1f);
     text("HELD", {0.62f, 0.20f}, 0.014f, Muted, 0.1f);
+    constexpr float MarketRow = 0.044f;
     for (std::size_t i = 0; i < GoodCount; ++i) {
         const auto good = static_cast<Good>(i);
-        const float y = ListTop + i * RowHeight;
-        row({0.04f, y, 0.92f, RowHeight - 0.006f}, m_row == i, [i, this](ConquestSession&) { m_row = i; });
+        const float y = ListTop + i * MarketRow;
+        row({0.04f, y, 0.92f, MarketRow - 0.004f}, m_row == i, [i, this](ConquestSession&) { m_row = i; });
         const auto buy = session.buyPrice(good), sell = session.sellPrice(good);
-        const auto base = goodInfo(good).basePrice;
-        const bool cheap = buy * 10 < base * 9, dear = buy * 10 > base * 11;
-        text(goodInfo(good).name, {0.06f, y + 0.016f}, 0.02f, White, 0.2f);
-        text(credits(buy) + (cheap ? " LOW" : dear ? " HIGH" : ""), {0.28f, y + 0.016f}, 0.018f,
-            cheap ? Positive : dear ? Warn : White, 0.12f);
-        text(credits(sell), {0.40f, y + 0.016f}, 0.018f, White, 0.1f);
-        text(std::to_string(market->available(good)), {0.52f, y + 0.016f}, 0.018f, White, 0.1f);
-        text(std::to_string(session.cargo(good)), {0.62f, y + 0.016f}, 0.018f, session.cargo(good) ? Accent : Muted, 0.1f);
-        const float by = y + 0.007f, bh = RowHeight - 0.02f;
+        // Compared with what the base charges when it is not under strain.
+        const float usual = goodInfo(good).basePrice * Market::curve(market->target[i]) *
+            (good == Good::Contraband && market->lawful ? Market::ContrabandFactor : 1.0f);
+        const int change = usual > 0 ? static_cast<int>(std::lround((buy / usual - 1.0f) * 100.0f)) : 0;
+        const bool strained = change >= 15 && (market->premium > 0.05f || market->shortage(good) > 0.25f);
+        const bool glut = change <= -15 && market->stock[i] > market->target[i] * 1.2f + 5.0f;
+        text(goodInfo(good).name, {0.06f, y + 0.011f}, 0.019f, good == Good::Contraband ? Warn : White, 0.2f);
+        text(credits(buy) + (strained ? "  ^" + std::to_string(change) + "%" : glut ? "  v" + std::to_string(-change) + "%" : ""),
+            {0.28f, y + 0.011f}, 0.017f, strained ? Bad : glut ? Positive : White, 0.17f);
+        text(credits(sell), {0.46f, y + 0.011f}, 0.017f, White, 0.1f);
+        text(std::to_string(market->available(good)), {0.56f, y + 0.011f}, 0.017f, strained ? Bad : White, 0.06f);
+        text(std::to_string(session.cargo(good)), {0.64f, y + 0.011f}, 0.017f, session.cargo(good) ? Accent : Muted, 0.05f);
+        const float by = y + 0.005f, bh = MarketRow - 0.014f;
         button({0.70f, by, 0.06f, bh}, "BUY", true, [good](ConquestSession& s) { s.buy(good, 1); });
         button({0.77f, by, 0.06f, bh}, "BUY 5", true, [good](ConquestSession& s) { s.buy(good, 5); });
         button({0.84f, by, 0.05f, bh}, "SELL", session.cargo(good) > 0, [good](ConquestSession& s) { s.sell(good, 1); });
         button({0.895f, by, 0.06f, bh}, "ALL", session.cargo(good) > 0,
             [good](ConquestSession& s) { s.sell(good, s.cargo(good)); });
     }
-    text("PRICES MOVE AS YOU TRADE, AND WITH THE OWNER'S STANDING TOWARDS YOU. CARRY CHEAP GOODS TO WHERE THEY ARE SCARCE.",
-        {0.06f, ListTop + GoodCount * RowHeight + 0.02f}, 0.015f, Muted, 0.88f);
+    // The overlay explains the selected good: why its price is off, in the words of the world's news.
+    const float overlay = ListTop + GoodCount * MarketRow + 0.012f;
+    const std::size_t selected = std::min<std::size_t>(m_row, GoodCount - 1);
+    const auto chosen = static_cast<Good>(selected);
+    const auto causes = session.world().strainCauses(session.dockedAt());
+    const bool affected = market->shortage(chosen) > 0.25f || (market->premium > 0.05f && !causes.empty()) ||
+        (chosen == Good::Contraband && market->lawful);
+    rectangle({0.04f, overlay, 0.92f, 0.105f}, Panel, 0.8f);
+    rectangle({0.04f, overlay, 0.004f, 0.105f}, affected ? Bad : Muted);
+    text(std::string(goodInfo(chosen).name) + "   SUPPLY " + std::to_string(static_cast<int>(market->stock[selected])) + " OF A USUAL " +
+        std::to_string(static_cast<int>(market->target[selected])) + (market->premium > 0.05f ? "   PRICES +" + std::to_string(static_cast<int>(market->premium * 100)) + "% ACROSS THE BOARD" : ""),
+        {0.06f, overlay + 0.010f}, 0.015f, affected ? Bad : White, 0.88f);
+    float line = overlay + 0.038f;
+    if (chosen == Good::Contraband && market->lawful) {
+        text("ILLEGAL HERE: CUSTOMS SEIZE IT, BUT SMUGGLERS ARE PAID " + std::to_string(static_cast<int>(Market::ContrabandFactor)) + "X", {0.06f, line}, 0.014f, Warn, 0.88f);
+        line += 0.026f;
+    }
+    for (const auto& cause : causes) {
+        if (line > overlay + 0.09f) break;
+        text(cause, {0.06f, line}, 0.014f, Warn, 0.88f);
+        line += 0.026f;
+    }
+    if (!affected && causes.empty())
+        text("PRICES MOVE AS YOU TRADE AND WITH THE OWNER'S STANDING. CARRY GOODS TO WHERE THEY ARE SCARCE.", {0.06f, line}, 0.014f, Muted, 0.88f);
+    float y = ListTop + GoodCount * MarketRow + 0.14f;
+    text("HOLD " + std::to_string(session.cargoUsed()) + "/" + std::to_string(session.cargoCapacity()) + "   CAPTIVES " +
+        std::to_string(session.captiveCount()) + " (EACH TAKES " + std::to_string(ConquestSession::CaptiveSpace) + ")",
+        {0.06f, y}, 0.014f, Muted, 0.6f);
+    y += 0.03f;
+    for (const auto& entry : session.captives()) {
+        const auto faction = entry.first;
+        const auto price = session.ransomPrice(faction);
+        rectangle({0.04f, y, 0.92f, RowHeight - 0.006f}, Panel, 0.5f);
+        text(std::to_string(entry.second) + " CAPTIVE(S) OF " + ConquestSession::factionName(faction), {0.06f, y + 0.016f}, 0.018f, White, 0.4f);
+        text(price ? credits(price) + " EACH" : "NOT WANTED HERE", {0.46f, y + 0.016f}, 0.018f, price ? Positive : Muted, 0.2f);
+        button({0.70f, y + 0.007f, 0.10f, RowHeight - 0.02f}, "RANSOM", price > 0, [faction](ConquestSession& s) { s.ransomCaptives(faction, 1); });
+        button({0.81f, y + 0.007f, 0.14f, RowHeight - 0.02f}, "RANSOM ALL", price > 0, [faction](ConquestSession& s) { s.ransomCaptives(faction, 0); });
+        y += RowHeight;
+    }
+    if (session.captives().empty())
+        text("NO CAPTIVES. SURVIVORS OF DESTROYED CREWS ARE TAKEN PRISONER; RANSOM THEM AT THEIR OWN FACTION'S BASES, HAND CRIMINALS TO LAWFUL BASES, OR SELL ANYONE AT A FREEPORT.",
+            {0.06f, y}, 0.014f, Muted, 0.88f);
 }
 
 void ConquestStation::drawJobs(ConquestSession& session) {
@@ -218,8 +278,9 @@ void ConquestStation::drawJobs(ConquestSession& session) {
     for (const auto& job : session.jobs()) {
         if (!job.accepted) continue;
         rectangle({0.04f, y, 0.92f, RowHeight - 0.006f}, Panel, 0.5f);
-        std::string detail = job.kind == JobKind::Bounty
-            ? "  " + std::to_string(job.progress) + "/" + std::to_string(job.amount) : "";
+        std::string detail;
+        if (job.kind == JobKind::Collect) detail = "  HELD " + std::to_string(session.cargo(job.good)) + "/" + std::to_string(job.amount);
+        else if (job.kind != JobKind::Deliver && job.kind != JobKind::Escort) detail = "  " + std::to_string(job.progress) + "/" + std::to_string(job.amount);
         text(jobText(session, job) + detail, {0.06f, y + 0.016f}, 0.018f, Accent, 0.7f);
         text("+" + credits(job.reward), {0.80f, y + 0.016f}, 0.018f, Positive, 0.12f);
         y += RowHeight;
@@ -237,12 +298,13 @@ void ConquestStation::drawShipyard(ConquestSession& session) {
         const auto hull = forSale[i];
         const float y = ListTop + i * RowHeight;
         const auto& info = hullInfo(hull);
-        const bool affordable = session.canAfford(info.price);
+        const auto price = session.hullBuyPrice(hull);
+        const bool affordable = session.canAfford(price);
         row({0.04f, y, 0.46f, RowHeight - 0.006f}, m_row == i, [i, this](ConquestSession&) { m_row = i; });
         text(info.name, {0.055f, y + 0.008f}, 0.017f, White, 0.3f);
         text("GUNS " + std::to_string(info.hardpoints) + "  CARGO " + std::to_string(info.cargo),
             {0.055f, y + 0.032f}, 0.013f, Muted, 0.3f);
-        button({0.32f, y + 0.010f, 0.16f, RowHeight - 0.02f}, credits(info.price), affordable,
+        button({0.32f, y + 0.010f, 0.16f, RowHeight - 0.02f}, credits(price), affordable,
             [hull](ConquestSession& s) { s.buyShip(hull); });
     }
     for (std::size_t n = 0; n < VisibleRows && m_fleetScroll + n < fleet; ++n) {
@@ -428,7 +490,85 @@ void ConquestStation::drawArmoury(ConquestSession& session) {
     if (items.empty()) text("FIT STORED GEAR IN THE HANGAR TAB", {0.535f, ListTop + 0.01f}, 0.014f, Muted, 0.4f);
 }
 
+// Hulls, guns and refits cost more at a strained base, and a starved workshop cannot make the best of them.
+void ConquestStation::drawStrainBanner(ConquestSession& session) {
+    const auto* market = session.market();
+    const auto causes = session.world().strainCauses(session.dockedAt());
+    if (!market || causes.empty()) return;
+    std::string line = market->premium > 0.05f ? "PRICES +" + std::to_string(static_cast<int>(market->premium * 100)) + "%   " : std::string();
+    for (const auto& cause : causes) line += cause + "   ";
+    rectangle({0.04f, 0.845f, 0.92f, 0.03f}, Panel, 0.85f);
+    rectangle({0.04f, 0.845f, 0.004f, 0.03f}, Bad);
+    text(line, {0.055f, 0.851f}, 0.014f, Bad, 0.9f);
+}
+
+void ConquestStation::drawNews(ConquestSession& session) {
+    const auto& world = session.world();
+    const auto here = session.dockedAt();
+    const auto& node = *world.node(here);
+    text("STATE OF " + node.name + ": " + (node.blockaded ? "BLOCKADED" : node.pressure >= 0.3f ? "STRAINED" : "CALM") +
+        "   PRESSURE " + std::to_string(static_cast<int>(node.pressure * 100)) + "%   SUPPLY ROUTES " +
+        std::to_string(static_cast<int>(node.routeHealth * 100)) + "%",
+        {0.06f, 0.20f}, 0.016f, node.pressure >= 0.3f ? Bad : Positive, 0.88f);
+    float y = ListTop;
+    for (const auto& cause : world.strainCauses(here)) {
+        text(cause, {0.06f, y}, 0.015f, Warn, 0.88f);
+        y += 0.03f;
+    }
+    y += 0.01f;
+    text("NEWS   THE BASE'S OWN FIRST, THEN THE SYSTEM", {0.06f, y}, 0.014f, Muted, 0.6f);
+    y += 0.032f;
+    struct Line { float time; std::string text; bool local; };
+    std::vector<Line> lines;
+    for (const auto& item : world.economyNews()) lines.push_back({item.time, item.text, item.node == here});
+    for (const auto& item : world.news()) lines.push_back({item.time, item.text, false});
+    std::stable_sort(lines.begin(), lines.end(), [](const Line& a, const Line& b) {
+        return a.local != b.local ? a.local : a.time > b.time;
+    });
+    unsigned shown = 0;
+    for (const auto& line : lines) {
+        if (y > 0.82f || shown++ >= 14) break;
+        const int minutes = std::max(0, static_cast<int>((world.time() - line.time) / 60.0f));
+        text(std::to_string(minutes) + "M AGO", {0.06f, y}, 0.013f, Muted, 0.08f);
+        text(line.text, {0.14f, y}, 0.015f, line.local ? Warn : White, 0.8f);
+        y += 0.03f;
+    }
+    if (lines.empty()) text("NOTHING TO REPORT.", {0.06f, y}, 0.015f, Muted, 0.5f);
+}
+
+// Every trading base as a spot on the map of the system: the redder and bigger, the more it is under pressure.
+void ConquestStation::drawHeatMap(ConquestSession& session) {
+    const auto& world = session.world();
+    const glm::vec4 area{0.06f, 0.24f, 0.88f, 0.58f};
+    rectangle(area, {0.01f, 0.03f, 0.05f}, 0.8f);
+    text("PRESSURE MAP   RED = BLOCKADE OR SHORTAGE, GREEN = CALM   YOU ARE THE CYAN MARKER", {0.06f, 0.20f}, 0.014f, Muted, 0.88f);
+    const auto place = [&](glm::vec2 position) {
+        return glm::vec2(area.x + (position.x + MapHalfWidth) / (2 * MapHalfWidth) * area.z,
+            area.y + (position.y + MapHalfHeight) / (2 * MapHalfHeight) * area.w);
+    };
+    const auto here = session.dockedAt();
+    for (const auto& entry : world.nodes()) {
+        const auto& node = entry.second;
+        if (!node.trades) continue;
+        const auto p = place(node.position);
+        const float size = 0.012f + 0.03f * node.pressure;
+        const glm::vec3 color = node.pressure < 0.3f ? Positive : node.pressure < 0.6f ? Warn : Bad;
+        rectangle({p.x - size, p.y - size * 1.5f, size * 2, size * 3}, color, 0.9f);
+        if (entry.first == here) rectangle({p.x - size - 0.006f, p.y - size * 1.5f - 0.009f, size * 2 + 0.012f, 0.006f}, Accent);
+        if (node.pressure >= 0.3f || entry.first == here) {
+            const std::string what = node.blockaded ? "BLOCKADE" : node.routeHealth < 0.7f ? "CONVOYS LOST" :
+                node.pressure >= 0.3f ? std::string("SHORT ") + goodInfo(node.worst).name : "";
+            text(node.name + (what.empty() ? "" : ": " + what), {p.x + size + 0.008f, p.y - 0.012f}, 0.012f, White, 0.2f);
+            
+        }
+    }
+}
+
 void ConquestStation::drawBar(ConquestSession& session) {
+    button({0.72f, 0.848f, 0.22f, 0.028f}, std::string("N  VIEW: ") + (m_barView == 0 ? "CREW" : m_barView == 1 ? "NEWS" : "PRESSURE MAP"), true,
+        [this](ConquestSession&) { m_barView = (m_barView + 1) % 3; });
+    if (m_barView == 1) { drawNews(session); return; }
+    if (m_barView == 2) { drawHeatMap(session); return; }
     const auto& offers = session.barOffers();
     const auto& ships = session.ships();
     m_ship = std::min(m_ship, ships.size() - 1);
@@ -472,7 +612,7 @@ void ConquestStation::drawBar(ConquestSession& session) {
     y += 0.03f;
     std::size_t shown = 0;
     const auto person = [&](const CrewMember& member, std::size_t owner, std::size_t index, const std::string& wage) {
-        if (shown++ >= 8) return;
+        if (shown++ >= 7) return;
         rectangle({0.52f, y, 0.44f, 0.036f}, Panel, 0.6f);
         text(crewName(member.seed) + "  " + roleName(static_cast<CrewRole>(member.role)) + "  " + wage,
             {0.535f, y + 0.010f}, 0.013f, White, 0.3f);
@@ -541,9 +681,9 @@ void ConquestStation::draw(ConquestSession& session) {
     switch (session.tab()) {
     case Tab::Market: drawMarket(session); break;
     case Tab::Jobs: drawJobs(session); break;
-    case Tab::Shipyard: drawShipyard(session); break;
+    case Tab::Shipyard: drawShipyard(session); drawStrainBanner(session); break;
     case Tab::Hangar: drawHangar(session); break;
-    case Tab::Armoury: drawArmoury(session); break;
+    case Tab::Armoury: drawArmoury(session); drawStrainBanner(session); break;
     case Tab::Bar: drawBar(session); break;
     }
 
@@ -585,6 +725,10 @@ bool ConquestStation::key(int key, ConquestSession& session) {
         return true;
     case GLFW_KEY_UP: if (selected > 0) --selected; return true;
     case GLFW_KEY_DOWN: if (selected + 1 < count) ++selected; return true;
+    case GLFW_KEY_N:
+        if (session.tab() != Tab::Bar) return false;
+        m_barView = (m_barView + 1) % 3;
+        return true;
     case GLFW_KEY_U: session.undock(); return true;
     case GLFW_KEY_T:
         if (session.tab() != Tab::Armoury) return false;

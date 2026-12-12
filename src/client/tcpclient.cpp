@@ -54,6 +54,26 @@ bool TcpClient::connectLocal(std::uint16_t port) {
 #endif
 }
 
+bool TcpClient::connectRemote(const std::string& address, std::uint16_t port) {
+#ifdef __EMSCRIPTEN__
+    (void)address; (void)port;
+    return fail("TCP connections are unavailable in the browser.");
+#else
+    if (m_connected || port == 0) {
+        return fail("Cannot connect using the current TCP client state or port.");
+    }
+    m_localStream.reset();
+    const auto resolved = sf::IpAddress::resolve(address);
+    if (!resolved || m_socket.connect(*resolved, port, sf::seconds(2)) != sf::Socket::Status::Done) {
+        return fail("Could not connect to the simulation server.");
+    }
+    m_socket.setBlocking(false);
+    m_connected = true;
+    m_lastError.clear();
+    return true;
+#endif
+}
+
 bool TcpClient::connectInProcess(std::unique_ptr<LocalStream> stream) {
     if (m_connected || !stream || !stream->connected()) {
         return fail("Cannot connect using the current in-process client state.");

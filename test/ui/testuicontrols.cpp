@@ -92,6 +92,69 @@ go_bandit([]() {
     });
 
     describe("UI library controls", []() {
+        it("edits selections transactionally and rejects unsupported or oversized input", []() {
+            UiTextInput editor("host", 8);
+            editor.move(1);
+            editor.move(3, true);
+            AssertThat(editor.selectedText(), Equals(std::string("os")));
+            AssertThat(editor.insert("ello"), IsTrue());
+            AssertThat(editor.value(), Equals(std::string("hellot")));
+            AssertThat(editor.insert("xyz"), IsFalse());
+            AssertThat(editor.value(), Equals(std::string("hellot")));
+            AssertThat(editor.character(0x20ac), IsFalse());
+            AssertThat(editor.error().empty(), IsFalse());
+            editor.selectAll();
+            editor.backspace();
+            AssertThat(editor.value().empty(), IsTrue());
+            AssertThat(editor.insert("a:b"), IsTrue());
+            editor.move(1);
+            editor.eraseForward();
+            AssertThat(editor.value(), Equals(std::string("ab")));
+        });
+
+        it("retains a draft across snapshots and commits or cancels explicitly", []() {
+            UiControls controls;
+            auto field = button(1, 20);
+            field.kind = UiControl::Kind::TextInput;
+            field.text = "host";
+            controls.setItems({field, button(2, 72)}, Clip, Viewport);
+            controls.key(UiKey::Activate);
+            controls.textCharacter('1');
+            controls.setItems({field, button(2, 72)}, Clip, Viewport);
+            AssertThat(controls.textEditor()->value(), Equals(std::string("host1")));
+            controls.pointerMove({40, 90});
+            AssertThat(controls.focused(), Equals(1));
+            const auto committed = controls.key(UiKey::Tab);
+            AssertThat(committed.has_value(), IsTrue());
+            AssertThat(committed->text, Equals(std::string("host1")));
+            AssertThat(controls.focused(), Equals(2));
+            controls.focus(1);
+            controls.key(UiKey::Activate);
+            controls.textCharacter('2');
+            controls.key(UiKey::Cancel);
+            AssertThat(controls.editingText(), IsFalse());
+            controls.key(UiKey::Activate);
+            AssertThat(controls.textEditor()->value(), Equals(std::string("host")));
+            controls.setItems({button(2, 72)}, Clip, Viewport);
+            AssertThat(controls.editingText(), IsFalse());
+        });
+
+        it("commits a draft before a different control is clicked", []() {
+            UiControls controls;
+            auto field = button(1, 20);
+            field.kind = UiControl::Kind::TextInput;
+            field.text = "host";
+            controls.setItems({field, button(2, 72)}, Clip, Viewport);
+            controls.key(UiKey::Activate);
+            controls.textCharacter('2');
+            const auto commit = controls.pointerButton(true, {50, 90});
+            AssertThat(commit.has_value(), IsTrue());
+            AssertThat(commit->text, Equals(std::string("host2")));
+            const auto action = controls.pointerButton(false, {50, 90});
+            AssertThat(action.has_value(), IsTrue());
+            AssertThat(action->id, Equals(2));
+        });
+
         it("captures a press across snapshots and only activates the same enabled release target", []() {
             UiControls controls;
             const std::vector<UiControl> items{button(1, 20), button(2, 72)};

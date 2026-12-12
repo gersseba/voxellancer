@@ -307,10 +307,17 @@ void GamePlay::returnToContracts() {
     m_runningState->setLocalScenarioActive(false);
 }
 
+#ifdef __EMSCRIPTEN__
+void GamePlay::startConquest() {
+#else
 void GamePlay::startConquest(std::unique_ptr<conquest::ConquestClient> client) {
+#endif
     endConquest();
+#ifndef __EMSCRIPTEN__
     m_conquestClient = std::move(client);
-    if (!m_conquestClient) m_conquest = std::make_unique<conquest::ConquestSession>();
+    if (!m_conquestClient)
+#endif
+        m_conquest = std::make_unique<conquest::ConquestSession>();
     m_conquestActive = true;
     m_runningState->setLocalScenarioActive(true);
     if (m_freecamActive) setFreecamActive(false);
@@ -322,33 +329,45 @@ void GamePlay::startConquest(std::unique_ptr<conquest::ConquestClient> client) {
 }
 
 void GamePlay::endConquest() {
+#ifndef __EMSCRIPTEN__
     if (m_combatJoined) {
         m_runningState->disconnectRemotePreview();
         m_combatJoined = false;
     }
     m_combatJoinAttempts = 0;
+#endif
     m_conquestActive = false;
     m_conquestView.reset();
     m_conquest.reset();
+#ifndef __EMSCRIPTEN__
     m_conquestClient.reset();
+#endif
 }
 
 conquest::ConquestSession* GamePlay::conquest() const {
     if (!m_conquestActive) return nullptr;
-    return m_conquestClient ? &m_conquestClient->session() : m_conquest.get();
+#ifndef __EMSCRIPTEN__
+    if (m_conquestClient) return &m_conquestClient->session();
+#endif
+    return m_conquest.get();
 }
 
 bool GamePlay::conquestMapVisible() const {
+#ifndef __EMSCRIPTEN__
+    if (m_conquestClient && !m_conquestClient->ready()) return false;
+#endif
     return conquest() && conquest()->mode() != conquest::ConquestSession::Mode::Combat;
 }
 
 void GamePlay::launchConquestCombat() {
     if (!conquest() || conquest()->mode() != conquest::ConquestSession::Mode::Briefing) return;
+#ifndef __EMSCRIPTEN__
     // On a server the fight runs there; updateConquest joins it once the server announces it.
     if (m_conquestClient) {
         conquest()->beginCombat();
         return;
     }
+#endif
     const auto* briefing = conquest()->briefing();
     m_conquestPlan = {briefing->hostiles, conquest()->ships(), conquest()->hostileWave()};
     m_conquestView.reset();
@@ -364,9 +383,11 @@ void GamePlay::enterConquestCombatView() {
     World::instance()->player().rotate(glm::vec3(0));
 }
 
+#ifndef __EMSCRIPTEN__
 void GamePlay::joinConquestCombat(std::uint16_t port) {
     auto client = std::make_unique<TcpClient>();
-    if (!client->connectLocal(port)) {
+    const auto& address = m_conquestClient ? m_conquestClient->address() : std::string();
+    if (!(address.empty() ? client->connectLocal(port) : client->connectRemote(address, port))) {
         if (++m_combatJoinAttempts == 300) glow::warning("Could not join the Conquest combat: %;", client->lastError());
         return;
     }
@@ -387,10 +408,12 @@ void GamePlay::leaveConquestCombat() {
     loadScenario(99);
     createConquestPresentation();
 }
+#endif
 
 void GamePlay::updateConquest(float deltaSec) {
     auto* session = conquest();
     if (!session) return;
+#ifndef __EMSCRIPTEN__
     if (m_conquestClient) {
         m_conquestClient->update(deltaSec);
         if (!m_conquestClient->connected()) {
@@ -402,7 +425,9 @@ void GamePlay::updateConquest(float deltaSec) {
         const bool fighting = session->mode() == conquest::ConquestSession::Mode::Combat;
         if (fighting && !m_combatJoined && m_conquestClient->combatPort()) joinConquestCombat(m_conquestClient->combatPort());
         else if (!fighting && m_combatJoined) leaveConquestCombat();
+        m_runningState->setSpectating(fighting && m_conquestClient->spectating());
     }
+#endif
     session->setOptions(Property<bool>("general.playerShipUndestroyable"), Property<bool>("general.unlimitedFunds"));
     if (m_game->mainMenuVisible()) return;
     using Mode = conquest::ConquestSession::Mode;

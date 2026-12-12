@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <optional>
 #include <random>
 #include <string>
@@ -21,7 +22,8 @@ enum class CommandKind : std::uint8_t {
     Travel, TravelTo, Dock, Undock, Buy, Sell, BuyShip, SellShip, BuyGear, SellGear,
     AcceptJob, BeginCombat, Retreat, AutoResolve, Acknowledge, DebugEndCombat, Intercept, Attack, LeaveContact,
     FitGear, UnfitGear, Refit, Hire, Dismiss, DebugGrant, Options, Salvage, Claim,
-    BuyRocket, SellRocket, MoveRocket
+    BuyRocket, SellRocket, MoveRocket, Demand, RansomCaptives, JoinFight,   // JoinFight: a = Assist kind (the host acts on it)
+    Escort
 };
 
 struct Command {
@@ -55,7 +57,7 @@ struct CombatBriefing {
  *   Briefing the fleet met another one; the world is frozen until combat starts or you retreat
  *   Combat   the caller plays the briefing with the combat layer and reports back
  *   Report   shows the outcome; acknowledge() returns to the map
- *   Contact  the player sailed up to a fleet: attack, trade (not implemented) or leave; the world waits
+ *   Contact  the player sailed up to a fleet: attack, demand cargo or ransom of a convoy, or leave; the world waits
  *   Ended    the player lost the fleet; acknowledge() restarts the campaign
  *
  * A session is either the game itself (on the server, or local) or a replica that only shows
@@ -69,6 +71,8 @@ public:
     // Longest simulated step per update call; a slow frame is not allowed to skip through the map.
     static constexpr float MaxStepSeconds = 0.1f;
     static constexpr unsigned MaxWave = 8, MaxActiveJobs = 3, OffersPerStation = 3;
+    // A captive takes this much room in the hold (a unit of cargo takes one).
+    static constexpr unsigned CaptiveSpace = 3;
     static constexpr std::uint32_t StartCredits = 800;
     // Fitting targets besides the hardpoints 0..n-1.
     static constexpr int ShieldSlot = 100, ReactorSlot = 101, LauncherSlot = 102;
@@ -77,6 +81,17 @@ public:
     // A replica of a session running elsewhere; send receives every command the player issues.
     using CommandSink = std::function<void(const Command&)>;
     explicit ConquestSession(CommandSink send);
+
+    // Another player of the campaign of `primary`: shares its world and wrecks, with a fleet, wallet
+    // and jobs of its own. The world is ticked by the primary only (see tickWorld()).
+    ConquestSession(ConquestSession& primary, conquest::PlayerKey player);
+    // Makes the world shared even before a second player joins: a lost fleet then respawns at home
+    // instead of starting the whole campaign over.
+    void setShared(bool shared) { m_shared = shared; }
+    conquest::PlayerKey player() const { return m_player; }
+    // Takes this player's fleet off the shared world (the player disconnected).
+    void leave() { m_world.removePlayer(m_player); }
+    bool debugCommands() const { return m_debugCommands; }
 
     bool remote() const { return static_cast<bool>(m_send); }
     // Runs a command as the (single) player of this session; only on a real session.
@@ -96,13 +111,46 @@ public:
     bool load(wire::Reader& in, float awaySeconds);
 
     void update(float deltaSeconds);
+    // With several players on one world, the host advances the world once with tickWorld() and then
+    // hands the resulting events to every session's advance() that is on the map. The world must
+    // not run while any player is in a briefing or fight (see fighting()).
+    std::vector<Event> tickWorld(float deltaSeconds);
+    void advance(const std::vector<Event>& events);
+    bool fighting() const { return m_mode == Mode::Briefing || m_mode == Mode::Combat; }
+    // This player's pending combat, if any.
+    const PendingCombat* ownCombat() const;
+
+    // One player's part of a save (wallet, fleet, jobs and where the fleet is) and its counterpart,
+    // which puts the player on the shared world; false if it does not fit.
+    // Starts the player over on the shared world (a new fleet at home).
+    void respawn();
+    void savePlayer(wire::Writer& out) const;
+    bool loadPlayer(wire::Reader& in);
     Mode mode() const { return m_mode; }
     const ConquestWorld& world() const { return m_world; }
     // For headless simulation: removes the player and hands out the world, which then only
     // runs through catchUp().
-    ConquestWorld& detachedWorld() { m_world.removePlayer(LocalPlayer); return m_world; }
-    std::optional<FleetId> playerFleet() const { return m_world.playerFleet(LocalPlayer); }
+    // The host feeds played fights from the world it runs.
+    ConquestWorld& hostWorld() { return m_world; }
+    ConquestWorld& detachedWorld() { m_world.removePlayer(m_player); return m_world; }
+    std::optional<FleetId> playerFleet() const { return m_world.playerFleet(m_player); }
     const std::string& message() const { return m_message; }
+    // A popup of the escort mission or a fight that others joined (kind: 0 info, 1 success, 2 bad).
+    struct Notice {
+        std::string text;
+        std::uint8_t kind = 0;
+        float remaining = 0;
+    };
+    const Notice& notice() const { return m_notice; }
+    void notify(std::string text, std::uint8_t kind = 0);
+    // The escort mission of this player, if any (a replica gets it with the state).
+    const EscortMission* escortMission() const;
+    // Contact: starts escorting the convoy that was reached (only the player's own ward).
+    bool escortContact();
+    // Fleets that joined the played fight: the ships of the enemy's reinforcements, and the outcomes of the
+    // friendly fleets that fought beside the player (reported when the fight ends).
+    void reinforce(unsigned hostiles);
+    void setAllyOutcomes(std::vector<FleetOutcome> outcomes) { m_allyOutcomes = std::move(outcomes); }
     unsigned generation() const { return m_generation; }
 
     // Only on the map: sail to a node (following it along its orbit) or to any point in space.
@@ -116,6 +164,29 @@ public:
     // Contact: opens a fight against the fleet (a standing penalty if its owners were not hostile).
     bool attackContact();
     void leaveContact();
+    // What a fleet of traders, miners or smugglers can be made to give up when the player demands it: the cargo
+    // it carries (a good and an amount, derived from the fleet, no simulation behind it) or a ransom. `chance`
+    // is that it gives in, the higher the stronger the player's fleet is against it; otherwise it fights.
+    struct Demand {
+        bool possible = false;
+        Good good = Good::Ore;
+        unsigned cargo = 0;
+        std::uint32_t ransom = 0;
+        float chance = 0;
+    };
+    Demand demandOf(FleetId fleet) const;
+    // Contraband in the hold is found by the customs of a lawful base (see dock()).
+    unsigned customs();
+    // What a yard asks for a hull: the list price plus the premium of a strained base.
+    std::uint32_t hullBuyPrice(std::uint8_t hull) const;
+    static float compliance(float strengthRatio);
+    // Cargo can only be made out (hover card, scan) from this close to a fleet.
+    static constexpr float ScanRange = 0.2f;
+    // Contact: scans the fleet's hold. Customs of lawful bases scan the player's the same way when docking.
+    bool scanContact();
+    // Contact: demands the cargo (ransom false) or a ransom (true). A fleet that gives in is left alone
+    // for a while, a lawful victim thinks worse of the player; one that refuses opens fire.
+    bool demandContact(bool ransom);
     // The camera on the map, one continuous zoom: fully out shows the whole system, closer in it follows
     // the player's fleet (plus a pan). The view is local to a client and not part of the game state.
     static constexpr float MinZoom = 1.0f, MaxZoom = 5.0f;
@@ -159,10 +230,17 @@ public:
     std::uint32_t buyPrice(Good good) const;
     std::uint32_t sellPrice(Good good) const;
     // The player's standing with a major faction, -100..100.
-    float standing(FactionId faction) const { return m_world.standing(LocalPlayer, faction); }
+    float standing(FactionId faction) const { return m_world.standing(m_player, faction); }
 
     std::uint32_t credits() const { return m_credits; }
     unsigned cargo(Good good) const { return m_cargo[static_cast<std::size_t>(good)]; }
+    // Prisoners of destroyed crews, by the major faction they belong to; each takes CaptiveSpace of the hold.
+    const std::map<FactionId, unsigned>& captives() const { return m_captives; }
+    unsigned captiveCount() const;
+    // What the docked base pays for one captive of this faction (0: it does not want them). Their own faction
+    // pays a ransom, a lawful base a bounty for criminals, and a freeport of the outlaws takes anybody cheaply.
+    std::uint32_t ransomPrice(FactionId captive) const;
+    bool ransomCaptives(FactionId captive, unsigned count);
     unsigned cargoUsed() const;
     unsigned cargoCapacity() const;
     bool buy(Good good, unsigned amount);
@@ -250,6 +328,16 @@ public:
     void endCombat(bool flagshipAlive, unsigned alliesLeft, unsigned hostilesLeft);
     void acknowledge();
 
+    // Joining another pilot's fight (the host decides who may). The session shows the combat view
+    // without a briefing of its own; `endAssist` brings it back to the map.
+    enum class Assist : std::uint8_t { None, Wingman, Spectator, Fleet };
+    void beginAssist(Assist kind);
+    // True if this player's fleet is within half the detection range of the other player's fleet.
+    bool closeToFight(const ConquestSession& other) const;
+    Assist assisting() const { return m_assist; }
+    // `alive` and `rockets` describe the fleet that fought (fielded order) when it was sent into the fight.
+    void endAssist(const std::vector<bool>& alive, const std::vector<std::vector<rockets::Stack>>& rockets);
+
     // Testing shortcut: ends the running fight with a fixed result (a: 1 victory, 0 defeat). The
     // server only honours it when debug commands are enabled (host: VL_CONQUEST_DEBUG is set).
     void debugEndCombat(bool victory);
@@ -267,15 +355,17 @@ public:
     static const char* factionName(FactionId faction) { return conquest::factionName(faction); }
 
 private:
-    static constexpr conquest::PlayerKey LocalPlayer = 1;
-
     void build();
+    void resetPlayer();
+    // A routed fleet in a shared campaign: the ships from before the fight, badly damaged, back at home.
+    void recoverFleet();
     bool send(const Command& command) const;
     float priceFactor(bool buying) const;
     void trade(float value);
     void updateView(float deltaSeconds);
     void resetView();
-    void handleEvents();
+    void handleEvents(const std::vector<Event>& events);
+    void handleNotices(const std::vector<Event>& events);
     void deliverJobs();
     void refillOffers(NodeId node);
     std::uint32_t scaleReward(std::uint32_t reward) const;
@@ -287,13 +377,24 @@ private:
     // Removes ships; each of their crew survives with a chance and returns to the reserve. Returns the dead.
     unsigned loseShips(std::vector<std::size_t> lost);
     void rollLoot(const FleetShips& destroyed, FactionId faction);
+    // Moves the accepted jobs of a kind against `faction` on by `count`; returns what was paid.
+    std::string advanceJobs(JobKind kind, FactionId faction, unsigned count);
     void syncStrength();
     void concludeCombat(const CombatBriefing& brief, const FleetShips& destroyedShips, const FleetShips& enemyShips);
     bool pay(std::uint32_t amount);
     bool fail(const char* reason);
 
-    ConquestWorld m_world;
+    ConquestWorld m_ownWorld;
+    ConquestWorld& m_world;
+    std::map<NodeId, std::uint8_t> m_ownWrecks;
+    std::map<NodeId, std::uint8_t>& m_wrecks;   // the hull of each wreck
     std::uint32_t m_seed;
+    conquest::PlayerKey m_player = 1;
+    bool m_shared = false;
+    Assist m_assist = Assist::None;
+    NodeId m_home = 0;
+    struct Snapshot { std::vector<OwnedShip> ships; std::vector<CrewMember> reserve; };
+    Snapshot m_beforeCombat;
     Mode m_mode = Mode::Map;
     Tab m_tab = Tab::Market;
     NodeId m_dock = 0;
@@ -303,6 +404,9 @@ private:
     bool m_detailed = false, m_viewReady = false;
     std::optional<CombatBriefing> m_briefing;
     std::string m_message;
+    Notice m_notice;
+    std::optional<EscortMission> m_escortView;
+    std::vector<FleetOutcome> m_allyOutcomes;
     unsigned m_generation = 0;
     unsigned m_layoutRevision = 0;
     CommandSink m_send;
@@ -319,11 +423,11 @@ private:
     std::vector<Offer> m_offers;
     std::vector<std::uint32_t> m_hired;     // seeds hired from the current rotation of the bars
     std::vector<CrewMember> m_rescued;
+    std::map<FactionId, unsigned> m_captives;
     std::uint32_t m_debt = 0, m_lastYear = 0, m_hiredEpoch = 0;
     std::string m_loot;
     std::vector<Job> m_jobs;
     std::uint32_t m_nextJob = 1;
-    std::map<NodeId, std::uint8_t> m_wrecks;   // the hull of each wreck
     void collectIncome();
     const Node* fleetNode() const;
     std::mt19937 m_random;

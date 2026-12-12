@@ -8,6 +8,8 @@ namespace conquest {
 
 Connection::Connection(std::unique_ptr<sf::TcpSocket> socket): m_socket(std::move(socket)) {
     m_socket->setBlocking(false);
+    const auto address = m_socket->getRemoteAddress();
+    m_loopback = address && *address == sf::IpAddress::LocalHost;
 }
 
 void Connection::send(const std::vector<std::uint8_t>& message) {

@@ -19,7 +19,8 @@ public:
         bool largeCombatBenchmark = false,
         const std::string& runId = {},
         bool contracts = false,
-        bool conquest = false);
+        bool conquest = false,
+        bool lobby = false);
     bool isRunning();
     bool waitForExit(std::chrono::milliseconds timeout);
     void stop();

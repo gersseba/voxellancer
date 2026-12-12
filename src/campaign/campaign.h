@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "protocol/serverprotocol.h"
@@ -36,4 +37,13 @@ public:
         std::vector<EntityId>& refresh) = 0;
     // Opaque authoritative status for the player; sent to the client whenever it changes.
     virtual std::vector<std::uint8_t> statusPacket(EntityId player) const = 0;
+
+    // A player who connects after the scene started: the ship they take over or watch.
+    struct Join {
+        EntityId actor;
+        bool spectator = false;   // sees the actor's view; their input is ignored
+    };
+    virtual std::optional<Join> nextJoin() { return std::nullopt; }
+    // A player who took over a ship left; true when the campaign keeps the ship in the world.
+    virtual bool releasePlayer(EntityId) { return false; }
 };

@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 #include <utility>
 
 #include <GL/glew.h>
@@ -56,11 +57,21 @@ MainMenu::MainMenu(SettingsStore& settings, std::function<void()> contracts,
     m_painter(new UiPainter()) {}
 MainMenu::~MainMenu() = default;
 
+void MainMenu::setJoinAddress(const std::string& address) {
+    try {
+        UiTextInput validated(address);
+        m_joinAddress = validated.value();
+    } catch (const std::invalid_argument&) {
+        m_inputError = "Configured address contains unsupported characters or is too long.";
+    }
+}
+
 bool MainMenu::visible() const {
     return m_state.visible();
 }
 
 void MainMenu::toggle() {
+    if (visible() && m_controls.cancelText()) { m_inputError.clear(); return; }
     if (visible() && m_controls.dismissPopup()) return;
     if (m_state.page() == MainMenuState::Page::Mode) {
         m_state.show();
@@ -103,7 +114,8 @@ std::vector<std::string> MainMenu::labels() const {
         return items;
     }
     if (m_state.page() == MainMenuState::Page::Mode)
-        return {"Singleplayer", "Multiplayer", "Back"};
+        return m_campaign == 1 ? std::vector<std::string>{"Singleplayer", "Host game", "Join game", "Server address", "Back"}
+            : std::vector<std::string>{"Singleplayer", "Multiplayer", "Back"};
     if (m_state.page() != MainMenuState::Page::Settings) {
         return {"Contracts", "Conquest", "Scenarios", "Resume", "Settings", "Exit"};
     }
@@ -140,6 +152,11 @@ bool MainMenu::synchronizeControls() {
     const auto names = labels();
     for (int index = 0; index < static_cast<int>(names.size()); ++index) {
         UiControl item{index, {left, top + index * step, rowWidth, rowHeight}, names[index], enabled(index)};
+        if (m_state.page() == MainMenuState::Page::Mode && m_campaign == 1 && index == 3) {
+            item.kind = UiControl::Kind::TextInput;
+            item.text = m_joinAddress;
+            item.textLimit = 255;
+        }
         if (m_state.page() == MainMenuState::Page::Main && index == 3)
             item.tooltip = item.enabled ? "Return to the current game." : "Start a game before using Resume.";
         if (settings && index == static_cast<int>(Preferences.size()))
@@ -189,7 +206,10 @@ glm::vec2 MainMenu::pointer() const {
 
 void MainMenu::apply(const std::optional<UiAction>& action) {
     m_selected = m_controls.focused();
-    if (action) activate(action->id, action->option, action->value);
+    if (action && m_state.page() == MainMenuState::Page::Mode && m_campaign == 1 && action->id == 3) {
+        m_joinAddress = action->text;
+        m_inputError.clear();
+    } else if (action) activate(action->id, action->option, action->value);
 }
 
 void MainMenu::update(float deltaSec) {
@@ -213,6 +233,37 @@ void MainMenu::update(float deltaSec) {
 void MainMenu::onKeyEvent(int key, int scancode, int action, int mods) {
     (void)scancode;
     if ((action != GLFW_PRESS && action != GLFW_REPEAT) || !synchronizeControls()) return;
+    if (auto* editor = m_controls.textEditor()) {
+        const bool shift = (mods & GLFW_MOD_SHIFT) != 0;
+#ifdef __APPLE__
+        const bool shortcut = (mods & GLFW_MOD_SUPER) != 0;
+#else
+        const bool shortcut = (mods & GLFW_MOD_CONTROL) != 0;
+#endif
+        if (shortcut && key == GLFW_KEY_A) editor->selectAll();
+        else if (shortcut && (key == GLFW_KEY_C || key == GLFW_KEY_X)) {
+            if (!editor->selectedText().empty()) {
+                glfwSetClipboardString(glfwGetCurrentContext(), editor->selectedText().c_str());
+                const char* description = nullptr;
+                if (glfwGetError(&description) != GLFW_NO_ERROR)
+                    m_inputError = "Clipboard copy failed.";
+                else if (key == GLFW_KEY_X) editor->eraseSelection();
+            }
+        } else if (shortcut && key == GLFW_KEY_V) {
+            const char* text = glfwGetClipboardString(glfwGetCurrentContext());
+            if (!text) m_inputError = "Clipboard paste failed.";
+            else if (!editor->insert(text)) m_inputError = editor->error();
+            else m_inputError.clear();
+        } else if (key == GLFW_KEY_BACKSPACE) editor->backspace();
+        else if (key == GLFW_KEY_DELETE) editor->eraseForward();
+        else if (key == GLFW_KEY_LEFT) editor->left(shift);
+        else if (key == GLFW_KEY_RIGHT) editor->right(shift);
+        else if (key == GLFW_KEY_HOME) editor->move(0, shift);
+        else if (key == GLFW_KEY_END) editor->move(editor->value().size(), shift);
+        else if (key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER) apply(m_controls.commitText());
+        else if (key == GLFW_KEY_TAB) apply(m_controls.key(shift ? UiKey::BackTab : UiKey::Tab));
+        return;
+    }
     if (key == GLFW_KEY_P && m_state.page() == MainMenuState::Page::Main &&
         m_state.scenarioActive() && action == GLFW_PRESS) m_state.resume();
     std::optional<UiKey> input;
@@ -225,6 +276,21 @@ void MainMenu::onKeyEvent(int key, int scancode, int action, int mods) {
     if (key == GLFW_KEY_TAB) input = mods & GLFW_MOD_SHIFT ? UiKey::BackTab : UiKey::Tab;
     if ((key == GLFW_KEY_ENTER || key == GLFW_KEY_SPACE) && action == GLFW_PRESS) input = UiKey::Activate;
     if (input) apply(m_controls.key(*input));
+}
+
+void MainMenu::onTextEvent(unsigned int codepoint) {
+    auto* window = glfwGetCurrentContext();
+#ifdef __APPLE__
+    if (glfwGetKey(window, GLFW_KEY_LEFT_SUPER) == GLFW_PRESS ||
+        glfwGetKey(window, GLFW_KEY_RIGHT_SUPER) == GLFW_PRESS) return;
+#else
+    if (glfwGetKey(window, GLFW_KEY_LEFT_CONTROL) == GLFW_PRESS ||
+        glfwGetKey(window, GLFW_KEY_RIGHT_CONTROL) == GLFW_PRESS) return;
+#endif
+    if (auto* editor = m_controls.textEditor()) {
+        if (!editor->character(codepoint)) m_inputError = editor->error();
+        else m_inputError.clear();
+    }
 }
 
 void MainMenu::onMouseButtonEvent(int button, int action, int mods) {
@@ -259,7 +325,9 @@ void MainMenu::activate(int index, int option, float value) {
                 m_waitingForServer = true;
                 setConnection(m_state.contractsEnabled(), m_note);
             }
-        } else if (index == 2) {
+        } else if (m_campaign == 1 && (index == 1 || index == 2)) {
+            if (m_conquestMultiplayer) m_conquestMultiplayer(index == 1, m_joinAddress);
+        } else if (index == (m_campaign == 1 ? 4 : 2)) {
             m_state.show();
             m_selected = m_campaign;
         }
@@ -357,6 +425,7 @@ void MainMenu::draw() {
         m_controls.draw(*m_painter, m_layout, m_theme);
         std::string status = m_note;
         bool error = false;
+        if (!m_inputError.empty()) { status = m_inputError; error = true; }
         if (settings) {
             status = "Changes apply immediately. Save settings to keep them.";
             if (!m_settingsError.empty()) { status = m_settingsError; error = true; }
@@ -369,7 +438,9 @@ void MainMenu::draw() {
             }
         }
         std::string hint = "Up/Down / Tab: focus   Enter / Space: select   Wheel: scroll   Esc: back";
-        if (m_controls.popupOpen())
+        if (m_controls.editingText())
+            hint = "Enter: confirm   Esc: cancel   Shift + arrows: select   Tab: next";
+        else if (m_controls.popupOpen())
             hint = "Up/Down: option   Enter / Space: confirm   Wheel: scroll   Esc: cancel";
         else if (settings && m_selected >= 0 && m_selected < static_cast<int>(Preferences.size()) &&
             Preferences[m_selected].slider())

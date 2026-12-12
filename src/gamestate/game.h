@@ -41,7 +41,12 @@ public:
     void startConquestFromMenu();
     // Starts a Conquest game on a forked server; without a launcher the game runs locally.
     void setConquestLauncher(std::function<void()> launcher);
+    // Hosts (true) or joins (false) a multiplayer Conquest game.
+    void setConquestMultiplayerLauncher(std::function<void(bool, const std::string&)> launcher);
+    void setJoinAddress(const std::string& address);
+#ifndef __EMSCRIPTEN__
     void conquestConnected(std::unique_ptr<conquest::ConquestClient> client);
+#endif
     void conquestFailed(const std::string& error);
     void conquestEnded(const std::string& reason);
     void setConnectionError(const std::string& error);
@@ -64,6 +69,7 @@ protected:
     std::string m_connectionError;
     std::function<void()> m_localServerLauncher;
     std::function<void()> m_conquestLauncher;
+    std::function<void(bool, const std::string&)> m_conquestMultiplayerLauncher;
     std::string m_conquestNote;
     bool m_conquestPending = false;
 };

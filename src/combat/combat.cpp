@@ -82,6 +82,96 @@ void CombatRunner::start() {
     for (auto& player : m_result.players) player.originalVoxels = player.voxels;
 }
 
+std::vector<EntityId> CombatRunner::addReinforcements(std::vector<CombatShip> ships) {
+    if (!m_started) throw std::logic_error("Combat has not started.");
+    std::vector<Ship*> spawned;
+    for (auto& entry : ships) {
+        m_world.god().scheduleSpawn(entry.ship.get());
+        spawned.push_back(entry.ship.release());
+    }
+    m_world.god().spawn();
+    std::vector<Handle<WorldObject>> hostileHandles;
+    for (EntityId id : m_hostiles)
+        if (auto* hostile = m_world.worldObject(id)) hostileHandles.push_back(hostile->handle<WorldObject>());
+    std::vector<EntityId> ids;
+    for (std::size_t i = 0; i < spawned.size(); ++i) {
+        const auto id = m_world.entityId(spawned[i]);
+        if (!id) throw std::runtime_error("Could not spawn a combat reinforcement.");
+        ids.push_back(*id);
+        m_reinforcements.push_back(*id);
+        m_archetypes.push_back(ships[i].archetype);
+        m_skills.push_back(ships[i].skill);
+        auto task = std::make_shared<FightTask>(spawned[i]->boardComputer(), hostileHandles, ships[i].archetype, ships[i].skill);
+        task->setEngagementRange(m_spec.engagementRange);
+        task->engage();
+        spawned[i]->character()->setTask(task);
+        for (EntityId hostile : m_hostiles) {
+            auto* object = dynamic_cast<Ship*>(m_world.worldObject(hostile));
+            if (!object || !object->character()) continue;
+            if (auto fight = std::dynamic_pointer_cast<FightTask>(object->character()->task()))
+                fight->addTarget(spawned[i]->handle<WorldObject>());
+        }
+    }
+    return ids;
+}
+
+std::vector<EntityId> CombatRunner::addHostileReinforcements(std::vector<CombatShip> ships) {
+    if (!m_started) throw std::logic_error("Combat has not started.");
+    std::vector<Ship*> spawned;
+    for (auto& entry : ships) {
+        m_world.god().scheduleSpawn(entry.ship.get());
+        spawned.push_back(entry.ship.release());
+    }
+    m_world.god().spawn();
+    std::vector<Handle<WorldObject>> targets;
+    for (EntityId id : m_players)
+        if (auto* ship = m_world.worldObject(id)) targets.push_back(ship->handle<WorldObject>());
+    std::vector<EntityId> friendly = m_allies;
+    friendly.insert(friendly.end(), m_reinforcements.begin(), m_reinforcements.end());
+    for (EntityId id : friendly)
+        if (auto* ship = m_world.worldObject(id)) targets.push_back(ship->handle<WorldObject>());
+    std::vector<EntityId> ids;
+    for (std::size_t i = 0; i < spawned.size(); ++i) {
+        const auto id = m_world.entityId(spawned[i]);
+        if (!id) throw std::runtime_error("Could not spawn a hostile reinforcement.");
+        ids.push_back(*id);
+        auto task = std::make_shared<FightTask>(spawned[i]->boardComputer(), targets, ships[i].archetype, ships[i].skill);
+        task->setEngagementRange(m_spec.engagementRange);
+        task->engage();
+        spawned[i]->character()->setTask(task);
+        for (EntityId ally : friendly) {
+            auto* object = dynamic_cast<Ship*>(m_world.worldObject(ally));
+            if (!object || !object->character()) continue;
+            if (auto fight = std::dynamic_pointer_cast<FightTask>(object->character()->task()))
+                fight->addTarget(spawned[i]->handle<WorldObject>());
+        }
+        m_hostiles.push_back(*id);
+        ++m_result.hostilesTotal;
+    }
+    return ids;
+}
+
+void CombatRunner::resumeAi(EntityId actor) {
+    auto* ship = dynamic_cast<Ship*>(m_world.worldObject(actor));
+    if (!ship || !ship->character()) return;
+    AiArchetype archetype = AiArchetype::Fighter;
+    ShootingSkill skill = ShootingSkill::defaults();
+    const auto reinforcement = std::find(m_reinforcements.begin(), m_reinforcements.end(), actor);
+    if (reinforcement != m_reinforcements.end()) {
+        const auto index = static_cast<std::size_t>(reinforcement - m_reinforcements.begin());
+        archetype = m_archetypes[index];
+        skill = m_skills[index];
+    } else if (ship->shipType() == ShipType::Cruiser) {
+        archetype = AiArchetype::Cruiser;
+    }
+    std::vector<Handle<WorldObject>> hostileHandles;
+    for (EntityId id : m_hostiles)
+        if (auto* hostile = m_world.worldObject(id)) hostileHandles.push_back(hostile->handle<WorldObject>());
+    auto task = std::make_shared<FightTask>(ship->boardComputer(), hostileHandles, archetype, skill);
+    task->engage();
+    ship->character()->setTask(task);
+}
+
 bool CombatRunner::isHostile(EntityId actor) const {
     return std::find(m_hostiles.begin(), m_hostiles.end(), actor) != m_hostiles.end();
 }
@@ -137,6 +227,7 @@ void CombatRunner::alertSquad() {
     };
     for (EntityId id : m_hostiles) collect(id);
     for (EntityId id : m_allies) collect(id);
+    for (EntityId id : m_reinforcements) collect(id);
     if (alerted) for (auto& task : tasks) task->engage();
 }
 

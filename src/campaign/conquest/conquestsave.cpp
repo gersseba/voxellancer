@@ -44,14 +44,23 @@ void ConquestWorld::save(wire::Writer& out) const {
         out.put(node.formerOwner);
         for (const auto value : node.market.stock) out.put(value);
         for (const auto value : node.market.target) out.put(value);
+        out.put(node.market.premium);
+        out.put(node.market.lawful);
+        out.put(node.routeHealth);
+        out.put(node.blockadeTime);
+        out.put(node.pressure);
+        out.put(node.strainedFor);
+        out.put(node.readiness);
+        out.put(node.blockaded);
+        out.put(static_cast<std::uint8_t>(node.worst));
     }
 
     std::uint32_t fleets = 0;
-    for (const auto& entry : m_fleets) fleets += !entry.second.player;
+    for (const auto& entry : m_fleets) fleets += !entry.second.player && !entry.second.ward;
     out.put(fleets);
     for (const auto& entry : m_fleets) {
         const auto& fleet = entry.second;
-        if (fleet.player) continue;
+        if (fleet.player || fleet.ward) continue;
         out.put(fleet.id);
         out.put(fleet.faction);
         out.put(static_cast<std::uint8_t>(fleet.ships.size()));
@@ -79,6 +88,10 @@ void ConquestWorld::save(wire::Writer& out) const {
         out.put(fleet.slot);
         out.put(static_cast<std::uint8_t>(fleet.mission));
         out.put(fleet.missionTarget);
+        out.put(static_cast<std::uint8_t>(fleet.cargoGood));
+        out.put(fleet.cargo);
+        out.put(fleet.bound);
+        out.put(fleet.notoriety);
     }
 
     out.put(static_cast<std::uint32_t>(m_slots.size()));
@@ -117,6 +130,12 @@ void ConquestWorld::save(wire::Writer& out) const {
     out.put(static_cast<std::uint8_t>(m_news.size()));
     for (const auto& item : m_news) {
         out.put(item.time);
+        out.put(item.text);
+    }
+    out.put(static_cast<std::uint8_t>(m_economyNews.size()));
+    for (const auto& item : m_economyNews) {
+        out.put(item.time);
+        out.put(item.node);
         out.put(item.text);
     }
 
@@ -160,6 +179,15 @@ bool ConquestWorld::load(wire::Reader& in) {
             node.formerOwner = in.get<FactionId>();
             for (auto& value : node.market.stock) value = in.get<float>();
             for (auto& value : node.market.target) value = in.get<float>();
+            node.market.premium = in.get<float>();
+            node.market.lawful = in.getBool();
+            node.routeHealth = in.get<float>();
+            node.blockadeTime = in.get<float>();
+            node.pressure = in.get<float>();
+            node.strainedFor = in.get<float>();
+            node.readiness = in.get<float>();
+            node.blockaded = in.getBool();
+            node.worst = static_cast<Good>(std::min<std::uint8_t>(in.get<std::uint8_t>(), GoodCount - 1));
         }
 
         const auto known = [&](NodeId id) { return id == 0 || m_nodes.count(id) > 0; };
@@ -196,6 +224,10 @@ bool ConquestWorld::load(wire::Reader& in) {
             fleet.slot = in.get<std::uint32_t>();
             fleet.mission = static_cast<Mission>(in.get<std::uint8_t>());
             fleet.missionTarget = in.get<NodeId>();
+            fleet.cargoGood = static_cast<Good>(std::min<std::uint8_t>(in.get<std::uint8_t>(), GoodCount - 1));
+            fleet.cargo = in.get<unsigned>();
+            fleet.bound = in.get<NodeId>();
+            fleet.notoriety = in.get<float>();
             if (fleet.ships.empty() || !known(fleet.at) || !known(fleet.follow) || !known(fleet.home) ||
                 !known(fleet.missionTarget) || m_fleets.count(fleet.id)) return false;
             m_fleets[fleet.id] = std::move(fleet);
@@ -254,6 +286,14 @@ bool ConquestWorld::load(wire::Reader& in) {
             item.time = in.get<float>();
             item.text = in.getString();
             m_news.push_back(std::move(item));
+        }
+        m_economyNews.clear();
+        for (auto count = in.get<std::uint8_t>(); count > 0; --count) {
+            NewsItem item;
+            item.time = in.get<float>();
+            item.node = in.get<NodeId>();
+            item.text = in.getString();
+            m_economyNews.push_back(std::move(item));
         }
 
         m_standing.clear();

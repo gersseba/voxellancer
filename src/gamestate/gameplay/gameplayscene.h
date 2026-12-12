@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -78,6 +79,8 @@ protected:
 #ifndef VOXELLANCER_HEADLESS_SERVER
     mutable std::unique_ptr<HudOverlay> m_hudOverlay;
     mutable std::unique_ptr<StationOutfitter> m_outfitter;
+    mutable bool m_worldPaused = false;
+    mutable std::chrono::steady_clock::time_point m_worldChanged{};
     std::unique_ptr<CombatHud> m_combatHud;
     std::optional<voxellancer::protocol::EntityId> m_selectedTarget;
     std::unique_ptr<conquest::ConquestMap> m_conquestMap;

@@ -20,6 +20,7 @@
 class TcpClient {
 public:
     bool connectLocal(std::uint16_t port);
+    bool connectRemote(const std::string& address, std::uint16_t port);
     bool connectInProcess(std::unique_ptr<LocalStream> stream);
     void disconnect();
     bool poll();

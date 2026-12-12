@@ -85,6 +85,12 @@ void Game::enableMainMenu() {
         },
         [this](int scenario) { m_gamePlay->startLocalScenario(scenario); },
         [this]() { if (m_localServerLauncher) m_localServerLauncher(); });
+    m_mainMenu->setConquestMultiplayer([this](bool host, const std::string& address) {
+        if (!m_conquestMultiplayerLauncher || m_conquestPending) return;
+        m_conquestPending = true;
+        m_conquestNote = host ? "Starting the multiplayer lobby..." : "Joining the multiplayer game...";
+        m_conquestMultiplayerLauncher(host, address);
+    });
     setInitialSubState(m_gamePlay);
     m_gamePlay->setInitialScenario(99);
 }
@@ -115,6 +121,15 @@ void Game::setConquestLauncher(std::function<void()> launcher) {
     m_conquestLauncher = std::move(launcher);
 }
 
+void Game::setConquestMultiplayerLauncher(std::function<void(bool, const std::string&)> launcher) {
+    m_conquestMultiplayerLauncher = std::move(launcher);
+}
+
+void Game::setJoinAddress(const std::string& address) {
+    if (m_mainMenu) m_mainMenu->setJoinAddress(address);
+}
+
+#ifndef __EMSCRIPTEN__
 void Game::conquestConnected(std::unique_ptr<conquest::ConquestClient> client) {
     m_conquestPending = false;
     m_conquestNote.clear();
@@ -122,6 +137,7 @@ void Game::conquestConnected(std::unique_ptr<conquest::ConquestClient> client) {
     if (m_mainMenu) m_mainMenu->enterConquest();
     m_gamePlay->refreshMouseCursorMode();
 }
+#endif
 
 void Game::conquestFailed(const std::string& error) {
     m_conquestPending = false;

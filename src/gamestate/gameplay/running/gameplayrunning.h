@@ -38,6 +38,8 @@ public:
     bool connectRemotePreview(std::unique_ptr<TcpClient> client);
     // Drops the server connection without treating it as a finished contract session.
     void disconnectRemotePreview();
+    // A spectator sends no input and shows the interpolated server state instead of a prediction.
+    void setSpectating(bool spectating) { m_spectating = spectating; }
     bool remotePreviewActive() const;
     void setLocalScenarioActive(bool active);
     bool localScenarioActive() const { return m_localScenarioActive; }
@@ -114,6 +116,7 @@ protected:
     std::optional<voxellancer::protocol::InputCommand> m_lastRemoteInputCommand;
     std::optional<voxellancer::protocol::InputCommand> m_remoteAppliedInputCommand;
     std::vector<RemoteInputCommand> m_remoteInputCommands;
+    bool m_spectating = false;
     std::vector<voxellancer::protocol::EntityEquipmentState>
         m_remoteInputEquipment;
     EnginePower m_remoteInputEnginePower;

@@ -40,7 +40,8 @@ public:
         std::optional<voxellancer::protocol::EntityId> preferredActor =
             std::nullopt,
         std::size_t targetPlayers = 0,
-        std::unique_ptr<LocalStream> localStream = {}
+        std::unique_ptr<LocalStream> localStream = {},
+        bool anyInterface = false
     );
     ~TcpServer();
 
@@ -57,6 +58,8 @@ public:
     void poll();
     // Hosts the system that wraps combat scenes (see Campaign).
     void enableCampaign(std::unique_ptr<Campaign> meta);
+    // Lets the campaign hand players that connect after the world started (see Campaign::nextJoin).
+    void allowLateJoiners(std::size_t maxClients);
 
 private:
     struct Connection {
@@ -68,6 +71,7 @@ private:
         LocalStream::Status receive(void* data, std::size_t size, std::size_t& received);
         LocalStream::Status send(const void* data, std::size_t size, std::size_t& sent);
         voxellancer::protocol::EntityId actor;
+        bool spectator = false;
         std::vector<std::uint8_t> incoming;
         std::deque<std::vector<std::uint8_t>> outgoing;
         std::size_t outgoingOffset = 0;
@@ -103,6 +107,7 @@ private:
     float m_interestRadiusSquared;
     std::optional<voxellancer::protocol::EntityId> m_preferredActor;
     std::size_t m_targetPlayers;
+    std::size_t m_lateJoinLimit = 0;
     bool m_worldStarted = true;
     std::size_t m_lastLobbyConnected = static_cast<std::size_t>(-1);
     bool m_lastLobbyStarted = false;

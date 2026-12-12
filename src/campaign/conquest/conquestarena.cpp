@@ -2,6 +2,8 @@
 
 #include "conquestarena.h"
 
+#include <algorithm>
+#include <functional>
 #include <stdexcept>
 
 #include "campaign/campaign.h"
@@ -19,7 +21,12 @@ namespace {
     // Only tells the server which ships are enemies, so the client can mark and lead them.
     class FightCampaign : public Campaign {
     public:
-        explicit FightCampaign(const ConquestCombatScenario& scenario): m_scenario(scenario) {}
+        using Claim = std::function<std::optional<Join>()>;
+        using Release = std::function<bool(EntityId)>;
+        FightCampaign(const ConquestCombatScenario& scenario, Claim claim, Release release):
+            m_scenario(scenario), m_claim(std::move(claim)), m_release(std::move(release)) {}
+        std::optional<Join> nextJoin() override { return m_claim(); }
+        bool releasePlayer(EntityId actor) override { return m_release(actor); }
         void update() override {}
         bool contains(EntityId) const override { return false; }
         void removePlayer(EntityId) override {}
@@ -31,10 +38,14 @@ namespace {
         std::vector<std::uint8_t> statusPacket(EntityId) const override { return {}; }
     private:
         const ConquestCombatScenario& m_scenario;
+        Claim m_claim;
+        Release m_release;
     };
+
+    constexpr float GuestWaitSeconds = 10.0f;
 }
 
-ConquestArena::ConquestArena(ConquestCombatScenario::Plan plan, float joinTimeoutSeconds):
+ConquestArena::ConquestArena(ConquestCombatScenario::Plan plan, float joinTimeoutSeconds, bool remote):
     m_plan(std::move(plan)), m_joinTimeout(joinTimeoutSeconds) {
     World::reset(false);
     m_world = World::instance(World::Mode::Server);
@@ -46,8 +57,26 @@ ConquestArena::ConquestArena(ConquestCombatScenario::Plan plan, float joinTimeou
     if (!player) throw std::runtime_error("The conquest flagship has no entity.");
     m_player = *player;
     // A one-player lobby: the client shows its world only after the server announces that it started.
-    m_server = std::make_unique<TcpServer>(*m_world, *m_simulation, 0, InterestRadius, player, 1);
-    m_server->enableCampaign(std::make_unique<FightCampaign>(*m_scenario));
+    m_server = std::make_unique<TcpServer>(*m_world, *m_simulation, 0, InterestRadius, player, 1, std::unique_ptr<LocalStream>(), remote);
+    m_server->enableCampaign(std::make_unique<FightCampaign>(*m_scenario,
+        [this]() -> std::optional<Campaign::Join> {
+            for (auto& guest : m_guests) {
+                if (guest.claimed || guest.left) continue;
+                guest.claimed = true;
+                return Campaign::Join{guest.actor, guest.role == Role::Spectator};
+            }
+            return std::nullopt;
+        },
+        [this](voxellancer::protocol::EntityId actor) {
+            for (auto& guest : m_guests) {
+                if (guest.role == Role::Spectator || !guest.claimed || guest.left || !(guest.actor == actor)) continue;
+                guest.left = true;
+                m_scenario->resumeAi(actor);
+                return true;
+            }
+            return false;
+        }));
+    if (remote) m_server->allowLateJoiners(8);
 }
 
 ConquestArena::~ConquestArena() {
@@ -80,6 +109,14 @@ void ConquestArena::update(float elapsedSeconds) {
         m_finished = true;
         return;
     }
+    for (auto& guest : m_guests) {
+        if (guest.claimed || guest.left) continue;
+        guest.waited += elapsedSeconds;
+        if (guest.waited >= GuestWaitSeconds) {
+            guest.left = true;
+            if (guest.role != Role::Spectator) m_scenario->resumeAi(guest.actor);
+        }
+    }
     m_simulation->advance(elapsedSeconds);
     m_scenario->update();
     if (m_scenario->finished()) {
@@ -111,6 +148,76 @@ float ConquestArena::nearestHostileDistance() const {
         if (nearest < 0.0f || distance < nearest) nearest = distance;
     }
     return nearest;
+}
+
+bool ConquestArena::running() const {
+    return m_joined && !m_finished && m_server->worldStarted();
+}
+
+std::optional<glm::vec3> ConquestArena::flagshipPosition() const {
+    const auto* player = m_world->worldObject(m_player);
+    if (!player) return std::nullopt;
+    return player->position();
+}
+
+bool ConquestArena::wingmanFree() const {
+    for (std::size_t i = 1; i < m_plan.fleet.size(); ++i) {
+        const auto actor = m_scenario->wingman(i);
+        if (!actor) continue;
+        const bool taken = std::any_of(m_guests.begin(), m_guests.end(), [&](const Guest& guest) {
+            return guest.role == Role::Wingman && !guest.left && guest.actor == *actor;
+        });
+        if (!taken) return true;
+    }
+    return false;
+}
+
+std::optional<std::size_t> ConquestArena::addGuest(Role role, const std::vector<conquest::OwnedShip>& fleet) {
+    if (!running()) return std::nullopt;
+    Guest guest{role, m_player};
+    if (role == Role::Wingman) {
+        std::optional<voxellancer::protocol::EntityId> chosen;
+        for (std::size_t i = 1; i < m_plan.fleet.size() && !chosen; ++i) {
+            const auto actor = m_scenario->wingman(i);
+            if (!actor) continue;
+            const bool taken = std::any_of(m_guests.begin(), m_guests.end(), [&](const Guest& other) {
+                return other.role == Role::Wingman && !other.left && other.actor == *actor;
+            });
+            if (!taken) chosen = actor;
+        }
+        if (!chosen) return std::nullopt;
+        guest.actor = *chosen;
+    } else if (role == Role::Fleet) {
+        if (fleet.empty()) return std::nullopt;
+        guest.fleet = m_scenario->addFleet(fleet);
+        guest.actor = m_scenario->fleetActors(guest.fleet).front();
+    }
+    m_guests.push_back(guest);
+    return m_guests.size() - 1;
+}
+
+std::size_t ConquestArena::pendingGuests() const {
+    return static_cast<std::size_t>(std::count_if(m_guests.begin(), m_guests.end(),
+        [](const Guest& guest) { return !guest.claimed && !guest.left; }));
+}
+
+bool ConquestArena::guestFlying(std::size_t guest) const {
+    return guest < m_guests.size() && m_guests[guest].claimed && !guestGone(guest);
+}
+
+bool ConquestArena::guestGone(std::size_t guest) const {
+    if (guest >= m_guests.size()) return true;
+    const auto& entry = m_guests[guest];
+    if (entry.role == Role::Spectator) return false;
+    return entry.left || (entry.claimed && m_world->worldObject(entry.actor) == nullptr);
+}
+
+std::vector<bool> ConquestArena::guestShipsAlive(std::size_t guest) const {
+    return guest < m_guests.size() ? m_scenario->fleetAlive(m_guests[guest].fleet) : std::vector<bool>();
+}
+
+std::vector<std::vector<rockets::Stack>> ConquestArena::guestRocketsLeft(std::size_t guest) const {
+    return guest < m_guests.size() ? m_scenario->fleetRockets(m_guests[guest].fleet) : std::vector<std::vector<rockets::Stack>>();
 }
 
 unsigned ConquestArena::alliesSurvived() const {

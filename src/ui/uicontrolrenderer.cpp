@@ -1,6 +1,7 @@
 #include "uicontrols.h"
 
 #include "ui/uipainter.h"
+#include "ui/uifont.h"
 #include "ui/uistyle.h"
 
 void UiControls::draw(UiPainter& painter, const UiLayout& layout, const UiTheme& theme) const {
@@ -36,7 +37,8 @@ void UiControls::draw(UiPainter& painter, const UiLayout& layout, const UiTheme&
                 text(item.label, {b.x + b.z / 2, y}, foreground, b.z - 24, FontAlign::CENTER);
                 continue;
             }
-            text(item.label, {b.x + 12, y}, foreground, b.z * 0.52f - 24);
+            text(item.label, {b.x + 12, y}, foreground,
+                item.kind == UiControl::Kind::TextInput ? b.z * 0.39f - 24 : b.z * 0.52f - 24);
             if (item.kind == UiControl::Kind::Toggle) {
                 text(item.checked ? "On" : "Off", {b.x + b.z - 46, y}, foreground, 64, FontAlign::RIGHT);
                 const glm::vec4 check{b.x + b.z - 32, b.y + (b.w - 20) / 2, 20, 20};
@@ -46,6 +48,24 @@ void UiControls::draw(UiPainter& painter, const UiLayout& layout, const UiTheme&
                 const auto& label = item.selected >= 0 ? item.options[item.selected].label : item.valueLabel;
                 text(label, {b.x + b.z - 36, y}, foreground, b.z * 0.44f - 24, FontAlign::RIGHT);
                 text(item.id == m_popup ? "-" : "+", {b.x + b.z - 20, y}, foreground, 12, FontAlign::CENTER);
+            } else if (item.kind == UiControl::Kind::TextInput) {
+                const auto box = textBounds(item);
+                rectangle(box, theme.background);
+                outline(box, focused ? theme.accent : theme.muted);
+                const bool editing = m_editing == item.id;
+                const auto& value = editing ? m_editor.value() : item.text;
+                const auto first = editing ? textFirst(item) : 0;
+                const float advance = UiFont::screenTextWidth(1, UiMetrics::body);
+                painter.clipped(layout.screen({box.x + 6, box.y + 2, box.z - 12, box.w - 4}), [&]() {
+                    if (editing && m_editor.selectionStart() != m_editor.selectionEnd()) {
+                        const float x = box.x + 10 + (static_cast<float>(m_editor.selectionStart()) - first) * advance;
+                        rectangle({x, box.y + 5, (m_editor.selectionEnd() - m_editor.selectionStart()) * advance,
+                            box.w - 10}, glm::mix(theme.surface, theme.accent, 0.35f));
+                    }
+                    text(value.substr(first), {box.x + 10, y}, foreground, 100000);
+                    if (editing) rectangle({box.x + 10 + (m_editor.caret() - first) * advance,
+                        box.y + 5, 2, box.w - 10}, theme.text);
+                });
             } else {
                 const auto track = sliderTrack(item);
                 rectangle({track.x, b.y + b.w / 2 - 3, track.z, 6}, theme.muted);

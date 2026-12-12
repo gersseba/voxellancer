@@ -49,6 +49,7 @@ private:
     void text(const std::string& value, glm::vec2 position, float height, glm::vec3 color, float width);
     void drawLines(glm::vec4 color);
     void drawStanding(const ConquestSession& session);
+    void drawEscort(const ConquestSession& session);
 };
 
 }

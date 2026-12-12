@@ -51,6 +51,7 @@ namespace {
         bool squadSizeSpecified = false;
         bool listen = false;
         bool soloCheckpoint = false;
+        bool lobby = false;
         std::size_t targetPlayers = 0;
         std::size_t benchmarkTicks = 0;
         std::uint16_t port = 27800;
@@ -75,7 +76,7 @@ namespace {
             const std::string argument(argv[i]);
             if (argument == "--help") {
                 std::cout << "Usage: voxellancer-server [--scenario battle|benchmark|contracts|conquest|conquest-balance|ai-comparison] "
-                    << "[--listen] [--listen-port port] [--target-players count] [--solo-checkpoint] "
+                    << "[--listen] [--lobby (conquest multiplayer)] [--listen-port port] [--target-players count] [--solo-checkpoint] "
                     << "[--ships-per-team count] [--benchmark-ticks count] "
                     << "[--squad-size count] "
                     << "[--benchmark-run-id id]\n";
@@ -83,6 +84,10 @@ namespace {
             }
             if (argument == "--listen") {
                 options.listen = true;
+                continue;
+            }
+            if (argument == "--lobby") {
+                options.lobby = true;
                 continue;
             }
             if (argument == "--solo-checkpoint") {
@@ -484,14 +489,14 @@ namespace {
 
 // A conquest game has no combat world of its own: it serves one player's campaign map and
 // ends with that player, or when nobody joins at all.
-int runConquest(std::uint16_t port) {
+int runConquest(std::uint16_t port, bool lobby) {
     constexpr auto JoinTimeout = std::chrono::seconds(120);
     // The campaign is kept in conquest.sav (delete it for a new one); VL_CONQUEST_SAVE=off or another
     // path changes that.
     std::string savePath = "conquest.sav";
     if (const char* configured = std::getenv("VL_CONQUEST_SAVE")) savePath = std::string(configured) == "off" ? "" : configured;
-    conquest::ConquestHost host(static_cast<std::uint32_t>(std::time(nullptr)), port, savePath);
-    std::cout << "Conquest listening on 127.0.0.1:" << host.port() << std::endl;
+    conquest::ConquestHost host(static_cast<std::uint32_t>(std::time(nullptr)), port, savePath, lobby);
+    std::cout << "Conquest " << (lobby ? "lobby listening on all interfaces, port " : "listening on 127.0.0.1:") << host.port() << std::endl;
     const auto started = Clock::now();
     auto last = Clock::now();
     while (!host.playerLeft() && (host.playerConnected() || Clock::now() - started < JoinTimeout)) {
@@ -529,7 +534,7 @@ int main(int argc, char* argv[]) {
             options.runId.empty() ? newRunId() : options.runId);
         loadSimulationData();
         std::srand(LargeCombatScenario::SimulationRandomSeed);
-        if (options.scenario == "conquest") return runConquest(options.port);
+        if (options.scenario == "conquest") return runConquest(options.port, options.lobby);
         if (options.scenario == "conquest-balance") return runConquestBalance();
 
         World* world = World::instance(World::Mode::Server);

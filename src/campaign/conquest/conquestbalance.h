@@ -21,6 +21,17 @@ struct BalanceReport {
     // Bases held by each major faction at the start and the end.
     std::map<FactionId, unsigned> basesStart, basesEnd;
     std::map<FactionId, float> treasuryEnd;
+    // The economy over the run, sampled with the rest: values that left their range (stock outside 0..100,
+    // pressure outside 0..1, a non-contraband price outside 0.5x-4x), producers below their output floor, the
+    // mean price factor of non-contraband goods, the share of base samples that were strained or blockaded, the
+    // most any base was strained, and the change of the average stock between start and end.
+    unsigned rangeViolations = 0, floorViolations = 0;
+    double meanPrice = 0, strainedShare = 0, blockadedShare = 0;
+    float maxPressure = 0, stockStart = 0, stockEnd = 0;
+    unsigned economyNews = 0, convoysLost = 0;
+    // Live battles: the most that ran at once and the longest any ran (none may outlast MaxEngagementSeconds).
+    unsigned mostEngagements = 0;
+    float longestEngagement = 0;
 };
 
 // A scripted way to spend the same income, to check that no way of building a fleet dominates.

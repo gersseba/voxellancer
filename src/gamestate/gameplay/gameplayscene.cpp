@@ -50,6 +50,7 @@
 
 #include "ui/hud/hud.h"
 #ifndef VOXELLANCER_HEADLESS_SERVER
+#include "campaign/conquest/conquestclient.h"
 #include "campaign/conquest/conquestsession.h"
 #include "campaign/conquest/ui/conquestmap.h"
 #include "campaign/contracts/contractlevel.h"
@@ -206,6 +207,22 @@ void GamePlayScene::announceMission(const voxellancer::protocol::ContractStatus&
 }
 
 bool GamePlayScene::stationKey(int key) {
+#ifndef __EMSCRIPTEN__
+    if (auto* client = m_gamePlay.conquestClient(); client && client->inLobby()) {
+        if (key == GLFW_KEY_ENTER) client->setReady(!client->isReady());
+        return key == GLFW_KEY_ENTER;
+    }
+    if (auto* client = m_gamePlay.conquestClient(); client && client->ready() && client->joinOffers() &&
+        m_gamePlay.conquest()->mode() == conquest::ConquestSession::Mode::Map) {
+        using Assist = conquest::ConquestSession::Assist;
+        const bool wingman = key == GLFW_KEY_7, watch = key == GLFW_KEY_8, fleet = key == GLFW_KEY_9;
+        const auto bit = wingman ? 1 : watch ? 2 : 4;
+        if ((wingman || watch || fleet) && (client->joinOffers() & bit)) {
+            client->joinFight(wingman ? Assist::Wingman : watch ? Assist::Spectator : Assist::Fleet);
+            return true;
+        }
+    }
+#endif
     if (m_gamePlay.conquestMapVisible()) return m_conquestMap->key(key, *m_gamePlay.conquest());
     if (key == GLFW_KEY_F2) {
         const bool opening = !m_outfitter->developerVisible();
@@ -1295,6 +1312,46 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
         }
         m_outfitter->draw();
         if (m_gamePlay.conquestMapVisible()) m_conquestMap->draw(*m_gamePlay.conquest());
+#ifndef __EMSCRIPTEN__
+        if (const auto* client = m_gamePlay.conquestClient()) {
+            const glm::vec4 gold(1.0f, 0.85f, 0.4f, 1.0f);
+            if (client->inLobby()) {
+                UiFont::instance()->drawScreen("CONQUEST LOBBY", {0.5f, 0.30f}, 0.04f, gold, FontAlign::CENTER, 0.9f);
+                UiFont::instance()->drawScreen(std::to_string(client->readyPlayers()) + " OF " +
+                        std::to_string(client->players()) + " PILOT(S) READY",
+                    {0.5f, 0.42f}, 0.025f, glm::vec4(1), FontAlign::CENTER, 0.9f);
+                UiFont::instance()->drawScreen(client->isReady()
+                        ? "YOU ARE READY. THE GAME STARTS WHEN EVERYBODY IS / ENTER CANCEL / ESC MENU"
+                        : "ENTER READY UP / ESC MENU",
+                    {0.5f, 0.52f}, 0.02f, client->isReady() ? gold : glm::vec4(1), FontAlign::CENTER, 0.9f);
+            } else if (client->ready()) {
+                // Corner icon: stays while the world is paused, and flashes for a few seconds when it resumes.
+                const bool paused = client->halted() || client->allDocked();
+                const auto now = std::chrono::steady_clock::now();
+                if (paused != m_worldPaused) {
+                    m_worldPaused = paused;
+                    m_worldChanged = now;
+                }
+                if (client->joinOffers()) {
+                    const auto offers = client->joinOffers();
+                    std::string text = "JOIN THE FIGHT:";
+                    if (offers & 1) text += "  7 TAKE A WINGMAN";
+                    if (offers & 2) text += "  8 WATCH";
+                    if (offers & 4) text += "  9 JOIN WITH YOUR FLEET";
+                    else text += "  (FLEET JOIN NEEDS YOU TO BE CLOSER)";
+                    UiFont::instance()->drawScreen(text, {0.5f, 0.92f}, 0.02f, gold, FontAlign::CENTER, 0.9f);
+                }
+                const bool recent = std::chrono::duration<float>(now - m_worldChanged).count() < 3.0f;
+                if (paused)
+                    UiFont::instance()->drawScreen(client->halted() ? "|| WORLD WAITS: ANOTHER PILOT IS IN COMBAT"
+                                                                    : "|| WORLD PAUSED: ALL PILOTS DOCKED",
+                        {0.98f, 0.04f}, 0.018f, gold, FontAlign::RIGHT, 0.9f);
+                else if (recent)
+                    UiFont::instance()->drawScreen("> WORLD RUNNING", {0.98f, 0.04f}, 0.018f,
+                        glm::vec4(0.5f, 1.0f, 0.6f, 1.0f), FontAlign::RIGHT, 0.9f);
+            }
+        }
+#endif
         if (const auto* range = m_gamePlay.weaponRange(); range && !m_outfitter->developerVisible()) {
             UiFont::instance()->drawScreen(
                 "WEAPON RANGE / 1-6 CONTRACT / 7-9 LEGACY / 9 TOGGLE / 0 RESET",

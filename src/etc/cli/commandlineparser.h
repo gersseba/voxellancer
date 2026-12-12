@@ -20,6 +20,8 @@ public:
     bool multiplayerClient() const;
     bool localSingleplayer() const;
     std::string scenario() const;
+    // Address of a multiplayer Conquest lobby to join (host or host:port); empty when not given.
+    std::string joinAddress() const;
     BenchmarkMode benchmarkMode() const;
     std::string benchmarkRunId() const;
     std::string benchmarkClientId() const;

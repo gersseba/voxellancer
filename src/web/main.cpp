@@ -80,6 +80,10 @@ void onKey(GLFWwindow*, int key, int scan, int action, int mods) {
     game->inputHandler().onKeyEvent(key, scan, action, mods);
 }
 
+void onText(GLFWwindow*, unsigned int codepoint) {
+    game->inputHandler().onTextEvent(codepoint);
+}
+
 void frame() {
     try {
         GLFWwindow* window = glfwGetCurrentContext();
@@ -143,6 +147,7 @@ int main() {
             throw std::runtime_error("Could not initialize the local contracts session.");
         GLFWwindow* window = glfwGetCurrentContext();
         glfwSetKeyCallback(window, onKey);
+        glfwSetCharCallback(window, onText);
         glfwSetMouseButtonCallback(window, [](GLFWwindow*, int button, int action, int mods) {
             game->inputHandler().onMouseButtonEvent(button, action, mods);
         });
