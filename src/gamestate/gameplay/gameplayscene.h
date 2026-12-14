@@ -33,7 +33,7 @@ class WorldTreeRenderer;
 class HudOverlay;
 #include "ui/hud/combathud.h"
 #include "ui/hud/combattargets.h"
-class StationOutfitter;
+class DeveloperConsole;
 namespace conquest { class ConquestMap; }
 #include "voxeleffect/combateffects.h"
 class CombatEffectRenderer;
@@ -78,7 +78,7 @@ protected:
     float m_fps;
 #ifndef VOXELLANCER_HEADLESS_SERVER
     mutable std::unique_ptr<HudOverlay> m_hudOverlay;
-    mutable std::unique_ptr<StationOutfitter> m_outfitter;
+    mutable std::unique_ptr<DeveloperConsole> m_developerConsole;
     mutable bool m_worldPaused = false;
     mutable std::chrono::steady_clock::time_point m_worldChanged{};
     std::unique_ptr<CombatHud> m_combatHud;
@@ -93,9 +93,6 @@ protected:
     std::unordered_set<std::uint64_t> m_pendingRemoteContentKeys;
     bool m_remotePreviewWasActive = false;
     bool m_remoteContentSyncNeeded = true;
-    bool m_contractOverlayActive = false;
-    bool m_contractWasStation = false;
-    std::optional<voxellancer::protocol::ContractPhase> m_particlePhase;
     struct RemoteLeadCue {
         voxellancer::protocol::EntityId actor;
         voxellancer::protocol::EntityId target;
@@ -113,13 +110,15 @@ protected:
     void updateRemoteVoxelProxies();
     void updateRemoteInfoOverlay();
     void drawRemoteContacts(const Camera& camera) const;
+    void drawLocalCombatContacts(const Camera& camera) const;
     bool conquestCombat() const;
+    // The combat HUD serves Conquest fights and the gun range, which is the same practice combat UI.
+    bool combatHud() const;
     CombatHudShip combatHudShip(const voxellancer::protocol::EntitySnapshot& snapshot, bool own) const;
     std::vector<TargetCandidate> combatTargetCandidates() const;
     void updateCombatTarget();
     void updateCombatEffects();
     void drawEffectPreview() const;
-    void announceMission(const voxellancer::protocol::ContractStatus& contract);
 #endif
 
 

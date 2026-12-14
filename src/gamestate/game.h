@@ -50,8 +50,6 @@ public:
     void conquestFailed(const std::string& error);
     void conquestEnded(const std::string& reason);
     void setConnectionError(const std::string& error);
-    // Called when the player picks singleplayer; forks the local server process.
-    void setLocalServerLauncher(std::function<void()> launcher);
 
     virtual void update(float deltaSec) override;
     void draw();
@@ -67,7 +65,6 @@ protected:
     float m_smoothedFps;
     std::unique_ptr<MainMenu> m_mainMenu;
     std::string m_connectionError;
-    std::function<void()> m_localServerLauncher;
     std::function<void()> m_conquestLauncher;
     std::function<void(bool, const std::string&)> m_conquestMultiplayerLauncher;
     std::string m_conquestNote;

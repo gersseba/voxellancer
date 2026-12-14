@@ -1,15 +1,11 @@
 # Weapons, shields, and voxel damage
 
 **Status: implemented first pass, reference-tested; balance still needs playtesting.**
-The six catalog weapons use these live INI values in solo and co-op contracts.
-Station purchases, inventory, and per-mount fitting are implemented; progress
-persists between missions and in local solo base checkpoints, but resets on New Run.
-Post-attack salvage can also award a catalog gun or a personal run upgrade.
-Payload amplifiers add 15% of base damage per stack to all newly fired gun
-projectiles; shield capacitors add 20% of authored shield capacity per stack,
-preserving charge fraction. Refits and shield purchases retain these bonuses.
-The tables below are unmodified reference values; UI weapon statistics include
-the current pilot's payload bonuses.
+The six catalog weapons use these live INI values in Conquest and standalone
+combat scenarios. Their projectiles share one resolver, while shops and authored
+ship loadouts decide which weapons, shields, reactors and modules are available.
+The tables below are unmodified reference values; gameplay UI statistics may
+include fitted tier and module modifiers.
 
 ## Scope
 
@@ -36,8 +32,8 @@ ships, avoiding a half-drawn shell on large ships.
   shields, armor, and normal blocks. Damage is per trigger event; scatter
   weapons explicitly identify the pellet count.
 - Cadence and impact pattern remain necessary internal balance parameters.
-  Contract progression uses a regenerating firing-energy
-  reserve, not ammunition, reloading, heat, or shield coupling.
+  Ships may opt into a regenerating firing-energy reserve instead of
+  ammunition, reloading, heat, or shield coupling.
 
 ## Reference targets and units
 
@@ -60,70 +56,6 @@ ships, avoiding a half-drawn shell on large ships.
 The [profiled projectile resolver](../src/world/handler/mover.cpp) applies the
 budgets below through continuous shield and hull accounting. Legacy unprofiled
 weapons and body collisions retain their existing damage paths.
-
-## Contract threat points and progression
-
-The starter reference is **6 TP**: two Pulse I guns (2), 200 shield HP (2),
-100 energy with 40/s regeneration (1), and authored hull/mobility allowances
-(0.5 each). One shield TP is 100 HP: five seconds of one basic gun's fire.
-This is a build rating assuming charged reserves, not a moment-to-moment health
-indicator. Generator losses reduce effective reactor/shield ratings.
-
-Weapon raw TP is `(shield DPS + normal-hull DPS) / 40`, including the run's
-damage multiplier. Energy efficiency is not itself threat: DPS divided by
-energy/s would overvalue low-output efficient weapons. Instead, discrete
-30 Hz firing windows calculate the fraction of scheduled damage affordable
-with the actual shared capacity, regeneration, recharge delay and energy cost.
-Offense TP is raw output times `0.65 x five-second duty + 0.35 x twenty-second
-duty`. Reactor reserves also contribute `capacity / 200 + regeneration / 80`
-TP, reflecting burst headroom and recovery. Scatter is rated at its full-pellet
-ceiling; range, accuracy and impact patterns still need combat playtesting.
-
-Shield recovery is measured after non-breaking damage followed by a five-second
-quiet interval. Recoverable HP is `min(capacity, regeneration x max(0, 5-delay))`.
-The starter recovers 60 HP in that interval. Recovery TP is
-`clamp((recoverable HP - 60) / 200, 0, 0.5)`: Starter and Bulwark receive zero,
-Balanced Mk2 0.15, and Flux 0.45 TP. Broken shields instead need five seconds
-without ship damage and receive no recovery premium for that window.
-
-Expected strength at depth d is `6 + 1.5 x (d-1)` TP. Ordinary opposition gets
-1.4 times that budget, crossfire/blockade/hostile signals 1.75 times, and the
-finale 1.8 times. Counts scale from one to four ships per surviving pilot.
-Six authored profiles mix light interceptors, Mox gunships, basic defenders and
-cruisers, including one-gun/high-shield and multiple-gun/low-shield builds.
-Weapon damage, shields and reactor recovery scale to the fixed budget; player
-equipment never causes rubber-banding. Intact enemy reactors are sized and
-verified for at least five seconds of complete volleys from a full reserve.
-
-Ten intermediate depths with optional bases at 2, 4, 7 and 9 allow sustained
-investment before the finale. Every victory banks `50 + 10 x depth` credits.
-Three shuffled personal cards mix actual module salvage with payload, shield,
-reactor and credit salvage; a cash choice is retained to fund stations.
-Each surviving equipped gun mount rolls 12%, each shield/energy generator 15%.
-Destroyed or detached modules do not roll; rare guns are never fabricated to
-fill empty choices. Shield-generator drops yield their catalog shield or up to
-two capacitor stacks; reactor drops yield up to two energy stacks. These rare
-module cards are distinct from guaranteed one-stack salvage, so generator
-survival actually changes the available rewards.
-
-Payload/shield/reactor stacks add 15% damage, 20% capacity, or 25% energy capacity
-and regeneration against base values, respectively, up to six stacks each.
-Stations sell the same upgrades for `75 + 25 x current stacks` credits, plus
-the existing gun/shield market. Plan around roughly **1-2 TP of net improvement
-per combat mission**, banking credits for larger station jumps. **18-24 TP**
-(3-4 times the starter) is attainable through real rewards and station/refit
-actions before the finale; it is not a hard cap or a claim of playtested combat
-difficulty. Two Pulse II guns, six payload/shield/reactor stacks and a Bulwark
-rate about 20.5 TP. Extra guns require reactor investment to count at full output.
-
-Missing voxels are a persistent running cost; partial HP damage is not.
-Surviving voxels recover HP for free after each fight, while missing voxels carry
-into later sorties and base checkpoints. Bases rebuild them for a fixed 1 CR per missing hull
-voxel (`contracts.hullVoxelRepairPrice`); an armed mount instead costs half its
-last fitted weapon's buy value, rounded down, including reconstruction of the
-destroyed weapon. Empty mounts, engines and generators use the hull voxel price.
-Stored weapons sell for half their catalog buy value. Repairs and sales do not
-count as mission earnings, and repairs cannot revive a destroyed pilot.
 
 ## Initial weapon roster
 
@@ -163,11 +95,12 @@ Pulse II is the only straight tier upgrade. The other guns are sidegrades:
 each beats Pulse I at one job and pays with range, energy, cadence or a weak
 damage type.
 
-### Contract reactors and shield builds
+### Reactors and shields
 
-Contract pilots share 100 weapon energy across all mounts, regenerating 40/s
-at all times, including while firing. Unaffordable triggers spawn nothing and
-spend nothing. Scatter pays once for all eight pellets. Mount priority rotates
+Ships configured with the catalog reference reactor share 100 weapon energy
+across all mounts, regenerating 40/s including while firing. Unaffordable
+triggers spawn nothing and spend nothing. Scatter pays once for all eight
+pellets. Mount priority rotates
 between requests so one mount cannot permanently monopolize a nearly empty
 reserve.
 
@@ -198,10 +131,9 @@ shield without refund. Switching builds is allowed at full price; rebuying the
 equipped build is rejected without charging. Bases refill shields and weapon
 energy, not hulls. New Run restores Starter and a full reactor.
 
-Flight HUD bars show current/max reserves, shield recharge waits, broken shields, and
-low-energy feedback. Weapon cards expose energy per trigger. Only contract
-pilots currently opt into reactors; existing NPCs and legacy scenarios retain
-unlimited firing unless reactor properties are authored.
+Flight HUD bars show current/max reserves, shield recharge waits, broken
+shields, and low-energy feedback. Weapon cards expose energy per trigger.
+NPCs and scenarios without reactor properties retain unlimited firing.
 
 ### Fixed projectile profiles
 
@@ -233,8 +165,8 @@ crucial voxel at medium and long range without being visible as spray.
 | Scatter Cannon | 0° | fixed 8-pellet ring | — | — |
 
 A voxel is 1 U. Measured with perfect AI aim at 300 U, Pulse I lands about 80%
-of shots on a head-on raider (7 × 3 voxel silhouette) and 100% on the contract
-ship.
+of shots on a head-on raider (7 × 3 voxel silhouette) and 100% on the shielded
+reference hull.
 
 One-to-one ownership means one projectile *definition* per weapon, not one
 projectile instance per trigger event. Scatter repeats its own fixed pellet
@@ -415,7 +347,7 @@ sold; unsuccessful actions do not reroll it. Fitted weapons are separate from
 storage capacity. The equipment screen swaps one exact mount and returns its
 previous gun to storage. Buying/fitting clears personal readiness.
 
-Focused [contract tests](../test/server/testtcpserver.cpp) cover surface versus
+Focused [combat tests](../test/server/testtcpserver.cpp) cover surface versus
 narrow-cone propagation (including off-center hits on scaled, rotated hulls),
 mixed armor/normal budgets, propagation depth and fraction, plasma
 occlusion, hard range, shield overflow, invulnerability, scatter totals,

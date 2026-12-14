@@ -29,12 +29,15 @@ public:
     void setFiring(bool active) { m_firing = active; }
     void setCrossHairOffset(const glm::vec2& mousePosition);
     bool leadIsLinedUp(const Ray& ray, const WorldObject& target) const;
+    const std::optional<glm::vec3>& leadPoint() const { return m_leadPoint; }
     void selectAtCrosshair();
 
     void setTarget(WorldObject* target);
     WorldObject* target();
     void setView(const View* view);
     void setStatusLabels(bool visible) { m_statusLabels = visible; }
+    // When the combat HUD draws contact markers and the lead cue, these are skipped here so each appears once.
+    void setCombatMarkers(bool drawn) { m_combatMarkers = drawn; }
 
     void update(float deltaSec);
     void draw();
@@ -48,7 +51,7 @@ private:
     const View* m_view = nullptr;
     Handle<WorldObject> m_target, m_leadTarget;
     Property<bool> m_drawHud;
-    bool m_statusLabels = true, m_firing = false;
+    bool m_statusLabels = true, m_firing = false, m_combatMarkers = false;
     glm::vec3 m_crosshairDirection{0, 0, -1};
     std::optional<glm::vec3> m_leadPoint;
     std::unique_ptr<WorldTreeScanner> m_scanner;

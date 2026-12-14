@@ -348,7 +348,7 @@ void Mover::moveProfiledProjectile(Projectile &projectile, float deltaSec, unsig
                     const float materialDamage = voxel->armored() ? profile.armor : profile.normal;
                     const float capacity = materialDamage * fraction;
                     const float damage = capacity >= voxel->hp() - 1e-4f ? voxel->hp() : capacity;
-                    impacts.emplace_back(target, voxel, direction * damage, 0, true);
+                    impacts.emplace_back(target, voxel, direction * damage, 0.0f, true);
                     impacts.back().setDamage(damage);
                     return damage / materialDamage;
                 };

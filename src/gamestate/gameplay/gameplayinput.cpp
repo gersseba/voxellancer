@@ -69,30 +69,6 @@ void GamePlayInput::onKeyEvent(int key, int scancode, int action, int mods) {
         if (m_waitingOnly) {
             return;
         }
-        const auto contract = m_gamePlay.running().contractStatus();
-        if (contract) {
-            using namespace voxellancer::protocol;
-            if (key == GLFW_KEY_O || key == GLFW_KEY_TAB) {
-                auto& overlay = m_gamePlay.scene().hudOverlay();
-                const bool show = key == GLFW_KEY_O ||
-                    !overlay.visible() || overlay.minimized();
-                overlay.setVisible(show);
-                overlay.setMinimized(false);
-                m_gamePlay.setMouseCursorFree(show);
-                return;
-            }
-            if (contract->phase == ContractPhase::Station) {
-                if (key == GLFW_KEY_ENTER) {
-                    m_gamePlay.running().submitContractAction(ContractActionKind::Ready);
-                    return;
-                }
-                if (key == GLFW_KEY_B || key == GLFW_KEY_N) {
-                    m_gamePlay.running().submitContractAction(key == GLFW_KEY_B
-                        ? ContractActionKind::BuyGun : ContractActionKind::BuyShield);
-                    return;
-                }
-            }
-        }
 
         if (key == GLFW_KEY_F) {
             m_gamePlay.setFreecamActive(!m_gamePlay.freecamActive());

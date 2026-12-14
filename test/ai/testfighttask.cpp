@@ -199,8 +199,8 @@ go_bandit([]() {
 
         it("leads moving targets using inherited projectile velocity and rejects unreachable shots", []() {
             World world(World::Mode::Server);
-            std::unique_ptr<Ship> owner(WorldObjectBuilder("contractraider",world).buildShip());
-            std::unique_ptr<Ship> target(WorldObjectBuilder("contractraider",world).buildShip());
+            std::unique_ptr<Ship> owner(WorldObjectBuilder("bolt",world).buildShip());
+            std::unique_ptr<Ship> target(WorldObjectBuilder("bolt",world).buildShip());
             target->transform().setPosition(glm::vec3(0,0,-300));
             const auto mount = owner->components().hardpoints().front();
             owner->physics().setSpeed(Speed(glm::vec3(100,0,0),glm::vec3(0)));
@@ -224,7 +224,7 @@ go_bandit([]() {
 
         it("converges manual fire at the nearest crosshair voxel or shortest gun range", []() {
             World world(World::Mode::Server);
-            auto* shooter = buildTarget(world, "contractship", glm::vec3(0));
+            auto* shooter = buildTarget(world, "bolt", glm::vec3(0));
             auto* target = new WorldObject();
             target->setWorld(world);
             target->addVoxel(new Voxel(glm::ivec3(2, 0, 0), 0xffffff, 1, 100));
@@ -276,7 +276,7 @@ go_bandit([]() {
 
         it("aims at a surviving voxel near the mass center of a hollow target", []() {
             World world(World::Mode::Server);
-            std::unique_ptr<Ship> owner(WorldObjectBuilder("contractraider", world).buildShip());
+            std::unique_ptr<Ship> owner(WorldObjectBuilder("basicship", world).buildShip());
             WorldObject target;
             target.setWorld(world);
             target.addVoxel(new Voxel(glm::ivec3(0, 2, 0), 0xffffff, 1, 100));
@@ -329,7 +329,7 @@ go_bandit([]() {
 
         it("limits AI engine inputs to the same unit vectors as player controls", []() {
             World world(World::Mode::Server);
-            std::unique_ptr<Ship> ship(WorldObjectBuilder("contractraider", world).buildShip());
+            std::unique_ptr<Ship> ship(WorldObjectBuilder("basicship", world).buildShip());
             auto* computer = ship->boardComputer();
             computer->setEngineState(EngineState(glm::vec3(1, 1, 1), glm::vec3(-1, 1, 1)));
             computer->update(1.0f / 30.0f);
@@ -342,8 +342,8 @@ go_bandit([]() {
 
         it("turns the interceptor toward a directly rearward target and clears thrust after target loss", []() {
             World world(World::Mode::Server);
-            auto* owner = buildTarget(world,"contractraider",glm::vec3(0));
-            auto* target = buildTarget(world,"contractraider",glm::vec3(0,0,300));
+            auto* owner = buildTarget(world,"basicship",glm::vec3(0));
+            auto* target = buildTarget(world,"basicship",glm::vec3(0,0,300));
             world.god().spawn();
             FightTask task(owner->boardComputer(),{target->handle<WorldObject>()},AiArchetype::Interceptor);
             task.update(1.0f/30);
@@ -361,8 +361,8 @@ go_bandit([]() {
 
         it("brakes an interceptor on a high-closing-speed collision course instead of chasing through", []() {
             World world(World::Mode::Server);
-            auto* owner = buildTarget(world,"contractraider",glm::vec3(0));
-            auto* target = buildTarget(world,"contractraider",glm::vec3(0,0,-100));
+            auto* owner = buildTarget(world,"basicship",glm::vec3(0));
+            auto* target = buildTarget(world,"basicship",glm::vec3(0,0,-100));
             world.god().spawn();
             owner->physics().setSpeed(Speed(glm::vec3(0,0,-120),glm::vec3(0)));
             FightTask task(owner->boardComputer(),{target->handle<WorldObject>()},AiArchetype::Interceptor);
@@ -373,8 +373,8 @@ go_bandit([]() {
 
         it("recovers its reactor in bursts without letting an unaffordable mount starve usable guns", []() {
             World world(World::Mode::Server);
-            auto* owner = buildTarget(world,"contractship",glm::vec3(0));
-            auto* target = buildTarget(world,"contractraider",glm::vec3(0,0,-250));
+            auto* owner = buildTarget(world,"basicship",glm::vec3(0));
+            auto* target = buildTarget(world,"basicship",glm::vec3(0,0,-250));
             world.god().spawn();
             auto& factions = world.factionMatrix();
             owner->character()->setFaction(factions.policeFaction());
@@ -510,8 +510,8 @@ go_bandit([]() {
 
         it("blends lead independently and rejects invalid skill changes without changing the configuration", []() {
             World world(World::Mode::Server);
-            auto* owner = buildTarget(world,"contractraider",glm::vec3(0));
-            auto* target = buildTarget(world,"contractraider",glm::vec3(0,0,-300));
+            auto* owner = buildTarget(world,"bolt",glm::vec3(0));
+            auto* target = buildTarget(world,"bolt",glm::vec3(0,0,-300));
             world.god().spawn();
             target->physics().setSpeed(Speed(glm::vec3(100,0,0),glm::vec3(0)));
             std::vector<Handle<WorldObject>> targets{target->handle<WorldObject>()};
@@ -540,9 +540,9 @@ go_bandit([]() {
 
         it("slews the crosshair slowly at zero tracking, retains it on target switches, and tracks instantly at one", []() {
             World world(World::Mode::Server);
-            auto* owner = buildTarget(world,"contractraider",glm::vec3(0));
-            auto* target = buildTarget(world,"contractraider",glm::vec3(40,0,-250));
-            auto* other = buildTarget(world,"contractraider",glm::vec3(-100,0,-250));
+            auto* owner = buildTarget(world,"bolt",glm::vec3(0));
+            auto* target = buildTarget(world,"bolt",glm::vec3(40,0,-250));
+            auto* other = buildTarget(world,"bolt",glm::vec3(-100,0,-250));
             world.god().spawn();
             const auto mount = owner->components().hardpoints().front();
             const auto origin = mount->voxel()->position();
@@ -575,8 +575,8 @@ go_bandit([]() {
         it("keeps shooting skill and shooting randomness out of both flight controllers", []() {
             for (auto behaviour : {AiArchetype::Fighter,AiArchetype::Interceptor}) {
                 World world(World::Mode::Server);
-                auto* owner = buildTarget(world,"contractraider",glm::vec3(0));
-                auto* target = buildTarget(world,"contractraider",glm::vec3(30,0,-250));
+                auto* owner = buildTarget(world,"bolt",glm::vec3(0));
+                auto* target = buildTarget(world,"bolt",glm::vec3(30,0,-250));
                 target->info().setInvulnerable(true);
                 world.god().spawn();
                 FightTask task(owner->boardComputer(),{target->handle<WorldObject>()},behaviour,{1,1,1});
@@ -599,10 +599,10 @@ go_bandit([]() {
         });
 
         it("calibrates accuracy with real pulse projectiles against stationary voxel and spherical targets", []() {
-            for (const char* definition : {"contractraider","contractship"}) {
+            for (const char* definition : {"bolt"}) {
                 for (float accuracy : {0.0f,0.5f,1.0f}) {
                     World world(World::Mode::Server);
-                    auto* owner = buildTarget(world,"contractraider",glm::vec3(0));
+                    auto* owner = buildTarget(world,"bolt",glm::vec3(0));
                     auto* target = buildTarget(world,definition,glm::vec3(0,0,-300));
                     target->info().setInvulnerable(true);
                     for (const auto& mount : owner->components().hardpoints())
@@ -641,8 +641,8 @@ go_bandit([]() {
 
         it("counts a scatter volley once even when several pellets hit its designated opponent", []() {
             World world(World::Mode::Server);
-            auto* owner = buildTarget(world,"contractraider",glm::vec3(0));
-            auto* target = buildTarget(world,"contractship",glm::vec3(0,0,-100));
+            auto* owner = buildTarget(world,"bolt",glm::vec3(0));
+            auto* target = buildTarget(world,"bolt",glm::vec3(0,0,-100));
             target->info().setInvulnerable(true);
             for (const auto& mount : owner->components().hardpoints())
                 mount->setWeapon(mount == owner->components().hardpoints().front() ?

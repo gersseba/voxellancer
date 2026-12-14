@@ -352,16 +352,9 @@ int main(int argc, char* argv[]) {
         return 1;
     }
     const std::string scenario = clParser.scenario();
-    if (!scenario.empty() && scenario != "shield-showcase" && scenario != "contracts" &&
+    if (!scenario.empty() && scenario != "shield-showcase" &&
         scenario != "ai-comparison" && scenario != "weapon-range") {
         std::cerr << "Unknown scenario: " << scenario << ".\n";
-        delete initTimer;
-        return 1;
-    }
-    if (scenario == "contracts" &&
-        (benchmarkMode != BenchmarkMode::None ||
-         clParser.multiplayerClient() || clParser.serverPreview())) {
-        std::cerr << "-scenario contracts cannot be combined with benchmarks or remote client options.\n";
         delete initTimer;
         return 1;
     }
@@ -427,8 +420,7 @@ int main(int argc, char* argv[]) {
                     std::filesystem::absolute(argv[0]),
                     port,
                     benchmarkMode == BenchmarkMode::LargeCombat,
-                    runId,
-                    scenario == "contracts")) {
+                    runId)) {
                 throw std::runtime_error(localServer.lastError());
             }
             preconnectedClient = connectToLocalServer(&localServer, port);
@@ -554,34 +546,23 @@ int main(int argc, char* argv[]) {
             game->setJoinAddress(joinAddress);
             const std::filesystem::path executable = std::filesystem::absolute(argv[0]);
             // Forks the local server and connects to it; runs when the player picks singleplayer.
-            const auto connect = [executable, &localServer, &pendingConnection, &cancelConnection](bool fork) {
-                if (pendingConnection.valid() || localServer.isRunning()) return;
-                try {
-                    std::uint16_t port = 27801;
-                    LocalServerProcess* server = nullptr;
-                    if (fork) {
-                        port = availableLocalPort();
-                        if (!localServer.start(executable, port, false, {}, true)) {
-                            throw std::runtime_error(localServer.lastError());
-                        }
-                        server = &localServer;
-                    }
-                    pendingConnection = std::async(std::launch::async,
-                        [server, port, &cancelConnection]() {
-                            return connectToLocalServer(server, port, &cancelConnection);
-                        });
-                } catch (const std::exception& exception) {
-                    glow::warning("Could not set up server connection: %;", exception.what());
-                    game->setConnectionError(exception.what());
-                }
+            // Connects to the remote server given with -multiplayer-client.
+            const auto connect = [&pendingConnection, &cancelConnection]() {
+                if (pendingConnection.valid()) return;
+                pendingConnection = std::async(std::launch::async,
+                    [&cancelConnection]() {
+                        return connectToLocalServer(nullptr, 27801, &cancelConnection);
+                    });
             };
+            if (clParser.multiplayerClient()) connect();
+
             // Each Conquest game gets its own server process, which exits when the player leaves.
             game->setConquestLauncher([executable, &conquestServer, &pendingConquest, &cancelConnection] {
                 if (pendingConquest.valid()) return;
                 try {
                     conquestServer.stop();
                     const std::uint16_t port = availableLocalPort();
-                    if (!conquestServer.start(executable, port, false, {}, false, true)) {
+                    if (!conquestServer.start(executable, port, false, {}, true)) {
                         throw std::runtime_error(conquestServer.lastError());
                     }
                     pendingConquest = std::async(std::launch::async, [&conquestServer, port, &cancelConnection] {
@@ -601,7 +582,7 @@ int main(int argc, char* argv[]) {
                         conquestServer.stop();
                         std::uint16_t port = conquest::DefaultMultiplayerPort;
                         if (const char* configured = std::getenv("VL_CONQUEST_PORT")) port = static_cast<std::uint16_t>(std::stoul(configured));
-                        if (!conquestServer.start(executable, port, false, {}, false, true, true)) {
+                        if (!conquestServer.start(executable, port, false, {}, true, true)) {
                             throw std::runtime_error(conquestServer.lastError());
                         }
                         pendingConquest = std::async(std::launch::async, [&conquestServer, port, &cancelConnection] {
@@ -617,8 +598,6 @@ int main(int argc, char* argv[]) {
                     game->conquestFailed(exception.what());
                 }
             });
-            if (clParser.multiplayerClient()) connect(false);
-            else game->setLocalServerLauncher([connect] { connect(true); });
         } else if (benchmarkMode == BenchmarkMode::LargeCombat ||
             clParser.multiplayerClient()) {
             game->gamePlay().setInitialScenario(99);

@@ -286,7 +286,7 @@ go_bandit([]() {
                 ship->setShieldType(ShieldType::Sphere);
                 auto slot = std::make_shared<ShieldSlot>(&ship->components(),0);
                 auto shield = std::make_shared<Shield>("test");
-                shield->setMaxHP(ship == attacker ? 10000 : 10);
+                shield->setMaxHP(ship == attacker ? 10000.0f : 10.0f);
                 shield->refill();
                 slot->setShield(shield);
                 ship->components().addShieldSlot(slot);

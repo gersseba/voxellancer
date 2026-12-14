@@ -6,27 +6,18 @@
 using namespace bandit;
 
 go_bandit([]() {
-    describe("Main menu connection gating", []() {
-        it("blocks starting and resuming until the server is ready", []() {
+    describe("Main menu session gating", []() {
+        it("blocks resuming until a session has started", []() {
             MainMenuState menu;
-            AssertThat(menu.selectContracts(), Equals(false));
             AssertThat(menu.resume(), Equals(false));
             AssertThat(menu.visible(), Equals(true));
-            menu.settings();
-            AssertThat(menu.page() == MainMenuState::Page::Settings, Equals(true));
-            menu.show();
-            menu.setConnectionReady(true);
-            AssertThat(menu.resume(), Equals(false));
-            AssertThat(menu.selectContracts(), Equals(true));
+            menu.startConquest();
             AssertThat(menu.visible(), Equals(false));
         });
 
         it("resumes the existing session without starting it again", []() {
             MainMenuState menu;
-            menu.setConnectionReady(true);
-            AssertThat(menu.selectContracts(), Equals(true));
-            menu.show();
-            AssertThat(menu.selectContracts(), Equals(true));
+            menu.startConquest();
             menu.show();
             menu.settings();
             menu.show();
@@ -34,44 +25,22 @@ go_bandit([]() {
             AssertThat(menu.visible(), Equals(false));
         });
 
-        it("returns to the menu on connection loss and blocks session actions", []() {
-            MainMenuState menu;
-            menu.setConnectionReady(true);
-            menu.selectContracts();
-            menu.setConnectionReady(false);
-            AssertThat(menu.visible(), Equals(true));
-            AssertThat(menu.selectContracts(), Equals(false));
-            AssertThat(menu.resume(), Equals(false));
-            menu.setConnectionReady(true);
-            AssertThat(menu.contractsEnabled(), Equals(true));
-            AssertThat(menu.resume(), Equals(true));
-        });
-
-        it("does not interrupt settings when a connection becomes ready or is lost", []() {
+        it("keeps the settings page when no session is active", []() {
             MainMenuState menu;
             menu.settings();
-            menu.setConnectionReady(true);
+            AssertThat(menu.resume(), Equals(false));
             AssertThat(menu.page() == MainMenuState::Page::Settings, Equals(true));
-            menu.setConnectionReady(false);
-            AssertThat(menu.page() == MainMenuState::Page::Settings, Equals(true));
-            AssertThat(menu.selectContracts(), Equals(false));
         });
 
-        it("allows local scenarios without a server and resumes after connection loss", []() {
+        it("allows local scenarios and resumes them after returning to the menu", []() {
             MainMenuState menu;
             menu.scenarios();
             AssertThat(menu.page() == MainMenuState::Page::Scenarios, Equals(true));
             menu.startScenario();
             AssertThat(menu.visible(), Equals(false));
-            menu.setConnectionReady(false);
-            AssertThat(menu.visible(), Equals(false));
             menu.show();
             AssertThat(menu.resume(), Equals(true));
-            AssertThat(menu.selectContracts(), Equals(false));
-            menu.setConnectionReady(true);
-            AssertThat(menu.selectContracts(), Equals(true));
-            menu.setConnectionReady(false);
-            AssertThat(menu.visible(), Equals(true));
+            AssertThat(menu.visible(), Equals(false));
         });
 
         it("exposes the standalone test and legacy scenario IDs", []() {

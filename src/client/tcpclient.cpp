@@ -6,6 +6,7 @@
 #include <limits>
 
 #ifndef __EMSCRIPTEN__
+#include <SFML/Network/Dns.hpp>
 #include <SFML/System/Time.hpp>
 #include "protocol/localstream_sfml.h"
 #endif
@@ -63,8 +64,9 @@ bool TcpClient::connectRemote(const std::string& address, std::uint16_t port) {
         return fail("Cannot connect using the current TCP client state or port.");
     }
     m_localStream.reset();
-    const auto resolved = sf::IpAddress::resolve(address);
-    if (!resolved || m_socket.connect(*resolved, port, sf::seconds(2)) != sf::Socket::Status::Done) {
+    const auto resolved = sf::Dns::resolve(address);
+    if (!resolved || resolved->empty() ||
+        m_socket.connect(resolved->front(), port, sf::seconds(2)) != sf::Socket::Status::Done) {
         return fail("Could not connect to the simulation server.");
     }
     m_socket.setBlocking(false);
@@ -132,27 +134,6 @@ bool TcpClient::sendInput(const voxellancer::protocol::InputCommand& command) {
     if (!queuePacket(packet.data(), packet.size())) return false;
     // The local simulation advances before the next client poll.
     return !m_localStream || flushOutput();
-}
-
-bool TcpClient::sendContractAction(voxellancer::protocol::ContractActionKind action,
-    std::uint8_t weapon, glm::ivec3 cell, std::uint8_t node,
-    voxellancer::protocol::RewardChoice choice, std::uint8_t shield, ShieldType shieldShape) {
-    if (!m_connected || !m_actor || !m_contractStatus ||
-        m_contractActionSequence == std::numeric_limits<std::uint64_t>::max()) {
-        return fail("Cannot send a station action without an active contract session.");
-    }
-    voxellancer::protocol::ContractActionPacket packet{};
-    if (!voxellancer::protocol::encodeContractAction(
-            {m_contractActionSequence + 1, m_contractStatus->mission, action, weapon, cell, node, choice, shield, shieldShape}, packet) ||
-        !queuePacket(packet.data(), packet.size())) {
-        return fail("Could not queue the station action.");
-    }
-    ++m_contractActionSequence;
-    return true;
-}
-
-std::optional<voxellancer::protocol::ContractStatus> TcpClient::contractStatus() const {
-    return m_contractStatus;
 }
 
 bool TcpClient::requestSnapshotResync() {
@@ -355,15 +336,6 @@ bool TcpClient::processFrames() {
                 voxellancer::protocol::DecodeError::None)
                 return fail("Server sent an invalid projectile-impact event.");
             m_projectileImpactEvents.push_back(std::move(event));
-            break;
-        }
-        case 15: {
-            voxellancer::protocol::ContractStatus status;
-            if (!m_actor || voxellancer::protocol::decodeContractStatus(
-                    packet, packetSize, status) != voxellancer::protocol::DecodeError::None) {
-                return fail("Server sent an invalid contract status.");
-            }
-            m_contractStatus = status;
             break;
         }
         case 13: {

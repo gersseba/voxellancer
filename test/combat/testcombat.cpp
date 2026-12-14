@@ -35,7 +35,7 @@ namespace {
     }
 
     Ship* buildShip(World& world, float x, float z) {
-        Ship* ship = WorldObjectBuilder("contractship", world).buildShip();
+        Ship* ship = WorldObjectBuilder("bolt", world).buildShip();
         ship->transform().setPosition(glm::vec3(x, 0.0f, z));
         return ship;
     }
@@ -167,8 +167,8 @@ go_bandit([]() {
         });
     });
 
-    describe("Ship handling", [] {
-        it("reaches the authored top speed and turn rate regardless of hull mass", [] {
+    describe("Ship handling", [&] {
+        it("reaches the authored top speed and turn rate regardless of hull mass", [&] {
             loadData();
             WorldResetGuard guard;
             World::reset(false);

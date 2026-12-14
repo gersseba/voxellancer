@@ -1,38 +1,51 @@
 #include "combateffectrenderer.h"
 
 #include <GL/glew.h>
+#include <cstddef>
 #include <glow/Buffer.h>
 #include <glow/Program.h>
 #include <glow/VertexArrayObject.h>
 #include <glow/VertexAttributeBinding.h>
 
 #include "display/rendering/shaderloader.h"
-#include "voxelmesh.h"
 
-CombatEffectRenderer::CombatEffectRenderer(): m_mesh(new VoxelMesh()) {}
+namespace {
+    // Triangle-strip corners of a unit cube centred on the origin, 14 vertices per box.
+    const glm::vec3 strip[14] = {
+        {0.5f,0.5f,0.5f}, {-0.5f,0.5f,0.5f}, {0.5f,-0.5f,0.5f}, {-0.5f,-0.5f,0.5f},
+        {-0.5f,-0.5f,-0.5f}, {-0.5f,0.5f,0.5f}, {-0.5f,0.5f,-0.5f}, {0.5f,0.5f,0.5f},
+        {0.5f,0.5f,-0.5f}, {0.5f,-0.5f,0.5f}, {0.5f,-0.5f,-0.5f}, {-0.5f,-0.5f,-0.5f},
+        {0.5f,0.5f,-0.5f}, {-0.5f,0.5f,-0.5f}
+    };
+}
+
+CombatEffectRenderer::CombatEffectRenderer() {}
 CombatEffectRenderer::~CombatEffectRenderer() = default;
 
 void CombatEffectRenderer::initialize() {
     m_program = new glow::Program();
     m_program->attach(
-        createShaderFromFiles(GL_VERTEX_SHADER,{"data/shader/effects/combat.vert",
-            "data/shader/lib/quaternion.glsl"}),
+        createShaderFromFile(GL_VERTEX_SHADER,"data/shader/effects/combat.vert"),
         createShaderFromFile(GL_FRAGMENT_SHADER,"data/shader/effects/combat.frag"));
     m_array = new glow::VertexArrayObject();
     m_buffer = new glow::Buffer(GL_ARRAY_BUFFER);
-    m_mesh->bindTo(m_program,m_array,0);
-    const auto attribute = [&](const char* name, int count, std::size_t offset, int bindingIndex) {
+    const auto attribute = [&](const char* name, int count, std::size_t offset) {
         const auto location = m_program->getAttributeLocation(name);
-        auto* binding = m_array->binding(bindingIndex);
+        auto* binding = m_array->binding(0);
         binding->setAttribute(location);
-        binding->setBuffer(m_buffer,0,sizeof(CombatEffectBox));
+        binding->setBuffer(m_buffer,0,sizeof(Vertex));
         binding->setFormat(count,GL_FLOAT,GL_FALSE,static_cast<GLint>(offset));
         m_array->enable(location);
     };
-    attribute("position",3,offsetof(CombatEffectBox,position),2);
-    attribute("extent",3,offsetof(CombatEffectBox,extent),3);
-    attribute("orientation",4,offsetof(CombatEffectBox,orientation),4);
-    attribute("color",4,offsetof(CombatEffectBox,color),5);
+    attribute("position",3,offsetof(Vertex,position));
+    attribute("color",4,offsetof(Vertex,color));
+}
+
+void CombatEffectRenderer::appendBox(const CombatEffectBox& box) {
+    m_firsts.push_back(static_cast<GLint>(m_vertices.size()));
+    m_counts.push_back(14);
+    for (const auto& corner : strip)
+        m_vertices.push_back({box.position+box.orientation*(corner*box.extent),box.color});
 }
 
 void CombatEffectRenderer::draw(const std::vector<CombatEffectBox>& boxes,
@@ -51,6 +64,10 @@ void CombatEffectRenderer::draw(const std::vector<CombatEffectBox>& boxes,
     const bool depth = glIsEnabled(GL_DEPTH_TEST), blend = glIsEnabled(GL_BLEND),
         cull = glIsEnabled(GL_CULL_FACE);
     if (!m_program) initialize();
+    m_vertices.clear();
+    m_firsts.clear();
+    m_counts.clear();
+    for (const auto& box : boxes) appendBox(box);
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);
     glDisable(GL_CULL_FACE);
@@ -58,13 +75,10 @@ void CombatEffectRenderer::draw(const std::vector<CombatEffectBox>& boxes,
     glBlendFunc(GL_SRC_ALPHA,GL_ONE);
     m_program->use();
     m_program->setUniform("viewProjection",viewProjection);
-    m_buffer->setData(boxes.size()*sizeof(CombatEffectBox),boxes.data(),GL_STREAM_DRAW);
+    m_buffer->setData(m_vertices.size()*sizeof(Vertex),m_vertices.data(),GL_STREAM_DRAW);
     m_array->bind();
-    glVertexAttribDivisor(m_program->getAttributeLocation("v_vertex"),0);
-    glVertexAttribDivisor(m_program->getAttributeLocation("v_normal"),0);
-    for (const char* name : {"position","extent","orientation","color"})
-        glVertexAttribDivisor(m_program->getAttributeLocation(name),1);
-    m_array->drawArraysInstanced(GL_TRIANGLE_STRIP,0,14,static_cast<GLsizei>(boxes.size()));
+    glMultiDrawArrays(GL_TRIANGLE_STRIP,m_firsts.data(),m_counts.data(),
+        static_cast<GLsizei>(m_counts.size()));
     glDepthMask(depthMask);
     if (!depth) glDisable(GL_DEPTH_TEST);
     if (!blend) glDisable(GL_BLEND);

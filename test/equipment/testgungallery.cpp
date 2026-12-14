@@ -101,7 +101,7 @@ go_bandit([]() {
             const char* core = std::getenv("VL_GUN_GALLERY_CORE");
             std::ofstream out(path);
             for (const auto& config : configs) for (float degrees : {0.0f, 45.0f})
-                fire(out, config, core ? std::atof(core) * splash::normalization(config.radius, config.cone) : 12000.0f, degrees);
+                fire(out, config, core ? static_cast<float>(std::atof(core) * splash::normalization(config.radius, config.cone)) : 12000.0f, degrees);
         });
     });
 });

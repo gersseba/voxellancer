@@ -36,7 +36,14 @@ namespace {
         return period * (0.5f + random);
     }
     glm::quat facing(glm::vec3 direction) {
-        return glm::rotation(glm::vec3(0,0,1), safeNormalize(direction, glm::vec3(0,0,1)));
+        const auto forward = safeNormalize(direction, glm::vec3(0,0,1));
+        const float alignment = glm::dot(glm::vec3(0,0,1), forward);
+        // A 180-degree turn has no unique cross-product axis for glm::rotation.
+        if (alignment < -0.999999f)
+            return glm::angleAxis(glm::pi<float>(), glm::vec3(1,0,0));
+        if (alignment > 0.999999f)
+            return glm::quat(1,0,0,0);
+        return glm::normalize(glm::rotation(glm::vec3(0,0,1), forward));
     }
 }
 
@@ -51,8 +58,8 @@ CombatEffectSettings::CombatEffectSettings() {
             {"MUZZLE SECONDS",0.02f,0.3f,kinetic(g) || plasma(g) ? 0.13f : 0.08f,false,"muzzleTime"},
             {"MUZZLE BRIGHTNESS",0,2,0.9f,false,"muzzleLight"},
             {"PROJECTILE WIDTH",0,2,g == 5 ? 0.10f : plasma(g) ? 0.45f : 0.18f,false,"projectileSize"},
-            {"PROJECTILE LENGTH",0.1f,12,rail(g) ? 5.0f : plasma(g) ? 0.8f : 1.8f,false,"projectileLength"},
-            {"TRAIL LENGTH U",0,100,rail(g) ? 32.0f : plasma(g) ? 8.0f : 10.0f,false,"trailLength"},
+            {"PROJECTILE LENGTH",0.1f,12,rail(g) ? 3.0f : plasma(g) ? 0.8f : 0.9f,false,"projectileLength"},
+            {"TRAIL LENGTH U",0,100,rail(g) ? 4.0f : plasma(g) ? 1.5f : 0.75f,false,"trailLength"},
             {"TRAIL SECONDS",0.01f,0.5f,rail(g) ? 0.16f : 0.08f,false,"trailTime"},
             {"TRAIL SEGMENTS",1,32,rail(g) ? 16.0f : 4.0f,true,"trailSegments"},
             {"IMPACT SIZE",0,5,plasma(g) ? 1.7f : kinetic(g) ? 1.1f : 0.6f,false,"impactSize"},
@@ -64,7 +71,7 @@ CombatEffectSettings::CombatEffectSettings() {
     }
     for (const auto g : {HullShield, SphereShield}) {
         m_fields[g] = {
-            {"IDLE BRIGHTNESS",0,0.5f,0.006f,false,"idleLight"},
+            {"IDLE BRIGHTNESS",0,0.5f,0.02f,false,"idleLight"},
             {"CELL SIZE",0.2f,2,1.0f,false,"cellSize"},
             {"SWEEP PERIOD SEC",1,30,10,false,"sweepPeriod"},
             {"SWEEP BRIGHTNESS",0,1,0.04f,false,"sweepLight"},

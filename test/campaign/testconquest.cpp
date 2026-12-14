@@ -22,6 +22,8 @@
 #include "world/world.h"
 #include "campaign/conquest/conquestworld.h"
 #include "campaign/conquest/ui/conquestmapview.h"
+#include "campaign/conquest/ui/conquestmapspace.h"
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <set>
@@ -79,6 +81,19 @@ namespace {
 }
 
 go_bandit([] {
+    describe("Conquest map scene coordinates", [] {
+        it("rebases particles with the same pan and zoom as map objects", [] {
+            const mapspace::Frame from{{-0.4f, 0.2f}, 1.3f};
+            const mapspace::Frame to{{0.7f, -0.5f}, 2.1f};
+            const glm::vec2 mapPosition(1.2f, -0.8f);
+            const auto before = mapspace::toWorld(mapPosition, from);
+            const auto after = mapspace::toWorld(mapPosition, to);
+            const auto change = mapspace::change(from, to);
+            const auto rebased = before * change.scale + change.translation;
+            AssertThat(glm::distance(rebased, after) < 0.001f, IsTrue());
+        });
+    });
+
     describe("ConquestWorld", [] {
         it("does not advance while no player is on the map", [] {
             Map map;
@@ -214,6 +229,37 @@ go_bandit([] {
             for (; steps < 4000 && !map.world.engagements().empty(); ++steps) map.world.tick(0.1f);
             AssertThat(steps > 50u, IsTrue());
             AssertThat(map.world.engagements().empty(), IsTrue());
+        });
+
+        it("lets a player join either side of an AI engagement as a playable fight", [] {
+            ConquestSession session;
+            auto& world = session.hostWorld();
+            const auto sun = world.addNode("JOIN TEST SUN", NodeKind::Sun, 0);
+            const auto belt = world.addNode("JOIN TEST BELT", NodeKind::Belt, 0, {sun, 1.0f, 1.0f, 2.0f, 0.0f});
+            const auto raiders = world.addFleet(faction::Raiders, scrappers(20), belt);
+            const auto police = world.addFleet(faction::ConfedPolice, scrappers(20), belt);
+            world.tick(0.1f);
+            const auto fight = std::find_if(world.engagements().begin(), world.engagements().end(),
+                [&](const Engagement& engagement) {
+                    bool foundRaiders = false, foundPolice = false;
+                    for (const auto& side : engagement.sides)
+                        for (const auto& member : side) {
+                            foundRaiders = foundRaiders || member.fleet == raiders;
+                            foundPolice = foundPolice || member.fleet == police;
+                        }
+                    return foundRaiders && foundPolice;
+                });
+            AssertThat(fight != world.engagements().end(), IsTrue());
+            AssertThat(session.fleetVisible(raiders), IsTrue());
+            AssertThat(session.fleetLabelled(raiders), IsTrue());
+            const auto player = *session.playerFleet();
+            AssertThat(session.joinEngagement(fight->id, false), IsTrue());
+            AssertThat(session.mode() == ConquestSession::Mode::Briefing, IsTrue());
+            AssertThat(session.ownCombat()->first, Equals(player));
+            AssertThat(session.ownCombat()->second, Equals(raiders));
+            // The combat instance fields at most MaxWave (8) ships from the enemy side.
+            AssertThat(session.hostileWave().size(), Equals(std::size_t(8)));
+            AssertThat(world.fleet(police)->state, Equals(FleetState::InCombat));
         });
 
         it("has a guard follow its ward closely", [] {
@@ -489,11 +535,11 @@ go_bandit([] {
             // The fleets of the world: whoever is inside its own sight range is visible, nobody else.
             for (const auto& entry : session.world().fleets()) {
                 if (entry.first == own || entry.second.docked) continue;
-                const bool near = glm::length(entry.second.position - position) <= ConquestSession::sightRange(entry.second);
+                const bool inSight = glm::length(entry.second.position - position) <= ConquestSession::sightRange(entry.second);
                 bool pending = false;
                 for (const auto& combat : session.world().pendingCombats())
                     pending = pending || combat.first == entry.first || combat.second == entry.first;
-                if (!pending) AssertThat(session.fleetVisible(entry.first), Equals(near));
+                if (!pending) AssertThat(session.fleetVisible(entry.first), Equals(inSight));
             }
         });
 
@@ -1671,9 +1717,17 @@ go_bandit([] {
         before_each([] { loadData(); });
 
         const auto fight = [](bool debug, bool victory) {
-            if (debug) setenv("VL_CONQUEST_DEBUG", "1", 1);
+            const auto setDebugEnv = [](const char* value) {
+#ifdef _WIN32
+                _putenv_s("VL_CONQUEST_DEBUG", value);
+#else
+                if (*value) setenv("VL_CONQUEST_DEBUG", value, 1);
+                else unsetenv("VL_CONQUEST_DEBUG");
+#endif
+            };
+            if (debug) setDebugEnv("1");
             ConquestHost host(5, 0);
-            unsetenv("VL_CONQUEST_DEBUG");
+            setDebugEnv("");
             auto client = ConquestClient::connectLocal(host.port());
             const auto step = [&] {
                 host.update(0.02f);

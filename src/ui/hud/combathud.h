@@ -48,6 +48,7 @@ public:
     void toggleList() { m_listMinimized = !m_listMinimized; }
     void togglePanel() { m_panelMinimized = !m_panelMinimized; }
     void toggleOwnShip() { m_showOwn = !m_showOwn; }
+    static glm::vec2 clearOfOwnShip(glm::vec2 position);
 
 private:
     struct LayoutVoxel { glm::ivec3 cell; glm::vec3 color; };
@@ -71,5 +72,4 @@ private:
     void drawPanel(const CombatHudFrame& frame);
     void drawShip(const CombatHudShip& ship, glm::vec4 area);
     void drawOwnStatus(const CombatHudShip& own);
-
 };

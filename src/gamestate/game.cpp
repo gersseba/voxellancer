@@ -72,7 +72,6 @@ SettingsStore& Game::settings() { return *m_settings; }
 void Game::enableMainMenu() {
     m_mainMenu = std::make_unique<MainMenu>(
         *m_settings,
-        [this]() { m_gamePlay->returnToContracts(); },
         [this]() {
             if (!m_conquestLauncher) {
                 m_gamePlay->startConquest();
@@ -83,8 +82,7 @@ void Game::enableMainMenu() {
                 m_conquestLauncher();
             }
         },
-        [this](int scenario) { m_gamePlay->startLocalScenario(scenario); },
-        [this]() { if (m_localServerLauncher) m_localServerLauncher(); });
+        [this](int scenario) { m_gamePlay->startLocalScenario(scenario); });
     m_mainMenu->setConquestMultiplayer([this](bool host, const std::string& address) {
         if (!m_conquestMultiplayerLauncher || m_conquestPending) return;
         m_conquestPending = true;
@@ -150,10 +148,6 @@ void Game::conquestEnded(const std::string& reason) {
     m_gamePlay->refreshMouseCursorMode();
 }
 
-void Game::setLocalServerLauncher(std::function<void()> launcher) {
-    m_localServerLauncher = std::move(launcher);
-}
-
 void Game::setConnectionError(const std::string& error) {
     m_connectionError = error;
 }
@@ -163,26 +157,14 @@ void Game::update(float deltaSec) {
 
     if (m_mainMenu) {
         const auto& running = m_gamePlay->running();
-        const auto lobby = running.remoteLobbyStatus();
-        const bool ready = running.connectedContractStatus().has_value() &&
-            running.remoteWorldReady() &&
-            lobby && lobby->worldStarted && !running.contractSessionEnded();
-        std::string note = "Connecting to Contracts server. Scenarios are available offline.";
+        std::string note = "Scenarios run offline. Conquest starts its own server.";
         if (!m_connectionError.empty()) {
             note = m_connectionError + " Restart the game to retry.";
         } else if (!running.remoteConnectionError().empty()) {
             note = running.remoteConnectionError() + " Restart to reconnect.";
-        } else if (ready) {
-            note = "Server connected. Contracts ready.";
-        } else if (running.remoteWorldReady() && !running.connectedContractStatus()) {
-            note = "Server connected, but contracts are not ready. Use a contracts server.";
-        } else if (lobby && !lobby->worldStarted) {
-            note = "Waiting for pilots: " + std::to_string(lobby->connectedPlayers) +
-                "/" + std::to_string(lobby->targetPlayers) +
-                ". Contracts unlock when the server is ready.";
         }
         if (!m_conquestNote.empty()) note = m_conquestNote;
-        m_mainMenu->setConnection(ready, note);
+        m_mainMenu->setNote(note);
         if (mainMenuVisible()) {
             m_mainMenu->update(deltaSec);
         }

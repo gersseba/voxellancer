@@ -33,6 +33,9 @@
 #include "equipment/shieldslot.h"
 #include "equipment/shieldtype.h"
 #include "equipment/weaponcatalog.h"
+#include "ai/character.h"
+#include "factions/factionmatrix.h"
+#include "factions/factionrelation.h"
 #include "gamestate/gameplay/gameplay.h"
 #include "gamestate/game.h"
 #include "gamestate/gameplay/input/gameplayfreecaminput.h"
@@ -53,12 +56,11 @@
 #include "campaign/conquest/conquestclient.h"
 #include "campaign/conquest/conquestsession.h"
 #include "campaign/conquest/ui/conquestmap.h"
-#include "campaign/contracts/contractlevel.h"
 #include "ui/hud/combathud.h"
 #include "ui/hud/combattargets.h"
 #include "ui/hud/hudoverlay.h"
 #include "ui/contactmarker.h"
-#include "campaign/contracts/ui/stationoutfitter.h"
+#include "ui/developerconsole.h"
 #include "voxeleffect/combateffects.h"
 #include "voxeleffect/combateffectrenderer.h"
 #include "equipment/weapons/bullet.h"
@@ -129,11 +131,7 @@ GamePlayScene::GamePlayScene(GamePlay& gamePlay):
         [this]() { m_gamePlay.refreshMouseCursorMode(); });
     m_effectRenderer = std::make_unique<CombatEffectRenderer>();
     m_conquestMap = std::make_unique<conquest::ConquestMap>([this] { m_gamePlay.launchConquestCombat(); });
-    m_outfitter = std::make_unique<StationOutfitter>(m_gamePlay.game()->settings(),World::instance()->combatEffects(),
-        [this](auto kind, auto weapon, auto cell, auto node, auto choice, auto shield) -> std::optional<std::uint64_t> {
-            if (!m_gamePlay.running().submitContractAction(kind, weapon, cell, node, choice, shield)) return {};
-            return m_gamePlay.running().contractActionSequence();
-        });
+    m_developerConsole = std::make_unique<DeveloperConsole>(m_gamePlay.game()->settings(), World::instance()->combatEffects());
 #endif
     addRenderPass(m_starField, 0);
 }
@@ -146,38 +144,20 @@ void GamePlayScene::update(float deltaSec) {
     m_effectPreviewTime += deltaSec;
     updateRemoteVoxelProxies();
     updateRemoteInfoOverlay();
-    const auto actor = m_gamePlay.running().remotePreviewSnapshot();
-    const auto& contents = m_gamePlay.running().remoteEntityContents();
-    const auto content = std::find_if(contents.begin(), contents.end(),
-        [&](const auto& entry) { return actor && entry.id == actor->id; });
-    const auto contract = m_gamePlay.running().contractStatus();
-    const bool servicesWereVisible = m_outfitter->visible();
-    if (m_gamePlay.running().localScenarioActive() && m_outfitter->developerVisible()) {
-        m_outfitter->updateDeveloper(World::instance()->player().ship(), deltaSec);
-    } else {
-        if (m_outfitter->developerActive()) m_outfitter->setDeveloper(false);
-        m_outfitter->update(contract, content == contents.end() ? nullptr : &*content, deltaSec);
+    const bool servicesWereVisible = m_developerConsole->developerVisible();
+    if (m_gamePlay.running().localScenarioActive() && m_developerConsole->developerVisible()) {
+        m_developerConsole->updateDeveloper(World::instance()->player().ship());
+    } else if (m_developerConsole->developerVisible()) {
+        m_developerConsole->setDeveloper(false);
     }
-    if (m_outfitter->developerVisible()) {
+    if (m_developerConsole->developerVisible()) {
         m_hudOverlay->setVisible(false);
         m_gamePlay.setMouseCursorFree(true);
-    } else if (contract && contract->phase != voxellancer::protocol::ContractPhase::Mission) {
-        m_hudOverlay->setVisible(false);
-        m_gamePlay.setMouseCursorFree(m_outfitter->visible());
     } else if (servicesWereVisible) {
         m_gamePlay.setMouseCursorFree(false);
     }
-    if (contract) {
-        if (!m_particlePhase || *m_particlePhase != contract->phase) {
-            World::instance()->particleEngine().clear();
-            announceMission(*contract);
-        }
-        m_particlePhase = contract->phase;
-    } else {
-        m_particlePhase.reset();
-    }
     updateCombatTarget();
-    World::instance()->player().hud().setStatusLabels(!conquestCombat());
+    World::instance()->player().hud().setStatusLabels(!combatHud());
     const bool conquestMap = m_gamePlay.conquestMapVisible();
     if (conquestMap) m_gamePlay.setMouseCursorFree(true);
     else if (m_conquestMapShown) m_gamePlay.setMouseCursorFree(false);
@@ -189,23 +169,11 @@ void GamePlayScene::update(float deltaSec) {
 void GamePlayScene::applyDeveloperConfiguration() {
 #ifndef VOXELLANCER_HEADLESS_SERVER
     if (!m_gamePlay.running().remotePreviewActive())
-        m_outfitter->refreshDeveloper(*World::instance());
+        m_developerConsole->refreshDeveloper(*World::instance());
 #endif
 }
 
 #ifndef VOXELLANCER_HEADLESS_SERVER
-void GamePlayScene::announceMission(const voxellancer::protocol::ContractStatus& contract) {
-    using voxellancer::protocol::RouteNodeKind;
-    if (contract.phase != voxellancer::protocol::ContractPhase::Mission ||
-        contract.selectedNode >= contract.route.size())
-        return;
-    const auto& node = contract.route[contract.selectedNode];
-    if (node.kind == RouteNodeKind::Base) return;
-    const auto level = node.kind == RouteNodeKind::Attack
-        ? contractLevel(node.level) : contractSignal(node.level);
-    World::instance()->player().hud().showMissionInfo(level.name, "OBJECTIVE: " + level.objective, 5.0f);
-}
-
 bool GamePlayScene::stationKey(int key) {
 #ifndef __EMSCRIPTEN__
     if (auto* client = m_gamePlay.conquestClient(); client && client->inLobby()) {
@@ -225,18 +193,18 @@ bool GamePlayScene::stationKey(int key) {
 #endif
     if (m_gamePlay.conquestMapVisible()) return m_conquestMap->key(key, *m_gamePlay.conquest());
     if (key == GLFW_KEY_F2) {
-        const bool opening = !m_outfitter->developerVisible();
+        const bool opening = !m_developerConsole->developerVisible();
         if (opening && !m_gamePlay.running().localScenarioActive())
             m_gamePlay.startLocalScenario(WeaponRangeScenario::ScenarioId);
         if (opening && m_gamePlay.freecamActive()) m_gamePlay.setFreecamActive(false);
-        m_outfitter->setDeveloper(opening);
-        if (opening) m_outfitter->updateDeveloper(World::instance()->player().ship(), 0);
+        m_developerConsole->setDeveloper(opening);
+        if (opening) m_developerConsole->updateDeveloper(World::instance()->player().ship());
         m_gamePlay.setMouseCursorFree(opening);
         return true;
     }
-    if (m_gamePlay.running().localScenarioActive() && !m_outfitter->developerVisible()) return false;
-    const bool captured = m_outfitter->key(key);
-    if (captured) m_gamePlay.setMouseCursorFree(m_outfitter->visible());
+    if (m_gamePlay.running().localScenarioActive() && !m_developerConsole->developerVisible()) return false;
+    const bool captured = m_developerConsole->key(key);
+    if (captured) m_gamePlay.setMouseCursorFree(m_developerConsole->developerVisible());
     return captured;
 }
 
@@ -247,20 +215,20 @@ void GamePlayScene::stationScroll(double offset) {
 bool GamePlayScene::stationMouse(int button, int action, glm::vec2 pointer) {
     if (m_gamePlay.conquestMapVisible())
         return m_conquestMap->mouse(button, action, pointer, *m_gamePlay.conquest());
-    if (m_gamePlay.running().localScenarioActive() && !m_outfitter->developerVisible()) return false;
-    const bool captured = m_outfitter->mouse(button, action, pointer);
-    if (captured) m_gamePlay.setMouseCursorFree(m_outfitter->visible());
+    if (m_gamePlay.running().localScenarioActive() && !m_developerConsole->developerVisible()) return false;
+    const bool captured = m_developerConsole->mouse(button, action, pointer);
+    if (captured) m_gamePlay.setMouseCursorFree(m_developerConsole->developerVisible());
     return captured;
 }
 
 bool GamePlayScene::closeEquipment() {
-    const bool closed = m_outfitter->closeEquipment();
-    if (closed) m_gamePlay.setMouseCursorFree(m_outfitter->visible());
+    const bool closed = m_developerConsole->closeEquipment();
+    if (closed) m_gamePlay.setMouseCursorFree(m_developerConsole->developerVisible());
     return closed;
 }
 
 bool GamePlayScene::developerConsoleVisible() const {
-    return m_outfitter->developerVisible();
+    return m_developerConsole->developerVisible();
 }
 
 void GamePlayScene::updateRemoteVoxelProxies() {
@@ -287,8 +255,7 @@ void GamePlayScene::updateRemoteVoxelProxies() {
     }
     CombatCueBudget combatCues;
     const auto actor = running.remotePreviewSnapshot();
-    const auto contract = running.contractStatus();
-    const bool cockpit = actor && !m_gamePlay.freecamActive() && (!contract || contract->alive);
+    const bool cockpit = actor && !m_gamePlay.freecamActive();
     const glm::vec3 listener = m_gamePlay.freecamActive() ?
         m_gamePlay.freecamInput().cameraHead().position() :
         World::instance()->player().cameraHead().position();
@@ -561,12 +528,6 @@ void GamePlayScene::updateCombatEffects() {
     auto& effects = world.combatEffects();
     auto& running = m_gamePlay.running();
     world.worldLogic().setShieldHitEventReplicationEnabled(!running.remotePreviewActive());
-    const auto contract = running.contractStatus();
-    if (contract && contract->phase != voxellancer::protocol::ContractPhase::Mission) {
-        effects.clear();
-        m_shieldSurfaceCache.clear();
-        return;
-    }
     std::vector<ShieldEffectBody> shields;
     std::unordered_set<std::uint64_t> active;
     const glm::vec3 viewer = m_gamePlay.cameraHead().position();
@@ -653,7 +614,7 @@ void GamePlayScene::updateCombatEffects() {
 }
 
 void GamePlayScene::drawEffectPreview() const {
-    if (!m_outfitter->effectsVisible()) return;
+    if (!m_developerConsole->effectsVisible()) return;
     GLint viewport[4], scissor[4];
     glGetIntegerv(GL_VIEWPORT,viewport);
     glGetIntegerv(GL_SCISSOR_BOX,scissor);
@@ -674,7 +635,7 @@ void GamePlayScene::drawEffectPreview() const {
     const auto view = glm::lookAt(glm::vec3(10,8,18),glm::vec3(0),glm::vec3(0,1,0));
     const auto projection = glm::perspective(glm::radians(45.0f),static_cast<float>(w)/h,0.1f,100.0f);
     m_effectRenderer->draw(World::instance()->combatEffects().preview(
-        m_outfitter->effectGroup(),m_effectPreviewTime),projection*view);
+        m_developerConsole->effectGroup(),m_effectPreviewTime),projection*view);
     glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
     glScissor(scissor[0],scissor[1],scissor[2],scissor[3]);
     if (!scissorEnabled) glDisable(GL_SCISSOR_TEST);
@@ -749,14 +710,12 @@ void GamePlayScene::drawRemoteContacts(const Camera& camera) const {
     }
     const auto actor = m_gamePlay.running().remotePreviewSnapshot();
     if (!actor) {
+        drawLocalCombatContacts(camera);
         return;
     }
     auto* font = UiFont::instance();
     const glm::vec4 color(1.0f, 0.32f, 0.22f, 1.0f);
-    const auto contract = m_gamePlay.running().contractStatus();
-    const bool showLead = !m_gamePlay.freecamActive() &&
-        (!contract || (contract->alive &&
-            contract->phase == voxellancer::protocol::ContractPhase::Mission));
+    const bool showLead = !m_gamePlay.freecamActive();
     struct GunCue {
         glm::vec3 muzzle;
         glm::vec3 direction;
@@ -813,26 +772,9 @@ void GamePlayScene::drawRemoteContacts(const Camera& camera) const {
     const glm::vec3 crosshairRay = glm::normalize(player.hud().crosshairPosition() - origin);
     const auto& contents = m_gamePlay.running().remoteEntityContents();
     using SlotKind = voxellancer::protocol::EquipmentSlotKind;
-    const bool combat = conquestCombat();
+    const bool combat = combatHud();
     CombatHudFrame hudFrame;
     for (const auto& contact : m_gamePlay.running().remoteReplicaSnapshots()) {
-        if (!contact.hostile && contract &&
-            contract->phase == voxellancer::protocol::ContractPhase::Mission &&
-            contact.kind == voxellancer::protocol::EntitySnapshot::Kind::Ship) {
-            const auto ally = std::find_if(contents.begin(), contents.end(), [&contact](const auto& entry) {
-                return entry.id == contact.id && entry.definitionKey == DistressWingmanDefinition;
-            });
-            if (ally != contents.end()) {
-                const auto marker = projectContactMarker(
-                    camera.viewProjection() * glm::vec4(contact.position, 1.0f));
-                const glm::vec4 allyColor(0.42f, 1.0f, 0.72f, 1.0f);
-                font->drawScreen("+", marker.position - glm::vec2(0,0.018f),
-                    0.024f, allyColor, FontAlign::CENTER);
-                font->drawScreen(marker.behind ? "WINGMAN BEHIND" : "WINGMAN",
-                    {glm::clamp(marker.position.x, 0.15f, 0.85f), marker.position.y + 0.02f},
-                    0.017f, allyColor, FontAlign::CENTER);
-            }
-        }
         if (!contact.hostile || contact.id == actor->id ||
             contact.kind != voxellancer::protocol::EntitySnapshot::Kind::Ship) {
             continue;
@@ -868,8 +810,8 @@ void GamePlayScene::drawRemoteContacts(const Camera& camera) const {
                 0.017f, color, FontAlign::CENTER, 0.28f);
         }
 
-        // The module legend teaches the contract tutorial; other fights stay uncluttered.
-        if (showLead && contract && marker.onScreen && distance < 450 && !root.empty() &&
+        // The module legend appears only in fights, not while flying freely.
+        if (showLead && marker.onScreen && distance < 450 && !root.empty() &&
             proxy != m_remoteVoxelProxyIndex.end() && proxy->second->cluster) {
             const bool hasGenerators = std::any_of(content->equipment.begin(), content->equipment.end(),
                 [](const auto& slot) { return slot.kind == SlotKind::ShieldGenerator ||
@@ -924,13 +866,9 @@ void GamePlayScene::drawRemoteContacts(const Camera& camera) const {
     }
     if (m_remoteLeadCue) {
         const bool linedUp = remoteLeadTarget().has_value();
-        font->drawScreen(linedUp ? "(+)" : "+", cueScreen - glm::vec2(0.0f, 0.012f),
+        const glm::vec2 safeCue = CombatHud::clearOfOwnShip(cueScreen);
+        font->drawScreen(linedUp ? "(+)" : "+", safeCue - glm::vec2(0.0f, 0.012f),
             0.024f, glm::vec4(0.56f, 0.95f, 1.0f, 1.0f), FontAlign::CENTER);
-        if (contract && contract->run == 1 && contract->attacksCleared == 0) {
-            font->drawScreen(linedUp ? "LEAD ALIGNED - FIRE" : "LINE UP THE CYAN + TO LEAD",
-                glm::vec2(0.5f, 0.73f), 0.017f, glm::vec4(0.56f, 0.95f, 1.0f, 1.0f),
-                FontAlign::CENTER);
-        }
     }
     if (combat && !m_gamePlay.freecamActive()) {
         std::sort(hudFrame.contacts.begin(), hudFrame.contacts.end(),
@@ -947,9 +885,102 @@ void GamePlayScene::drawRemoteContacts(const Camera& camera) const {
     }
 }
 
+void GamePlayScene::drawLocalCombatContacts(const Camera& camera) const {
+    if (!combatHud() || m_gamePlay.freecamActive()) return;
+    auto* ownShip = World::instance()->player().ship();
+    if (!ownShip) return;
+
+    std::vector<voxellancer::protocol::EntityVoxelState> ownVoxels, targetVoxels;
+    const auto makeShip = [](Ship& ship, bool own,
+        std::vector<voxellancer::protocol::EntityVoxelState>& voxels) {
+        CombatHudShip result;
+        result.definitionKey = ship.info().definitionKey();
+        result.title = own ? "" : ship.info().name();
+        float hull = 0, maximumHull = 0, shield = 0, maximumShield = 0;
+        for (const auto& entry : ship.voxelMap()) {
+            hull += entry.second->hp();
+            maximumHull += entry.second->maxHP();
+            voxels.push_back({entry.first, entry.second->visuals().color(),
+                entry.second->density(), entry.second->hp(), entry.second->maxHP()});
+        }
+        for (const auto& slot : ship.components().shieldSlots()) {
+            if (const auto value = slot->shield()) {
+                shield += value->hp();
+                maximumShield += value->maxHP();
+            }
+        }
+        result.voxels = &voxels;
+        result.hull = maximumHull > 0 ? glm::clamp(hull / maximumHull, 0.0f, 1.0f) : 0;
+        result.shield = maximumShield > 0 ? glm::clamp(shield / maximumShield, 0.0f, 1.0f) : 0;
+        const float capacity = ship.components().weaponEnergyCapacity();
+        result.hasEnergy = own && capacity > 0;
+        result.energy = capacity > 0 ? glm::clamp(ship.components().weaponEnergy() / capacity, 0.0f, 1.0f) : 0;
+        if (own) {
+            result.rocketRounds = static_cast<unsigned>(ship.components().rocketBay().total());
+            const auto& bay = ship.components().rocketBay();
+            result.rocketReady = bay.ready() || bay.cooldownLength() <= 0 ? 1.0f :
+                glm::clamp(1.0f - bay.cooldownLeft() / bay.cooldownLength(), 0.0f, 1.0f);
+        }
+        return result;
+    };
+
+    CombatHudFrame frame;
+    frame.own = makeShip(*ownShip, true, ownVoxels);
+    frame.selected = m_selectedTarget;
+    Ship* selected = nullptr;
+    for (auto* ship : World::instance()->ships()) {
+        if (ship == ownShip) continue;
+        const auto relation = World::instance()->factionMatrix().getRelationToPlayer(
+            ship->character()->faction()).type();
+        if (relation != FactionRelationType::Enemy) continue;
+        const auto id = World::instance()->entityId(ship);
+        if (!id) continue;
+        const auto marker = projectContactMarker(camera.viewProjection() * glm::vec4(ship->position(), 1.0f));
+        frame.contacts.push_back({*id, ship->info().name(),
+            glm::distance(ownShip->position(), ship->position()), marker.position, marker.onScreen,
+            1.0f, 0.0f});
+        if (m_selectedTarget && *m_selectedTarget == *id) selected = ship;
+    }
+    std::sort(frame.contacts.begin(), frame.contacts.end(),
+        [](const auto& a, const auto& b) { return a.distance < b.distance; });
+    if (selected) frame.target = makeShip(*selected, false, targetVoxels);
+    for (auto& contact : frame.contacts) {
+        if (auto* ship = dynamic_cast<Ship*>(World::instance()->worldObject(contact.id))) {
+            float hull = 0, maximumHull = 0, shield = 0, maximumShield = 0;
+            for (const auto& entry : ship->voxelMap()) {
+                hull += entry.second->hp();
+                maximumHull += entry.second->maxHP();
+            }
+            for (const auto& slot : ship->components().shieldSlots()) {
+                if (const auto value = slot->shield()) {
+                    shield += value->hp();
+                    maximumShield += value->maxHP();
+                }
+            }
+            contact.hull = maximumHull > 0 ? hull / maximumHull : 0;
+            contact.shield = maximumShield > 0 ? shield / maximumShield : 0;
+        }
+    }
+    if (const auto& lead = World::instance()->player().hud().leadPoint()) {
+        const auto marker = projectContactMarker(camera.viewProjection() * glm::vec4(*lead, 1.0f));
+        if (marker.onScreen) {
+            const glm::vec2 position = CombatHud::clearOfOwnShip(marker.position);
+            UiFont::instance()->drawScreen("+", position - glm::vec2(0.0f, 0.012f),
+                0.022f, glm::vec4(0.56f, 0.95f, 1.0f, 1.0f), FontAlign::CENTER);
+        }
+    }
+    m_combatHud->draw(frame);
+}
+
 bool GamePlayScene::conquestCombat() const {
     const auto* conquest = m_gamePlay.conquest();
     return conquest && conquest->mode() == conquest::ConquestSession::Mode::Combat;
+}
+
+bool GamePlayScene::combatHud() const {
+    if (conquestCombat() || m_gamePlay.weaponRange() != nullptr) return true;
+    // Other conquest modes (map, planning) keep their own menus.
+    return !m_gamePlay.conquest();
 }
 
 CombatHudShip GamePlayScene::combatHudShip(
@@ -975,7 +1006,24 @@ CombatHudShip GamePlayScene::combatHudShip(
 std::vector<TargetCandidate> GamePlayScene::combatTargetCandidates() const {
     std::vector<TargetCandidate> candidates;
     const auto actor = m_gamePlay.running().remotePreviewSnapshot();
-    if (!actor) return candidates;
+    if (!actor) {
+        auto* ownShip = World::instance()->player().ship();
+        if (!ownShip) return candidates;
+        const glm::vec3 origin = World::instance()->player().cameraHead().position();
+        const glm::vec3 crosshair = glm::normalize(World::instance()->player().hud().crosshairPosition() - origin);
+        for (auto* ship : World::instance()->ships()) {
+            if (ship == ownShip) continue;
+            const auto relation = World::instance()->factionMatrix().getRelationToPlayer(
+                ship->character()->faction()).type();
+            const auto id = World::instance()->entityId(ship);
+            if (relation != FactionRelationType::Enemy || !id) continue;
+            const glm::vec3 offset = ship->position() - origin;
+            const float distance = glm::length(offset);
+            candidates.push_back({*id, glm::distance(ownShip->position(), ship->position()),
+                distance > 1e-4f ? glm::dot(offset / distance, crosshair) : 1.0f});
+        }
+        return candidates;
+    }
     auto& player = World::instance()->player();
     const glm::vec3 origin = player.cameraHead().position();
     const glm::vec3 crosshair = glm::normalize(player.hud().crosshairPosition() - origin);
@@ -991,7 +1039,7 @@ std::vector<TargetCandidate> GamePlayScene::combatTargetCandidates() const {
 }
 
 void GamePlayScene::updateCombatTarget() {
-    if (!conquestCombat()) {
+    if (!combatHud()) {
         m_selectedTarget.reset();
         return;
     }
@@ -1000,17 +1048,28 @@ void GamePlayScene::updateCombatTarget() {
         [this](const auto& c) { return c.id == *m_selectedTarget; });
     // A destroyed target hands the selection to the next nearest enemy.
     if (!present) m_selectedTarget = cycleTarget(candidates, std::nullopt, 1);
+    if (!m_gamePlay.running().remotePreviewSnapshot()) {
+        auto* target = m_selectedTarget ? dynamic_cast<WorldObject*>(
+            World::instance()->worldObject(*m_selectedTarget)) : nullptr;
+        World::instance()->player().setTarget(target);
+    }
 }
 
 bool GamePlayScene::combatKey(int key, int mods) {
-    if (!conquestCombat() || m_gamePlay.conquestMapVisible() || m_gamePlay.freecamActive()) return false;
+    if (!combatHud() || m_gamePlay.conquestMapVisible() || m_gamePlay.freecamActive()) return false;
     switch (key) {
     case GLFW_KEY_TAB:
         m_selectedTarget = cycleTarget(combatTargetCandidates(), m_selectedTarget,
             mods & GLFW_MOD_SHIFT ? -1 : 1);
+        if (!m_gamePlay.running().remotePreviewSnapshot())
+            World::instance()->player().setTarget(m_selectedTarget
+                ? World::instance()->worldObject(*m_selectedTarget) : nullptr);
         return true;
     case GLFW_KEY_T:
         m_selectedTarget = targetNearestCrosshair(combatTargetCandidates());
+        if (!m_gamePlay.running().remotePreviewSnapshot())
+            World::instance()->player().setTarget(m_selectedTarget
+                ? World::instance()->worldObject(*m_selectedTarget) : nullptr);
         return true;
     case GLFW_KEY_L: m_combatHud->toggleList(); return true;
     case GLFW_KEY_V: m_combatHud->togglePanel(); return true;
@@ -1020,89 +1079,11 @@ bool GamePlayScene::combatKey(int key, int mods) {
 }
 
 void GamePlayScene::updateRemoteInfoOverlay() {
-    // The combat HUD replaces the text overlay in Conquest fights.
-    if (conquestCombat()) {
+    // The combat HUD replaces the text overlay in Conquest fights and the gun range.
+    if (combatHud()) {
         m_hudOverlay->setVisible(false);
         return;
     }
-    if (m_gamePlay.running().contractSessionEnded()) {
-        m_hudOverlay->setPrimaryAction("", false, {});
-        m_hudOverlay->setVisible(true);
-        m_hudOverlay->setMinimized(false);
-        m_hudOverlay->setTextLines({
-            "CONTRACT SESSION ENDED",
-            "YOUR SHIP WAS LOST OR THE SERVER DISCONNECTED",
-            "CLOSE THE GAME AND START A NEW SESSION"
-        });
-        return;
-    }
-    const auto contract = m_gamePlay.running().contractStatus();
-    if (contract) {
-        using namespace voxellancer::protocol;
-        const bool station = contract->phase == ContractPhase::Station;
-        if (!m_contractOverlayActive || m_contractWasStation != station) {
-            m_hudOverlay->setVisible(station);
-            m_hudOverlay->setMinimized(false);
-            m_gamePlay.setMouseCursorFree(station);
-            m_hudOverlay->setBounds(station
-                ? glm::vec4(0.025f, 0.42f, 0.68f, 0.55f)
-                : glm::vec4(0.025f, 0.69f, 0.38f, 0.28f));
-        }
-        m_contractOverlayActive = true;
-        m_contractWasStation = station;
-        m_hudOverlay->setPrimaryAction(station
-            ? contract->ready ? "WAITING FOR PARTY" : "LAUNCH - ENTER" : "",
-            station && !contract->ready, [this]() {
-                m_gamePlay.running().submitContractAction(ContractActionKind::Ready);
-            });
-        std::vector<std::string> lines;
-        lines.push_back(station ? "STATION - CONTRACT BOARD AND OUTFITTER" : "ATTACK - CLEAR HOSTILES");
-        lines.push_back("CREDITS " + std::to_string(contract->credits) +
-            "   ROUTE STEP " + std::to_string(contract->selectedNode < contract->route.size()
-                ? contract->route[contract->selectedNode].row : 0));
-        lines.push_back(contract->invulnerable
-            ? "INVULNERABILITY ON - CHANGE IN ESC / SETTINGS"
-            : "INVULNERABILITY OFF - CHANGE IN ESC / SETTINGS");
-        if (station) {
-            lines.push_back("CLEAR RAIDERS - REWARD " + std::to_string(contract->reward) + " EACH");
-            lines.push_back("B - RANDOM WEAPON OFFER  " +
-                (contract->gun ? std::string("SOLD") : std::to_string(contract->gunPrice) + " CREDITS"));
-            lines.push_back("E - EQUIPMENT AND STORED WEAPONS");
-            lines.push_back("N - SHIELD MK2  " +
-                (contract->shield ? std::string("OWNED") : std::to_string(contract->shieldPrice) + " CREDITS") +
-                " / 1.5X CAPACITY + REGEN");
-            lines.push_back(contract->ready ? "READY - WAITING FOR YOUR PARTY" : "ENTER - READY AND DEPLOY");
-            lines.push_back("PARTY READY " + std::to_string(contract->readyPlayers) +
-                "/" + std::to_string(contract->players));
-        } else {
-            lines.push_back("HOSTILES REMAINING " + std::to_string(contract->remaining));
-            lines.push_back("REWARD " + std::to_string(contract->reward) + " CREDITS PER PILOT");
-            lines.push_back("CLEAR ALL HOSTILES TO RETURN TO THE MAP");
-        }
-        const char* result = "";
-        switch (contract->result) {
-        case ContractResult::None: break;
-        case ContractResult::Accepted: result = "REQUEST ACCEPTED"; break;
-        case ContractResult::WrongPhase: result = "SHOP AVAILABLE ONLY AT STATION"; break;
-        case ContractResult::InsufficientCredits: result = "NOT ENOUGH CREDITS - COMPLETE A CONTRACT"; break;
-        case ContractResult::AlreadyOwned: result = "UPGRADE ALREADY OWNED"; break;
-        case ContractResult::Incompatible: result = "NO COMPATIBLE EQUIPMENT SLOTS"; break;
-        case ContractResult::StaleRequest: result = "SESSION CHANGED - PLEASE TRY AGAIN"; break;
-        case ContractResult::Unavailable: result = "PLAYER UNAVAILABLE"; break;
-        case ContractResult::MissionCompleted: result = "CONTRACT COMPLETE - CREDITS AWARDED"; break;
-        case ContractResult::MissionAborted: result = "CONTRACT ABORTED - NO REWARD"; break;
-        case ContractResult::InventoryFull: result = "INVENTORY FULL"; break;
-        case ContractResult::InvalidSlot: result = "MOUNT NO LONGER AVAILABLE"; break;
-        case ContractResult::InvalidRoute: result = "CHOOSE A CONNECTED DESTINATION"; break;
-        case ContractResult::HullIntact: result = "NO SURVIVING HULL BLOCKS NEED REPAIR"; break;
-        case ContractResult::CheckpointFailed: result = "CHECKPOINT SAVE FAILED"; break;
-        }
-        lines.push_back(result);
-        lines.push_back("TAB - HIDE / SHOW PANEL   ESC - MENU");
-        m_hudOverlay->setTextLines(lines);
-        return;
-    }
-    m_contractOverlayActive = false;
     m_hudOverlay->setPrimaryAction("", false, {});
     const auto& remoteSnapshot = m_gamePlay.running().remotePreviewSnapshot();
     if (!remoteSnapshot) {
@@ -1211,7 +1192,7 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
     visualCamera.setProjectionOffset(camera.projectionOffset());
     float kick = 0;
 #ifndef VOXELLANCER_HEADLESS_SERVER
-    if (!m_gamePlay.freecamActive() && !m_outfitter->visible())
+    if (!m_gamePlay.freecamActive() && !m_developerConsole->developerVisible())
         kick = World::instance()->combatEffects().cameraKick();
 #endif
     visualCamera.setEye(camera.eye()+camera.orientation()*glm::vec3(0,0.06f,0.18f)*kick);
@@ -1270,11 +1251,16 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
         glDisable(GL_DEPTH_TEST);
         if (!waitingForRemoteWorld) {
 #ifndef VOXELLANCER_HEADLESS_SERVER
-            const auto contract = m_gamePlay.running().contractStatus();
-            if (!m_gamePlay.aiComparison() && !m_outfitter->visible() &&
-                !m_gamePlay.conquestMapVisible() && (!contract || contract->alive))
+            if (!m_gamePlay.aiComparison() && !m_developerConsole->developerVisible() &&
+                !m_gamePlay.conquestMapVisible())
 #endif
+            {
+                // Mirrors drawRemoteContacts, which hands contacts to the combat HUD under the same conditions.
+                const bool combatMarkers = combatHud() && Property<bool>("vfx.drawhud") &&
+                    World::instance()->player().ship() != nullptr;
+                World::instance()->player().hud().setCombatMarkers(combatMarkers);
                 World::instance()->player().hud().draw();
+            }
             fpsText << "FPS: " << std::fixed << std::setprecision(1) << m_fps;
         }
         glDisable(GL_DEPTH_TEST);
@@ -1290,27 +1276,7 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
         }
         m_hudOverlay->drawBackground();
         m_hudOverlay->drawText(camera);
-        if (const auto contract = m_gamePlay.running().contractStatus()) {
-            if ((!m_hudOverlay->visible() || m_hudOverlay->minimized()) && !m_outfitter->visible()) {
-                const bool station = contract->phase !=
-                    voxellancer::protocol::ContractPhase::Mission;
-                const bool summary = contract->phase == voxellancer::protocol::ContractPhase::Complete ||
-                    contract->phase == voxellancer::protocol::ContractPhase::Defeat;
-                const std::string prompt = summary ? "RUN ENDED / TAB DEBRIEF / ENTER NEW RUN / ESC MENU" :
-                    !contract->alive ? "SHIP LOST - SPECTATING / NO REVIVES THIS RUN / TAB SERVICES" :
-                    contract->phase == voxellancer::protocol::ContractPhase::Reward ?
-                        "CHOOSE YOUR REWARD / TAB SALVAGE / 1 CREDITS / 2 WEAPON / 3 UPGRADE" : station
-                    ? contract->ready
-                        ? "READY - WAITING FOR PARTY / TAB ROUTE"
-                        : "ENTER - ROUTE / TRAVEL / TAB SERVICES"
-                    : "HOSTILES " + std::to_string(contract->remaining) +
-                        " / TAB OBJECTIVES / ESC MENU";
-                UiFont::instance()->drawScreen(prompt,
-                    glm::vec2(0.5f, 0.08f), 0.02f,
-                    glm::vec4(1.0f), FontAlign::CENTER, 0.9f);
-            }
-        }
-        m_outfitter->draw();
+        m_developerConsole->draw();
         if (m_gamePlay.conquestMapVisible()) m_conquestMap->draw(*m_gamePlay.conquest());
 #ifndef __EMSCRIPTEN__
         if (const auto* client = m_gamePlay.conquestClient()) {
@@ -1352,9 +1318,9 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
             }
         }
 #endif
-        if (const auto* range = m_gamePlay.weaponRange(); range && !m_outfitter->developerVisible()) {
+        if (const auto* range = m_gamePlay.weaponRange(); range && !m_developerConsole->developerVisible()) {
             UiFont::instance()->drawScreen(
-                "WEAPON RANGE / 1-6 CONTRACT / 7-9 LEGACY / 9 TOGGLE / 0 RESET",
+                "WEAPON RANGE / 1-9 SELECT / 9 TOGGLE / 0 RESET / F2 ARMORY",
                 {0.5f, 0.08f}, 0.017f, glm::vec4(1), FontAlign::CENTER, 0.9f);
             if (range->showSelection()) {
                 UiFont::instance()->drawScreen(
@@ -1432,11 +1398,9 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
                 camera.orientation() * glm::vec3(0.0f, 0.0f, -overlayDistance);
             const auto lobby = m_gamePlay.running().remoteLobbyStatus();
             const char* waitingText =
-                m_gamePlay.running().contractSessionEnded()
-                    ? "SESSION ENDED"
-                    : lobby && !lobby->worldStarted
-                        ? "WAITING FOR PLAYERS"
-                        : "CONNECTING";
+                lobby && !lobby->worldStarted
+                    ? "WAITING FOR PLAYERS"
+                    : "CONNECTING";
             UiFont::instance()->drawString(
                 waitingText,
                 waitingPosition,
@@ -1452,8 +1416,7 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
         }
     }
 
-    if (!m_gamePlay.running().contractStatus() ||
-        m_gamePlay.running().contractStatus()->phase == voxellancer::protocol::ContractPhase::Mission) {
+    {
         BenchmarkCpuScope cpuScope(BenchmarkMetric::ParticleDraw);
         BenchmarkGpuScope gpuScope(BenchmarkMetric::ParticleDraw);
         World::instance()->particleEngine().draw(visualCamera);

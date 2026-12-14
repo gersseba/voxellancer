@@ -16,8 +16,8 @@ one shared [ShootingController](../src/ai/shootingcontroller.cpp). Choosing
 
 Interceptor steering uses the target's current position, not the configurable
 crosshair. Lead, tracking, and jitter do not feed back into flight commands.
-Contract fighters use the interceptor; their thrust and turning inputs are
-bounded like player inputs and still use their installed engines and mass.
+Conquest encounters can select the interceptor; thrust and turning inputs are
+bounded like player inputs and still use the installed engines and mass.
 Existing target hysteresis and squad sharing remain behavior-owned; gun target
 acquisition no longer has the old additional staggered delay.
 Shooting has its own random generator, independent of random escape maneuvers.
@@ -80,8 +80,8 @@ sigma = r / sqrt(-2 * ln(1 - p))
 Accuracy 1 takes the explicit zero-noise branch. The formula gives probability
 `p` inside an equivalent circular silhouette; it is **not** a forced-hit
 probability for every irregular hull. The calibration tests shoot actual
-Pulse I projectiles at stationary, invulnerable `contractraider` voxel hulls
-and `contractship` spherical shields from 300 U, with lead/tracking both 1.
+Pulse I projectiles at stationary, invulnerable `bolt` voxel hulls and
+spherical shields from 300 U, with lead/tracking both 1.
 They sample 2,000 shots per zero-accuracy target and require a rate within
 2 percentage points of 10%, intermediate
 accuracy substantially higher, and perfect accuracy to hit every shot.
@@ -119,7 +119,7 @@ addFightTaskTarget(task, opponent)
 
 [AiComparisonScenario](../src/scenarios/aicomparisonscenario.cpp) creates
 **32 combatants** with one designated opponent each. All use the same full,
-shielded `contractraider` hull, engines, three Pulse I guns, unlimited NPC
+shielded `bolt` hull, engines, three Pulse I guns, unlimited NPC
 energy, and no upgrades or player protection.
 
 Every adjacent pair of duels mirrors starting positions, orientations, and

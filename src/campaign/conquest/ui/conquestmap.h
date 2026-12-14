@@ -2,6 +2,8 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
+#include <string>
 #include <vector>
 
 #include <glm/glm.hpp>
@@ -38,6 +40,7 @@ private:
     std::unique_ptr<ScreenQuad> m_quad;
     std::unique_ptr<ConquestStation> m_station;
     bool m_showStanding = false, m_panning = false;
+    std::optional<std::uint32_t> m_selectedEngagement;
     glm::vec2 m_lastPointer{0};
     glow::ref_ptr<glow::Program> m_panel, m_wire;
     glow::ref_ptr<glow::Buffer> m_buffer;

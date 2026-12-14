@@ -210,7 +210,7 @@ void AiComparisonScenario::populateWorld() {
         const float gap = 500;
         for (int position = 0; position < 2; ++position) {
             const int side = duel.mirrored ? 1-position : position;
-            auto* ship = worldObjectBuilder("contractraider").buildShip();
+            auto* ship = worldObjectBuilder("bolt").buildShip();
             const float sign = position == 0 ? -1.0f : 1.0f;
             const auto offset = glm::vec3(sign*gap*0.5f,0,0);
             ship->transform().setPosition(duel.center+offset);
@@ -245,7 +245,7 @@ void AiComparisonScenario::populateWorld() {
     }
     m_world->eventPoller().addPoll(std::make_shared<ComparisonPoll>(*m_world,m_state));
     std::cout << "AI_COMPARISON START pairs=" << PairCount << " seconds=" << DurationSeconds
-        << " ship=contractraider groups=4 skill_levels=0,0.5,1 mirrored=1"
+        << " ship=bolt groups=4 skill_levels=0,0.5,1 mirrored=1"
         << " shots=gun_volleys hits=volleys_touching_designated_opponent" << std::endl;
 #ifndef VOXELLANCER_HEADLESS_SERVER
     if (m_world->hasPresentation()) {

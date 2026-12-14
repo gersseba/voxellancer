@@ -1131,8 +1131,8 @@ void TcpServer::sendAcknowledgements() {
 
 void TcpServer::removeConnection(std::size_t index, const char* reason) {
     Connection& connection = m_connections[index];
-    const bool contractPlayer = m_campaign && m_campaign->contains(connection.actor);
-    if (contractPlayer) {
+    const bool campaignPlayer = m_campaign && m_campaign->contains(connection.actor);
+    if (campaignPlayer) {
         m_campaign->removePlayer(connection.actor);
     }
     std::cerr << "Client disconnected from local simulation at simulation "
@@ -1143,7 +1143,7 @@ void TcpServer::removeConnection(std::size_t index, const char* reason) {
     if (connection.actor.valid() && !connection.spectator) {
         m_controlledActors.erase(entityIdKey(connection.actor));
     }
-    if (!contractPlayer && !adopted && connection.actor.valid() &&
+    if (!campaignPlayer && !adopted && connection.actor.valid() &&
         !m_session.requestActorRemoval(connection.actor)) {
         std::cerr << "Could not queue disconnected actor removal.\n";
     }

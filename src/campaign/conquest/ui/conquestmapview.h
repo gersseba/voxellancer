@@ -47,6 +47,9 @@ private:
     std::vector<Hit> m_hits;
     std::mt19937 m_random{1};
     float m_effectTime = 0, m_sunTimer = 0, m_trailTimer = 0, m_shotTimer = 0;
+    glm::vec2 m_effectCenter{0};
+    float m_effectZoom = 1.0f;
+    bool m_effectFrameSet = false;
     unsigned m_shots = 0;
 
     void updateEffects(World& world, const ConquestSession& session);

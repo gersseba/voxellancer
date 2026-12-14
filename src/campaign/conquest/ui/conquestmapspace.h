@@ -35,6 +35,19 @@ inline glm::vec2 fromScreen(glm::vec2 screen, float aspect, const Frame& frame =
 // is 2 * CameraHeight * tan(fovy / 2).
 inline float unit() { return Scale * 2.0f * CameraHeight * std::tan(glm::radians(FovyDegrees) * 0.5f); }
 
+struct FrameChange {
+    float scale;
+    glm::vec3 translation;
+};
+
+inline FrameChange change(const Frame& from, const Frame& to) {
+    const glm::vec2 shift = (from.center - to.center) * (to.zoom * unit());
+    return {
+        to.zoom / from.zoom,
+        glm::vec3(shift.x, 0.0f, shift.y)
+    };
+}
+
 // Position in the 3D scene. The camera never moves; zooming scales the scene about the centre.
 inline glm::vec3 toWorld(glm::vec2 point, const Frame& frame = {}) {
     const glm::vec2 local = (point - frame.center) * frame.zoom * unit();

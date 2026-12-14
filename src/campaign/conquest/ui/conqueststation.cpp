@@ -16,8 +16,12 @@
 #include "equipment/rocketcatalog.h"
 #include "equipment/shieldcatalog.h"
 #include "equipment/weaponcatalog.h"
+#include "resource/clusterloader.h"
 #include "resource/ddstexture.h"
+#include "resource/worldobjectbuilder.h"
 #include "ui/uifont.h"
+#include "voxel/voxel.h"
+#include "voxel/specialvoxels/hardpointvoxel.h"
 
 namespace conquest {
 
@@ -172,89 +176,254 @@ std::size_t ConquestStation::rowCount(const ConquestSession& session) const {
     }
     case Tab::Shipyard: return session.shipsForSale().size();
     case Tab::Hangar: return session.ships().size();
-    case Tab::Armoury: return m_rocketView ? session.rocketStock().size() : session.armouryStock().size();
+    case Tab::Armoury:
+        if (m_filter == Filter::Rockets) return session.rocketStock().size();
+        {
+            std::size_t count = 0;
+            for (const auto& item : session.armouryStock())
+                if (filterIncludes(m_filter, item)) ++count;
+            return count;
+        }
     case Tab::Bar: return session.barOffers().size();
     }
     return 0;
 }
 
+const ConquestStation::Preview& ConquestStation::preview(std::uint8_t hull) {
+    const auto found = m_previews.find(hull);
+    if (found != m_previews.end()) return found->second;
+    Preview result;
+    std::vector<Voxel*> voxels;
+    ClusterLoader().load(WorldObjectBuilder::clusterPath(hullInfo(hull).key), &voxels);
+    glm::ivec3 low(0), high(0);
+    for (std::size_t i = 0; i < voxels.size(); ++i) {
+        const auto* voxel = voxels[i];
+        const auto color = voxel->visuals().color();
+        result.voxels.push_back({voxel->cell(), glm::vec3(
+            (color >> 16 & 0xff) / 255.0f, (color >> 8 & 0xff) / 255.0f, (color & 0xff) / 255.0f)});
+        if (dynamic_cast<const HardpointVoxel*>(voxel)) result.mounts.push_back(voxel->cell());
+        low = i == 0 ? voxel->cell() : glm::min(low, voxel->cell());
+        high = i == 0 ? voxel->cell() : glm::max(high, voxel->cell());
+        delete voxels[i];
+    }
+    std::sort(result.mounts.begin(), result.mounts.end(), [](const glm::ivec3& a, const glm::ivec3& b) {
+        return a.x != b.x ? a.x < b.x : a.y != b.y ? a.y < b.y : a.z < b.z;
+    });
+    result.center = glm::vec3(low + high) * 0.5f;
+    result.radius = std::max(glm::length(glm::vec3(high - low) + 1.0f) * 0.5f, 1.0f);
+    return m_previews.emplace(hull, std::move(result)).first->second;
+}
+
+void ConquestStation::drawShip(const OwnedShip& ship, glm::vec4 area) {
+    const Preview& shape = preview(ship.hull);
+    const float yaw = 0.7f, tilt = 0.55f;
+    const float c = std::cos(yaw), s = std::sin(yaw);
+    const auto project = [&](glm::ivec3 cell) {
+        const glm::vec3 p = glm::vec3(cell) - shape.center;
+        const float x = p.x * c + p.z * s, z = -p.x * s + p.z * c;
+        return glm::vec2(x, p.y * std::cos(tilt) - z * std::sin(tilt));
+    };
+    std::vector<std::pair<float, std::pair<glm::vec2, glm::vec3>>> voxels;
+    for (const auto& voxel : shape.voxels) {
+        const glm::vec3 p = glm::vec3(voxel.cell) - shape.center;
+        voxels.push_back({-p.x * s + p.z * c, {project(voxel.cell), voxel.color}});
+    }
+    std::sort(voxels.begin(), voxels.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    const float unit = std::min(area.w, area.z * 1.6f) / (2.0f * shape.radius);
+    const glm::vec2 middle(area.x + area.z * 0.5f, area.y + area.w * 0.5f);
+    const float size = unit * 1.2f;
+    for (const auto& entry : voxels) {
+        const glm::vec2 point = middle + glm::vec2(entry.second.first.x * unit / 1.6f,
+            -entry.second.first.y * unit);
+        rectangle({point.x - size / 3.2f, point.y - size / 2.0f, size / 1.6f, size},
+            entry.second.second, 0.95f);
+    }
+    for (std::size_t i = 0; i < shape.mounts.size() && i < ship.weapons.size(); ++i) {
+        const glm::vec2 p = project(shape.mounts[i]);
+        const glm::vec2 point = middle + glm::vec2(p.x * unit / 1.6f, -p.y * unit);
+        const glm::vec4 bounds{point.x - 0.012f, point.y - 0.018f, 0.024f, 0.036f};
+        rectangle(bounds, m_slot == static_cast<int>(i) ? Warn : Accent, 0.95f);
+        text(std::to_string(i + 1), {point.x - 0.004f, point.y - 0.008f}, 0.014f,
+            Panel, 0.02f);
+        m_hits.push_back({bounds, [this, i](ConquestSession&) { m_slot = static_cast<int>(i); }, {}});
+    }
+}
+
+bool ConquestStation::filterIncludes(Filter filter, const Item& item) {
+    switch (filter) {
+    case Filter::Guns: return item.kind == Item::Weapon || item.kind == Item::Launcher;
+    case Filter::Rockets: return false;
+    case Filter::Shields: return item.kind == Item::Shield;
+    case Filter::Energy: return item.kind == Item::Reactor;
+    case Filter::Mods: return item.kind == Item::Mod;
+    }
+    return true;
+}
+
+bool ConquestStation::fitsItem(const ConquestSession& session, const OwnedShip& ship, int slot,
+    const Item& item) const {
+    if (slot >= 0 && slot < static_cast<int>(ship.weapons.size())) {
+        if (item.kind == Item::Weapon)
+            return whyNotWeapon(ship, static_cast<std::size_t>(slot), item.id, item.mk, 0).empty();
+        return item.kind == Item::Mod &&
+            gear::modInfo(static_cast<gear::Mod>(item.id)).slot == gear::ModSlot::Weapon;
+    }
+    if (slot == ConquestSession::ShieldSlot)
+        return item.kind == Item::Shield ? whyNotShield(ship, item.mk, 0).empty() :
+            item.kind == Item::Mod && gear::modInfo(static_cast<gear::Mod>(item.id)).slot == gear::ModSlot::Shield;
+    if (slot == ConquestSession::ReactorSlot)
+        return item.kind == Item::Reactor ? whyNotReactor(ship, item.mk, 0).empty() :
+            item.kind == Item::Mod && gear::modInfo(static_cast<gear::Mod>(item.id)).slot == gear::ModSlot::Reactor;
+    if (slot == ConquestSession::LauncherSlot)
+        return item.kind == Item::Launcher && whyNotLauncher(ship, item.mk).empty();
+    return false;
+}
+
+void ConquestStation::drawItemStats(const ConquestSession& session, const OwnedShip& ship,
+    std::optional<std::size_t> item) {
+    const glm::vec4 area{0.04f, 0.235f, 0.25f, 0.60f};
+    rectangle(area, Panel, 0.74f);
+    text("SELECTED EQUIPMENT", {0.055f, 0.255f}, 0.014f, Accent, 0.2f);
+    float y = 0.29f;
+    const auto line = [&](const std::string& label, const std::string& value, glm::vec3 color = White) {
+        text(label, {0.055f, y}, 0.012f, Muted, 0.1f);
+        text(value, {0.14f, y}, 0.014f, color, 0.13f);
+        y += 0.034f;
+    };
+    if (item && *item < session.inventory().size()) {
+        const auto value = session.inventory()[*item];
+        text(itemName(value), {0.055f, y}, 0.018f, White, 0.22f);
+        y += 0.045f;
+        if (value.kind == Item::Weapon) {
+            const auto weapon = catalogWeapon(value.id);
+            line("ROLE", weapon.role);
+            line("RANGE", std::to_string(static_cast<int>(weapon.profile.range)) + " U");
+            line("SHIELD", std::to_string(static_cast<int>(weapon.profile.shield)));
+            line("HULL", std::to_string(static_cast<int>(weapon.profile.normal)));
+            line("ENERGY", std::to_string(static_cast<int>(weapon.energyCost)));
+        } else if (value.kind == Item::Shield) {
+            const auto shield = catalogShield(value.id);
+            line("CAPACITY", std::to_string(static_cast<int>(shield.capacity)));
+            line("REGEN", std::to_string(static_cast<int>(shield.regeneration)) + "/S");
+            line("DELAY", std::to_string(static_cast<int>(shield.rechargeDelay)) + " S");
+        } else if (value.kind == Item::Reactor) {
+            const auto energy = energyTier(value.id);
+            line("CAPACITY", std::to_string(static_cast<int>(energy.capacity * 100)) + "%");
+            line("REGEN", std::to_string(static_cast<int>(energy.regeneration * 100)) + "%");
+        } else if (value.kind == Item::Launcher) {
+            line("TIER", mk(value.mk));
+            line("CAPACITY", std::to_string(rocketCapacity(ship)));
+            line("COOLDOWN", std::to_string(static_cast<int>(rockets::cooldownScale(value.mk) * 100)) + "%");
+        } else {
+            text(gear::modInfo(static_cast<gear::Mod>(value.id)).effect,
+                {0.055f, y}, 0.013f, Positive, 0.21f);
+            y += 0.06f;
+        }
+        line("PRICE", credits(session.sellPriceOf(value)));
+        line("FIT", fitsItem(session, ship, m_slot, value) ? "COMPATIBLE" : "INCOMPATIBLE",
+            fitsItem(session, ship, m_slot, value) ? Positive : Warn);
+        return;
+    }
+    if (m_slot >= 0 && m_slot < static_cast<int>(ship.weapons.size())) {
+        const auto weapon = ship.weapons[static_cast<std::size_t>(m_slot)];
+        text(weapon ? weaponName(weapon) + " " + mk(ship.weaponGearAt(m_slot).mk) : "EMPTY MOUNT",
+            {0.055f, y}, 0.018f, weapon ? White : Warn, 0.22f);
+        y += 0.045f;
+        if (weapon) {
+            const auto stats = catalogWeapon(weapon);
+            line("ROLE", stats.role);
+            line("RANGE", std::to_string(static_cast<int>(stats.profile.range)) + " U");
+            line("SHIELD", std::to_string(static_cast<int>(stats.profile.shield)));
+            line("HULL", std::to_string(static_cast<int>(stats.profile.normal)));
+            line("ENERGY", std::to_string(static_cast<int>(stats.energyCost)));
+        }
+        line("MOD", ship.weaponGearAt(m_slot).mod ? modName(ship.weaponGearAt(m_slot).mod) : "NONE",
+            ship.weaponGearAt(m_slot).mod ? Accent : Muted);
+    } else if (m_slot == ConquestSession::ShieldSlot) {
+        const auto shield = catalogShield(ship.shield);
+        text(shield.name + " " + mk(ship.shieldGear.mk), {0.055f, y}, 0.018f, White, 0.22f);
+        y += 0.045f;
+        line("CAPACITY", std::to_string(static_cast<int>(shield.capacity)));
+        line("REGEN", std::to_string(static_cast<int>(shield.regeneration)) + "/S");
+    } else if (m_slot == ConquestSession::ReactorSlot) {
+        const auto energy = energyTier(ship.energy);
+        text(std::string(energy.name) + " " + mk(ship.energyGear.mk), {0.055f, y}, 0.018f, White, 0.22f);
+        y += 0.045f;
+        line("CAPACITY", std::to_string(static_cast<int>(energy.capacity * 100)) + "%");
+        line("REGEN", std::to_string(static_cast<int>(energy.regeneration * 100)) + "%");
+    } else {
+        text(ship.launcher ? "ROCKET LAUNCHER " + mk(ship.launcher) : "NO LAUNCHER",
+            {0.055f, y}, 0.018f, ship.launcher ? White : Warn, 0.22f);
+        y += 0.045f;
+        line("BAY", std::to_string(rocketsUsed(ship)) + "/" + std::to_string(rocketCapacity(ship)));
+    }
+}
+
 void ConquestStation::drawMarket(ConquestSession& session) {
     const auto* market = session.market();
     if (!market) return;
-    text("GOOD", {0.06f, 0.20f}, 0.014f, Muted, 0.2f);
-    text("BUY", {0.28f, 0.20f}, 0.014f, Muted, 0.1f);
-    text("SELL", {0.40f, 0.20f}, 0.014f, Muted, 0.1f);
-    text("STOCK", {0.52f, 0.20f}, 0.014f, Muted, 0.1f);
-    text("HELD", {0.62f, 0.20f}, 0.014f, Muted, 0.1f);
-    constexpr float MarketRow = 0.044f;
+    text("VENDOR INVENTORY", {0.04f, 0.20f}, 0.014f, Muted, 0.25f);
+    text("FLEET CARGO", {0.39f, 0.20f}, 0.014f, Muted, 0.22f);
+    text("YOUR HOLD", {0.68f, 0.20f}, 0.014f, Muted, 0.25f);
+    constexpr float TradeRow = 0.047f;
     for (std::size_t i = 0; i < GoodCount; ++i) {
         const auto good = static_cast<Good>(i);
-        const float y = ListTop + i * MarketRow;
-        row({0.04f, y, 0.92f, MarketRow - 0.004f}, m_row == i, [i, this](ConquestSession&) { m_row = i; });
-        const auto buy = session.buyPrice(good), sell = session.sellPrice(good);
-        // Compared with what the base charges when it is not under strain.
-        const float usual = goodInfo(good).basePrice * Market::curve(market->target[i]) *
-            (good == Good::Contraband && market->lawful ? Market::ContrabandFactor : 1.0f);
-        const int change = usual > 0 ? static_cast<int>(std::lround((buy / usual - 1.0f) * 100.0f)) : 0;
-        const bool strained = change >= 15 && (market->premium > 0.05f || market->shortage(good) > 0.25f);
-        const bool glut = change <= -15 && market->stock[i] > market->target[i] * 1.2f + 5.0f;
-        text(goodInfo(good).name, {0.06f, y + 0.011f}, 0.019f, good == Good::Contraband ? Warn : White, 0.2f);
-        text(credits(buy) + (strained ? "  ^" + std::to_string(change) + "%" : glut ? "  v" + std::to_string(-change) + "%" : ""),
-            {0.28f, y + 0.011f}, 0.017f, strained ? Bad : glut ? Positive : White, 0.17f);
-        text(credits(sell), {0.46f, y + 0.011f}, 0.017f, White, 0.1f);
-        text(std::to_string(market->available(good)), {0.56f, y + 0.011f}, 0.017f, strained ? Bad : White, 0.06f);
-        text(std::to_string(session.cargo(good)), {0.64f, y + 0.011f}, 0.017f, session.cargo(good) ? Accent : Muted, 0.05f);
-        const float by = y + 0.005f, bh = MarketRow - 0.014f;
-        button({0.70f, by, 0.06f, bh}, "BUY", true, [good](ConquestSession& s) { s.buy(good, 1); });
-        button({0.77f, by, 0.06f, bh}, "BUY 5", true, [good](ConquestSession& s) { s.buy(good, 5); });
-        button({0.84f, by, 0.05f, bh}, "SELL", session.cargo(good) > 0, [good](ConquestSession& s) { s.sell(good, 1); });
-        button({0.895f, by, 0.06f, bh}, "ALL", session.cargo(good) > 0,
+        const float y = ListTop + i * TradeRow;
+        row({0.04f, y, 0.31f, TradeRow - 0.004f}, m_row == i,
+            [i, this](ConquestSession&) { m_row = i; });
+        text(goodInfo(good).name, {0.055f, y + 0.007f}, 0.015f,
+            good == Good::Contraband ? Warn : White, 0.12f);
+        text(std::to_string(market->available(good)) + "  @ " + credits(session.buyPrice(good)),
+            {0.055f, y + 0.027f}, 0.011f, Muted, 0.14f);
+        button({0.215f, y + 0.007f, 0.055f, TradeRow - 0.018f}, "x1", market->available(good) > 0,
+            [good](ConquestSession& s) { s.buy(good, 1); });
+        button({0.275f, y + 0.007f, 0.055f, TradeRow - 0.018f}, "x5", market->available(good) >= 5,
+            [good](ConquestSession& s) { s.buy(good, 5); });
+
+        row({0.68f, y, 0.28f, TradeRow - 0.004f}, m_row == i,
+            [i, this](ConquestSession&) { m_row = i; });
+        text(goodInfo(good).name, {0.695f, y + 0.007f}, 0.015f,
+            session.cargo(good) ? White : Muted, 0.12f);
+        text(std::to_string(session.cargo(good)) + "  @ " + credits(session.sellPrice(good)),
+            {0.695f, y + 0.027f}, 0.011f, Muted, 0.14f);
+        button({0.825f, y + 0.007f, 0.055f, TradeRow - 0.018f}, "x1", session.cargo(good) > 0,
+            [good](ConquestSession& s) { s.sell(good, 1); });
+        button({0.885f, y + 0.007f, 0.055f, TradeRow - 0.018f}, "ALL", session.cargo(good) > 0,
             [good](ConquestSession& s) { s.sell(good, s.cargo(good)); });
     }
-    // The overlay explains the selected good: why its price is off, in the words of the world's news.
-    const float overlay = ListTop + GoodCount * MarketRow + 0.012f;
-    const std::size_t selected = std::min<std::size_t>(m_row, GoodCount - 1);
-    const auto chosen = static_cast<Good>(selected);
-    const auto causes = session.world().strainCauses(session.dockedAt());
-    const bool affected = market->shortage(chosen) > 0.25f || (market->premium > 0.05f && !causes.empty()) ||
-        (chosen == Good::Contraband && market->lawful);
-    rectangle({0.04f, overlay, 0.92f, 0.105f}, Panel, 0.8f);
-    rectangle({0.04f, overlay, 0.004f, 0.105f}, affected ? Bad : Muted);
-    text(std::string(goodInfo(chosen).name) + "   SUPPLY " + std::to_string(static_cast<int>(market->stock[selected])) + " OF A USUAL " +
-        std::to_string(static_cast<int>(market->target[selected])) + (market->premium > 0.05f ? "   PRICES +" + std::to_string(static_cast<int>(market->premium * 100)) + "% ACROSS THE BOARD" : ""),
-        {0.06f, overlay + 0.010f}, 0.015f, affected ? Bad : White, 0.88f);
-    float line = overlay + 0.038f;
-    if (chosen == Good::Contraband && market->lawful) {
-        text("ILLEGAL HERE: CUSTOMS SEIZE IT, BUT SMUGGLERS ARE PAID " + std::to_string(static_cast<int>(Market::ContrabandFactor)) + "X", {0.06f, line}, 0.014f, Warn, 0.88f);
-        line += 0.026f;
-    }
-    for (const auto& cause : causes) {
-        if (line > overlay + 0.09f) break;
-        text(cause, {0.06f, line}, 0.014f, Warn, 0.88f);
-        line += 0.026f;
-    }
-    if (!affected && causes.empty())
-        text("PRICES MOVE AS YOU TRADE AND WITH THE OWNER'S STANDING. CARRY GOODS TO WHERE THEY ARE SCARCE.", {0.06f, line}, 0.014f, Muted, 0.88f);
-    float y = ListTop + GoodCount * MarketRow + 0.14f;
-    text("HOLD " + std::to_string(session.cargoUsed()) + "/" + std::to_string(session.cargoCapacity()) + "   CAPTIVES " +
-        std::to_string(session.captiveCount()) + " (EACH TAKES " + std::to_string(ConquestSession::CaptiveSpace) + ")",
-        {0.06f, y}, 0.014f, Muted, 0.6f);
-    y += 0.03f;
-    for (const auto& entry : session.captives()) {
-        const auto faction = entry.first;
-        const auto price = session.ransomPrice(faction);
-        rectangle({0.04f, y, 0.92f, RowHeight - 0.006f}, Panel, 0.5f);
-        text(std::to_string(entry.second) + " CAPTIVE(S) OF " + ConquestSession::factionName(faction), {0.06f, y + 0.016f}, 0.018f, White, 0.4f);
-        text(price ? credits(price) + " EACH" : "NOT WANTED HERE", {0.46f, y + 0.016f}, 0.018f, price ? Positive : Muted, 0.2f);
-        button({0.70f, y + 0.007f, 0.10f, RowHeight - 0.02f}, "RANSOM", price > 0, [faction](ConquestSession& s) { s.ransomCaptives(faction, 1); });
-        button({0.81f, y + 0.007f, 0.14f, RowHeight - 0.02f}, "RANSOM ALL", price > 0, [faction](ConquestSession& s) { s.ransomCaptives(faction, 0); });
-        y += RowHeight;
-    }
-    if (session.captives().empty())
-        text("NO CAPTIVES. SURVIVORS OF DESTROYED CREWS ARE TAKEN PRISONER; RANSOM THEM AT THEIR OWN FACTION'S BASES, HAND CRIMINALS TO LAWFUL BASES, OR SELL ANYONE AT A FREEPORT.",
-            {0.06f, y}, 0.014f, Muted, 0.88f);
-}
 
+    rectangle({0.37f, ListTop, 0.29f, 0.57f}, Panel, 0.72f);
+    text("SHIPS " + std::to_string(session.ships().size()), {0.385f, ListTop + 0.015f}, 0.02f, White, 0.2f);
+    text("TOTAL CARGO " + std::to_string(session.cargoUsed()) + "/" + std::to_string(session.cargoCapacity()),
+        {0.385f, ListTop + 0.052f}, 0.014f, Accent, 0.24f);
+    float y = ListTop + 0.095f;
+    const auto& ships = session.ships();
+    for (std::size_t i = 0; i < ships.size() && y < 0.78f; ++i) {
+        const auto& info = hullInfo(ships[i].hull);
+        rectangle({0.385f, y, 0.26f, 0.052f}, glm::vec3(0.055f, 0.105f, 0.15f), 0.72f);
+        text((i == 0 ? "* " : "") + std::string(info.name), {0.398f, y + 0.008f}, 0.014f,
+            i == 0 ? Accent : White, 0.15f);
+        text("CARGO " + std::to_string(info.cargo), {0.398f, y + 0.029f}, 0.011f, Muted, 0.12f);
+        text("GRADE " + std::to_string(ships[i].grade), {0.52f, y + 0.029f}, 0.011f, Muted, 0.11f);
+        y += 0.06f;
+    }
+    if (session.captives().empty()) {
+        text("NO CAPTIVES", {0.385f, 0.82f}, 0.012f, Muted, 0.2f);
+    } else {
+        text("CAPTIVES " + std::to_string(session.captiveCount()), {0.385f, 0.82f}, 0.012f, Warn, 0.2f);
+        float captiveY = 0.765f;
+        for (const auto& entry : session.captives()) {
+            if (captiveY > 0.825f) break;
+            const auto faction = entry.first;
+            const auto price = session.ransomPrice(faction);
+            button({0.385f, captiveY, 0.26f, 0.027f},
+                std::to_string(entry.second) + "  " + ConquestSession::factionName(faction) +
+                    (price ? "  " + credits(price) : ""),
+                price > 0, [faction](ConquestSession& s) { s.ransomCaptives(faction, 1); });
+            captiveY += 0.032f;
+        }
+    }
+}
 void ConquestStation::drawJobs(ConquestSession& session) {
     text("OFFERED HERE", {0.06f, 0.20f}, 0.014f, Muted, 0.3f);
     std::size_t index = 0;
@@ -321,175 +490,161 @@ void ConquestStation::drawShipyard(ConquestSession& session) {
 }
 
 void ConquestStation::drawHangar(ConquestSession& session) {
-    m_ship = std::min(m_ship, session.ships().size() - 1);
-    const std::size_t fleet = session.ships().size();
-    m_fleetScroll = follow(m_fleetScroll, m_ship, fleet);
-    text("FLEET " + std::to_string(fleet), {0.06f, 0.20f}, 0.014f, Muted, 0.2f);
-    for (std::size_t n = 0; n < VisibleRows && m_fleetScroll + n < fleet; ++n) {
-        const std::size_t i = m_fleetScroll + n;
+    const auto& ships = session.ships();
+    if (ships.empty()) return;
+    m_ship = std::min(m_ship, ships.size() - 1);
+    if (m_slot >= 0 && m_slot >= static_cast<int>(ships[m_ship].weapons.size())) m_slot = 0;
+    const std::size_t fleet = ships.size();
+    button({0.31f, 0.19f, 0.04f, 0.04f}, "<", fleet > 1,
+        [this, fleet](ConquestSession&) { m_ship = (m_ship + fleet - 1) % fleet; m_slot = 0; });
+    button({0.59f, 0.19f, 0.04f, 0.04f}, ">", fleet > 1,
+        [this, fleet](ConquestSession&) { m_ship = (m_ship + 1) % fleet; m_slot = 0; });
+    const auto ship = ships[m_ship];
+    text((m_ship == 0 ? "FLAGSHIP  " : "") + shipName(ship), {0.365f, 0.20f}, 0.018f, Accent, 0.21f);
+    text("GRADE " + std::to_string(ship.grade) + "  POWER " +
+        std::to_string(static_cast<int>(powerRatio(ship) * 100)) + "%",
+        {0.365f, 0.225f}, 0.012f, powerRatio(ship) < 1 ? Warn : Muted, 0.21f);
+
+    rectangle({0.31f, 0.25f, 0.37f, 0.53f}, Panel, 0.62f);
+    drawShip(ship, {0.325f, 0.27f, 0.34f, 0.43f});
+    button({0.325f, 0.705f, 0.10f, 0.045f}, "SHIELD", true,
+        [this](ConquestSession&) { m_slot = ConquestSession::ShieldSlot; });
+    button({0.435f, 0.705f, 0.10f, 0.045f}, "ENERGY", true,
+        [this](ConquestSession&) { m_slot = ConquestSession::ReactorSlot; });
+    button({0.545f, 0.705f, 0.10f, 0.045f}, "ROCKETS", true,
+        [this](ConquestSession&) { m_slot = ConquestSession::LauncherSlot; });
+    button({0.325f, 0.795f, 0.32f, 0.038f},
+        ship.grade >= MaxGrade ? "HULL AT HIGHEST GRADE" : "REFIT TO GRADE " + std::to_string(ship.grade + 1) + "  " +
+            credits(refitPrice(ship.hull, ship.grade)), ship.grade < MaxGrade,
+        [this](ConquestSession& s) { s.refit(m_ship); });
+    if (m_slot == ConquestSession::ShieldSlot ||
+        (m_slot >= 0 && m_slot < static_cast<int>(ship.weapons.size())) || m_slot == ConquestSession::LauncherSlot) {
+        button({0.325f, 0.75f, 0.15f, 0.038f}, "REMOVE FIT", true,
+            [this](ConquestSession& s) { s.unfitGear(m_ship, m_slot, 0); });
+    }
+
+    const char* names[]{"GUNS", "SHIELDS", "ENERGY", "MODS"};
+    const Filter filters[]{Filter::Guns, Filter::Shields, Filter::Energy, Filter::Mods};
+    for (std::size_t i = 0; i < 4; ++i) {
+        const auto filter = filters[i];
+        button({0.70f + i * 0.064f, 0.19f, 0.06f, 0.04f}, names[i], true,
+            [this, filter](ConquestSession&) { m_filter = filter; m_itemScroll = 0; });
+    }
+    const auto& inventory = session.inventory();
+    std::vector<std::size_t> shown;
+    for (std::size_t i = 0; i < inventory.size(); ++i)
+        if (filterIncludes(m_filter, inventory[i])) shown.push_back(i);
+    m_itemScroll = std::min(m_itemScroll, shown.size() > VisibleRows ? shown.size() - VisibleRows : 0);
+    m_hoverItem.reset();
+    for (std::size_t n = 0; n < VisibleRows && m_itemScroll + n < shown.size(); ++n) {
+        const std::size_t i = shown[m_itemScroll + n];
         const float y = ListTop + n * RowHeight;
-        row({0.04f, y, 0.26f, RowHeight - 0.006f}, m_ship == i, [i, this](ConquestSession&) { m_ship = i; });
-        text((i == 0 ? "* " : "") + shipName(session.ships()[i]), {0.055f, y + 0.016f}, 0.018f,
-            m_ship == i ? White : Muted, 0.24f);
+        const glm::vec4 bounds{0.70f, y, 0.26f, RowHeight - 0.006f};
+        if (m_pointer.x >= bounds.x && m_pointer.x <= bounds.x + bounds.z &&
+            m_pointer.y >= bounds.y && m_pointer.y <= bounds.y + bounds.w) m_hoverItem = i;
+        rectangle(bounds, m_hoverItem == i ? glm::vec3(0.12f, 0.30f, 0.40f) : Panel, 0.72f);
+        text(itemName(inventory[i]), {0.715f, y + 0.008f}, 0.015f, White, 0.17f);
+        text(mk(inventory[i].mk), {0.715f, y + 0.031f}, 0.011f, Muted, 0.06f);
+        m_hits.push_back({bounds, [i, this](ConquestSession&) { m_hoverItem = i; }, {}});
+        const bool fits = fitsItem(session, ship, m_slot, inventory[i]);
+        button({0.86f, y + 0.008f, 0.085f, RowHeight - 0.018f}, "FIT", fits,
+            [this, i](ConquestSession& s) { s.fitGear(m_ship, m_slot, i); });
     }
-    const auto ship = session.ships()[m_ship];
-    const auto ship_ = m_ship;
-    const float ratio = powerRatio(ship);
-    text(shipName(ship) + "   GRADE " + std::to_string(ship.grade) + "   POWER " +
-        std::to_string(static_cast<int>(std::lround(powerLoad(ship) * 10)) / 10) + "/" +
-        std::to_string(static_cast<int>(std::lround(powerSupply(ship) * 10)) / 10) +
-        (ratio < 1.0f ? "  RECHARGE " + std::to_string(static_cast<int>(ratio * 100)) + "%" : ""),
-        {0.34f, 0.20f}, 0.014f, ratio < 1.0f ? Warn : Muted, 0.62f);
-
-    // The first stored item that fits a slot: the highest Mk, so the best gear goes on first.
-    const auto firstFor = [&session](Item::Kind kind, int slot) -> std::optional<std::size_t> {
-        std::optional<std::size_t> best;
-        const auto& items = session.inventory();
-        for (std::size_t i = 0; i < items.size(); ++i) {
-            if (items[i].kind != kind) continue;
-            if (kind == Item::Mod && gear::modInfo(static_cast<gear::Mod>(items[i].id)).slot !=
-                (slot == ConquestSession::ShieldSlot ? gear::ModSlot::Shield :
-                 slot == ConquestSession::ReactorSlot ? gear::ModSlot::Reactor : gear::ModSlot::Weapon)) continue;
-            if (!best || items[i].mk > items[*best].mk) best = i;
-        }
-        return best;
-    };
-    float y = ListTop;
-    const float h = RowHeight * 0.85f;
-    const auto slotRow = [&](const std::string& label, const std::string& gearText, int slot, Item::Kind kind,
-                             bool hasGear, const Gear& g) {
-        rectangle({0.34f, y, 0.62f, h - 0.006f}, Panel, 0.6f);
-        text(label, {0.35f, y + 0.012f}, 0.015f, Muted, 0.07f);
-        text(gearText, {0.41f, y + 0.012f}, 0.015f, White, 0.24f);
-        text(g.mod ? modName(g.mod) : "NO MOD", {0.41f, y + 0.032f}, 0.011f, g.mod ? Accent : Muted, 0.24f);
-        const auto gearItem = firstFor(kind, -1), modItem = firstFor(Item::Mod, slot);
-        const auto problem = gearItem ? (slot == ConquestSession::ShieldSlot ? whyNotShield(ship, session.inventory()[*gearItem].mk, 0) :
-            slot == ConquestSession::ReactorSlot ? whyNotReactor(ship, session.inventory()[*gearItem].mk, 0) :
-            whyNotWeapon(ship, slot, session.inventory()[*gearItem].id, session.inventory()[*gearItem].mk, 0)) : std::string();
-        button({0.66f, y + 0.005f, 0.07f, h - 0.016f}, "FIT", gearItem && problem.empty(),
-            [=](ConquestSession& s) { s.fitGear(ship_, slot, *gearItem); });
-        button({0.74f, y + 0.005f, 0.05f, h - 0.016f}, "MOD", modItem && (hasGear || slot == ConquestSession::ReactorSlot),
-            [=](ConquestSession& s) { s.fitGear(ship_, slot, *modItem); });
-        button({0.80f, y + 0.005f, 0.05f, h - 0.016f}, "X", hasGear && slot != ConquestSession::ReactorSlot,
-            [=](ConquestSession& s) { s.unfitGear(ship_, slot, 0); });
-        button({0.86f, y + 0.005f, 0.09f, h - 0.016f}, "NO MOD", g.mod != 0,
-            [=](ConquestSession& s) { s.unfitGear(ship_, slot, 1); });
-        y += h;
-    };
-    for (std::size_t slot = 0; slot < ship.weapons.size(); ++slot)
-        slotRow("GUN " + std::to_string(slot + 1), ship.weapons[slot] ? weaponName(ship.weapons[slot]) + " " + mk(ship.weaponGearAt(slot).mk) : "EMPTY",
-            static_cast<int>(slot), Item::Weapon, ship.weapons[slot] != 0, ship.weaponGearAt(slot));
-    slotRow("SHIELD", catalogShield(ship.shield).name + " " + mk(ship.shieldGear.mk), ConquestSession::ShieldSlot,
-        Item::Shield, ship.shield != 0, ship.shieldGear);
-    slotRow("REACTOR", std::string(energyTier(ship.energy).name) + " " + mk(ship.energyGear.mk), ConquestSession::ReactorSlot,
-        Item::Reactor, true, ship.energyGear);
-    const bool top = ship.grade >= MaxGrade;
-    button({0.34f, y + 0.01f, 0.62f, RowHeight - 0.012f},
-        top ? "HULL AT HIGHEST GRADE" : "R REFIT TO GRADE " + std::to_string(ship.grade + 1) + ": CARRIES " +
-            mk(maxMk(ship.grade + 1)) + " GEAR   " + credits(refitPrice(ship.hull, ship.grade)),
-        !top, [ship_](ConquestSession& s) { s.refit(ship_); });
+    if (shown.empty()) text("NO STORED GEAR IN THIS FILTER", {0.715f, ListTop + 0.01f}, 0.014f, Muted, 0.23f);
+    drawItemStats(session, ship, m_hoverItem);
 }
-
-void ConquestStation::drawRockets(ConquestSession& session) {
-    const auto stock = session.rocketStock();
-    m_ship = std::min(m_ship, session.ships().size() - 1);
-    const std::size_t shipIndex = m_ship;
-    const auto ship = session.ships()[shipIndex];
-    const unsigned capacity = rocketCapacity(ship), used = rocketsUsed(ship);
-    text("ROCKETS FOR SALE   BOUGHT INTO THE SELECTED SHIP", {0.06f, 0.20f}, 0.014f, Muted, 0.4f);
-    for (std::size_t n = 0; n < stock.size() && n < VisibleRows; ++n) {
-        const auto id = stock[n];
-        const auto& rocket = rockets::type(id);
-        const float y = ListTop + n * RowHeight;
-        const auto price = session.rocketBuyPrice(id);
-        const bool tooLow = ship.launcher && !rockets::fires(ship.launcher, rocket);
-        row({0.04f, y, 0.46f, RowHeight - 0.006f}, m_row == n, [n, this](ConquestSession&) { m_row = n; });
-        text(std::string(rocket.name) + "  " + mk(rocket.tier), {0.055f, y + 0.008f}, 0.016f, White, 0.25f);
-        std::string stats = "DMG " + std::to_string(static_cast<int>(rocket.damage / splash::normalization(rocket.blast, 360) + 0.5f)) + "  RNG " + std::to_string(static_cast<int>(rocket.range)) +
-            "  CD " + std::to_string(static_cast<int>(rocket.cooldown * 10 + 0.5f) / 10) + "." +
-            std::to_string(static_cast<int>(rocket.cooldown * 10 + 0.5f) % 10) + "S" + (rockets::homing(rocket) ? "  HOMING" : "  FREE");
-        text(stats, {0.055f, y + 0.032f}, 0.011f, tooLow ? Warn : Muted, 0.4f);
-        button({0.26f, y + 0.010f, 0.1f, RowHeight - 0.02f}, "x1 " + credits(price), session.canAfford(price),
-            [=](ConquestSession& s) { s.buyRocket(shipIndex, id, 1); });
-        button({0.37f, y + 0.010f, 0.12f, RowHeight - 0.02f}, "x5 " + credits(price * 5), session.canAfford(price * 5),
-            [=](ConquestSession& s) { s.buyRocket(shipIndex, id, 5); });
-    }
-    if (stock.empty()) text("THIS BASE SELLS NO ROCKETS", {0.055f, ListTop + 0.01f}, 0.014f, Muted, 0.4f);
-
-    // The ship and its launcher on the right.
-    const std::size_t fleet = session.ships().size();
-    button({0.52f, 0.19f, 0.04f, 0.04f}, "<", fleet > 1, [this, fleet](ConquestSession&) { m_ship = (m_ship + fleet - 1) % fleet; });
-    button({0.57f, 0.19f, 0.04f, 0.04f}, ">", fleet > 1, [this, fleet](ConquestSession&) { m_ship = (m_ship + 1) % fleet; });
-    text(shipName(ship) + (shipIndex == 0 ? " (FLAGSHIP)" : ""), {0.63f, 0.20f}, 0.016f, White, 0.16f);
-    float y = ListTop;
-    rectangle({0.52f, y, 0.44f, RowHeight - 0.006f}, Panel, 0.6f);
-    text(ship.launcher ? "LAUNCHER " + mk(ship.launcher) : "NO LAUNCHER", {0.535f, y + 0.008f}, 0.016f, ship.launcher ? White : Warn, 0.25f);
-    text(ship.launcher ? "BAY " + std::to_string(used) + "/" + std::to_string(capacity) + "   FIRES UP TO " + mk(ship.launcher)
-                       : "BUY ONE IN GEAR (T), FIT HERE", {0.535f, y + 0.032f}, 0.011f, Muted, 0.4f);
-    std::optional<std::size_t> best;
-    const auto& items = session.inventory();
-    for (std::size_t i = 0; i < items.size(); ++i)
-        if (items[i].kind == Item::Launcher && whyNotLauncher(ship, items[i].mk).empty() && (!best || items[i].mk > items[*best].mk)) best = i;
-    button({0.74f, y + 0.010f, 0.1f, RowHeight - 0.02f}, "FIT", best && (!ship.launcher || items[*best].mk > ship.launcher),
-        [=](ConquestSession& s) { s.fitGear(shipIndex, ConquestSession::LauncherSlot, *best); });
-    button({0.85f, y + 0.010f, 0.09f, RowHeight - 0.02f}, "X", ship.launcher && ship.rocketStock.empty(),
-        [=](ConquestSession& s) { s.unfitGear(shipIndex, ConquestSession::LauncherSlot, 0); });
-    y += RowHeight;
-    text("FIRING ORDER (TOP FIRST)", {0.52f, y + 0.002f}, 0.012f, Muted, 0.3f);
-    y += 0.026f;
-    const auto& bay = ship.rocketStock;
-    for (std::size_t i = 0; i < bay.size() && i < VisibleRows - 2; ++i) {
-        const auto& rocket = rockets::type(bay[i].type);
-        const bool tooLow = !rockets::fires(ship.launcher, rocket);
-        rectangle({0.52f, y, 0.44f, RowHeight - 0.006f}, Panel, 0.6f);
-        text(std::to_string(i + 1) + "  " + rocket.name + " x" + std::to_string(bay[i].count), {0.535f, y + 0.008f}, 0.016f, tooLow ? Muted : White, 0.25f);
-        text(tooLow ? "LAUNCHER TOO LOW: " + mk(rocket.tier) + " NEEDED" : mk(rocket.tier), {0.535f, y + 0.032f}, 0.011f, tooLow ? Warn : Muted, 0.25f);
-        button({0.70f, y + 0.010f, 0.05f, RowHeight - 0.02f}, "UP", i > 0, [=](ConquestSession& s) { s.moveRocket(shipIndex, i, -1); });
-        button({0.76f, y + 0.010f, 0.05f, RowHeight - 0.02f}, "DN", i + 1 < bay.size(), [=](ConquestSession& s) { s.moveRocket(shipIndex, i, 1); });
-        const auto sale = session.rocketSellPrice(bay[i].type);
-        button({0.82f, y + 0.010f, 0.13f, RowHeight - 0.02f}, "SELL 1 " + credits(sale), true,
-            [=](ConquestSession& s) { s.sellRocket(shipIndex, i, 1); });
-        y += RowHeight;
-    }
-    if (bay.empty()) text("THE BAY IS EMPTY", {0.535f, y + 0.01f}, 0.014f, Muted, 0.4f);
-}
-
 void ConquestStation::drawArmoury(ConquestSession& session) {
-    button({0.80f, 0.19f, 0.16f, 0.034f}, m_rocketView ? "T GEAR" : "T ROCKETS", true,
-        [this](ConquestSession&) { m_rocketView = !m_rocketView; m_row = 0; });
-    if (m_rocketView) { drawRockets(session); return; }
-    const auto stock = session.armouryStock();
-    const auto& items = session.inventory();
-    m_stockScroll = follow(m_stockScroll, m_row, stock.size());
-    m_itemScroll = std::min(m_itemScroll, items.size() > VisibleRows ? items.size() - VisibleRows : 0);
-    text("FOR SALE   UP / DOWN SCROLL", {0.06f, 0.20f}, 0.014f, Muted, 0.4f);
-    text("STORED   " + std::to_string(items.size()) + " ITEMS", {0.52f, 0.20f}, 0.014f, Muted, 0.27f);
-    for (std::size_t n = 0; n < VisibleRows && m_stockScroll + n < stock.size(); ++n) {
-        const std::size_t i = m_stockScroll + n;
-        const float y = ListTop + n * RowHeight;
-        const auto price = session.buyPriceOf(stock[i]);
-        row({0.04f, y, 0.46f, RowHeight - 0.006f}, m_row == i, [i, this](ConquestSession&) { m_row = i; });
-        text(itemName(stock[i]), {0.055f, y + 0.008f}, 0.016f, White, 0.27f);
-        if (stock[i].kind == Item::Mod)
-            text(std::string(gear::modInfo(static_cast<gear::Mod>(stock[i].id)).effect), {0.055f, y + 0.032f}, 0.011f, Positive, 0.4f);
-        else if (stock[i].kind == Item::Weapon)
-            text(std::string(catalogWeapon(stock[i].id).role), {0.055f, y + 0.032f}, 0.011f, Muted, 0.4f);
-        button({0.32f, y + 0.010f, 0.16f, RowHeight - 0.02f}, credits(price), session.canAfford(price),
-            [i](ConquestSession& s) { s.buyGear(i); });
+    const char* filterNames[]{"GUNS", "ROCKETS", "SHIELDS", "ENERGY", "MODS"};
+    for (std::size_t i = 0; i < 5; ++i) {
+        const auto filter = static_cast<Filter>(i);
+        button({0.04f + i * 0.105f, 0.188f, 0.097f, 0.033f}, filterNames[i], true,
+            [this, filter](ConquestSession&) { m_filter = filter; m_row = 0; m_itemScroll = 0; });
     }
-    for (std::size_t n = 0; n < VisibleRows && m_itemScroll + n < items.size(); ++n) {
-        const std::size_t i = m_itemScroll + n;
-        const float y = ListTop + n * RowHeight;
-        rectangle({0.52f, y, 0.44f, RowHeight - 0.006f}, Panel, 0.6f);
-        text(itemName(items[i]), {0.535f, y + 0.008f}, 0.016f, White, 0.27f);
-        if (items[i].kind == Item::Mod)
-            text(std::string(gear::modInfo(static_cast<gear::Mod>(items[i].id)).drawback), {0.535f, y + 0.032f}, 0.011f, Warn, 0.4f);
-        button({0.80f, y + 0.010f, 0.14f, RowHeight - 0.02f}, "SELL " + credits(session.sellPriceOf(items[i])), true,
-            [i](ConquestSession& s) { s.sellGear(i); });
-    }
-    if (items.empty()) text("FIT STORED GEAR IN THE HANGAR TAB", {0.535f, ListTop + 0.01f}, 0.014f, Muted, 0.4f);
-}
+    const auto& ships = session.ships();
+    if (ships.empty()) return;
+    m_ship = std::min(m_ship, ships.size() - 1);
+    text("VENDOR", {0.04f, 0.23f}, 0.014f, Muted, 0.16f);
+    text("FLEET FIT CAPACITY", {0.39f, 0.23f}, 0.014f, Muted, 0.23f);
+    text("YOUR INVENTORY", {0.68f, 0.23f}, 0.014f, Muted, 0.25f);
 
+    if (m_filter == Filter::Rockets) {
+        const auto stock = session.rocketStock();
+        for (std::size_t i = 0; i < stock.size() && i < VisibleRows; ++i) {
+            const auto type = stock[i];
+            const auto& rocket = rockets::type(type);
+            const float y = ListTop + 0.03f + i * RowHeight;
+            row({0.04f, y, 0.31f, RowHeight - 0.006f}, m_row == i,
+                [i, this](ConquestSession&) { m_row = i; });
+            text(std::string(rocket.name) + " " + mk(rocket.tier), {0.055f, y + 0.008f}, 0.015f, White, 0.18f);
+            text("DMG " + std::to_string(static_cast<int>(rocket.damage)) + "  RNG " + std::to_string(static_cast<int>(rocket.range)),
+                {0.055f, y + 0.031f}, 0.011f, Muted, 0.2f);
+            button({0.25f, y + 0.008f, 0.09f, RowHeight - 0.018f}, "BUY", true,
+                [=](ConquestSession& s) { s.buyRocket(m_ship, type, 1); });
+        }
+        const auto& ship = ships[m_ship];
+        const auto& bay = ship.rocketStock;
+        for (std::size_t i = 0; i < bay.size() && i < VisibleRows; ++i) {
+            const auto& stack = bay[i];
+            const auto& rocket = rockets::type(stack.type);
+            const float y = ListTop + 0.03f + i * RowHeight;
+            rectangle({0.68f, y, 0.28f, RowHeight - 0.006f}, Panel, 0.62f);
+            text(std::to_string(i + 1) + "  " + rocket.name + " x" + std::to_string(stack.count),
+                {0.695f, y + 0.008f}, 0.015f, White, 0.19f);
+            text(mk(rocket.tier), {0.695f, y + 0.031f}, 0.011f, Muted, 0.08f);
+            button({0.84f, y + 0.008f, 0.10f, RowHeight - 0.018f}, "SELL", stack.count > 0,
+                [this, i](ConquestSession& s) { s.sellRocket(m_ship, i, 1); });
+        }
+    } else {
+        const auto stock = session.armouryStock();
+        const auto& inventory = session.inventory();
+        std::vector<std::size_t> vendor, owned;
+        for (std::size_t i = 0; i < stock.size(); ++i)
+            if (filterIncludes(m_filter, stock[i])) vendor.push_back(i);
+        for (std::size_t i = 0; i < inventory.size(); ++i)
+            if (filterIncludes(m_filter, inventory[i])) owned.push_back(i);
+        const std::size_t selected = std::min(m_row, vendor.empty() ? 0 : vendor.size() - 1);
+        for (std::size_t n = 0; n < vendor.size() && n < VisibleRows; ++n) {
+            const auto i = vendor[n];
+            const float y = ListTop + 0.03f + n * RowHeight;
+            row({0.04f, y, 0.31f, RowHeight - 0.006f}, selected == n,
+                [n, this](ConquestSession&) { m_row = n; });
+            text(itemName(stock[i]), {0.055f, y + 0.008f}, 0.015f, White, 0.2f);
+            text(credits(session.buyPriceOf(stock[i])), {0.055f, y + 0.031f}, 0.011f, Accent, 0.1f);
+            button({0.25f, y + 0.008f, 0.09f, RowHeight - 0.018f}, "BUY",
+                session.canAfford(session.buyPriceOf(stock[i])),
+                [i](ConquestSession& s) { s.buyGear(i); });
+        }
+        for (std::size_t n = 0; n < owned.size() && n < VisibleRows; ++n) {
+            const auto i = owned[n];
+            const float y = ListTop + 0.03f + n * RowHeight;
+            rectangle({0.68f, y, 0.28f, RowHeight - 0.006f}, Panel, 0.62f);
+            text(itemName(inventory[i]), {0.695f, y + 0.008f}, 0.015f, White, 0.18f);
+            text(credits(session.sellPriceOf(inventory[i])), {0.695f, y + 0.031f}, 0.011f, Positive, 0.1f);
+            button({0.84f, y + 0.008f, 0.10f, RowHeight - 0.018f}, "SELL", true,
+                [i](ConquestSession& s) { s.sellGear(i); });
+        }
+    }
+
+    rectangle({0.37f, ListTop + 0.03f, 0.29f, 0.57f}, Panel, 0.72f);
+    const std::size_t fleetSize = ships.size();
+    button({0.385f, 0.25f, 0.035f, 0.034f}, "<", ships.size() > 1,
+        [this, fleetSize](ConquestSession&) { m_ship = (m_ship + fleetSize - 1) % fleetSize; });
+    button({0.43f, 0.25f, 0.035f, 0.034f}, ">", ships.size() > 1,
+        [this, fleetSize](ConquestSession&) { m_ship = (m_ship + 1) % fleetSize; });
+    text(shipName(ships[m_ship]), {0.48f, 0.257f}, 0.016f, Accent, 0.16f);
+    float y = 0.31f;
+    for (std::size_t i = 0; i < ships.size() && y < 0.78f; ++i) {
+        const auto& ship = ships[i];
+        const auto& info = hullInfo(ship.hull);
+        rectangle({0.385f, y, 0.26f, 0.055f}, m_ship == i ? glm::vec3(0.12f, 0.30f, 0.40f) :
+            glm::vec3(0.055f, 0.105f, 0.15f), 0.75f);
+        text((i == 0 ? "* " : "") + std::string(info.name), {0.398f, y + 0.008f}, 0.014f, White, 0.15f);
+        text("MOUNTS " + std::to_string(ship.weapons.size()) + "  MAX " + mk(maxMk(ship.grade)) +
+            "  GRADE " + std::to_string(ship.grade), {0.398f, y + 0.029f}, 0.011f, Muted, 0.22f);
+        m_hits.push_back({{0.385f, y, 0.26f, 0.055f}, [i, this](ConquestSession&) { m_ship = i; }, {}});
+        y += 0.062f;
+    }
+}
 // Hulls, guns and refits cost more at a strained base, and a starved workshop cannot make the best of them.
 void ConquestStation::drawStrainBanner(ConquestSession& session) {
     const auto* market = session.market();
@@ -732,7 +887,7 @@ bool ConquestStation::key(int key, ConquestSession& session) {
     case GLFW_KEY_U: session.undock(); return true;
     case GLFW_KEY_T:
         if (session.tab() != Tab::Armoury) return false;
-        m_rocketView = !m_rocketView;
+        m_filter = Filter::Rockets;
         m_row = 0;
         return true;
     case GLFW_KEY_ENTER:
@@ -742,11 +897,17 @@ bool ConquestStation::key(int key, ConquestSession& session) {
             const auto forSale = session.shipsForSale();
             if (m_row < forSale.size()) session.buyShip(forSale[m_row]);
         }
-        else if (session.tab() == Tab::Armoury && m_rocketView) {
+        else if (session.tab() == Tab::Armoury && m_filter == Filter::Rockets) {
             const auto stock = session.rocketStock();
             if (m_row < stock.size()) session.buyRocket(m_ship, stock[m_row], 1);
         }
-        else if (session.tab() == Tab::Armoury) session.buyGear(m_row);
+        else if (session.tab() == Tab::Armoury) {
+            const auto stock = session.armouryStock();
+            std::vector<std::size_t> filtered;
+            for (std::size_t i = 0; i < stock.size(); ++i)
+                if (filterIncludes(m_filter, stock[i])) filtered.push_back(i);
+            if (m_row < filtered.size()) session.buyGear(filtered[m_row]);
+        }
         else if (session.tab() == Tab::Bar) session.hire(m_row);
         else if (session.tab() == Tab::Jobs) {
             std::size_t index = 0;

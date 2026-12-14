@@ -23,7 +23,7 @@ enum class CommandKind : std::uint8_t {
     AcceptJob, BeginCombat, Retreat, AutoResolve, Acknowledge, DebugEndCombat, Intercept, Attack, LeaveContact,
     FitGear, UnfitGear, Refit, Hire, Dismiss, DebugGrant, Options, Salvage, Claim,
     BuyRocket, SellRocket, MoveRocket, Demand, RansomCaptives, JoinFight,   // JoinFight: a = Assist kind (the host acts on it)
-    Escort
+    Escort, JoinEngagement
 };
 
 struct Command {
@@ -157,6 +157,8 @@ public:
     // False if the node is unknown or cannot be a destination.
     bool travel(NodeId destination);
     bool travelTo(glm::vec2 point);
+    // Join either side of a live AI engagement and convert it into a played combat.
+    bool joinEngagement(std::uint32_t engagement, bool firstSide);
     // Only on the map: sail up to another fleet and follow it. On arrival the mode becomes
     // Contact, offering attackContact() and leaveContact().
     bool intercept(FleetId target);

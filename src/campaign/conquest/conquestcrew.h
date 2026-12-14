@@ -28,7 +28,7 @@ std::uint32_t hourlyWage(CrewRole role, const std::string& archetype);
 std::uint32_t yearlyWage(CrewRole role, const std::string& archetype);
 // What hiring costs: four hours of the base wage.
 std::uint32_t signingFee(CrewRole role);
-// Contract terms differ by person (derived from the seed): some ask little up front but a lot over time.
+// Terms differ by person (derived from the seed): some ask little up front but a lot over time.
 enum class Terms : std::uint8_t { Standard, CheapHire, Loyal };
 Terms termsOf(std::uint32_t seed);
 const char* termsName(Terms terms);

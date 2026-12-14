@@ -18,7 +18,6 @@ public:
         std::uint16_t port,
         bool largeCombatBenchmark = false,
         const std::string& runId = {},
-        bool contracts = false,
         bool conquest = false,
         bool lobby = false);
     bool isRunning();

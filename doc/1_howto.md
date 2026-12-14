@@ -19,8 +19,10 @@ by holding the right mouse button suspend leveling, including when the mouse
 is centered. Your altitude is never automatically corrected.
 
 ## Controls
-For weapon balancing, **F2** opens the developer console on live stat sliders for guns (**K** switches to rockets and back); **T** opens the armory. All ten guns are available for free fitting. From Contracts this
-enters the local weapon range without changing the saved contract run.
+For weapon balancing, **F2** opens the developer console on live stat sliders for
+guns (**K** switches to rockets and back); **T** opens the armory. All authored
+weapons are available for free fitting. From another mode, F2 enters the local
+weapon range.
 The local simulation pauses while the console is open. Edits apply live;
 **SAVE GUN** persists only the selected gun across restart/reload.
 Unsaved edits are discarded on restart and do not change a remote server. See the
@@ -49,7 +51,7 @@ select it and **Left/Right** for fine adjustment. **RESET EFFECT** resets only
 the current group. The animated preview keeps running while the local game is
 paused. **Esc** returns to the armory; **F2** closes the console.
 Effects edits apply live to this client's visuals, including existing
-projectiles and returning to Contracts. They do not change damage, projectile
+projectiles and later local scenarios. They do not change damage, projectile
 speed, collision, shield charge, or another player's settings.
 **SAVE EFFECT** keeps only the current effect group across restart/reload;
 reset restores authored defaults but does not save them automatically.
@@ -57,10 +59,7 @@ A zero master brightness hides the luminous voxel effects.
 Set **CAMERA KICK** in global effects to zero to disable the optional visual
 camera movement; gun recoil has a separate per-gun control. Neither affects aim.
 
-The game opens on a main menu. **Contracts** and **Conquest** first ask for
-**Singleplayer** or **Multiplayer**; Singleplayer starts a local server process and
-connects to it (Contracts multiplayer is not available yet). **Conquest** also offers **Host game** and **Join game**: the host runs a lobby server on this machine (port 27802, or `VL_CONQUEST_PORT`) and waits there; guests choose Join game, which connects to `-join <host[:port]>` or `VL_JOIN_ADDRESS` (default 127.0.0.1); everybody in the lobby presses ENTER to ready up and the game starts when all are ready, continuing the campaign saved on the server (or a new one). Every pilot has a fleet, wallet and jobs of their own, remembered under `conquest.player` (the identity file next to the game), so a returning pilot finds their fleet again and a new pilot starts fresh. The world waits while any pilot is in a briefing or fight, or while *all* pilots are docked; the first pilot to undock restarts it, and a corner icon announces each change. A pilot whose fleet is routed returns home with the same ships badly damaged (docking repairs them) and loses cargo, captives, spare gear and rescued crew; the campaign is saved whenever somebody docks at a base, and the game ends when the host leaves. While another pilot fights, the others on the map are offered a choice: **7** take over a living wingman of that fleet, **8** watch, or **9** join with their own fleet if it is within half the fighter's detection range (losses then apply to the joiner's fleet; no loot is shared). The fight ends when the fighter's flagship or all hostiles are gone. **Contracts** enters the station/mission/shop loop once pilot
-assignment and initial world/contract state arrive. **Conquest** forks a local server that simulates a live campaign on a top-down voxel solar-system map showing the sun and five planets on marked orbits. The map is one zoomable view: zoomed out (mouse wheel or +/-) only the sun and planets show, zooming in reveals stations, shipyards and moons; right-drag pans, C centres on your fleet. Other fleets are only detected within a range of your fleet, and larger fleets are seen from further away: they fade in between 100% and 75% of that range, get their marker at 75%, and at 50% hovering shows their composition and course (further out only faction and size class). Engine exhaust, the sun's corona and tracers and hit bursts of fleets locked in a fight are drawn on the map; click a planet, station or moon to travel, press D at a station to dock (market, jobs, shipyard, hangar and armoury tabs: trade cargo, take jobs, buy and sell ships without a fleet limit, buy guns, shields, reactors and mods in the armoury (Mk I-II everywhere, Mk III at planets and stations, Mk IV only at military bases; Mk V is never sold. Bases differ by type: trading hubs have the biggest commodity stock and most jobs but sell only civil hulls; shipyards sell the whole roster and alone refit hulls; military bases sell weapons and sometimes mods; planets sell a varied, mostly mid-tier range with a good chance of mods and lots of commodities; outposts are small. Tier 2-3 mods are fitted only at shipyards and military bases. Stock rotates every two years, and each base type breeds its own fleets, e.g. freighters from hubs and cruisers from military bases) and fit them per ship in the hangar, where R refits the hull to a higher grade that carries higher Mk gear and a bigger power budget; mods are trade-offs such as Overcharge (2x damage above 50% energy) or Redline (3.5x damage, can break an energy core); Page Up/Down scrolls long lists; the sixth tab, the bar, hires crew: every ship except your flagship needs a captain to leave the hangar, larger hulls want gunners, engineers, navigators and a tactician whose absence weakens guns, energy, shields, map speed or auto-resolve; each hire asks a signing fee now and a yearly wage (some crew sign cheaply but cost more per year, others the reverse; both are shown in the bar); crew earn a wage once per planetary year, one lap of HAVEN around the sun (5 minutes of map time, shown in the station header), paid at the next dock, and quit if the debt grows beyond three years of wages; beaten fleets can drop only gear and mods they carried and that survived the fight, and rescued crew), hover a fleet for its ships, task and destination, click it to sail up to it and choose Attack, Demand Cargo, Demand Ransom or Leave (keys 1/2/3/4); traders, miners and smugglers may give in (the odds rise with your fleet's strength; they open fire otherwise) and a robbed convoy is left alone for two minutes, while robbing a lawful one costs standing; jobs now also include Raid convoys (Outlaw issuers), Search and Destroy criminal fleets (lawful issuers) and Collect N goods, bought or looted; destroyed crews may be taken prisoner (3 hold units each, they escape if there is no room) and are ransomed in the market tab at their own faction's bases, at lawful bases if criminal, or at freeports; fleets move slowly, the larger and heavier the slower, and dock at bases for a few seconds (progress bar) before disappearing until they undock; meet hostile fleets and press ENTER to fight them or R to retreat. Every base belongs to a faction (the Terran Confederation, the Frontier Alliance, the Outlaws and their sub-factions); you start in a Confederation fighter and each shipyard sells the ships of its owner; fleets patrol between bases, hostile owners refuse docking, and secret bases only appear when you fly close. Derelict cruisers drift in the dark and only show when you fly near: sail to one and press S to salvage it once for a Mk V gun and shield, a mod and scrap money. Press T at a station or moon of another faction to storm it with your whole fleet against its fleets and garrison (you lose ships, and standing with the owner drops sharply). A base you take pays you its yearly tax (400 credits for a station, 150 for a moon, paid at the start of each planetary year), refits hulls for free, keeps selling its former owner's goods, and its former owner marches to take it back once hostile to you. The world has a life of its own: raiders hit other factions' fleets (shown in the news at the top), a faction that has been raided a few times sends its navy to strike the raiders' base, and the Confederation and Alliance drift into wars in which fleets march on enemy bases and capture them; ownership changes are visible on the map; factions pay for replacement fleets from a treasury that their bases fill (a broke faction rebuilds slowly and makes peace). The campaign is saved to `conquest.sav` while you play and when you leave, and the world makes up (up to ten minutes of) the time you were away when you continue; delete the file for a new campaign (set `VL_CONQUEST_SAVE=off` or to another path to change that). A rough living economy runs under the map (nine goods, a step every 25 s, no per-item accounting): bases produce, need and process goods, trader, miner and smuggler convoys carry them, and a base cut off from supply (a blockade of armed hostile fleets idling near it for 75 s, or lost convoys) gets short of goods. Prices rise with scarcity (red with an arrow and a percentage in the market, with a cause overlay for the selected good) and fall with a glut; strained shipyards and military bases also lose the best hulls and Mk III-IV gear (a banner on the shipyard and armoury tabs says why). Traders and police respond first; the military only after about ten minutes of sustained pressure, free ports included. Pressure brings Break Blockade and Escort jobs, pays relief Collect/Deliver jobs more, and fleets with a high notoriety carry bounties. Contraband (Smugglers carry it, lawful bases confiscate and fine it when you dock) pays triple at lawful bases. Key 5 in a contact menu scans a fleet's cargo within close range; hovering a fleet shows its cargo only at short range. In the bar, **N** (or the VIEW button) cycles crew, NEWS for the base and the system, and a PRESSURE MAP of the surroundings. Fights between AI fleets play out live (about every half second each side takes damage until one fleet is destroyed; losers are lost), and armed fleets passing by can join either side at any time, escorts first. An **Escort** job spawns the convoy outside the base: it waits 3 minutes (a timer is shown), you fly to it, click it and choose ESCORT (key 1); it then sails to the destination and you must stay close (falling behind for 45 s aborts the mission). Pay arrives automatically on arrival, and popups announce started, aborted, failed and completed missions. The world only pauses while every connected player is docked or in a fight. Press F for your standing with each faction: trading and deliveries raise it, kills lower it, and prices follow it. **Scenarios** offers the
+The game opens on a main menu. **Conquest** offers **Singleplayer**, **Host game** and **Join game**: the host runs a lobby server on this machine (port 27802, or `VL_CONQUEST_PORT`) and waits there; guests choose Join game, which connects to `-join <host[:port]>` or `VL_JOIN_ADDRESS` (default 127.0.0.1); everybody in the lobby presses ENTER to ready up and the game starts when all are ready, continuing the campaign saved on the server (or a new one). Every pilot has a fleet, wallet and jobs of their own, remembered under `conquest.player` (the identity file next to the game), so a returning pilot finds their fleet again and a new pilot starts fresh. The world waits while any pilot is in a briefing or fight, or while *all* pilots are docked; the first pilot to undock restarts it, and a corner icon announces each change. A pilot whose fleet is routed returns home with the same ships badly damaged (docking repairs them) and loses cargo, captives, spare gear and rescued crew; the campaign is saved whenever somebody docks at a base, and the game ends when the host leaves. While another pilot fights, the others on the map are offered a choice: **7** take over a living wingman of that fleet, **8** watch, or **9** join with their own fleet if it is within half the fighter's detection range (losses then apply to the joiner's fleet; no loot is shared). The fight ends when the fighter's flagship or all hostiles are gone. **Conquest** forks a local server that simulates a live campaign on a top-down voxel solar-system map showing the sun and five planets on marked orbits. The map is one zoomable view: zoomed out (mouse wheel or +/-) only the sun and planets show, zooming in reveals stations, shipyards and moons; right-drag pans, C centres on your fleet. Other fleets are only detected within a range of your fleet, and larger fleets are seen from further away: they fade in between 100% and 75% of that range, get their marker at 75%, and at 50% hovering shows their composition and course (further out only faction and size class). Engine exhaust, the sun's corona and tracers and hit bursts of fleets locked in a fight are drawn on the map; click a planet, station or moon to travel, press D at a station to dock (market, jobs, shipyard, hangar and armoury tabs: trade cargo, take jobs, buy and sell ships without a fleet limit, buy guns, shields, reactors and mods in the armoury (Mk I-II everywhere, Mk III at planets and stations, Mk IV only at military bases; Mk V is never sold. Bases differ by type: trading hubs have the biggest commodity stock and most jobs but sell only civil hulls; shipyards sell the whole roster and alone refit hulls; military bases sell weapons and sometimes mods; planets sell a varied, mostly mid-tier range with a good chance of mods and lots of commodities; outposts are small. Tier 2-3 mods are fitted only at shipyards and military bases. Stock rotates every two years, and each base type breeds its own fleets, e.g. freighters from hubs and cruisers from military bases) and fit them per ship in the hangar, where R refits the hull to a higher grade that carries higher Mk gear and a bigger power budget; mods are trade-offs such as Overcharge (2x damage above 50% energy) or Redline (3.5x damage, can break an energy core); Page Up/Down scrolls long lists; the sixth tab, the bar, hires crew: every ship except your flagship needs a captain to leave the hangar, larger hulls want gunners, engineers, navigators and a tactician whose absence weakens guns, energy, shields, map speed or auto-resolve; each hire asks a signing fee now and a yearly wage (some crew sign cheaply but cost more per year, others the reverse; both are shown in the bar); crew earn a wage once per planetary year, one lap of HAVEN around the sun (5 minutes of map time, shown in the station header), paid at the next dock, and quit if the debt grows beyond three years of wages; beaten fleets can drop only gear and mods they carried and that survived the fight, and rescued crew), hover a fleet for its ships, task and destination, click it to sail up to it and choose Attack, Demand Cargo, Demand Ransom or Leave (keys 1/2/3/4); traders, miners and smugglers may give in (the odds rise with your fleet's strength; they open fire otherwise) and a robbed convoy is left alone for two minutes, while robbing a lawful one costs standing; jobs now also include Raid convoys (Outlaw issuers), Search and Destroy criminal fleets (lawful issuers) and Collect N goods, bought or looted; destroyed crews may be taken prisoner (3 hold units each, they escape if there is no room) and are ransomed in the market tab at their own faction's bases, at lawful bases if criminal, or at freeports; fleets move slowly, the larger and heavier the slower, and dock at bases for a few seconds (progress bar) before disappearing until they undock; meet hostile fleets and press ENTER to fight them or R to retreat. Every base belongs to a faction (the Terran Confederation, the Frontier Alliance, the Outlaws and their sub-factions); you start in a Confederation fighter and each shipyard sells the ships of its owner; fleets patrol between bases, hostile owners refuse docking, and secret bases only appear when you fly close. Derelict cruisers drift in the dark and only show when you fly near: sail to one and press S to salvage it once for a Mk V gun and shield, a mod and scrap money. Press T at a station or moon of another faction to storm it with your whole fleet against its fleets and garrison (you lose ships, and standing with the owner drops sharply). A base you take pays you its yearly tax (400 credits for a station, 150 for a moon, paid at the start of each planetary year), refits hulls for free, keeps selling its former owner's goods, and its former owner marches to take it back once hostile to you. The world has a life of its own: raiders hit other factions' fleets (shown in the news at the top), a faction that has been raided a few times sends its navy to strike the raiders' base, and the Confederation and Alliance drift into wars in which fleets march on enemy bases and capture them; ownership changes are visible on the map; factions pay for replacement fleets from a treasury that their bases fill (a broke faction rebuilds slowly and makes peace). The campaign is saved to `conquest.sav` while you play and when you leave, and the world makes up (up to ten minutes of) the time you were away when you continue; delete the file for a new campaign (set `VL_CONQUEST_SAVE=off` or to another path to change that). A rough living economy runs under the map (nine goods, a step every 25 s, no per-item accounting): bases produce, need and process goods, trader, miner and smuggler convoys carry them, and a base cut off from supply (a blockade of armed hostile fleets idling near it for 75 s, or lost convoys) gets short of goods. Prices rise with scarcity (red with an arrow and a percentage in the market, with a cause overlay for the selected good) and fall with a glut; strained shipyards and military bases also lose the best hulls and Mk III-IV gear (a banner on the shipyard and armoury tabs says why). Traders and police respond first; the military only after about ten minutes of sustained pressure, free ports included. Pressure brings Break Blockade and Escort jobs, pays relief Collect/Deliver jobs more, and fleets with a high notoriety carry bounties. Contraband (Smugglers carry it, lawful bases confiscate and fine it when you dock) pays triple at lawful bases. Key 5 in a contact menu scans a fleet's cargo within close range; hovering a fleet shows its cargo only at short range. In the bar, **N** (or the VIEW button) cycles crew, NEWS for the base and the system, and a PRESSURE MAP of the surroundings. Fights between AI fleets play out live (about every half second each side takes damage until one fleet is destroyed; losers are lost), and armed fleets passing by can join either side at any time, escorts first. An **Escort** job spawns the convoy outside the base: it waits 3 minutes (a timer is shown), you fly to it, click it and choose ESCORT (key 1); it then sails to the destination and you must stay close (falling behind for 45 s aborts the mission). Pay arrives automatically on arrival, and popups announce started, aborted, failed and completed missions. The world only pauses while every connected player is docked or in a fight. Press F for your standing with each faction: trading and deliveries raise it, kills lower it, and prices follow it. **Scenarios** offers the
 legacy and test scenarios, including the weapon range and AI comparison,
 without requiring a server. Selecting a scenario starts a fresh instance;
 **Resume** returns to the current mode, **Settings** changes preferences, and
@@ -77,17 +76,12 @@ value comes from `-join`, then `VL_JOIN_ADDRESS`, or defaults to `127.0.0.1`;
 edits last for the current session. Enter commits, Escape cancels, and Tab
 commits and moves focus. The current font does not support Unicode or IME input.
 
-Local solo contracts save automatically when you arrive at a base (including
-the starting station) and when you confirm travel out of it. You can quit
-anywhere. After relaunching, choose **Contracts** to return to the last saved base.
-A departure checkpoint keeps your purchases, repairs, loadout, and chosen
-destination; confirm travel again when ready. Changes after the latest
-checkpoint, including combat and salvage before the next base, are lost.
-Co-op runs do not use this checkpoint.
+Conquest saves the campaign as it advances and when a pilot docks. Relaunching
+and choosing Conquest continues that saved world.
 
 Choose **start game** in VS Code to build and
 launch the menu. The [browser build](3_buildinstructions.md#browser-build)
-also runs solo contracts locally, without a hosted server; click the game to
+also runs local browser play without a hosted server; click the game to
 focus its controls. Browser saves belong to the site's local storage.
 At a base, **Enter / H** opens the branching sector map.
 Click a connected node or use the arrow keys to select it, then **TRAVEL / Enter**
@@ -149,60 +143,17 @@ There are **no revives**: dead pilots spectate for the rest of the run, includin
 base visits. They receive no rewards and cannot shop or confirm travel, but
 can join everyone in the next fresh run.
 
-At bases, a tab bar (Overview, Armory, Market, Shields, Route, Bar) switches
-sections with one click, the credit balance sits in the header, and primary
-actions (buy, fit, repair, travel) are filled in the accent colour. The overview highlights sections on hover: **A/E** opens Armory,
-**M** opens Market, **B** opens Bar, and **H** opens Hangar. Gambling in the
-bar is not implemented. The Armory ship screen shows missing voxels as **red
-ghost outlines**, with a missing-voxel count; repaired voxels return to the
-normal hull outline. Missing weapon mounts cannot be fitted until rebuilt.
-In the market, click **BUY** or press **Enter** to
-store the current personal random gun offer. Select a stored weapon and click
-**SELL** or press **S** to sell one for half its catalog price, rounded down.
-Fitted weapons cannot be sold. **N** opens shield builds. Use **1/2/3**, **Left/Right**, or click to select
-Balanced Mk2, Bulwark, or Flux, then **Enter / Buy and Equip** to purchase.
-Balanced costs 100 credits; Bulwark and Flux cost 150.
-**4/5/6** buy reactor/payload/shield upgrades in this panel,
-for 75 + 25 x existing stacks credits. TP shows build strength; a starter has
-6 TP, with an intended late-run build of 18-24 TP.
-The old shield is replaced without a refund; **N** or **Esc** returns to the base. Only one gun may be
-bought per base visit (100–200 credits); reaching another base
-refreshes the offer. Fighting alone does not reopen a sold offer.
-In the armory, click a numbered mount on the hollow ship, select a stored
-weapon, then **FIT WEAPON / Enter**. The replaced weapon goes back to inventory.
-**Left/Right** selects mounts, **Up/Down** selects inventory, and **Q/R** rotates
-the preview. **Esc** returns to station services. Inventory lists only stored
-weapons. Weapon cards compare
-velocity, range, shield, armor, and normal-block damage; splash/volley values are
-totals, including your run's damage bonus. Cards also show energy per shot.
-Inventory and fitted weapons last only for this run.
-**Tab** toggles the station/objective panel; **HIDE** closes station services.
-Hiding it at
-the base does not launch: press Enter to open the map. **O** restores the
-station/objective panel. See the [contract guide](../README.md#station-contracts-first-progression-slice)
-for local co-op startup and current limitations.
+At a Conquest base, the tab bar switches between Market, Jobs, Shipyard, Hangar,
+Armoury and Bar. The commodity Market places the base's stock on the left, each
+ship's cargo allowance in the middle, and the player's hold on the right. The
+Armoury uses the same vendor/owned layout, with a middle fleet summary and
+filters for guns/launchers, rockets, shields, energy and mods.
 
-The starter ship has five weapon mounts, two fitted with Pulse I guns. The
-reactor recharges while you fire, so both guns can fire nonstop. An identical
-starter shield breaks after about five seconds of that fire when all shots hit.
-The flight HUD shows **shield HP** on the left and **weapon energy** on the
-right, including shield recharge countdowns. The starter has 100 energy,
-recovering 40/s at all times; reactor upgrades improve both. Stronger guns and extra mounts can spend faster
-than that; an unaffordable gun does not fire until the reserve recovers.
-Scatter spends once for the whole volley. Active shields recharge after their
-build's hit delay. Broken shields require at least five seconds without damage
-to the ship; further hull hits restart that wait.
-Bulwark favors capacity, Flux favors recovery, and Balanced sits between them.
-Bases refill both reserves for free; hull repair is a separate purchase. These meters follow
-the HUD visibility setting and are hidden for dead spectators. Prototype
-invulnerability must be turned off in Settings to take shield or hull damage.
-
-Contract enemies have orange-red brackets and an **ENEMY** label. Their
-distance is shown in world units (**U**). Look toward the screen-edge indicator
-for an off-screen enemy; **ENEMY BEHIND** means you need to turn around. Your
-co-op partners are never marked as enemies. Turning Flight HUD off also hides
-these markers. Enemy marking identifies a contact; it does not auto-lock guns.
-
+The Hangar shows a ship carousel, selected-equipment stats on the left, the
+selected ship and clickable weapon mounts in the middle, and stored equipment on
+the right. Select a mount or the shield, energy or launcher buttons, then hover
+stored equipment to compare it and use **FIT**. Guns, shields, reactors,
+launchers and mods are validated against the selected slot and hull grade.
 Conquest fights use a unified combat HUD. Every enemy has red corner brackets
 (an arrow on the screen edge when off screen); the selected enemy has larger
 amber brackets or arrow, a name/distance label and the lead cue for aiming.
@@ -222,7 +173,7 @@ destroyed target passes the selection to the nearest remaining enemy.
   limits, obstacles, projectile lifetime, and movement may prevent a hit.
   Otherwise, line up the lead marker before firing and each gun will lead the target
   independently. Standalone scenarios show the marker for your selected
-  target; networked contracts show a cyan `+` for the enemy lead point
+  target; networked combat shows a cyan `+` for the enemy lead point
   nearest the crosshair, changing to `(+)` when lined up. The cue aims near the
   center of mass at a surviving hull voxel; sudden movement or rotation can
   still make a shot miss. The first run's
@@ -233,13 +184,12 @@ destroyed target passes the selection to the nearest remaining enemy.
 * Q, E - roll
 * R - Rocket: tap or hold to fire from the ship's rocket launcher (Conquest). It fires the first eligible stack in the bay order, works without a target (unguided), and every rocket type has its own cooldown. The HUD shows rockets left and the launcher recovery.
 * Esc - equipment/map back at a base; otherwise main menu / resume
-* Tab - show/hide the contract panel and switch between cursor and flight control
+* Tab - cycle combat targets; Shift+Tab cycles in reverse
 * P - Pause/resume a local scenario via the main menu (standalone shortcuts use the legacy pause)
 * F1-F7 change local scenarios; F7 loads the shield showcase
 
-The station panel opens with a usable cursor. Tab also frees the cursor when
-opening the contract panel in flight. For other developer overlays, press M
-to free the cursor. Drag the panel header to move it, drag its lower-right
+The legacy mission/developer overlay opens with a usable cursor. For developer
+overlays, press M to free the cursor. Drag the panel header to move it, drag its lower-right
 corner to resize it, and use - to minimize or restore it. X closes the panel
 and releases flight control. Drag/resize/minimize controls apply to the legacy
 mission/developer overlays, not the fixed station/equipment screens.
@@ -274,8 +224,8 @@ only for debugging:
 	  -nointro     skip the intro
 	  -server-preview  connect to a local authoritative server
 	  -multiplayer-client  connect to the server on 127.0.0.1:27801
-	  -local-singleplayer  start a local authoritative contracts server (or benchmark)
-	  -scenario contracts  open the contracts main menu (also the default)
+	  -local-singleplayer  start a local authoritative battle server (or benchmark)
+	  -scenario <name>  start shield-showcase, ai-comparison, or weapon-range
 	  -benchmark-large-combat  benchmark the server-side 800-ship battle
 	  -benchmark-run-id <id>   group server and client reports
 	  -benchmark-client-id <id> identify a graphical client report
@@ -289,7 +239,7 @@ the main menu. Multiplayer and benchmark commands remain available through the
 Settings offers VSync, antialiasing (SSAA / FXAA / Off), the flight HUD,
 invulnerability, independent Music/Sound effects switches, and shield shape
 (sphere by default, or hull). Shield shape applies to shielded ships in the
-next local scenario or solo Contracts sortie; it does not add shields to
+next local scenario; it does not add shields to
 unshielded ships. Remote servers choose their own setting. Spherical shields
 have a voxel-grid visual shell and a spherical collision boundary. Impacts and
 continued thrust at the boundary damage shields; once a shield breaks, the

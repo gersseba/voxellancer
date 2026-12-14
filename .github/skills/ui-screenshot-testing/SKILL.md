@@ -1,6 +1,6 @@
 ---
 name: ui-screenshot-testing
-description: Capture and review real frames of Voxellancer's UI (station tabs, route, rewards, combat HUD) by reading the default framebuffer from a scripted local run. Use when checking UI layout, spacing, readability or asset quality.
+description: Capture and review real frames of Voxellancer's UI (station tabs, campaign map, developer console, combat HUD) by reading the default framebuffer from a scripted local run. Use when checking UI layout, spacing, readability or asset quality.
 ---
 
 # UI screenshot testing
@@ -20,22 +20,21 @@ OS screenshots (`screencapture`) are not usable: they need permissions the sandb
 ## Flow
 
 1. **Add temporary hooks** (all inert unless `VL_SHOT_DIR` is set):
-   - `src/ui/stationoutfitter.cpp`: define `std::string g_shotPath;`. At the end of
-     `draw()`, when `visible()` or in flight, pace by `glfwGetTime()` (not frame counts, which stall when the window is
-     occluded): every 3 s set `g_shotPath = dir + "/s<N>.ppm"` and increment `N`; 0.3 s later call `activate(<tab id>)` from a list (tab ids 60-65:
-     overview, armory, market, shields, route, bar) so each tab is shown in turn.
+   - Instrument the relevant screen's `draw()` (`src/campaign/conquest/ui/`
+     for station/map UI, `src/ui/developerconsole.cpp` for tuning): define
+     `std::string g_shotPath;`. Pace captures by `glfwGetTime()` rather than
+     frame count, because hidden windows stall.
    - `src/main.cpp` mainloop, after `game->draw()` and **before**
      `glfwSwapBuffers`: if `g_shotPath` is non-empty, `glBindFramebuffer(GL_READ_FRAMEBUFFER,0)`,
      `glReadBuffer(GL_BACK)`, `glReadPixels` RGB8 to a binary PPM, clear `g_shotPath`.
      Reading inside the HUD draw returns blank because the scene goes through the
      post-processing pipeline first.
-   - `src/ui/mainmenu.cpp` `draw()`: when `VL_SHOT_DIR` is set, call `activate(0)`
-     once (about the 300th frame) so Contracts starts without clicking.
+   - Add a screen-specific temporary input hook after startup when a menu or
+     campaign state must be selected.
 2. **Build:** `cmake --build build/macos --target voxellancer -j 6`
 3. **Run (after user approval):**
-   `VL_SHOT_DIR=/tmp/shots build/macos/voxellancer -local-singleplayer -scenario contracts -nointro > /tmp/vl.log 2>&1 &`
-   then wait ~100 s. The first shot is taken before the first tab switch, so it shows
-   the overview; shots follow the tab list order shifted by one.
+   `VL_SHOT_DIR=/tmp/shots build/macos/voxellancer -scenario weapon-range -nointro > /tmp/vl.log 2>&1 &`
+   then wait ~100 s. Add state-driving hooks only for the exact screen under review.
 4. **Convert:** `glReadPixels` rows are bottom-up, so flip rows before converting
    (`sips -f vertical` is unreliable). Use python: read the 16-byte header
    `P6\n<w> <h>\n255\n`, reverse the rows, write a new PPM, then
@@ -55,6 +54,5 @@ OS screenshots (`screencapture`) are not usable: they need permissions the sandb
 
 ## States not covered by the tab loop
 
-Reward cards, defeat/complete summary and the in-flight HUD need server state (win a
-mission, lose the ship). Extend the hook to send `ContractActionKind::Ready`, or
-capture in-flight with `flight == true` (frames are named `*_flight`).
+Campaign station states and the in-flight HUD need campaign/server state. Extend
+the scenario-specific hook for that state and name captured frames accordingly.

@@ -294,19 +294,6 @@ void GamePlay::startLocalScenario(int scenario) {
     loadScenario(scenario);
 }
 
-void GamePlay::returnToContracts() {
-    if (!m_runningState->localScenarioActive()) return;
-    endConquest();
-    if (m_freecamActive) setFreecamActive(false);
-    m_scene->hudOverlay().setFocused(false);
-    setMouseCursorFree(false);
-    World::instance()->player().move(glm::vec3(0));
-    World::instance()->player().rotate(glm::vec3(0));
-    loadScenario(99);
-    createContractPresentation();
-    m_runningState->setLocalScenarioActive(false);
-}
-
 #ifdef __EMSCRIPTEN__
 void GamePlay::startConquest() {
 #else
@@ -394,7 +381,7 @@ void GamePlay::joinConquestCombat(std::uint16_t port) {
     m_conquestView.reset();
     enterConquestCombatView();
     loadScenario(99);
-    createContractPresentation();
+    createPresentationShip();
     m_runningState->connectRemotePreview(std::move(client));
     m_runningState->setLocalScenarioActive(false);
     m_combatJoined = true;
@@ -448,18 +435,18 @@ void GamePlay::updateConquest(float deltaSec) {
 }
 
 void GamePlay::createConquestPresentation() {
-    createContractPresentation();
+    createPresentationShip();
     m_conquestView = std::make_unique<conquest::ConquestMapView>();
     m_conquestView->build(*World::instance(), *conquest());
 }
 
-void GamePlay::createContractPresentation() {
+void GamePlay::createPresentationShip() {
     World& world = *World::instance();
-    Ship* ship = WorldObjectBuilder("contractship", world).buildShip();
+    Ship* ship = WorldObjectBuilder("bolt", world).buildShip();
     world.god().scheduleSpawn(ship);
     world.god().spawn();
     if (!world.entityId(ship)) {
-        throw std::runtime_error("Could not create the contract camera presentation ship.");
+        throw std::runtime_error("Could not create the presentation ship.");
     }
     world.player().setShip(ship);
 }
@@ -524,7 +511,7 @@ void GamePlay::onEntered() {
     loadScenario(m_initialScenario);
 #ifndef VOXELLANCER_HEADLESS_SERVER
     if (m_game->mainMenuEnabled()) {
-        createContractPresentation();
+        createPresentationShip();
     }
     refreshMouseCursorMode();
 #endif

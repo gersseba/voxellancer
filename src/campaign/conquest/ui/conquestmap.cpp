@@ -71,7 +71,15 @@ namespace {
         return best;
     }
 
-    // Fleets other than the player's that can be reached: not docked, not fighting.
+    bool belongsToLiveEngagement(const ConquestWorld& world, FleetId id) {
+        for (const auto& engagement : world.engagements())
+            for (const auto& side : engagement.sides)
+                for (const auto& member : side)
+                    if (member.fleet == id) return true;
+        return false;
+    }
+
+    // Fleets other than the player's that can be reached or are already in an AI fight.
     std::optional<FleetId> pickFleet(const ConquestSession& session, glm::vec2 pointer) {
         const auto& world = session.world();
         const auto frame = frameOf(session);
@@ -80,7 +88,10 @@ namespace {
         float bestDistance = 1e9f;
         for (const auto& entry : world.fleets()) {
             const auto& fleet = entry.second;
-            if ((own && entry.first == *own) || fleet.docked || fleet.state != FleetState::Idle ||
+            const bool inEngagement = fleet.state == FleetState::InCombat &&
+                belongsToLiveEngagement(world, entry.first);
+            if ((own && entry.first == *own) || fleet.docked ||
+                (fleet.state != FleetState::Idle && !inEngagement) ||
                 !session.fleetLabelled(entry.first)) continue;
             const auto delta = (point(fleet.position, frame) - pointer) * glm::vec2(aspect(), 1.0f);
             if (const float distance = glm::length(delta); distance < FleetPickRadius && distance < bestDistance) {
@@ -200,6 +211,18 @@ void ConquestMap::drawLines(glm::vec4 color) {
 bool ConquestMap::key(int key, ConquestSession& session) {
     if (session.mode() == ConquestSession::Mode::Docked)
         return m_station && m_station->key(key, session);
+    if (session.mode() == ConquestSession::Mode::Map && m_selectedEngagement) {
+        if (key == GLFW_KEY_ESCAPE) {
+            m_selectedEngagement.reset();
+            return true;
+        }
+        if (key == GLFW_KEY_1 || key == GLFW_KEY_2) {
+            const bool joined = session.joinEngagement(*m_selectedEngagement, key == GLFW_KEY_1);
+            if (joined) m_selectedEngagement.reset();
+            return true;
+        }
+        return true;
+    }
     if (session.mode() == ConquestSession::Mode::Map && key == GLFW_KEY_D) return session.dock();
     if (session.mode() == ConquestSession::Mode::Map && key == GLFW_KEY_S) return session.salvage();
     if (session.mode() == ConquestSession::Mode::Map && key == GLFW_KEY_T) return session.claim();
@@ -246,15 +269,39 @@ bool ConquestMap::mouse(int button, int action, glm::vec2 pointer, ConquestSessi
     if (session.mode() == ConquestSession::Mode::Docked)
         return !m_station || m_station->mouse(button, action, pointer, session);
     if (button == GLFW_MOUSE_BUTTON_RIGHT) {
-        m_panning = action == GLFW_PRESS && session.mode() == ConquestSession::Mode::Map && onMap(pointer);
+        m_panning = action == GLFW_PRESS && session.mode() == ConquestSession::Mode::Map &&
+            !m_selectedEngagement && onMap(pointer);
         m_lastPointer = pointer;
         return true;
     }
     if (button != GLFW_MOUSE_BUTTON_LEFT || action != GLFW_PRESS) return true;
     if (session.mode() == ConquestSession::Mode::Map) {
-        if (onMap(pointer) && pickFleet(session, pointer)) session.intercept(*pickFleet(session, pointer));
-        else if (const auto node = pick(session, pointer)) session.travel(*node);
-        else if (onMap(pointer)) session.travelTo(mapspace::fromScreen(pointer, aspect(), frameOf(session)));
+        if (m_selectedEngagement) {
+            const glm::vec4 panel{0.29f, 0.34f, 0.42f, 0.28f};
+            const glm::vec4 choices[2]{{0.31f, 0.49f, 0.18f, 0.07f}, {0.51f, 0.49f, 0.18f, 0.07f}};
+            if (inside(choices[0], pointer)) {
+                if (session.joinEngagement(*m_selectedEngagement, true)) m_selectedEngagement.reset();
+            } else if (inside(choices[1], pointer)) {
+                if (session.joinEngagement(*m_selectedEngagement, false)) m_selectedEngagement.reset();
+            } else if (!inside(panel, pointer)) {
+                m_selectedEngagement.reset();
+            }
+        } else if (onMap(pointer)) {
+            const auto selected = pickFleet(session, pointer);
+            const auto* fleet = selected ? session.world().fleet(*selected) : nullptr;
+            if (fleet && fleet->state == FleetState::InCombat &&
+                belongsToLiveEngagement(session.world(), *selected)) {
+                m_selectedEngagement = fleet->engagement;
+            } else if (selected) {
+                session.intercept(*selected);
+            } else if (const auto node = pick(session, pointer)) {
+                session.travel(*node);
+            } else {
+                session.travelTo(mapspace::fromScreen(pointer, aspect(), frameOf(session)));
+            }
+        } else {
+            m_selectedEngagement.reset();
+        }
     } else if (session.mode() == ConquestSession::Mode::Contact) {
         for (int i = 0; i < 5; ++i)
             if (inside(contactButton(i), pointer)) key(GLFW_KEY_1 + i, session);
@@ -329,6 +376,7 @@ void ConquestMap::drawStanding(const ConquestSession& session) {
 }
 
 void ConquestMap::draw(ConquestSession& session) {
+    if (session.mode() != ConquestSession::Mode::Map) m_selectedEngagement.reset();
     if (session.mode() == ConquestSession::Mode::Docked) {
         if (!m_station) m_station = std::make_unique<ConquestStation>();
         m_station->draw(session);
@@ -448,8 +496,13 @@ void ConquestMap::draw(ConquestSession& session) {
             glm::length(world.fleet(*own)->position - target.position) <= ConquestSession::ScanRange)
             rows.push_back(std::string("CARGO: ~") + std::to_string(target.cargo) + " " + goodInfo(target.cargoGood).name);
         const std::size_t stanceRow = rows.size();
-        if (majorFaction(target.faction) != PlayerFaction)
-            rows.push_back(std::string(stanceName(stanceOf(session.standing(target.faction)))) + "   CLICK TO INTERCEPT");
+        if (majorFaction(target.faction) != PlayerFaction) {
+            const bool joinable = target.state == FleetState::InCombat &&
+                belongsToLiveEngagement(world, *hoveredFleet);
+            rows.push_back(std::string(stanceName(stanceOf(session.standing(target.faction)))) +
+                (joinable ? "   CLICK TO JOIN THE FIGHT" :
+                    target.state == FleetState::InCombat ? "   IN COMBAT" : "   CLICK TO INTERCEPT"));
+        }
         const auto p = point(target.position, frame);
         const float w = 0.30f, h = 0.03f + 0.03f * rows.size();
         const float x = p.x + 0.05f + w > 0.98f ? p.x - 0.05f - w : p.x + 0.05f, y = std::min(std::max(p.y - h * 0.5f, 0.14f), 0.80f - h);
@@ -462,7 +515,8 @@ void ConquestMap::draw(ConquestSession& session) {
 
     text(session.message(), {0.07f, 0.84f}, 0.018f, session.mode() == ConquestSession::Mode::Ended
         ? glm::vec3(1, 0.5f, 0.4f) : White, 0.86f);
-    const char* hint = "CLICK A PLANET, STATION OR ANY POINT TO SAIL   WHEEL / + - ZOOM   RIGHT DRAG PAN   C CENTER   D DOCK   S SALVAGE   T TAKE OVER   F STANDING   P MENU";
+    const char* hint = m_selectedEngagement ? "1 / 2 JOIN A SIDE   ESC CANCEL" :
+        "CLICK A PLANET, STATION OR ANY POINT TO SAIL   WHEEL / + - ZOOM   RIGHT DRAG PAN   C CENTER   D DOCK   S SALVAGE   T TAKE OVER   F STANDING   P MENU";
     if (session.mode() == ConquestSession::Mode::Map && !hoveredFleet)
         if (const auto hovered = pick(session, pointer)) {
             const auto* node = world.node(*hovered);
@@ -508,6 +562,7 @@ void ConquestMap::draw(ConquestSession& session) {
             text(std::string("STANDING: ") + stanceName(stanceOf(session.standing(target->faction))),
                 {0.30f, 0.415f}, 0.016f, stanceColor(session.standing(target->faction)), 0.40f);
         }
+
         const auto demand = target ? session.demandOf(session.contactFleet()) : ConquestSession::Demand();
         if (demand.possible) {
             text("CARGO: " + std::string(demand.cargo ? "SCAN TO SEE" : "NOTHING WORTH TAKING") + "   RANSOM " + std::to_string(demand.ransom) + " CR",
@@ -523,6 +578,33 @@ void ConquestMap::draw(ConquestSession& session) {
             rectangle(b, i == 0 && over ? glm::vec3(0.6f, 0.18f, 0.16f) : over ? Accent * 0.55f : Panel * 1.6f, disabled ? 0.5f : 0.98f);
             rectangle({b.x, b.y, 0.004f, b.w}, i == 0 ? glm::vec3(0.95f, 0.32f, 0.28f) : disabled ? Muted * 0.5f : Accent);
             text(labels[i], {b.x + 0.02f, b.y + 0.013f}, 0.019f, disabled ? Muted * 0.7f : White, b.z - 0.03f);
+        }
+    }
+
+    if (session.mode() == ConquestSession::Mode::Map && m_selectedEngagement) {
+        const auto found = std::find_if(world.engagements().begin(), world.engagements().end(),
+            [&](const Engagement& engagement) { return engagement.id == *m_selectedEngagement; });
+        if (found == world.engagements().end()) {
+            m_selectedEngagement.reset();
+        } else {
+            const auto sideLabel = [&](int side) {
+                unsigned ships = 0;
+                for (const auto& member : found->sides[side])
+                    if (const auto* fleet = world.fleet(member.fleet)) ships += static_cast<unsigned>(fleet->ships.size());
+                return std::string("SIDE ") + std::to_string(side + 1) + ": " +
+                    factionName(found->leads[side].faction) + " / " + std::to_string(ships) + " SHIPS";
+            };
+            rectangle({0.29f, 0.34f, 0.42f, 0.28f}, Panel, 0.98f);
+            rectangle({0.29f, 0.34f, 0.42f, 0.004f}, Accent);
+            text("AI FLEET BATTLE", {0.31f, 0.37f}, 0.024f, White, 0.38f);
+            text("CHOOSE A SIDE TO JOIN", {0.31f, 0.42f}, 0.015f, Muted, 0.38f);
+            for (int side = 0; side < 2; ++side) {
+                const glm::vec4 choice{0.31f + side * 0.20f, 0.49f, 0.18f, 0.07f};
+                rectangle(choice, side == 0 ? Accent * 0.45f : glm::vec3(0.75f, 0.24f, 0.2f), 0.95f);
+                text("JOIN SIDE " + std::to_string(side + 1), {choice.x + 0.01f, choice.y + 0.012f}, 0.015f, White, 0.16f);
+                text(sideLabel(side), {choice.x + 0.01f, choice.y + 0.039f}, 0.0105f, White, 0.16f);
+            }
+            text("1 / 2 JOIN   ESC CANCEL", {0.31f, 0.58f}, 0.013f, Muted, 0.38f);
         }
     }
 

@@ -322,6 +322,69 @@ void ConquestWorld::convertToPlayed(Engagement& engagement, FleetId playerId) {
     engagement.sides[1].clear();
 }
 
+bool ConquestWorld::joinEngagement(FleetId playerId, std::uint32_t engagementId, bool firstSide) {
+    const auto player = m_fleets.find(playerId);
+    if (player == m_fleets.end() || !player->second.player ||
+        player->second.state != FleetState::Idle) return false;
+    auto engagement = std::find_if(m_engagements.begin(), m_engagements.end(),
+        [&](const Engagement& candidate) { return candidate.id == engagementId; });
+    if (engagement == m_engagements.end()) return false;
+
+    syncEngagement(*engagement);
+    const int playerSide = firstSide ? 0 : 1;
+    std::vector<FleetId> friends, hostiles;
+    for (const auto& member : engagement->sides[playerSide])
+        if (member.fleet && m_fleets.count(member.fleet)) friends.push_back(member.fleet);
+    for (const auto& member : engagement->sides[1 - playerSide])
+        if (member.fleet && m_fleets.count(member.fleet)) hostiles.push_back(member.fleet);
+    if (friends.empty() || hostiles.empty()) return false;
+
+    auto& flagship = player->second;
+    flagship.position = engagement->position;
+    flagship.heading = engagement->leads[playerSide].heading;
+    flagship.state = FleetState::InCombat;
+    flagship.moving = false;
+    flagship.follow = 0;
+    flagship.chase = 0;
+    flagship.joining = 0;
+    flagship.engagement = engagementId;
+
+    PendingCombat combat{engagementId, engagement->node, playerId, hostiles.front(), m_combatTimeout};
+    combat.position = engagement->position;
+    for (const auto id : friends) {
+        auto& fleet = m_fleets.at(id);
+        fleet.position = engagement->position;
+        fleet.state = FleetState::InCombat;
+        fleet.moving = false;
+        fleet.follow = 0;
+        fleet.chase = 0;
+        fleet.joining = 0;
+        fleet.engagement = engagementId;
+        combat.joiners.push_back({id, true});
+    }
+
+    auto& opponent = m_fleets.at(hostiles.front());
+    FleetShips opposingShips = opponent.ships;
+    for (std::size_t i = 1; i < hostiles.size(); ++i) {
+        const auto extra = m_fleets.find(hostiles[i]);
+        opposingShips.insert(opposingShips.end(), extra->second.ships.begin(), extra->second.ships.end());
+        m_fleets.erase(extra);
+    }
+    setShips(opponent.id, std::move(opposingShips));
+    opponent.position = engagement->position;
+    opponent.state = FleetState::InCombat;
+    opponent.moving = false;
+    opponent.follow = 0;
+    opponent.chase = 0;
+    opponent.joining = 0;
+    opponent.engagement = engagementId;
+
+    m_engagements.erase(engagement);
+    m_combats.push_back(std::move(combat));
+    emit(EventKind::CombatRequested, playerId, m_combats.back().node);
+    return true;
+}
+
 bool ConquestWorld::guard(FleetId guardId, FleetId wardId) {
     const auto guarding = m_fleets.find(guardId);
     if (guarding == m_fleets.end()) return false;

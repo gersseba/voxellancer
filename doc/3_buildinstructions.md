@@ -37,7 +37,7 @@ exit code. Options are passed as `-D<NAME>=<value>` before `-P`:
 | Option | Values |
 | --- | --- |
 | `MODE` | `Test` (default) or `Run` |
-| `RUN` | `StartServer`, `StartClient` (default for `Run`), `LocalServer`, `LocalContracts`, `ShieldShowcase`, `AiComparison`, `WeaponRange`, `LocalLargeCombat`, `MultiplayerLargeCombat` |
+| `RUN` | `StartServer`, `StartClient` (default for `Run`), `LocalServer`, `ShieldShowcase`, `AiComparison`, `WeaponRange`, `LocalLargeCombat`, `MultiplayerLargeCombat` |
 | `CONFIG` | `Release` (default) or `Debug` |
 | `BUILD_DIR` | build directory; defaults to `build/macos` on macOS and `build/agent-vcpkg-stable` elsewhere (an existing `build/agent-vcpkg-vs<N>-stable` is reused on Windows) |
 | `GENERATOR` | CMake generator for a new build directory |
@@ -61,7 +61,7 @@ cmake -DMODE=Run -DRUN=StartServer -P tools/agent-check.cmake
 cmake -DMODE=Run -DRUN=StartClient -P tools/agent-check.cmake
 ```
 
-`StartServer` opens a two-pilot contracts lobby on port 27801. `StartClient`
+`StartServer` opens a two-pilot conquest lobby on port 27801. `StartClient`
 connects a graphical client; a second concurrent `StartClient` uses the
 `client-2` identity. `MultiplayerLargeCombat` starts the benchmark server, waits
 until it listens, starts both clients, and validates the three reports.
@@ -74,7 +74,7 @@ multiplayer, and benchmarks.
 
 ## Browser build
 
-The browser version runs the single-player contracts simulation locally in
+The browser version runs the single-player conquest simulation locally in
 WebAssembly; it does not need a hosted game server. It requires a WebGL 2
 browser, the Emscripten SDK, CMake, Git, and a bootstrapped vcpkg checkout.
 Initialize `glow` as above and activate the Emscripten SDK.
@@ -246,7 +246,7 @@ remain visible rather than automatically minimizing when focus changes.
 The client starts its matching server on an available loopback port and stops
 it on exit. The game opens the main menu, not the large-combat benchmark.
 Configuration or build errors stop the task before launch.
-Choose **Contracts** in the menu to enter the station/mission/shop progression.
+Choose **Conquest** in the menu to enter the station/mission/shop progression.
 
 ## Linux
 

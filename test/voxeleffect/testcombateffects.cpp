@@ -1,5 +1,6 @@
 #include <bandit/bandit.h>
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include "voxeleffect/combateffects.h"
 
@@ -44,6 +45,51 @@ go_bandit([]() {
             effects.beginProjectiles();
             effects.endProjectiles();
             AssertThat(effects.build({0,0,10}).empty(),IsTrue());
+        });
+        it("keeps shot and trail transforms finite along principal axes",[]() {
+            CombatEffects effects;
+            const glm::vec3 directions[] = {
+                {0,0,-1}, {0,0,1}, {1,0,0}, {0,1,0}
+            };
+            for (std::size_t i = 0; i < std::size(directions); ++i) {
+                effects.clear();
+                effects.beginProjectiles();
+                effects.projectile({static_cast<std::uint32_t>(i + 1),1},0,{0,0,0},directions[i]);
+                effects.endProjectiles();
+                effects.advance(0.02f);
+                effects.beginProjectiles();
+                effects.projectile({static_cast<std::uint32_t>(i + 1),1},0,directions[i]*10.0f,directions[i]);
+                effects.endProjectiles();
+                effects.fire(0,{0,0,0},directions[i]);
+                effects.impact(0,directions[i]*10.0f,directions[i]);
+                const auto& boxes = effects.build({0,0,20});
+                const auto renderedForward = boxes.front().orientation*glm::vec3(0,0,1);
+                AssertThat(glm::distance(renderedForward,glm::normalize(directions[i])) < 0.0001f,
+                    IsTrue());
+                for (const auto& box : boxes) {
+                    for (const float value : {box.position.x,box.position.y,box.position.z,
+                             box.extent.x,box.extent.y,box.extent.z,
+                             box.orientation.x,box.orientation.y,box.orientation.z,box.orientation.w})
+                        AssertThat(std::isfinite(value),IsTrue());
+                }
+            }
+        });
+        it("keeps default projectile trails compact near the firing ship",[]() {
+            CombatEffects effects;
+            effects.beginProjectiles();
+            effects.projectile({1,1},6,{0,0,0},{0,0,-1});
+            effects.endProjectiles();
+            effects.advance(0.02f);
+            effects.beginProjectiles();
+            effects.projectile({1,1},6,{0,0,-20},{0,0,-1});
+            effects.endProjectiles();
+
+            const auto& boxes = effects.build({0,0,10});
+            AssertThat(boxes.size() > std::size_t(2),IsTrue());
+            for (std::size_t i = 2; i < boxes.size(); ++i) {
+                AssertThat(boxes[i].position.z <= -19.0f,IsTrue());
+                AssertThat(boxes[i].position.z >= -20.0f,IsTrue());
+            }
         });
         it("attaches hit patches to translating and rotating shield surfaces",[]() {
             CombatEffects effects;
@@ -103,6 +149,22 @@ go_bandit([]() {
                 hullVoxelSized |= glm::any(glm::equal(box.extent,glm::vec3(1.0f)));
             }
             AssertThat(hullVoxelSized,IsTrue());
+        });
+        it("renders active shield surfaces with visible default idle brightness",[]() {
+            CombatEffects effects;
+            ShieldEffectBody body;
+            body.id = {1,1};
+            body.type = ShieldType::Sphere;
+            body.fraction = 1;
+            body.radius = 1;
+            body.surface = std::make_shared<std::vector<ShieldEffectPoint>>(
+                std::vector<ShieldEffectPoint>{{{0,0,0},{0,0,1},1}});
+            effects.shields({body});
+
+            const auto& boxes = effects.build({0,0,10});
+            AssertThat(boxes.empty(),IsFalse());
+            for (const auto& box : boxes)
+                AssertThat(box.color.a > 0.002f,IsTrue());
         });
         it("maps a geometric shield hit onto the nearest large shell cell",[]() {
             CombatEffects effects;

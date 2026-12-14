@@ -6,8 +6,8 @@ Keep the current flat, dark flight-console style: square panels, restrained cyan
 accents, thin borders, bright atlas text and compact, clearly grouped information.
 Do not bring the retired voxel letter/mesh widgets back as decoration.
 
-This guide is grounded in `MainMenu`, `CombatHud`, Contracts' `StationOutfitter`
-and Conquest's station/map screens. They already share this visual language, but
+This guide is grounded in `MainMenu`, `CombatHud`, `DeveloperConsole` and
+Conquest's station/map screens. They already share this visual language, but
 have slightly different hard-coded colors, text sizes and input implementations.
 The tokens and interaction rules below standardize those conventions; they do
 not describe a completed migration of every screen.

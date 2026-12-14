@@ -45,13 +45,10 @@ namespace {
     };
 }
 
-MainMenu::MainMenu(SettingsStore& settings, std::function<void()> contracts,
-    std::function<void()> conquest, std::function<void(int)> scenario,
-    std::function<void()> startLocalServer):
+MainMenu::MainMenu(SettingsStore& settings,
+    std::function<void()> conquest, std::function<void(int)> scenario):
     m_settings(settings),
-    m_contracts(std::move(contracts)),
     m_conquest(std::move(conquest)),
-    m_startLocalServer(std::move(startLocalServer)),
     m_scenario(std::move(scenario)),
     m_theme(UiTheme::fromProperties()),
     m_painter(new UiPainter()) {}
@@ -75,35 +72,19 @@ void MainMenu::toggle() {
     if (visible() && m_controls.dismissPopup()) return;
     if (m_state.page() == MainMenuState::Page::Mode) {
         m_state.show();
-        m_selected = m_campaign;
-        m_waitingForServer = false;
+        m_selected = 0;
     } else if (m_state.page() == MainMenuState::Page::Settings ||
         m_state.page() == MainMenuState::Page::Scenarios) {
         m_state.show();
-        m_selected = 2;
+        m_selected = 1;
     } else if (visible()) {
         m_state.resume();
     } else {
         m_state.show();
-        m_selected = m_state.resumeEnabled() ? 3 : 1;
+        m_selected = m_state.resumeEnabled() ? 2 : 0;
     }
     m_controls.reset();
     m_controlsPage = MainMenuState::Page::Playing;
-}
-
-void MainMenu::setConnection(bool ready, const std::string& note) {
-    m_state.setConnectionReady(ready);
-    m_note = note;
-    if (m_waitingForServer && ready) {
-        m_waitingForServer = false;
-        m_contracts();
-        m_state.selectContracts();
-    }
-    if (!enabled(m_selected)) {
-        const int count = static_cast<int>(labels().size());
-        for (int attempt = 0; attempt < count && !enabled(m_selected); ++attempt)
-            m_selected = (m_selected + 1) % count;
-    }
 }
 
 std::vector<std::string> MainMenu::labels() const {
@@ -114,10 +95,9 @@ std::vector<std::string> MainMenu::labels() const {
         return items;
     }
     if (m_state.page() == MainMenuState::Page::Mode)
-        return m_campaign == 1 ? std::vector<std::string>{"Singleplayer", "Host game", "Join game", "Server address", "Back"}
-            : std::vector<std::string>{"Singleplayer", "Multiplayer", "Back"};
+        return {"Singleplayer", "Host game", "Join game", "Server address", "Back"};
     if (m_state.page() != MainMenuState::Page::Settings) {
-        return {"Contracts", "Conquest", "Scenarios", "Resume", "Settings", "Exit"};
+        return {"Conquest", "Scenarios", "Resume", "Settings", "Exit"};
     }
     std::vector<std::string> items;
     for (const auto& preference : Preferences) items.push_back(preference.label);
@@ -131,7 +111,7 @@ bool MainMenu::enabled(int index) const {
     if (m_state.page() == MainMenuState::Page::Settings && index == static_cast<int>(Preferences.size()))
         return m_settings.status() != SettingsStore::Status::Saving;
     if (m_state.page() != MainMenuState::Page::Main) return true;
-    return index == 3 ? m_state.resumeEnabled() : true;
+    return index == 2 ? m_state.resumeEnabled() : true;
 }
 
 bool MainMenu::synchronizeControls() {
@@ -152,12 +132,12 @@ bool MainMenu::synchronizeControls() {
     const auto names = labels();
     for (int index = 0; index < static_cast<int>(names.size()); ++index) {
         UiControl item{index, {left, top + index * step, rowWidth, rowHeight}, names[index], enabled(index)};
-        if (m_state.page() == MainMenuState::Page::Mode && m_campaign == 1 && index == 3) {
+        if (m_state.page() == MainMenuState::Page::Mode && index == 3) {
             item.kind = UiControl::Kind::TextInput;
             item.text = m_joinAddress;
             item.textLimit = 255;
         }
-        if (m_state.page() == MainMenuState::Page::Main && index == 3)
+        if (m_state.page() == MainMenuState::Page::Main && index == 2)
             item.tooltip = item.enabled ? "Return to the current game." : "Start a game before using Resume.";
         if (settings && index == static_cast<int>(Preferences.size()))
             item.tooltip = item.enabled ? "Write the current preferences to saved settings." : "Saving settings. Please wait.";
@@ -206,7 +186,7 @@ glm::vec2 MainMenu::pointer() const {
 
 void MainMenu::apply(const std::optional<UiAction>& action) {
     m_selected = m_controls.focused();
-    if (action && m_state.page() == MainMenuState::Page::Mode && m_campaign == 1 && action->id == 3) {
+    if (action && m_state.page() == MainMenuState::Page::Mode && action->id == 3) {
         m_joinAddress = action->text;
         m_inputError.clear();
     } else if (action) activate(action->id, action->option, action->value);
@@ -309,7 +289,7 @@ void MainMenu::activate(int index, int option, float value) {
     if (m_state.page() == MainMenuState::Page::Scenarios) {
         if (index == static_cast<int>(ScenarioMenuEntries.size())) {
             m_state.show();
-            m_selected = 2;
+            m_selected = 1;
         } else {
             m_scenario(ScenarioMenuEntries[index].id);
             m_state.startScenario();
@@ -318,42 +298,35 @@ void MainMenu::activate(int index, int option, float value) {
     }
     if (m_state.page() == MainMenuState::Page::Mode) {
         if (index == 0) {
-            if (m_campaign == 1) {
-                m_conquest();
-            } else {
-                if (m_startLocalServer) m_startLocalServer();
-                m_waitingForServer = true;
-                setConnection(m_state.contractsEnabled(), m_note);
-            }
-        } else if (m_campaign == 1 && (index == 1 || index == 2)) {
+            m_conquest();
+        } else if (index == 1 || index == 2) {
             if (m_conquestMultiplayer) m_conquestMultiplayer(index == 1, m_joinAddress);
-        } else if (index == (m_campaign == 1 ? 4 : 2)) {
+        } else if (index == 4) {
             m_state.show();
-            m_selected = m_campaign;
+            m_selected = 0;
         }
         return;
     }
     if (m_state.page() == MainMenuState::Page::Main) {
-        if (index == 0 || index == 1) {
-            m_campaign = index;
+        if (index == 0) {
             m_state.mode();
             m_selected = 0;
         }
-        if (index == 2) {
+        if (index == 1) {
             m_state.scenarios();
             m_selected = 0;
         }
-        if (index == 3) m_state.resume();
-        if (index == 4) {
+        if (index == 2) m_state.resume();
+        if (index == 3) {
             m_state.settings();
             m_selected = 0;
         }
-        if (index == 5) glfwSetWindowShouldClose(glfwGetCurrentContext(), GLFW_TRUE);
+        if (index == 4) glfwSetWindowShouldClose(glfwGetCurrentContext(), GLFW_TRUE);
         return;
     }
     if (index == static_cast<int>(Preferences.size()+1)) {
         m_state.show();
-        m_selected = 4;
+        m_selected = 3;
         return;
     }
     if (index == static_cast<int>(Preferences.size())) { saveSettings(); return; }
@@ -420,7 +393,7 @@ void MainMenu::draw() {
         };
         text("VOXELLANCER", scenarios || settings ? 64 : size.y * 0.19f, UiMetrics::title, m_theme.text);
         text(settings ? "SETTINGS" : m_state.page() == MainMenuState::Page::Mode ?
-            (m_campaign == 1 ? "CONQUEST" : "CONTRACTS") : scenarios ? "SCENARIO SELECTION" : "MAIN MENU",
+            "CONQUEST" : scenarios ? "SCENARIO SELECTION" : "MAIN MENU",
             scenarios || settings ? 120 : size.y * 0.285f, UiMetrics::heading, m_theme.accent);
         m_controls.draw(*m_painter, m_layout, m_theme);
         std::string status = m_note;

@@ -196,10 +196,10 @@ Ini Objects
    (faction `outlaws`)
  * basicship, bastion, eagle, flyingtortress, kestrel, lumen, mistral, mox,
    piratefrigatte, pirategunboat, pirateheavy, piratelight, smallpolice,
-   specialbasicship, startortress and the `contract*` ships (faction `legacy`)
+   specialbasicship and startortress (faction `legacy`)
 
 Each ship's `[general] faction` names its roster. `legacy` marks ships outside
-every faction roster: they stay usable in scenarios, contracts and scripts, but
+every faction roster: they stay usable in scenarios and scripts, but
 never in the conquest campaign.
 
 

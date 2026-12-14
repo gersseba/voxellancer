@@ -99,7 +99,7 @@ go_bandit([]() {
             for (const float mass : {1.0f, 20.0f}) {
                 glm::quat orientation = glm::angleAxis(1.2f, glm::vec3(0, 0, 1));
                 Speed speed;
-                const EnginePower power(glm::vec4(20), glm::vec3(mass == 1 ? 4 : 400));
+                const EnginePower power(glm::vec4(20), glm::vec3(mass == 1 ? 4.0f : 400.0f));
                 float previousRoll = 1.2f;
                 float peakSpeed = 0.0f;
                 for (int tick = 0; tick < 600; ++tick) {
@@ -186,7 +186,7 @@ go_bandit([]() {
         it("returns idle and travelling AI to the plane through the simulation", []() {
             for (const bool travelling : {false, true}) {
                 World world(World::Mode::Server);
-                auto* ship = WorldObjectBuilder("contractraider", world).buildShip();
+                auto* ship = WorldObjectBuilder("basicship", world).buildShip();
                 world.god().scheduleSpawn(ship);
                 world.god().spawn();
                 ship->updateTransformAndGeode(glm::vec3(0, 60, 0),
@@ -207,7 +207,7 @@ go_bandit([]() {
 
         it("exempts combat AI and resumes assistance after targets disappear", []() {
             World world(World::Mode::Server);
-            auto* ship = WorldObjectBuilder("contractraider", world).buildShip();
+            auto* ship = WorldObjectBuilder("basicship", world).buildShip();
             auto* target = new WorldObject();
             target->addVoxel(new Voxel(glm::ivec3(0), 0xffffff));
             target->transform().setPosition(glm::vec3(1000, 60, 0));
@@ -237,7 +237,7 @@ go_bandit([]() {
 
         it("never returns a player-controlled ship's altitude to the plane", []() {
             World world(World::Mode::Server);
-            auto* ship = WorldObjectBuilder("contractraider", world).buildShip();
+            auto* ship = WorldObjectBuilder("basicship", world).buildShip();
             world.god().scheduleSpawn(ship);
             world.god().spawn();
             ship->setPlayerControlled(true);
@@ -248,7 +248,7 @@ go_bandit([]() {
 
         it("advances patrol waypoints using their projected positions", []() {
             World world(World::Mode::Server);
-            auto* ship = WorldObjectBuilder("contractraider", world).buildShip();
+            auto* ship = WorldObjectBuilder("basicship", world).buildShip();
             world.god().scheduleSpawn(ship);
             world.god().spawn();
             auto squad = std::make_shared<Squad>();

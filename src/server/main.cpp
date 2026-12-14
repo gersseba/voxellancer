@@ -31,7 +31,6 @@
 #include "scenarios/aicomparisonscenario.h"
 #include "server/tcpserver.h"
 #include "simulation/simulationsession.h"
-#include "campaign/contracts/contractscampaign.h"
 #include "utils/simulationtickrunner.h"
 #include "utils/filesystem.h"
 #include "world/god.h"
@@ -50,7 +49,6 @@ namespace {
         int squadSize = 0;
         bool squadSizeSpecified = false;
         bool listen = false;
-        bool soloCheckpoint = false;
         bool lobby = false;
         std::size_t targetPlayers = 0;
         std::size_t benchmarkTicks = 0;
@@ -75,8 +73,8 @@ namespace {
         for (int i = 1; i < argc; ++i) {
             const std::string argument(argv[i]);
             if (argument == "--help") {
-                std::cout << "Usage: voxellancer-server [--scenario battle|benchmark|contracts|conquest|conquest-balance|ai-comparison] "
-                    << "[--listen] [--lobby (conquest multiplayer)] [--listen-port port] [--target-players count] [--solo-checkpoint] "
+                std::cout << "Usage: voxellancer-server [--scenario battle|benchmark|conquest|conquest-balance|ai-comparison] "
+                    << "[--listen] [--lobby (conquest multiplayer)] [--listen-port port] [--target-players count] "
                     << "[--ships-per-team count] [--benchmark-ticks count] "
                     << "[--squad-size count] "
                     << "[--benchmark-run-id id]\n";
@@ -88,10 +86,6 @@ namespace {
             }
             if (argument == "--lobby") {
                 options.lobby = true;
-                continue;
-            }
-            if (argument == "--solo-checkpoint") {
-                options.soloCheckpoint = true;
                 continue;
             }
             if (i + 1 >= argc) {
@@ -124,10 +118,10 @@ namespace {
                 options.squadSize = static_cast<int>(parsed);
                 options.squadSizeSpecified = true;
             } else if (argument == "--scenario") {
-                if (value != "benchmark" && value != "battle" && value != "contracts" &&
+                if (value != "benchmark" && value != "battle" &&
                     value != "ai-comparison" && value != "conquest" && value != "conquest-balance") {
                     throw std::invalid_argument(
-                        "--scenario must be benchmark, battle, contracts, conquest, conquest-balance or ai-comparison.");
+                        "--scenario must be benchmark, battle, conquest, conquest-balance or ai-comparison.");
                 }
                 options.scenario = value;
                 scenarioSpecified = true;
@@ -177,15 +171,6 @@ namespace {
         if (options.squadSize > options.shipsPerTeam) {
             throw std::invalid_argument(
                 "--squad-size cannot exceed --ships-per-team.");
-        }
-        if (options.scenario == "contracts" && options.targetPlayers > 4) {
-            throw std::invalid_argument("Contracts support one to four players.");
-        }
-        if (options.soloCheckpoint && (options.scenario != "contracts" || options.targetPlayers > 1)) {
-            throw std::invalid_argument("--solo-checkpoint requires a solo contracts server.");
-        }
-        if (options.scenario == "contracts" && options.targetPlayers == 0) {
-            options.targetPlayers = 1;
         }
         if (options.scenario == "ai-comparison" &&
             (options.listen || options.targetPlayers || options.shipsPerTeamSpecified)) {
@@ -550,9 +535,7 @@ int main(int argc, char* argv[]) {
         std::unique_ptr<BaseScenario> scenario;
         std::optional<voxellancer::protocol::EntityId> preferredActor;
         std::unique_ptr<TcpServer> server;
-        // Contract arenas start enemies beyond engagement range; keep them visible.
-        const float interestRadius = options.scenario == "benchmark" ? 1500.0f
-            : options.scenario == "contracts" ? ContractInterestRadius : 650.0f;
+        const float interestRadius = options.scenario == "benchmark" ? 1500.0f : 650.0f;
 
         if (options.targetPlayers != 0) {
             server = std::make_unique<TcpServer>(
@@ -574,23 +557,7 @@ int main(int argc, char* argv[]) {
             }
         }
 
-        if (options.scenario == "contracts") {
-            const auto actors = ContractRun::createPlayers(
-                *world, options.targetPlayers == 0 ? 1 : options.targetPlayers);
-            preferredActor = actors.front();
-            if (!server) {
-                server = std::make_unique<TcpServer>(
-                    *world, session, options.port, interestRadius, preferredActor);
-                std::cout << "Listening on 127.0.0.1:" << server->port() << std::endl;
-            }
-            server->enableCampaign(std::make_unique<ContractsCampaign>(*world, actors,
-                options.soloCheckpoint
-                    ? std::filesystem::path(FileSystem::userConfigDir()) / "solo-contract.checkpoint"
-                    : std::filesystem::path{}, options.soloCheckpoint));
-            if (options.targetPlayers != 0) {
-                server->startWorldForPlayers(actors);
-            }
-        } else if (options.scenario == "battle") {
+        if (options.scenario == "battle") {
             auto battle = std::make_unique<BattleScenario>(*world);
             battle->load();
             preferredActor = world->entityId(battle->playerShip());

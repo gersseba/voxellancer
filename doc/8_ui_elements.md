@@ -11,31 +11,24 @@ configuration and interaction rules.
 | Element | Implementation and current scope |
 |---|---|
 | Aim crosshair and firing feedback | `ui/hud/hud`: screen-space crosshair follows mouse/gamepad aim; firing changes its emphasis. Aim direction is independent of drawing. |
-| Local gun lead cue and alignment highlight | `HUD`: first hittable gun/target intercept, with the existing aim tolerance used by local firing. |
-| Remote gun lead cue | `GamePlayScene::drawRemoteContacts`: projected intercept, aligned cue and first-contract aiming instructions; remote target selection stays with the scene. |
-| Local contact brackets | `HUD`: scanned objects within 500 units, relation colors, selected-target outline and shield-status text. |
-| Local off-screen contact arrows | `HUD`: edge-clamped directional markers; selectable by a short right-click with the crosshair over the marker. |
+| Local gun lead cue and alignment highlight | `HUD` supplies the selected intercept; `CombatHud` routes the cue clear of the player ship. |
+| Remote gun lead cue | `GamePlayScene::drawRemoteContacts`: projected intercept and aligned cue, also cleared of the player ship; remote target selection stays with the scene. |
 | Local target selection/readout | `HUD`: short right-click chooses the smallest overlapping marker; current target name appears at the bottom. Keyboard target cycling remains in `TargetSelector`. |
 | Local speed/shield readouts | `HUD`: speed and shield status, suppressible where the scene supplies other readouts. |
 | Mission title and objective banner | `HUD` with `TimedNotice`: authored duration, caption disappears half a second before the title. Lua/mission entrypoints remain supported. |
 | Mission/general notification | `HUD` with `TimedNotice`: replacement message with an eight-second lifetime; also used by input configuration. |
-| Contracts enemy markers | `GamePlayScene::drawRemoteContacts`: hostile brackets or off-screen cue, name, distance and behind label; does not mark co-op partners hostile. |
-| Wingman marker | `drawRemoteContacts`: friendly distress-wingman cue, name and behind indicator. |
-| Module tutorial annotations | `drawRemoteContacts`: shield-generator G, energy-generator E and weapon o markers with a legend in the introductory contract. |
-| Conquest selected-enemy markers | `CombatHud`: normal/selected corner brackets and directional arrows; selected name and distance. |
+| Selected-enemy markers | `CombatHud`: normal/selected corner brackets and directional arrows; markers and lead cues that enter the lower-centre player-ship area are redirected to a nearby edge cue. Used by Conquest combat and local scenarios. |
 | Hostile list | `CombatHud`: distance-sorted rows, hull bars, selection highlight, total and overflow count; L minimizes it. Up to six rows are displayed, not a scrollable list. |
 | Ship detail panel | `CombatHud`: target/own title, functional-color rotating damage preview, hull/shield and optional energy percentages; V minimizes, B changes subject. |
 | Own ship resource bars | `CombatHud`: shield, hull and weapon-energy fractions, low-energy emphasis. |
 | Rocket ammunition/recovery row | `CombatHud`: rounds remaining and launcher recovery bar while ammunition remains. |
-| Contracts flight-resource meters | `StationOutfitter::drawFlightResources`: shield HP/capacity/regeneration/delay and weapon energy/capacity/regeneration; uses authoritative Contracts data or local flight data. |
-| Distress objective status | `drawFlightResources`: protect-wingman/rescue-bonus status during the encounter. |
-| Flight action/objective strip | `GamePlayScene::draw`: hostiles remaining, station/reward actions, ready/waiting, spectator or end-of-run hints. |
+| Flight HUD in combat scenes | `GamePlayScene::combatHud()`: Conquest combat, the weapon range and other local combat scenarios use `CombatHud` (own shield/hull/energy/rockets). |
+| Flight action/objective strip | `GamePlayScene::draw`: hostiles remaining, ready/waiting and spectator hints. |
 | Focusable information window | `HudOverlay`: text lines, primary action, hide, close, minimize/restore, drag and resize; takes pointer focus explicitly. |
-| Contracts information/status | `updateRemoteInfoOverlay`: mission/station information, credits, party readiness, request results and session-ended text inside `HudOverlay`. |
 | Remote diagnostic readouts | `updateRemoteInfoOverlay`: server position, hull/shield, engine axes and up to six equipment rows, with overflow count. |
 | Lobby/loading state | `GamePlayScene::draw`: connecting, waiting for players and session-ended labels. |
 | FPS readout | `GamePlayScene::draw`: frame-rate text. |
-| Weapon-range instructions/selection | `GamePlayScene::draw`: hotkeys and temporary selected-gun label. |
+| Weapon-range instructions/selection | `GamePlayScene::draw`: hotkeys and temporary selected-gun label. The range shows the same `CombatHud` as conquest (`GamePlayScene::combatHud()`). Launchers are fitted from the outfitter's FIT list. |
 | AI comparison overlay | `GamePlayScene::draw`: A/B markers, watched-pair selection, experiment/skill values, shots/hits, win/hull results, time limit and controls. |
 
 Conquest's Tab/Shift+Tab and T target-selection behavior lives in
@@ -60,13 +53,11 @@ library rather than a second UI system.
 | Scroll region and dropdown popup | `UiControls`: vertical clipping/scroll offset, wheel scrolling, keyboard-focus reveal; one dropdown per group, disabled options, keyboard/pointer selection, viewport-safe placement and Escape/outside dismissal. Not yet a general inventory/list model. |
 | Hover tooltips | Shared `UiTooltip` timing/wrapping/placement, attached through `UiControl::tooltip` and rendered by the control group. Half-second delay, disabled-control help, screen-edge flipping, normal-size wrapped text and overflow ellipsis. Passive: never captures focus or actions. Used by menu settings, Save and Resume. |
 | Single-line text input | `UiTextInput` and `UiControls`: caret, selection, editing, clipboard, length limit and clipped horizontal text. The Conquest menu uses it for the server address; the screen owns the committed value. |
-| Tabs and navigation cards | `StationOutfitter` and `ConquestStation`: active section, hotkeys and selected/disabled visuals. No shared tab-control API. |
+| Tabs and navigation cards | `ConquestStation`: active section, hotkeys and selected/disabled visuals. No shared tab-control API. |
 | Inventory/list/table rows | Station market, armoury, jobs, crew, shipyard and hangar screens: selected rows, quantities, buy/sell/fit/mod actions. Some Conquest lists have page/scroll indices, not a generic scroll container. |
-| Stat comparisons and equipment cards | Contracts weapon/shield displays; owned/stored state, prices, deltas and fit compatibility. Screen-specific. |
-| Reward cards and debrief/stat panels | `StationOutfitter::drawRewards` / `drawSummary`: selection, confirmation and ready state. |
-| Ship/equipment preview | `shippreview`, `StationOutfitter::drawShip` and `CombatHud::drawShip`: visual/functional ship projection, numbered mounts and missing/damaged cells. Different callers still provide their own interaction/presentation. |
-| Gun/rocket/effect configuration | Developer `StationOutfitter`: sliders, selected field, reset/save, feedback and effect preview; uses `ConfigurationMenu`. |
-| Route graph | `StationOutfitter::drawRoute`: connected/visited/selected nodes and travel confirmation. Specialized composite. |
+| Stat comparisons and equipment cards | Conquest's station uses vendor-left/owned-right trade columns plus a fleet capacity summary. Category filters cover guns and launchers, rockets, shields, reactors and mods. Hangar item hover shows detailed stats and fit compatibility. |
+| Ship/equipment preview | `ConquestStation::drawShip` uses the authored hull model and selectable numbered mounts. `DeveloperConsole::drawShip` and `CombatHud::drawShip` remain separate visual previews for fitting and combat damage. |
+| Gun/rocket/effect configuration | `DeveloperConsole`: sliders, selected field, reset/save, feedback and effect preview; uses `ConfigurationMenu`. The weapon tab opens the complete authored-weapon list over the fields. |
 | Strategic map and standing/report panels | `ConquestMap` / `ConquestMapView`: world-space map, pan/zoom, labels, picking, fleet/contact actions, briefing/results and faction standings. Not a basic widget. |
 | Image/background panels | Menu/station screens: textured backgrounds, tint and transition/zoom. Not yet a common image widget. |
 | Status/error/pending feedback | Menu connection/save errors, outfitter acknowledgement/pending errors and command results. Existing inline labels, not a shared notification system. |
@@ -200,7 +191,7 @@ see [build instructions](3_buildinstructions.md).
 The same UI tests cover tooltip delay/reset, disabled controls, input suppression,
 wrapping/truncation and viewport-edge placement at supported scales.
 
-Visual acceptance still requires real frames of local scenarios, Contracts
+Visual acceptance still requires real frames of local scenarios, Conquest
 and Conquest at supported sizes, including hidden HUD, menus and free camera.
 Follow the UI screenshot skill and obtain approval before opening a game
 window. Non-graphical tests do not establish visual spacing or readability.

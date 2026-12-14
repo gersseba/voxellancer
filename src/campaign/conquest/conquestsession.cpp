@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 
@@ -212,13 +213,15 @@ namespace {
     constexpr float PriceSwing = 0.15f;   // prices move this much between standing -100 and +100
 
     // Hubs and settlements stock every commodity (`floor` is the supply of the goods they do not specialise in).
-    Market makeMarket(std::initializer_list<std::pair<Good, float>> produced,
-        std::initializer_list<std::pair<Good, float>> needed, float floor = 45.0f) {
+    Market makeMarket(std::initializer_list<std::pair<Good, int>> produced,
+        std::initializer_list<std::pair<Good, int>> needed, float floor = 45.0f) {
         Market market;
         market.target.fill(floor);
         market.target[static_cast<std::size_t>(Good::Contraband)] = 0;
-        for (const auto& entry : produced) market.target[static_cast<std::size_t>(entry.first)] = entry.second;
-        for (const auto& entry : needed) market.target[static_cast<std::size_t>(entry.first)] = entry.second;
+        for (const auto& entry : produced)
+            market.target[static_cast<std::size_t>(entry.first)] = static_cast<float>(entry.second);
+        for (const auto& entry : needed)
+            market.target[static_cast<std::size_t>(entry.first)] = static_cast<float>(entry.second);
         market.stock = market.target;
         return market;
     }
@@ -235,7 +238,8 @@ ConquestSession::ConquestSession(CommandSink send):
 
 ConquestSession::ConquestSession(ConquestSession& primary, conquest::PlayerKey player):
     m_ownWorld(1, CombatTimeoutSeconds), m_world(primary.m_world), m_wrecks(primary.m_wrecks), m_seed(primary.m_seed),
-    m_player(player), m_shared(true), m_home(primary.m_home), m_generation(primary.m_generation), m_random(primary.m_seed + player) {
+    m_player(player), m_shared(true), m_home(primary.m_home), m_generation(primary.m_generation),
+    m_random(static_cast<std::uint32_t>(primary.m_seed + player)) {
     primary.m_shared = true;
     m_layoutRevision = primary.m_layoutRevision;
     resetPlayer();
@@ -302,8 +306,7 @@ void ConquestSession::build() {
     m_wrecks.clear();
     // Orbits are ellipses wider than tall so the system fills a widescreen map. Periods are in
     // seconds; the outer bodies need many minutes for a lap.
-    constexpr float Wide = 2.0f;
-    auto orbit = [&](NodeId parent, float radius, float phase, float period, float stretch = Wide) {
+    auto orbit = [&](NodeId parent, float radius, float phase, float period, float stretch = 2.0f) {
         return Orbit{parent, radius * stretch, radius, phase, period};
     };
     // Five planets circle the sun. The Confederation holds the inner two, the Alliance the outer
@@ -444,6 +447,20 @@ bool ConquestSession::intercept(FleetId target) {
     if (m_mode != Mode::Map || !fleet || !m_world.orderFleet(*fleet, target)) return false;
     m_message = "CLOSING IN ON THE FLEET";
     return true;
+}
+
+bool ConquestSession::joinEngagement(std::uint32_t engagement, bool firstSide) {
+    if (m_send) {
+        if (engagement == 0 || engagement > static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max()))
+            return false;
+        return send({CommandKind::JoinEngagement, static_cast<std::int32_t>(engagement), firstSide ? 0 : 1});
+    }
+    if (m_mode != Mode::Map) return false;
+    const auto fleet = playerFleet();
+    if (!fleet || !m_world.joinEngagement(*fleet, engagement, firstSide))
+        return fail("THAT FIGHT IS NO LONGER HAPPENING");
+    advance({});
+    return m_mode == Mode::Briefing;
 }
 
 bool ConquestSession::attackContact() {
@@ -1332,6 +1349,10 @@ float ConquestSession::fleetReveal(FleetId id) const {
     if (!own || id == *own || id == m_contact) return 1.0f;
     for (const auto& combat : m_world.pendingCombats())
         if (combat.first == id || combat.second == id) return 1.0f;
+    for (const auto& engagement : m_world.engagements())
+        for (const auto& side : engagement.sides)
+            for (const auto& member : side)
+                if (member.fleet == id) return 1.0f;
     return revealOf(glm::length(fleet->position - m_world.fleet(*own)->position), sightRange(*fleet));
 }
 
@@ -1341,6 +1362,10 @@ bool ConquestSession::fleetKnown(FleetId id) const {
     if (!fleet || !own || id == *own || id == m_contact) return fleet != nullptr;
     for (const auto& combat : m_world.pendingCombats())
         if (combat.first == id || combat.second == id) return true;
+    for (const auto& engagement : m_world.engagements())
+        for (const auto& side : engagement.sides)
+            for (const auto& member : side)
+                if (member.fleet == id) return true;
     return glm::length(fleet->position - m_world.fleet(*own)->position) <= sightRange(*fleet) * KnownAt;
 }
 
@@ -1501,6 +1526,7 @@ std::vector<OwnedShip> ConquestSession::hostileWave() const {
     for (std::size_t i = 0; enemy && i < enemy->ships.size() && i < MaxWave; ++i)
     {
         wave.push_back(newShip(enemy->ships[i].hull, enemy->ships[i].loadout));
+        wave.back().condition = enemy->ships[i].health;
         armEnemy(wave.back());
     }
     return wave;
@@ -2141,6 +2167,9 @@ bool ConquestSession::execute(const Command& command) {
     case CommandKind::RansomCaptives: return command.a > 0 && ransomCaptives(static_cast<FactionId>(command.a), count(command.b));
     case CommandKind::Acknowledge: acknowledge(); return true;
     case CommandKind::JoinFight: return false;   // the host decides who may join
+    case CommandKind::JoinEngagement:
+        return command.a > 0 && (command.b == 0 || command.b == 1) &&
+            joinEngagement(static_cast<std::uint32_t>(command.a), command.b == 0);
     case CommandKind::Salvage: return salvage();
     case CommandKind::Claim: return claim();
     case CommandKind::BuyRocket:

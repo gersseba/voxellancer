@@ -5,6 +5,7 @@
 
 #include "equipment/hardpoint.h"
 #include "equipment/weapons/gun.h"
+#include "equipment/weapons/rocketlauncher.h"
 #include "property/property.h"
 #include "settings/settingsstore.h"
 #include "world/handler/splash.h"
@@ -12,9 +13,21 @@
 #include "worldobject/ship.h"
 #include "worldobject/worldobjectcomponents.h"
 
+namespace {
+    bool isLauncher(const std::string& weapon) {
+        return Property<std::string>(weapon + ".general.type", "gun").get() == "rocketlauncher";
+    }
+
+    // A launcher fires its rocket, so its projectile is that rocket rather than a bullet.
+    std::string projectileOf(const std::string& weapon) {
+        return isLauncher(weapon) ? Property<std::string>(weapon + ".general.rocket").get()
+            : Property<std::string>(weapon + ".general.bullet").get();
+    }
+}
+
 WeaponTuning::WeaponTuning(const std::string& weapon):
     m_weapon(weapon),
-    m_projectile(Property<std::string>(weapon + ".general.bullet").get())
+    m_projectile(projectileOf(weapon))
 {
     const auto add = [&](const std::string& label, const std::string& key,
                          float minimum, float maximum, bool integer = false) {
@@ -23,6 +36,13 @@ WeaponTuning::WeaponTuning(const std::string& weapon):
         m_fields.push_back({label, minimum, maximum, initial, integer, key});
         m_values.push_back(initial);
     };
+    if (isLauncher(weapon)) {
+        // Launchers have no ammunition count: their only limits are the interval and energy.
+        Property<float>(weapon + ".general.energyCost", 0);
+        add("INTERVAL SEC", weapon + ".general.cooldownTime", 0.02f, 5);
+        add("ENERGY / TRIGGER", weapon + ".general.energyCost", 0, 100);
+        return;
+    }
     add("VELOCITY U/S", m_projectile + ".general.speed", 1, 2000);
     add("INTERVAL SEC", weapon + ".general.cooldownTime", 0.02f, 5);
     Property<float>(weapon + ".general.energyCost", 0);
@@ -40,7 +60,8 @@ WeaponTuning::WeaponTuning(const std::string& weapon):
         add(m_splash ? "CENTER DAMAGE" : "BLOCK / PROJECTILE", impact + "normal", 0.1f, 500);
         add("SCATTER DEGREES", impact + "scatter", 0, 5);
         add("PELLETS / TRIGGER", impact + "pellets", 1, 8, true);
-        add(m_splash ? "SPLASH RADIUS" : "PROPAGATION RADIUS", impact + "radius", m_splash ? 0.1f : 0, m_splash ? 6 : 10);
+        add(m_splash ? "SPLASH RADIUS" : "PROPAGATION RADIUS", impact + "radius",
+            m_splash ? 0.1f : 0.0f, m_splash ? 6.0f : 10.0f);
         add("PROPAGATION DEGREES", impact + "propagationAngle", 0, 360);
         add(m_splash ? "PENETRATION" : "PROPAGATION FRACTION", impact + "propagationFraction", 0, 1);
         if (m_splash) m_fields[5].initial = m_values[5] * centerShare();
@@ -89,6 +110,18 @@ void WeaponTuning::persist(SettingsStore& settings) const {
 }
 
 void WeaponTuning::refresh(World& world) const {
+    if (isLauncher(m_weapon)) {
+        for (auto* ship : world.ships()) {
+            for (const auto& mount : ship->components().hardpoints()) {
+                auto* launcher = dynamic_cast<RocketLauncher*>(mount->weapon().get());
+                if (launcher && launcher->equipmentKey() == m_weapon) {
+                    launcher->setCooldownTime(value(0));
+                    launcher->setEnergyCost(value(1));
+                }
+            }
+        }
+        return;
+    }
     auto profile = WeaponProfile::load(m_projectile);
     float lifetime = profile.enabled ? value(3)/value(0) : value(3);
     if (profile.enabled) {

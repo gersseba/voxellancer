@@ -86,19 +86,40 @@ void CombatHud::arrow(glm::vec2 position, float size, glm::vec3 color) {
     m_painter.arrow(position, size, color);
 }
 
+glm::vec2 CombatHud::clearOfOwnShip(glm::vec2 position) {
+    // A third-person combat ship occupies the lower centre; keep target graphics outside it.
+    const glm::vec4 safe{0.34f, 0.42f, 0.32f, 0.40f};
+    if (position.x < safe.x || position.x > safe.x + safe.z ||
+        position.y < safe.y || position.y > safe.y + safe.w) return position;
+    const float left = position.x - safe.x, right = safe.x + safe.z - position.x;
+    const float top = position.y - safe.y, bottom = safe.y + safe.w - position.y;
+    const float nearest = std::min(std::min(left, right), std::min(top, bottom));
+    if (nearest == left) position.x = safe.x - 0.018f;
+    else if (nearest == right) position.x = safe.x + safe.z + 0.018f;
+    else if (nearest == top) position.y = safe.y - 0.018f;
+    else position.y = safe.y + safe.w + 0.018f;
+    return position;
+}
+
 void CombatHud::drawMarkers(const CombatHudFrame& frame) {
     for (const auto& contact : frame.contacts) {
         const bool selected = frame.selected && *frame.selected == contact.id;
         const glm::vec3 color = selected ? Selected : Hostile;
-        if (contact.onScreen) {
+        const glm::vec2 position = clearOfOwnShip(contact.screen);
+        const bool moved = position != contact.screen;
+        if (contact.onScreen && !moved) {
             const float size = selected ? 0.05f : 0.022f;
-            brackets(contact.screen, size, color);
+            brackets(position, size, color);
             if (selected) {
                 text(contact.name + "  " + distanceText(contact.distance),
-                    {contact.screen.x - 0.12f, contact.screen.y + size + 0.012f}, 0.017f, color, 0.24f);
+                    {position.x - 0.12f, position.y + size + 0.012f}, 0.017f, color, 0.24f);
             }
         } else {
-            arrow(contact.screen, selected ? 0.034f : 0.018f, color);
+            arrow(position, selected ? 0.034f : 0.018f, color);
+            if (selected && moved) {
+                text(contact.name + "  " + distanceText(contact.distance),
+                    {position.x - 0.1f, position.y - 0.035f}, 0.015f, color, 0.2f);
+            }
         }
     }
 }

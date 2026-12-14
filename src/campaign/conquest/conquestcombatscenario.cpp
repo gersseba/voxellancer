@@ -104,7 +104,7 @@ namespace {
             components.shieldSlots().front()->setShield(shield);
             shield->refill();   // a built shield starts empty
         }
-        // Same finite weapon reserve as contract ships, so the flight HUD shows an energy bar.
+        // Same finite weapon reserve as the other conquest ships, so the flight HUD shows an energy bar.
         const auto key = ship->info().definitionKey() + ".general.";
         const auto& tier = conquest::energyTier(owned.energy);
         const auto reactorMod = gear::reactorModifier(static_cast<gear::Mod>(owned.energyGear.mod));
@@ -121,7 +121,9 @@ namespace {
         }
         components.setReactorMod(static_cast<gear::Mod>(owned.energyGear.mod),
             static_cast<std::uint32_t>(owned.hull) * 2654435761u + static_cast<std::uint32_t>(position.x * 31.0f));
-        for (const auto& entry : ship->voxelMap()) entry.second->scaleHP(HullDurability * (1.0f + 0.1f * (owned.grade - 1)));
+        const float condition = std::clamp(owned.condition, 0.01f, 1.0f);
+        for (const auto& entry : ship->voxelMap())
+            entry.second->scaleHP(HullDurability * (1.0f + 0.1f * (owned.grade - 1)) * condition);
         ship->info().setName(name);
         ship->transform().setPosition(position);
         return ship;

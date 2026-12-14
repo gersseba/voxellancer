@@ -62,7 +62,6 @@ public:
     void loadScenario(int i);
 #ifndef VOXELLANCER_HEADLESS_SERVER
     void startLocalScenario(int scenario);
-    void returnToContracts();
 #ifdef __EMSCRIPTEN__
     void startConquest();
 #else
@@ -77,7 +76,7 @@ public:
     // The multiplayer client while it waits in the lobby or watches as a guest; null otherwise.
     conquest::ConquestClient* conquestClient() const { return m_conquestActive ? m_conquestClient.get() : nullptr; }
 #endif
-    void createContractPresentation();
+    void createPresentationShip();
 #endif
     AiComparisonScenario* aiComparison() const;
     WeaponRangeScenario* weaponRange() const;

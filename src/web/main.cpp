@@ -12,7 +12,6 @@
 #include <memory>
 #include <stdexcept>
 
-#include "client/localcontractsession.h"
 #include "client/tcpclient.h"
 #include "display/viewer.h"
 #include "etc/contextprovider.h"
@@ -33,7 +32,6 @@ EM_JS(int, browserGameFocused, (), {
 
 namespace {
 std::unique_ptr<Game> game;
-std::unique_ptr<LocalContractSession> session;
 double previousTime = 0;
 
 void reportError(const std::string& message) {
@@ -90,7 +88,6 @@ void frame() {
         if (glfwWindowShouldClose(window)) {
             emscripten_cancel_main_loop();
             game.reset();
-            session.reset();
             ContextProvider::instance()->shutdown();
             glfwTerminate();
             reportError("Game exited. Reload the page to play again.");
@@ -99,7 +96,6 @@ void frame() {
         const double now = glfwGetTime();
         const double delta = now - previousTime;
         previousTime = now;
-        session->advance(delta);
         game->update(static_cast<float>(delta));
         game->draw();
         glfwSwapBuffers(window);
@@ -141,10 +137,6 @@ int main() {
 
         game = std::make_unique<Game>(false);
         game->enableMainMenu();
-        session = std::make_unique<LocalContractSession>(
-            std::filesystem::path(FileSystem::userConfigDir()) / "solo-contract.checkpoint");
-        if (!game->gamePlay().running().connectRemotePreview(session->takeClient()))
-            throw std::runtime_error("Could not initialize the local contracts session.");
         GLFWwindow* window = glfwGetCurrentContext();
         glfwSetKeyCallback(window, onKey);
         glfwSetCharCallback(window, onText);

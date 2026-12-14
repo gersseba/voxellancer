@@ -30,12 +30,12 @@ void EffectSequence::restart() {
         return;
     }
     m_body = CombatEffects::previewShield(m_group);
-    m_body.fraction = m_kind == Kind::ShieldRecharge ? 0 : 1;
+    m_body.fraction = m_kind == Kind::ShieldRecharge ? 0.0f : 1.0f;
     m_effects.shields({m_body});
     if (m_kind == Kind::ShieldHit)
         m_effects.shieldHit(m_body.id,{0,0,m_body.type == ShieldType::Sphere ? 3.5f : 2.75f},20);
     if (m_kind == Kind::ShieldBreak || m_kind == Kind::ShieldRecharge) {
-        m_body.fraction = m_kind == Kind::ShieldBreak ? 0 : 0.75f;
+        m_body.fraction = m_kind == Kind::ShieldBreak ? 0.0f : 0.75f;
         m_effects.shields({m_body});
     }
 }
@@ -44,7 +44,7 @@ void EffectSequence::step(int index) {
     if (index > 0) m_effects.advance(1.0f/m_fps);
     if (m_kind == Kind::Projectile) {
         m_effects.beginProjectiles();
-        const float time = static_cast<float>(index)/m_fps;
+        const float time = static_cast<float>(index) / static_cast<float>(m_fps);
         if (time <= 0.8f)
             m_effects.projectile({1,1},m_group,{-4+10*time,0,0},{1,0,0});
         m_effects.endProjectiles();

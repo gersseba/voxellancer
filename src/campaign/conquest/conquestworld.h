@@ -375,6 +375,8 @@ public:
     bool guard(FleetId guard, FleetId ward);
     // A player's escort job: a convoy of the base's faction waits outside `from` bound for `to`.
     FleetId spawnWard(PlayerKey player, NodeId from, NodeId to);
+    // Converts a live AI engagement into a played fight, with the player's fleet joining either side.
+    bool joinEngagement(FleetId player, std::uint32_t engagement, bool firstSide);
     // The player reached the convoy and takes it on: it sails off and the player must stay with it.
     bool startEscort(PlayerKey player);
     // The player gives the job up (or leaves the map); the convoy carries on alone.

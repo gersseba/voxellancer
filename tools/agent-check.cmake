@@ -6,7 +6,7 @@
 #
 # Options (pass as -D<NAME>=<value> before -P):
 #   MODE       Test (default) or Run.
-#   RUN        Run target: StartServer, StartClient, LocalServer, LocalContracts,
+#   RUN        Run target: StartServer, StartClient, LocalServer,
 #              ShieldShowcase, AiComparison, WeaponRange, LocalLargeCombat,
 #              MultiplayerLargeCombat. Defaults to StartClient for MODE=Run.
 #   CONFIG     Release (default) or Debug.
@@ -110,7 +110,7 @@ endif()
 if(NOT CONFIG MATCHES "^(Debug|Release)$")
     fail("CONFIG must be Debug or Release.")
 endif()
-set(run_targets StartServer StartClient LocalServer LocalContracts ShieldShowcase
+set(run_targets StartServer StartClient LocalServer ShieldShowcase
     AiComparison WeaponRange LocalLargeCombat MultiplayerLargeCombat)
 if(MODE STREQUAL "Run")
     if(NOT DEFINED RUN OR RUN STREQUAL "")
@@ -322,11 +322,6 @@ endfunction()
 # Test mode
 # ---------------------------------------------------------------------------
 if(MODE STREQUAL "Test")
-    execute_process(COMMAND "${CMAKE_COMMAND}" -P "${REPO_ROOT}/tools/check-contract-boundary.cmake"
-        RESULT_VARIABLE boundary_result)
-    if(NOT boundary_result EQUAL 0)
-        fail("combat/contracts boundary check failed.")
-    endif()
     build_targets(all_tests)
     find_executable(all_tests test_executable)
     run_foreground("${test_executable}" ${TEST_ARGS})
@@ -340,7 +335,7 @@ endif()
 if(RUN STREQUAL "StartServer")
     build_targets(voxellancer-server)
     find_executable(voxellancer-server server)
-    run_foreground("${server}" --scenario contracts --listen-port 27801 --target-players 2)
+    run_foreground("${server}" --scenario conquest --listen-port 27801 --target-players 2)
     return()
 endif()
 
@@ -361,9 +356,6 @@ if(RUN STREQUAL "StartClient")
     fail("Two clients are already running from ${BUILD_DIR}.")
 elseif(RUN STREQUAL "LocalServer")
     run_foreground("${client}" -fullscreen -local-singleplayer ${ARGS})
-    return()
-elseif(RUN STREQUAL "LocalContracts")
-    run_foreground("${client}" -fullscreen -local-singleplayer -scenario contracts -nointro ${ARGS})
     return()
 elseif(RUN STREQUAL "ShieldShowcase")
     run_foreground("${client}" -scenario shield-showcase ${ARGS})

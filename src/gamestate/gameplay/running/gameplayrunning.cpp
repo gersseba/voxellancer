@@ -104,8 +104,6 @@ bool GamePlayRunning::connectRemotePreview(std::unique_ptr<TcpClient> client) {
         return false;
     }
     m_remotePreview = std::move(client);
-    m_contractSessionEnded = false;
-    m_submittedInvulnerability.reset();
     m_remoteConnectionError.clear();
     m_remoteRenderTick.reset();
     m_remoteInputSequence = 0;
@@ -120,7 +118,6 @@ bool GamePlayRunning::connectRemotePreview(std::unique_ptr<TcpClient> client) {
 
 void GamePlayRunning::disconnectRemotePreview() {
     m_remotePreview.reset();
-    m_contractSessionEnded = false;
     m_remotePreviewSnapshot.reset();
     m_remoteReplicaSnapshots.clear();
     m_remoteViewActor.reset();
@@ -133,7 +130,7 @@ void GamePlayRunning::disconnectRemotePreview() {
 }
 
 bool GamePlayRunning::remotePreviewActive() const {
-    return !m_localScenarioActive && (m_remotePreview != nullptr || m_contractSessionEnded);
+    return !m_localScenarioActive && m_remotePreview != nullptr;
 }
 
 void GamePlayRunning::setLocalScenarioActive(bool active) {
@@ -216,18 +213,6 @@ std::vector<voxellancer::protocol::ProjectileImpactEvent> GamePlayRunning::drain
         std::vector<voxellancer::protocol::ProjectileImpactEvent>{};
 }
 
-std::optional<voxellancer::protocol::ContractStatus> GamePlayRunning::contractStatus() const {
-    return m_localScenarioActive ? std::nullopt : connectedContractStatus();
-}
-
-std::optional<voxellancer::protocol::ContractStatus> GamePlayRunning::connectedContractStatus() const {
-    return m_remotePreview ? m_remotePreview->contractStatus() : std::nullopt;
-}
-
-bool GamePlayRunning::contractSessionEnded() const {
-    return !m_localScenarioActive && m_contractSessionEnded;
-}
-
 bool GamePlayRunning::remoteWorldReady() const {
     const auto lobby = remoteLobbyStatus();
     return m_remotePreview && m_remotePreview->snapshotSequence() != 0 &&
@@ -236,30 +221,6 @@ bool GamePlayRunning::remoteWorldReady() const {
 
 const std::string& GamePlayRunning::remoteConnectionError() const {
     return m_remoteConnectionError;
-}
-
-bool GamePlayRunning::submitContractAction(voxellancer::protocol::ContractActionKind action,
-    std::uint8_t weapon, glm::ivec3 cell, std::uint8_t node,
-    voxellancer::protocol::RewardChoice choice, std::uint8_t shield) {
-    if (m_localScenarioActive) {
-        glow::warning("Cannot send a station action while playing a local scenario.");
-        return false;
-    }
-    const auto shape = action == voxellancer::protocol::ContractActionKind::Ready ||
-        action == voxellancer::protocol::ContractActionKind::NewRun
-        ? shieldShapeFromString(Property<std::string>("gameplay.shieldShape","SPHERE").get())
-        : ShieldType::None;
-    if (!m_remotePreview || !m_remotePreview->sendContractAction(action, weapon, cell, node, choice, shield, shape)) {
-        glow::warning("Could not send station action: %;",
-            m_remotePreview ? m_remotePreview->lastError() : "not connected");
-        return false;
-    }
-
-    return true;
-}
-
-std::uint64_t GamePlayRunning::contractActionSequence() const {
-    return m_remotePreview ? m_remotePreview->contractActionSequence() : 0;
 }
 
 void GamePlayRunning::submitRemoteInput(
@@ -284,8 +245,6 @@ void GamePlayRunning::queueRemoteInput(
         m_remotePreview->snapshotSequence() == 0) {
         return;
     }
-    const auto contract = connectedContractStatus();
-    if (contract && !contract->alive) return;
     if (m_remoteInputSequence == std::numeric_limits<std::uint64_t>::max()) {
         glow::warning("Remote input sequence exhausted; refusing further input.");
         return;
@@ -296,19 +255,17 @@ void GamePlayRunning::queueRemoteInput(
     }
 
     voxellancer::protocol::InputCommand command;
-    const bool docked = contract &&
-        contract->phase != voxellancer::protocol::ContractPhase::Mission;
     command.sequence = m_remoteInputSequence + 1;
     command.tick = inputTargetTick(m_remotePreview->snapshotTick());
-    command.moveX = quantizeInputAxis(docked ? 0.0f : movement.x);
-    command.moveY = quantizeInputAxis(docked ? 0.0f : movement.y);
-    command.moveZ = quantizeInputAxis(docked ? 0.0f : movement.z);
-    command.aimX = quantizeInputAxis(docked ? 0.0f : aim.x);
-    command.aimY = quantizeInputAxis(docked ? 0.0f : aim.y);
-    command.roll = quantizeInputAxis(docked ? 0.0f : aim.z);
-    if (suspendAutoLevel || docked)
+    command.moveX = quantizeInputAxis(movement.x);
+    command.moveY = quantizeInputAxis(movement.y);
+    command.moveZ = quantizeInputAxis(movement.z);
+    command.aimX = quantizeInputAxis(aim.x);
+    command.aimY = quantizeInputAxis(aim.y);
+    command.roll = quantizeInputAxis(aim.z);
+    if (suspendAutoLevel)
         command.buttons |= voxellancer::protocol::SuspendAutoLevel;
-    if (firePrimary && !docked) {
+    if (firePrimary) {
         Ship* ship = World::instance()->player().ship();
         if (ship == nullptr) {
             glow::warning("Cannot aim remote fire without a presentation ship.");
@@ -337,7 +294,7 @@ void GamePlayRunning::queueRemoteInput(
             }
         }
     }
-    if (fireRockets && !docked) {
+    if (fireRockets) {
         // Rockets can be fired without a target; a locked or leading target lets them home.
         command.buttons |= voxellancer::protocol::FireSecondary;
         if (!command.target.valid()) {
@@ -392,8 +349,7 @@ void GamePlayRunning::update(float deltaSec) {
 #ifndef VOXELLANCER_HEADLESS_SERVER
     if ((m_localScenarioActive && !m_gamePlay->game()->mainMenuVisible() &&
             !m_gamePlay->scene().developerConsoleVisible()) ||
-        (!m_remotePreview && !m_contractSessionEnded &&
-         !m_gamePlay->game()->mainMenuEnabled())) {
+        (!m_remotePreview && !m_gamePlay->game()->mainMenuEnabled())) {
         m_simulationSession.advance(deltaSec);
     }
     if (m_remotePreview) {
@@ -417,8 +373,6 @@ void GamePlayRunning::update(float deltaSec) {
                 m_remotePreview->lastError()
             );
             m_remoteConnectionError = m_remotePreview->lastError();
-            m_contractSessionEnded = m_gamePlay->game()->mainMenuEnabled() ||
-                m_remotePreview->contractStatus().has_value();
             m_remotePreview.reset();
             m_remotePreviewSnapshot.reset();
             m_remoteReplicaSnapshots.clear();
@@ -448,20 +402,6 @@ void GamePlayRunning::update(float deltaSec) {
             queueRemoteInput(glm::vec3(0), glm::vec3(0), false);
             return;
         }
-        if (const auto contract = m_remotePreview->contractStatus()) {
-            const bool protection = Property<bool>("general.playerShipUndestroyable");
-            if (!m_submittedInvulnerability && contract->invulnerable == protection) {
-                m_submittedInvulnerability = protection;
-            } else if (!m_submittedInvulnerability ||
-                *m_submittedInvulnerability != protection) {
-                using namespace voxellancer::protocol;
-                if (submitContractAction(protection
-                        ? ContractActionKind::EnableInvulnerability
-                        : ContractActionKind::DisableInvulnerability)) {
-                    m_submittedInvulnerability = protection;
-                }
-            }
-        }
         static_cast<void>(m_remotePreview->drainVoxelRemovalEvents());
         for (const auto& acknowledgement : m_remotePreview->drainAcknowledgements()) {
             const auto pending = std::find_if(
@@ -487,10 +427,7 @@ void GamePlayRunning::update(float deltaSec) {
                 );
             }
         }
-        const auto contract = contractStatus();
-        const auto actor = contract
-            ? std::optional<voxellancer::protocol::EntityId>(contract->viewActor)
-            : m_remotePreview->actor();
+        const auto actor = m_remotePreview->actor();
         if (actor != m_remoteViewActor) {
             m_remoteViewActor = actor;
             m_remoteInputCommands.clear();
@@ -557,7 +494,7 @@ void GamePlayRunning::update(float deltaSec) {
                 [actor](const auto& content) {
                     return content.id == *actor;
                 });
-            if (!m_spectating && (!contract || contract->alive) && authoritativeActor && actorContent !=
+            if (!m_spectating && authoritativeActor && actorContent !=
                     m_remotePreview->entityContents().end()) {
                 if (actorContent->equipment != m_remoteInputEquipment) {
                     m_remoteInputEquipment = actorContent->equipment;

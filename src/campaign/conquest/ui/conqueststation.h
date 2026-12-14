@@ -3,12 +3,15 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include <glm/glm.hpp>
 #include <glow/ref_ptr.h>
 
+#include "campaign/conquest/conquestsession.h"
 #include "etc/contextdependant.h"
 
 namespace glow { class Program; class Buffer; class VertexArrayObject; class Texture; }
@@ -16,10 +19,8 @@ class ScreenQuad;
 
 namespace conquest {
 
-class ConquestSession;
-
 // The docked screen of the conquest campaign: market, jobs, shipyard and hangar tabs over the
-// station art of the contracts campaign. All state lives in the session; this only presents it.
+// station art of the conquest campaign. All state lives in the session; this only presents it.
 class ConquestStation : public ContextDependant {
 public:
     ConquestStation();
@@ -39,6 +40,13 @@ private:
         glm::vec4 bounds;
         Action primary, secondary;
     };
+    struct Preview {
+        struct Voxel { glm::ivec3 cell; glm::vec3 color; };
+        std::vector<Voxel> voxels;
+        std::vector<glm::ivec3> mounts;
+        glm::vec3 center{0};
+        float radius = 1;
+    };
 
     std::unique_ptr<ScreenQuad> m_quad;
     glow::ref_ptr<glow::Program> m_panel, m_backgroundProgram;
@@ -46,7 +54,11 @@ private:
     std::vector<Hit> m_hits;
     glm::vec2 m_pointer{-1.0f};
     std::size_t m_row = 0, m_ship = 0, m_fleetScroll = 0, m_stockScroll = 0, m_itemScroll = 0;
-    bool m_rocketView = false;
+    int m_slot = 0;
+    std::optional<std::size_t> m_hoverItem;
+    enum class Filter : std::uint8_t { Guns, Rockets, Shields, Energy, Mods };
+    Filter m_filter = Filter::Guns;
+    std::unordered_map<std::uint8_t, Preview> m_previews;
     // The bar shows the crew market, the news of the base and the surroundings, or the pressure heat map.
     int m_barView = 0;
 
@@ -61,11 +73,16 @@ private:
     void drawShipyard(ConquestSession& session);
     void drawHangar(ConquestSession& session);
     void drawArmoury(ConquestSession& session);
-    void drawRockets(ConquestSession& session);
     void drawBar(ConquestSession& session);
     void drawNews(ConquestSession& session);
     void drawHeatMap(ConquestSession& session);
     void drawStrainBanner(ConquestSession& session);
+    const Preview& preview(std::uint8_t hull);
+    void drawShip(const OwnedShip& ship, glm::vec4 area);
+    void drawItemStats(const ConquestSession& session, const OwnedShip& ship, std::optional<std::size_t> item);
+    bool fitsItem(const ConquestSession& session, const OwnedShip& ship, int slot,
+        const ConquestSession::Item& item) const;
+    static bool filterIncludes(Filter filter, const ConquestSession::Item& item);
     std::size_t rowCount(const ConquestSession& session) const;
 };
 

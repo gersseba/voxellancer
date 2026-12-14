@@ -1,5 +1,8 @@
 #include "voxelparticleengine.h"
 
+#include <cmath>
+#include <stdexcept>
+
 #include "voxelparticledata.h"
 #include "voxelparticlerenderer.h"
 #include "voxelparticlesetup.h"
@@ -81,10 +84,28 @@ void VoxelParticleEngine::removeParticle(int index) {
 
     VoxelParticleData& particle = m_cpuParticleBuffer[index];
     particle.status = VoxelParticleData::Status::Removed;
+    particle.deathTime = m_time;
     m_freeParticleBufferIndices.push(index);
     //particle.color = 0xff00ff;
 
     particleChanged(index);
+}
+
+void VoxelParticleEngine::transformParticles(float scale, const glm::vec3& translation) {
+    if (!std::isfinite(scale) || scale <= 0.0f ||
+        !std::isfinite(translation.x) || !std::isfinite(translation.y) ||
+        !std::isfinite(translation.z)) {
+        throw std::invalid_argument("Particle transform must be finite with positive scale.");
+    }
+
+    for (int index = 0; index < particleDataCount(); ++index) {
+        auto& particle = m_cpuParticleBuffer[index];
+        if (particle.status != VoxelParticleData::Status::Alive) continue;
+        particle.creationPosition = particle.creationPosition * scale + translation;
+        particle.directionalSpeed *= scale;
+        particle.scale *= scale;
+        particleChanged(index);
+    }
 }
 
 void VoxelParticleEngine::clear() {

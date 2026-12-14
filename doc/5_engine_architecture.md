@@ -20,11 +20,10 @@ altitude.
 ## Combat and campaign separation
 
 Naming: **combat** is everything where a ship flies and shoots. **Campaign** is
-everything around it (menus, route, economy, loadouts, a simulated world). A campaign
-has variants, each in its own folder: **contracts** (the turn-based roguelike, live
-today) and **conquest** (a continuously simulated solar system, planned in
-`src/campaign/conquest/`). A server hosts one **game**: one campaign state, its
-connected players, and combat missions started on demand.
+everything around it (menus, route, economy, loadouts, a simulated world).
+The live implementation is **Conquest**, a continuously simulated solar
+system in `src/campaign/conquest/`. Its host owns one campaign state, connected
+players, and combat missions started on demand.
 
 - **Combat** (`src/combat/`): a scene behaves like an executable script. A
   `CombatSpec` defines the setup (hostile and allied ships, their AI, cover) and the
@@ -38,13 +37,6 @@ connected players, and combat missions started on demand.
   its next state, and exchanges opaque action and status packets with its clients.
   `TcpServer` depends only on this interface. A turn-based variant reacts to actions;
   a live variant advances its simulation in `update()`.
-- **Contracts** (`src/campaign/contracts/`): `ContractRun` (run state, route,
-  rewards, economy, damage persistence, loot rolls), `ContractsCampaign` (the
-  adapter), `contractlevel`/`contractthreat` (which spec to build for a node) and
-  `ui/` (`StationOutfitter`, route and market screens). The player's ship is a
-  server-side `ShipLoadout` (weapon per mount, shield, upgrade stacks); shop
-  actions are validated against it and `ContractRun::applyLoadout` configures the
-  world ship from it, including at deploy.
 - **Conquest** (`src/campaign/conquest/`): `ConquestWorld` is a
   coarse solar-system simulation (nodes, lanes, fleets as plain data) with no
   `Campaign` adapter. `ConquestSession` wraps it with the map
@@ -71,15 +63,12 @@ connected players, and combat missions started on demand.
   caller plays it with `src/combat/` and reports back (`completeCombat`); a time-out
   auto-resolves it and a leaving player cancels it. It needs no change to `src/combat/`.
 
-Code outside `src/campaign/` includes it only at four seams:
-`server/main.cpp` and `client/localcontractsession.cpp` (create the campaign),
-`gamestate/gameplay/gameplay.cpp` (conquest session and combat hand-off) and
-`gamestate/gameplay/gameplayscene.cpp` (show the base and map overlays).
-`cmake -P tools/check-contract-boundary.cmake` enforces this list, keeps `src/combat/`
-and `campaign.h` free of variant concepts, and runs as part of `tools/agent-check.cmake`.
-The `Contract*` wire packets in `protocol/serverprotocol.h` and the contract hooks in
-`GamePlayRunning` and `GamePlayScene` are the remaining client-side coupling. Combat
-specs are built in C++ today; a Lua loader for `CombatSpec` is not implemented yet.
+Code outside `src/campaign/` reaches campaign behavior through
+`gamestate/gameplay/gameplay.cpp` (session and combat hand-off),
+`gamestate/gameplay/gameplayscene.cpp` (map and station overlays), and
+`campaign/campaign.h` (the small combat-server adapter used by Conquest arenas).
+Combat specs are built in C++ today; a Lua loader for `CombatSpec` is not
+implemented yet.
 
 ## Executables and ownership
 
@@ -102,31 +91,20 @@ build.
 
 ### Main menu and graphical startup
 
-Normal startup opens `MainMenu` and automatically owns a local contracts
-server. `-multiplayer-client` uses the same menu while connecting to port
-27801 instead. Socket connection attempts run in a worker; ownership of the
-connected `TcpClient` transfers to the graphical thread through a future.
-All polling, prediction, input, and presentation remain on the graphical
-thread. Closing during setup cancels further connection attempts and joins
-the worker before stopping the owned server.
-
-`MainMenuState` offers Contracts, Scenarios, Resume, Settings, and Exit.
-Contracts requires lobby world-start, the assigned actor snapshot, and contract
-status, not merely a TCP connection; local scenarios remain available without
-one. Resume returns to the active mode. A disconnect returns an active
-Contracts session to the menu but does not interrupt a local scenario.
-Menu input suppresses gameplay device polling and sends neutral remote input;
-it never pauses the authoritative simulation. Contracts enters the prepared
-station session; it does not deploy until the party confirms a destination.
+Normal startup opens `MainMenu` without starting a network server.
+`MainMenuState` offers Conquest, Scenarios, Resume, Settings, and Exit. Conquest
+selection starts its dedicated host process and asynchronous client connection;
+host/join choices use the Conquest protocol and lobby. Scenarios remain fully
+local. Menu input suppresses gameplay device polling and sends neutral remote
+input; it never pauses the authoritative campaign simulation.
 
 The client loads an empty local scenario and one non-simulated presentation
 ship for the existing camera/HUD attachment. Server snapshots move that ship;
 remote replicas supply visible world geometry. Selecting a local scenario
 neutralizes remote input and keeps polling the connection while simulating the
 local world. Remote snapshots and events do not modify that world; local
-simulation pauses in the menu. Returning to Contracts rebuilds the presentation
-ship and synchronizes current remote state. The server continues running in
-both modes. P opens the menu to pause a local scenario; F1–F7 switch local
+simulation pauses in the menu. The campaign client continues independently.
+P opens the menu to pause a local scenario; F1–F7 switch local
 scenarios, but are disabled in the remote session.
 
 `UiFont` renders the generated Voxellancer Flight atlas in menu, HUD, loading,
@@ -162,25 +140,13 @@ to loopback.
 
 ### One-command local singleplayer
 
-`voxellancer.exe -local-singleplayer` uses the main-menu startup described
-above. It chooses an ephemeral loopback port, starts the matching sibling
-`voxellancer-server.exe` with `--scenario contracts`, and retries connection
-for up to ten seconds without blocking the menu. Failures are logged and shown
-in the bottom status line. The game stops the child server when it exits.
-Large-combat benchmarks retain their synchronous pre-graphics connection path,
-benchmark scenario, and reporting behavior; saved menu preferences are not
-loaded in benchmark mode.
-
-The local client starts its solo contracts server with `--solo-checkpoint`.
-The server stores `solo-contract.checkpoint` in the game's user config
-directory, replacing it only after writing the new file. Checkpoints include
-the route, run rewards, inventory, loadout, shop offer, and surviving hull
-cells, not voxel HP. They restore a docked ship with base shield and energy refills,
-not an in-progress fight. Manual servers do not use this save unless opted in
-for one pilot. Invalid or incompatible saves are rejected without overwriting
-them; move the checkpoint out of the config directory to start fresh. The
-checkpoint status layout is versioned independently of the network protocol;
-existing protocol 30 and 31 checkpoints with that layout remain readable.
+`voxellancer.exe -local-singleplayer` chooses an ephemeral loopback port,
+starts the matching sibling `voxellancer-server.exe` with the battle
+scenario, and retries the connection for up to ten seconds. The game stops the
+child server when it exits. This path bypasses the menu for direct
+authoritative-play testing. Large-combat benchmarks retain their synchronous
+pre-graphics connection path, benchmark scenario, and reporting behavior;
+saved menu preferences are not loaded in benchmark mode.
 
 ### Multiplayer lobby and player binding
 
@@ -224,7 +190,7 @@ simulation and network polling on the same thread.
 The transport is an SFML TCP stream. TCP provides reliable, ordered delivery;
 there is no separate unreliable snapshot channel. Each application frame has a
 four-byte little-endian payload length followed by a packet with protocol
-version 37 and a message-type byte. There is no version negotiation: peers with
+version 39 and a message-type byte. There is no version negotiation: peers with
 different protocol versions reject each other's packets.
 
 On connection, the server assigns a generation-protected entity ID for a ship,
@@ -236,47 +202,10 @@ The main message families are:
 
 | Direction | Data |
 |---|---|
-| Client to server | Sequenced, tick-stamped input commands, snapshot-resync requests, and contract actions (ready, purchases, personal invulnerability preference). |
-| Server to client | Lobby player-count/world-start status; actor assignment; snapshot deltas and input acknowledgements; full entity voxel/equipment content and equipment-only updates; voxel damage/removal, projectile-impact, shield-hit, weapon-fired, mission-state events, and personal contract status. |
+| Client to server | Sequenced, tick-stamped input commands and snapshot-resync requests. |
+| Server to client | Lobby player-count/world-start status; actor assignment; snapshot deltas and input acknowledgements; full entity voxel/equipment content; equipment updates; voxel damage/removal, projectile-impact, shield-hit, weapon-fired and mission-state events. |
 
-Contract actions are 23 bytes, including the selected catalog weapon and mount
-cell for fitting, a route-node byte (255 outside node selection), and a reward
-choice byte (zero outside reward claims). Byte 21 selects a shield build for
-BuyShield (1--3; zero retains the default Mk2 purchase); other actions require
-zero there. SellGun uses the weapon byte and sells a stored gun for half its
-catalog price (rounded down), with server-side validation. New Run is a separate action.
-Byte 22 requests Hull/Sphere shields only on Ready/New Run, when the solo server
-permits it. UpgradeEnergy/Payload/Shield are station actions without item payloads.
-Protocol 37 contract status is 554 bytes: the original 40-byte prefix
-(including invulnerability at byte 39), personal offer ID, six inventory stack
-counts, mount count, reserved byte, and 32 padded four-byte mount records,
-followed at byte 183 by current/selected node, visited-node mask, node count,
-and 32 padded eight-byte route records (kind, level, row, lane, outgoing mask).
-A 40-byte section at byte 446 carries the run number, view entity, frozen summary duration,
-earned credits, attack/kill/base/weapon counts, personal upgrade stacks and
-reward offers, alive/claimed flags, and living/pending-reward counts.
-The 41 bytes starting at byte 486 carry shield-build ID followed by eight
-floats: current/capacity/regeneration/recharge-wait for shields, then the same
-four weapon-energy values, repair price and missing blocks. The final 27 bytes
-carry three six-byte loot cards (kind, item ID, credit amount), reactor stacks,
-build TP and encounter TP. Reward choice wire values 1-3 select these cards,
-not fixed reward categories. Decoding rejects empty reward cards, malformed
-items, non-finite/negative resources and TP, and
-reserves above capacity. These are personal authoritative HUD values, not
-client-simulated resources; entity snapshots retain their existing shield fraction.
-Inventory is bounded to 64 stored guns; at most 32 mounts are replicated.
-Decoding rejects invalid weapon IDs, duplicate mount cells, excessive inventory,
-backward/cyclic route edges, invalid selections, and nonzero reserved/padding
-bytes. Input remains 52 bytes and entity snapshots
-66 bytes. Both peers must be rebuilt together.
-The graphical client loads
-`general.playerShipUndestroyable` from saved settings and synchronizes it on
-connection and when changed. ContractRun applies protection only to the
-connection's assigned pilot. These sequenced preference actions are valid at
-the station and during missions, even across a mission-number transition.
-Damager skips both shield and voxel damage for protected objects; enemies
-remain damageable. Protection defaults on for this prototype and is not an
-anti-cheat policy for competitive play.
+The graphical client loads general.playerShipUndestroyable from saved settings and synchronizes it on connection and when changed. Damager skips both shield and voxel damage for protected local actors; enemies remain damageable. Protection defaults on for this prototype and is not an anti-cheat policy for competitive play.
 
 Input carries quantized movement and aim axes, button state, a target entity
 where applicable, a monotonically increasing sequence, and a requested
@@ -312,10 +241,8 @@ budgets; audio selection does not affect the simulation or network protocol.
 `WorldObjectComponents` owns the shared weapon-energy reserve. Ship properties
 `weaponEnergyCapacity` and `weaponEnergyRegeneration` opt into a reactor;
 absent/zero capacity retains legacy unlimited firing. Optional
-`weaponEnergyDelay` (default zero) pauses recharge after a shot; contract ships
-leave it unset so they recharge while firing.
-Contract pilots and generated contract enemies opt in; existing unlimited-energy
-scenario ships retain that behavior.
+`weaponEnergyDelay` (default zero) pauses recharge after a shot; leaving it
+unset lets a configured reactor recharge while firing.
 Weapons load optional `general.energyCost` (legacy default zero), check
 affordability before spawning, and spend once per successful trigger, including
 a complete scatter volley. Reactor-equipped ships rotate starting hardpoints
@@ -336,26 +263,23 @@ longer; hits on the exposed hull restart the wait. This applies to both
 continuous-HP and legacy registered-hit shields. Collision damage is processed
 before component updates, so the hit tick does not shorten that quiet period.
 Explicit `shieldslotN.equipped` chooses a validated mountable default; omitting
-it preserves the prior first-mountable fallback. This prevents the expanded
-contract catalog from changing the starting shield through sorting.
-ContractRun validates authored shield/weapon catalogs, applies personal capacity
-bonuses, and refills both reserves at bases without reviving dead pilots.
-`StationOutfitter` renders the shield-build shop and independent flight meters;
-neither presentation nor client firing requests can grant resources.
+it preserves the prior first-mountable fallback. Campaign code validates and
+applies authored equipment before combat; client presentation and firing
+requests cannot grant resources.
 
 Snapshots are emitted every two simulation ticks (15 Hz). Each client has a
 baseline and receives entity additions/changes/removals relative to that
-baseline. The server filters snapshots to entities within a 650-unit radius of
-the controlled actor (`ContractInterestRadius`, 2200 units, for contracts), while always including that actor. A snapshot entity
-record is 66 bytes and carries a generation-safe ID, kind, transform,
+baseline. The server filters snapshots to entities within its configured
+interest radius around the controlled actor, while always including that
+actor. A snapshot entity record carries a generation-safe ID, kind, transform,
 velocities, shield/hull fractions, scale, maximum mass, and engine state.
-The final byte is a canonical hostile-contact boolean. For contracts,
-TcpServer derives it from ContractRun's authoritative enemy IDs, never from a
-client-side asset-name guess or "every other ship is hostile". GamePlayScene
+The record includes a canonical hostile-contact boolean. The campaign combat
+adapter supplies authoritative enemy IDs, never a client-side asset-name guess
+or "every other ship is hostile". GamePlayScene
 projects those contacts into enemy brackets/labels or screen-edge cues without
 creating local simulation ships. Removal/interest filtering removes their
-markers with the corresponding replica. This is contract identification,
-not a general replicated faction/target-lock system.
+markers with the corresponding replica. This is combat identification, not a
+general replicated faction/target-lock system.
 
 Newly visible entities receive a separate content packet with a stable
 definition key, voxel coordinates/color/density/current and maximum HP, and
@@ -424,8 +348,11 @@ coordinates, so translating/rotating ships do not leave their shields behind.
 Projectile/impact work takes priority over idle decoration within the box budget.
 Heavy-fire ship recoil and the optional camera kick are rendering offsets only;
 they never modify ship transforms, aim, input, or authoritative simulation.
-`CombatEffectRenderer` uses the same GLSL/instanced geometry on native and WebGL2,
-with no geometry shaders or simulation dependencies. The F2 console's E page
+`CombatEffectRenderer` expands each box into triangle strips on the CPU and draws
+them with `glMultiDrawArrays`, avoiding instanced attributes that some drivers
+mishandle. It uses one GLSL 330 source per effect shader on native and macOS;
+`WebShaderSource` translates that source to GLSL ES 3.00 for WebGL2 at load time.
+There are no geometry shaders or simulation dependencies. The F2 console's E page
 edits client-local settings and shows an isolated animated preview.
 `SettingsStore`, owned by `Game` before its gameplay scene, restores explicitly
 saved weapon/effect groups. Stable group/field keys are independent of labels;
@@ -445,7 +372,8 @@ use `SoundManager::Category::Music`.
 
 Gun and effect editors share `ConfigurationField` metadata/validation and
 `ConfigurationMenu` slider, fine-adjust, hit-testing, reset/save adapters.
-`StationOutfitter` renders one generic row list; only bindings and layout differ.
+`DeveloperConsole` and the settings menu bind their own rows to it; only the
+bindings and layout differ.
 General preference labels, choices, live updates, and persistence also derive
 from one descriptor list. Editing/reset invokes the binding immediately;
 saving is a separate action. Cached local gun overrides are refreshed before
@@ -456,7 +384,7 @@ projectiles retain their captured damage profile.
 deterministic seeking/restart, and never starts a simulation world. Shield
 fixtures are shared with the existing editor preview; transient-only rendering
 disables idle decoration without changing shield settings. The browser's
-`?scenario=effect-lab` entry exits normal startup before `Game`/Contracts/audio
+`?scenario=effect-lab` entry exits normal startup before `Game`/audio
 construction and exposes explicit frame stepping and schema-based overrides.
 `tools/capture-effects.mjs` owns a temporary browser and loopback server and
 writes every requested frame plus configuration/metrics and a visual report.
@@ -465,7 +393,7 @@ geometry, timing, validation, and OpenGL/WebGL rendering remain shared.
 The shield showcase scenario (F7) places the player in a fighter
 between two friendly cruisers, one using each shield shape.
 
-### Profiled weapons and station outfitting
+### Profiled weapons
 
 The six catalog weapons bind one projectile INI to each gun. `WeaponProfile`
 loads speed, range, material-specific HP budgets, mass, propagation radius/
@@ -473,8 +401,7 @@ angle/fraction, and pellet bounds. `Gun` emits deterministic scatter volleys,
 inherits launch-ship velocity, and applies physical recoil. Optional hardpoint-group `.equipped`
 chooses the initial compatible weapon; omitted values retain legacy selection.
 `hardpointCellX_Y_Z.equipped` overrides the group for a specific voxel cell;
-the value `none` leaves that mount empty but still usable. The contract starter
-uses two symmetric Pulse I mounts and leaves its other three mounts empty.
+the value `none` leaves that mount empty but still usable.
 Armor uses voxel prefix `0x000A`, 150 HP, and density 3; its server-side material
 flag is copied when voxels split. Clients need only replicated appearance/HP.
 
@@ -503,111 +430,6 @@ destroyed crucial voxel stays immediate. Unprofiled weapons retain fixed-hit
 legacy shield behavior. `tools/gun-impact-gallery.py` renders shots at a voxel
 cube (0 and 45 degrees; dump with `VL_GUN_GALLERY=<file> all_tests --only="fires each gun config"`).
 See the [weapon reference](6_weapons_and_shields_concept.md) for values and limits.
-
-`ContractRun` owns personal credits, one random offer per station visit, inventory,
-and mount swaps. Purchases never equip automatically. Fitting validates the
-owning actor, phase, sequence, inventory, and exact mount cell before replacing
-equipment and returning the previous gun to storage. Credits, inventory, and
-equipment and route progress persist in local solo base checkpoints.
-Checkpoint format 4 stores surviving cell coordinates only, both offer and loot
-RNG states, and the repair loadout of every original mount, including destroyed
-mounts. Formats 1-3 remain readable; their saved voxel HP is validated but ignored.
-Missing mount loadouts in formats 1-2 fall back to authored weapons.
-Format-1 packets migrate from their 407-byte layout and retain their shorter route.
-`StationOutfitter` presents replicated ship
-geometry as a hollow preview, exposes only mount selection, and waits for the
-submitted action's acknowledgement before unlocking purchase/fitting controls.
-It never changes authoritative equipment optimistically.
-The ship preview compares replicated cells against the authored cluster selected
-by `definitionKey`, not a cached first snapshot. Missing voxels draw as red ghost
-wireframes with a count/legend, including immediately after loading a damaged
-checkpoint; repaired ghosts disappear on the next content update. Preview framing
-includes the missing cells so damage does not change the silhouette scale.
-
-### Branching sector route
-
-`ContractRun` generates a 32-node forward-only graph: a starting base, ten
-three-lane rows, and a depth-11 finale. The 32-bit visited/link masks support
-the final bit without shifting by 32. Intermediate attack variants and the
-base/signal lanes vary per run. Adjacent-lane connections branch and merge;
-each usable node retains a playable continuation despite disabled encounters.
-All pilots share the graph, destination, and visited mask.
-
-Station, Mission, Reward, Route, Complete, and Defeat are distinct authoritative phases.
-`SelectNode` accepts only an implemented, connected destination; choosing
-a different node clears every pilot's ready flag. The historical `mission`
-field is now a monotonic route revision, advanced on changed selections,
-travel, and mission resolution. This prevents a delayed ready action from
-confirming a different destination. Rejected new-sequence actions still receive
-an acknowledgement so a stale choice cannot leave the UI locked. Protection preferences remain independent
-of that revision. All surviving pilots must ready before travel; shopping/fitting is
-restricted to Station. Player movement/firing is disabled outside Mission on
-both server and presentation client.
-
-`ContractLevel` loads the three attack definitions from `[contractlevel1..3]`
-in the existing configuration. Their reward, formation/layout and peaceful
-signal flag drive deployment. `[contractenemy1..6]` define varied hulls and
-weapon/shield/reactor profiles. `ContractThreat` measures weapon output over
-5/20-second energy-limited windows, shield capacity/recovery, reactor reserves
-and authored hull/mobility allowances. Fixed depth budgets determine enemy
-count and scaling. Burst capacity is sized on discrete complete volleys and
-checked before deployment. Destructible voxel barriers use the normal world
-damage/replication lifecycle. Only enemy IDs count toward victory.
-
-While a run exists, `God` snapshots surviving attached equipment before deleting
-ships. The run drains the bounded queue, filters enemy IDs and sorts by entity
-identity before per-module salvage rolls. Each pilot receives three shuffled,
-server-owned offers; weapons only originate from intact installed mounts.
-Generic upgrade/credit salvage keeps empty drops playable, with a cash choice
-always available. Claims remain revision/sequence/phase checked and once-only.
-
-New routes include one Distress Call and one other signal. Distress deployment
-adds one mission-local wingman to the raiders' target list; the wingman targets
-only the raiders and never counts as a player or hostile. The server includes
-the rescue bonus in the credit offer only while the wingman survives and fixes
-the final amount at victory. Normal encounter cleanup removes the wingman;
-checkpoints and the wire format do not change.
-
-Winning removes encounter entities, marks the selected node visited, and enters
-Reward. Each living pilot claims exactly one personal credit, gun, or run-upgrade
-offer; unchosen options are forfeited. Offers stay fixed, rejected requests are
-acknowledged, full inventories cannot claim guns, and a claimed reward cannot
-be paid again. Only after every living pilot chooses does the party enter Route,
-or Complete after the terminal attack. It does not reroll
-the shop or fully refill shields. Entering a Base node does both and opens
-station services. Only missing cells persist across sorties and base checkpoints
-until paid repair; surviving voxel HP recovers at encounter end and is not saved.
-The server quotes `contracts.hullVoxelRepairPrice`
-(default 1 CR) per missing voxel; armed mounts instead cost half the
-last fitted weapon's catalog price, rounded down. A repair rebuilds missing cells
-from the authored cluster through the normal special-voxel loader, reconfigures
-mounts and engines, restores generator capacity and lost fitted guns, and heals
-surviving voxels. Existing fittings and inventory are preserved. Unaffordable
-repairs do not mutate the ship. Geometry revisions replicate reconstruction.
-Payload upgrades scale each newly fired
-projectile's finite impact budget; shields derive upgraded capacity from their
-authored base HP without compounding, retaining their current charge fraction.
-The two upgrade offers alternate after a random first offer. Bonuses are personal,
-bounded to six stacks per type, and never mutate shared equipment properties.
-
-TCP connection actor IDs remain stable participant identities. `ContractRun`
-separately owns each participant's current ship. Inputs and acknowledgements
-are routed through that ownership; clients cannot control the teammate they
-spectate. Losing one ship keeps its connection alive and changes its view
-entity to a survivor. Dead pilots cannot shop, fit, claim salvage, or confirm
-travel, and base visits never respawn them. Losing every ship enters Defeat;
-disconnecting a pilot removes only their ship and does not abort survivors.
-Snapshot interest follows the view entity, or the origin when none remain;
-an established empty world is not treated as an incomplete connection.
-
-Complete/Defeat freeze summary statistics and allow unanimous New Run votes,
-including dead pilots. Restart removes the old world and creates fresh ships
-with new entity generations, inventory, economy, bonuses, stats, and graph,
-preserving only connections, protection preferences, and monotonically
-increasing action sequences/route revisions. Camera ownership changes clear
-pending client prediction state; spectators never predict another pilot's inputs.
-Signal nodes offer safe salvage or an authored combat encounter. There
-is no event resolver or cross-restart save system yet.
 
 ## Remaining boundaries and validation
 

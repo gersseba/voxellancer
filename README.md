@@ -29,7 +29,7 @@ roster: `confederation` for the playable roster ships (`atlas`, `capital`,
 `alliance` for the industrial Alliance ships (`anvil`, `bolt`, `borer`, `bulwark`,
 `crate`, `dreadnought`, `hammer`, `hauler`, `ironclad`, `talon`), `outlaws` for the scavenger Outlaws ships (`barge`, `cutlass`, `dray`,
 `liberator`, `marauder`, `needle`, `reaver`, `rigger`, `scrapper`, `warlord`) and `legacy` for every other ship. `legacy` is not a real faction; it marks ships
-outside the roster. They stay usable in scenarios, contracts and scripts, but the
+outside the roster. They stay usable in scenarios and scripts, but the
 conquest campaign only uses roster ships. `[general] archetype` names a ship's
 purpose at a glance: Fighter, Interceptor, Gunship, Courier, Corvette, Freighter,
 Miner, Frigate or Cruiser (list in `src/resource/shiparchetype.cpp`). The ship viewer
@@ -157,15 +157,14 @@ cmake -DMODE=Run -DRUN=WeaponRange -P tools/agent-check.cmake
 ```
 
 Fly a single-gun fighter with unlimited energy against a shielded, stationary
-C306, the largest available ship. **1–6** select the contract guns in catalog
-order; **7** selects the legacy gun, **8** the ion cannon, and **9** toggles the
+C306, the largest available ship. **1–6** select the catalog guns in order;
+**7** selects the legacy gun, **8** the ion cannon, and **9** toggles the
 legacy railgun and snow cannon. The selection appears briefly on screen.
 **0** resets the fighter and target. This standalone local test does not use a
-server or alter a contract run; rocket launchers are not included.
+server or alter campaign progress; launcher tuning is available in the console.
 
-**F2** opens the developer armory with all ten guns and free per-mount fitting.
-From Contracts it enters the local weapon range, leaving the contract run
-intact; choose Contracts in the menu to return. **T** switches between armory
+**F2** opens the developer armory with all authored weapons and free per-mount
+fitting. From another mode it enters the local weapon range. **T** switches between armory
 and live gun tuning. Drag sliders, or use Up/Down to select a stat and
 Left/Right for fine adjustments. F2 closes the console; Esc returns from tuning
 to the armory, then closes it. The local simulation pauses while it is open.
@@ -183,7 +182,7 @@ Use **Q/R** to cycle all ten guns, hull/spherical shields, and global settings.
 Drag sliders or use the arrow keys to adjust muzzle flashes, projectile shapes,
 trails, impacts, recoil, shield idle/hit/break/recharge effects, camera kick, colors, and rendering
 budgets. **RESET EFFECT** restores the selected group. These visual settings
-also apply when returning to Contracts and affect only your client.
+apply to local rendering and affect only your client.
 **SAVE EFFECT** persists only the selected gun/shield/global effect group;
 reset is live but does not overwrite the saved configuration.
 The preview animates while the local simulation stays paused.
@@ -195,8 +194,8 @@ Effect edits apply on the next rendered animation frame.
 ### Isolated effect analysis
 
 The **start effect lab** VS Code task builds/opens an isolated browser scene
-using the real combat-effect model and renderer, without ships, gameplay,
-audio, or a Contracts server. **Space** pauses, **Right** steps, **R** restarts.
+using the real combat-effect model and renderer, without ships, gameplay or
+audio. **Space** pauses, **Right** steps, **R** restarts.
 For automated frame-by-frame capture after building the browser target:
 
 ```sh
@@ -224,19 +223,20 @@ user configuration directory (`~/.voxellancer` on macOS/Linux,
 `%APPDATA%/voxellancer` on Windows). The browser keeps it in local IndexedDB
 storage for that site; clearing site data removes it. Save feedback reports
 pending, completed, or failed browser writes. Weapon tuning remains a local
-developer override and does not change remote or Contracts server rules.
+developer override and does not change remote server rules.
 
-## Station contracts (first progression slice)
+## Conquest
 
-Normal graphical startup opens the main menu and automatically starts a local
-contracts server. In VS Code, **start game** opens this menu;
-`-local-singleplayer -scenario contracts` remains supported.
+Normal graphical startup opens the main menu. In VS Code, **start game** opens
+this menu. Choose **Conquest** for a local singleplayer campaign or its host/join
+flow for multiplayer.
 
-- **Contracts** enters or returns to the prepared contracts session.
+- **Conquest** opens a continuously simulated solar system with a persistent
+  fleet, economy, jobs, faction fleets, docking services and combat engagements.
 - **Scenarios** opens the scripted demo, legacy fleet, battle, frozen scene,
   pirates, friendly fire, shield showcase, 800-ship combat, AI comparison,
   and weapon range. Selecting one starts it afresh.
-- **Resume** returns to the current Contracts or scenario session.
+- **Resume** returns to the current Conquest or scenario session.
 - **Settings** changes VSync, antialiasing, the flight HUD, invulnerability,
   and music/sound effects. Changes apply immediately; **Save settings** persists
   them in the user configuration directory.
@@ -245,15 +245,10 @@ contracts server. In VS Code, **start game** opens this menu;
   are not affected by your toggle. Turn it off for normal combat damage.
 - **Exit** closes the game.
 
-Contracts is disabled until the server has assigned a pilot and sent the
-initial world and contract state. Scenarios and Settings remain available while
-connecting or disconnected. Use arrows or Tab and Enter, or the mouse, to
-navigate. Press **Esc** during gameplay to open the menu, and again to resume.
-Local scenarios pause in the menu; the online simulation continues in the menu
-and during scenarios, but remote flight and firing input are neutralized.
-Connection loss returns an active Contracts session to the menu, without
-interrupting a local scenario. Restart the game after a connection failure to
-reconnect. The contract run remains live when switching modes and is not reset.
+Use arrows or Tab and Enter, or the mouse, to navigate. Press **Esc** during
+gameplay to open the menu, and again to resume. Local scenarios pause in the
+menu; a remote campaign continues while its flight and firing input is
+neutralized.
 
 Menu, HUD, loading, and intro text use the generated **Voxellancer Flight**
 font, rendered as textured triangles instead of voxel letters. Font originals
@@ -261,181 +256,21 @@ and atlas details are in [data/ui/fonts](data/ui/fonts/README.md).
 Direct scenario launch options, benchmarks, and the developer server preview
 still bypass the main menu. The 800-ship scenario is not a benchmark report.
 
-At the starting base, click **HANGAR** or press **Enter / H** to open the
-branching sector map. Select a connected node with the mouse or arrow keys,
-then click **TRAVEL** or press **Enter**. In co-op, everyone confirms the same
-shared destination; changing it clears the party's readiness. Only the server
-can advance the route. The cursor is already available.
+The strategic map is one zoomable view of the solar system. Travel to planets,
+stations and moons; dock to trade goods, take jobs, hire crew, buy ships,
+repair/refit equipment and manage the fleet. AI factions continue their own
+patrol, trade, raid and war activities. Player and AI fleets can intercept one
+another, demand cargo or ransom, and enter live ship combat.
 
-The map has ten three-lane depths after the starting base, then a finale at
-depth 11 (32 nodes). Base/signal alternatives appear at depths 2, 4, 7 and 9.
-The folded map shows depths 0-5 above 6-11. Fixed depth-based threat budgets
-increase opposition without inspecting the player's equipment.
+Multiplayer uses a host lobby. The host owns the authoritative campaign world;
+guests connect through **Join game**. Each pilot keeps a separate fleet, wallet
+and jobs, while the world advances only when pilots are connected. The combat
+systems, shields, weapons, damage and voxel destruction are shared with the
+standalone scenarios.
 
-| Node | Behavior |
-|---|---|
-| Attack 1: Raider Patrol | Light patrol in open space; 100-credit reward option. |
-| Attack 2: Debris Crossfire | Mixed-loadout ambush in a wreck field; 150-credit base option. |
-| Attack 3: Fortified Blockade | Varied shielded defenders; 200-credit base option. |
-| Base | Shop, equipment fitting, and a full shield refill. |
-| ? Encounter | Investigate a derelict cache, a distress call, or a decoy ambush. Save the friendly wingman during Distress Call for +75 CR on the credit choice. |
-
-Each sortie opens with the encounter name and its objective across the HUD for
-five seconds. Arenas use one of five procedurally generated cover layouts,
-each produced by its own placement algorithm from destructible asteroids and
-wreckage (hull plates, girders, torn hull sections, derelict hulks):
-
-| Layout | Arrangement |
-|---|---|
-| `none` | Open space. |
-| `asteroidfield` | 10–14 mixed-size rocks scattered through the whole arena. |
-| `asteroidline` | A bowed, slanted belt of rocks across the approach with one or two fly-through gaps. |
-| `debriscluster` | A tight knot of 7–10 wreckage pieces near mid-lane. |
-| `debrischunk` | One huge derelict hulk ringed by a few shed fragments. |
-
-Each level lists the layouts that fit its theme, and one is picked at random
-per sortie; the pieces themselves are regenerated every time. Hostiles start beyond weapon range and hold position, tracking you,
-until a pilot closes to 1.5× the base Pulse Repeater range (900 units) or a
-shot hits one of them; then the whole squad attacks. A distress wingman waits
-the same way.
-
-Ships have dedicated shield-generator voxels. Each surviving generator provides
-an equal share of shield capacity and charge; losing all of them disables the
-shield. Generators do not share voxels with weapons or other modules.
-
-Enemy counts scale with depth and surviving pilots, with up to four enemies
-per pilot. Newly deployed loadouts always sustain at least five seconds of
-full-rate firing with intact reactors. Clear every hostile to open
-**Salvage**: each surviving pilot chooses exactly one personal reward using
-**1 / 2 / 3**, the mouse, or **Left / Right + Enter**:
-
-Victory banks **50 + 10 x depth credits**, then presents three shuffled,
-personal choices from recovered equipment, run upgrades and salvage credits.
-Every equipped gun on a surviving attached mount has a **12%** independent
-recovery chance; every intact shield or energy generator has a **15%** chance.
-Destroyed modules never roll. Guns enter inventory; recovered shield generators
-grant up to two shield stacks or their catalog shield. Energy generators grant
-up to two reactor stacks, making recovered modules more valuable than generic
-one-stack upgrade salvage. Guaranteed upgrade/credit salvage fills sparse drops without inventing
-guns. One credit choice remains available, even when inventory/upgrades are full.
-
-Upgrades add **15% base gun damage**, **20% base shield capacity**, or
-**25% base weapon-energy capacity and regeneration** per stack (six stacks
-per category). Shield upgrades preserve charge fraction. Bonuses survive refits.
-Reward credit amounts start at the encounter's base payment plus 25 per later
-depth, with randomized 0/50/100-credit salvage bonuses.
-
-The party returns to the **map** once all surviving pilots have chosen, not
-automatically to a base. Rewards cannot be rerolled or claimed twice, and dead
-pilots receive no salvage. Hull damage and inventory
-persist along your chosen path; only reaching another base refreshes its shop
-offer and fully refills shields (normal passive regeneration still applies).
-Visited nodes cannot be replayed or revisited, and disabled encounters never
-block all playable paths. Completing the final attack and its reward choices
-opens the victory debrief. Losing every ship opens the defeat debrief.
-**New Run / Enter** starts again without reconnecting or restarting the game.
-Every connected co-op pilot must confirm. It resets ships, money, inventory,
-equipment, run bonuses, statistics, and the map; saved settings are retained.
-
-The station overview has hover-highlighted **Armory (A/E)**, **Market (M)**,
-**Bar (B)** and **Hangar (H)** sections. The bar's gambling is not implemented.
-Each section has its own illustrated background; artwork details are in
-[data/ui/station](data/ui/station/README.md).
-In the market, each visit offers **one personal random gun**, costing 100–200
-credits. Click **BUY** or press **Enter** to store it; buying does not equip it.
-The offer stays sold until reaching a different base. Select a stored weapon
-and click **SELL** or press **S** to sell one for half its catalog price,
-rounded down. Fitted weapons cannot be sold. The inventory lists only owned
-weapons and holds up to 64 stored weapons, in addition to fitted weapons.
-
-Open the **Armory** to see the hollow-ship preview. Only numbered
-weapon mounts are selectable. Click a mount, choose a stored weapon, compare
-its combat statistics and energy cost, then click **FIT WEAPON** or press **Enter**. The previous
-weapon returns to inventory. Use **Left/Right** to select mounts, **Up/Down**
-to select stored weapons, and **Q/R** to rotate the preview. **Esc**
-returns to station services. Purchases and fitting wait for server confirmation.
-**N** opens **Shields / Energy**. Choose Balanced Mk2 (300 HP, 30 HP/s,
-2 s recovery, 100 CR), Bulwark (450 HP, 20 HP/s, 5 s, 150 CR), or Flux
-(150 HP, 50 HP/s, 1 s, 150 CR), then **Enter** to buy and equip. The Starter
-shield has 200 HP, 20 HP/s and 2 s recovery.
-The same panel sells reactor, payload and shield upgrades: **4/5/6** or their
-buttons, costing **75 + 25 x existing stacks** credits. It shows current build
-Threat Points (TP). The six-TP starter can grow to roughly **18-24 TP** through
-mission rewards, weapon fitting and station investments; this is a progression
-target, not a hard equipment cap. See the [TP formulas](doc/6_weapons_and_shields_concept.md#contract-threat-points-and-progression).
-While active, recovery begins after the configured shield-hit delay. A broken
-shield needs at least five seconds without ship damage before recovery.
-Replacing a
-shield has no refund; switching builds costs the full price. Run capacity
-upgrades apply to every build. Purchases and fitting clear your ready state.
-Press **Enter** from station services to return to the route map.
-**Esc** returns from that map to the base while you are docked.
-
-The six weapons include pulse repeaters, an autocannon, railgun, plasma mortar,
-and scatter cannon. Cards show reference velocity, range, and damage against
-shields, armor, and normal blocks; plasma/scatter values are shared shot/volley
-totals, not damage per affected block. See the [damage reference](doc/6_weapons_and_shields_concept.md)
-and [icon provenance](data/ui/weapons/README.md).
-
-The starter ship has five weapon mounts, with two Pulse I guns fitted initially.
-Pulse I is the balance baseline: 10 shield and 10 hull damage per shot, 10
-energy, one shot every 0.5 s. Both guns can fire nonstop, and an identical
-starter shield (200 HP) breaks after about five seconds of that fire.
-The starter shares **100 weapon energy** across its guns, regenerating
-at **40/s**, including while firing. Reactor upgrades increase both values.
-Dedicated orange energy-generator voxels provide equal shares of capacity and
-regeneration; destroying every generator stops firing rather than enabling
-unlimited energy. Close-range module markers use **G** for shields, **E** for
-energy and **o** for guns. Pulse I/II, autocannon, railgun, mortar,
-and scatter cost respectively **10/12/8/30/25/16** per trigger; scatter pays
-once for its entire volley. Heavier loadouts drain the reserve faster than it
-recharges, and insufficient energy prevents firing. Shield recharge uses no weapon
-energy. Flight HUD bars show both reserves and recharge timers; base visits
-refill both without repairing the hull. Shield purchases and reactors are
-personal, server-authoritative, and reset on New Run.
-Mission enemies have orange-red brackets and an **ENEMY** label with distance
-in world units (**U**). Off-screen contacts appear at the screen edge; enemies
-behind you are explicitly labelled **ENEMY BEHIND**. Co-op pilots are not
-marked as enemies. These indicators follow the Flight HUD setting.
-**Tab** or **HIDE - TAB** hides the panel and returns the cursor to flight control;
-**Tab** opens it again. **O** also restores a closed/minimized panel.
-Hiding the station panel does not launch a mission: the on-screen reminder
-still offers **Enter** for route/travel controls, or shows party readiness.
-
-For two-player co-op on the same computer, run these in three terminals from
-the repository root after building both executables:
-
-```sh
-./build/macos/voxellancer-server --listen-port 27801 --scenario contracts --target-players 2
-./build/macos/voxellancer -multiplayer-client
-./build/macos/voxellancer -multiplayer-client
-```
-
-Contracts support one to four pilots with personal credits/upgrades and shared
-objectives. The station is currently a safe service menu, not a physical docking
-location. Bases refill shields and energy and offer paid repairs, including
-rebuilding destroyed blocks and mounts. Only missing voxels persist between
-missions; surviving voxels recover HP for free after combat. Missing hull voxels
-cost 1 CR each to rebuild; armed mounts cost half the weapon's buy price.
-The Armory ship preview shows missing voxels as red ghost outlines.
-Stored guns can be sold in the Market for half their buy price.
-**There are no revives**:
-a destroyed pilot stays connected and spectates a surviving teammate for the
-rest of the run, including base visits and later attacks. Only surviving
-pilots choose rewards and confirm travel. A disconnect does not abort the
-survivors' attack. Solo death or a party wipe ends the run; everyone can return
-on the next fresh run. The debrief records attacks, party kills, bases, time,
-and personal earned credits, salvaged weapons, and upgrades.
-Progress resets on New Run. Local solo runs checkpoint at bases; there are no
-physical loot pickups or persistent companions.
-Shop settings live in `data/config.ini` under `[contracts]`, including the
-engagement rule (`baseWeapon`, `engageRangeFactor`). Attacks are authored under
-`[contractlevel1]` through `[contractlevel4]` and encounters under
-`[contractsignal1]` through `[contractsignal3]`; each sets its announced
-`objective`, enemy `formation` (1–3), and the allowed cover `layouts`
-(comma-separated). `[contractenemy1..6]` define hulls, gun combinations, shield
-capacity/recovery and reactor duty. Piece generators live in `src/procedural/covergenerator.cpp`
-and layout algorithms in `src/procedural/coverlayout.cpp`.
+Ships, goods and equipment use the roster and catalogs under `data/`. Campaign
+behavior lives in `src/campaign/conquest/`; weapon balance is documented in
+[the weapons and shields reference](doc/6_weapons_and_shields_concept.md).
 
 ## Headless simulation server
 
@@ -464,8 +299,7 @@ test suite.
 
 `--target-players` accepts values from 1 to 16. With this option the server
 waits in a lobby before creating the selected scenario and assigning player
-ships. Without a target it starts the scenario immediately, except contracts,
-which default to a one-pilot lobby and accept at most four pilots. Normal server
+ships. Without a target it starts the scenario immediately. Normal server
 operation prints per-client byte and visibility counters once per second.
 The version 37 protocol defines generation-protected entity IDs, tick-stamped
 input commands, versioned snapshot deltas with entity kind and shield/hull
@@ -532,10 +366,11 @@ graphical executable:
 .\build\agent-vcpkg-vs18-stable\Release\voxellancer.exe -local-singleplayer
 ```
 
-This option, or normal startup without a server option, starts the matching
-`voxellancer-server` beside the game, selects contracts, chooses an available
-loopback port, and connects asynchronously while the main menu is visible.
-The server process is stopped when the game exits. Large-combat benchmarks
+With this option, the client starts the matching `voxellancer-server` beside
+the game, selects the battle scenario, chooses an available loopback port and
+connects to its authoritative simulation. The server process is stopped when
+the game exits. Normal startup opens the main menu without a server; Conquest
+starts its dedicated campaign server when selected. Large-combat benchmarks
 retain their dedicated startup and scenario.
 
 The client executable is a headless transport/integration probe; the graphical
@@ -558,7 +393,7 @@ test suite. Scenario clear/reset now rebuilds the simulation state in its
 owning world without deleting the global client world. Voxel debris, explosion,
 and engine-trail effects also use their creator's presentation world.
 Each connection receives entities within 650 world units of its assigned ship
-(2200 in contracts, whose hostiles start beyond weapon range);
+(2200 for the larger benchmark arena);
 entering and leaving that radius creates snapshot additions and removals. This
 initial proximity rule is a prototype, not camera visibility or team-aware
 relevance. Voxel-removal events are sent reliably over TCP only for entities

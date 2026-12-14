@@ -16,21 +16,7 @@
 namespace voxellancer {
 namespace protocol {
 
-constexpr std::uint8_t ProtocolVersion = 38;
-constexpr std::size_t ContractActionPacketSize = 23;
-constexpr std::size_t MaxContractMounts = 32;
-constexpr std::size_t ContractWeaponKinds = 6;
-constexpr std::size_t ContractInventoryCapacity = 64;
-constexpr std::size_t MaxRouteNodes = 32;
-constexpr std::uint8_t FinaleRow = 11;
-constexpr std::uint8_t NoRouteNode = 255;
-constexpr std::size_t ContractRouteOffset = 55 + MaxContractMounts * 4;
-constexpr std::size_t ContractRunOffset = ContractRouteOffset + 7 + MaxRouteNodes * 8;
-constexpr std::size_t ContractResourceOffset = ContractRunOffset + 40;
-constexpr std::size_t ContractLootOffset = ContractResourceOffset + 41;
-constexpr std::size_t ContractStatusPacketSize = ContractLootOffset + 27;
-constexpr std::uint8_t ContractShieldKinds = 3;
-constexpr std::uint8_t MaxRunUpgradeStacks = 6;
+constexpr std::uint8_t ProtocolVersion = 39;
 constexpr std::size_t EntityIdPacketSize = 10;
 constexpr std::size_t InputCommandPacketSize = 52;
 constexpr float MaxFirePointDistance = 10000.0f;
@@ -72,99 +58,6 @@ struct LobbyStatus {
     bool worldStarted = false;
 
     bool operator==(const LobbyStatus& other) const;
-};
-
-enum class ContractPhase : std::uint8_t {
-    Station = 1, Mission = 2, Route = 3, Complete = 4, Defeat = 5, Reward = 6
-};
-enum class RewardChoice : std::uint8_t { None, First, Second, Third };
-enum class LootKind : std::uint8_t {
-    None, Credits, Weapon, Shield, Energy, Payload, ShieldGenerator, EnergyGenerator
-};
-struct ContractLoot {
-    LootKind kind = LootKind::None;
-    std::uint8_t item = 0;
-    std::uint32_t amount = 0;
-};
-enum class ContractActionKind : std::uint8_t {
-    Ready = 1, BuyGun = 2, BuyShield = 3,
-    EnableInvulnerability = 4, DisableInvulnerability = 5, EquipGun = 6, SelectNode = 7,
-    ClaimReward = 8, NewRun = 9, RepairHull = 10, SellGun = 11,
-    UpgradeEnergy = 12, UpgradePayload = 13, UpgradeShield = 14
-};
-enum class ContractResult : std::uint8_t {
-    None, Accepted, WrongPhase, InsufficientCredits, AlreadyOwned,
-    Incompatible, StaleRequest, Unavailable, MissionCompleted, MissionAborted,
-    InventoryFull, InvalidSlot, InvalidRoute, HullIntact,
-    RewardAlreadyClaimed, InvalidReward, RunDefeated, CheckpointFailed
-};
-
-struct ContractAction {
-    std::uint64_t sequence = 0;
-    std::uint32_t mission = 0;
-    ContractActionKind kind = ContractActionKind::Ready;
-    std::uint8_t weapon = 0;
-    glm::ivec3 cell{0};
-    std::uint8_t node = NoRouteNode;
-    RewardChoice choice = RewardChoice::None;
-    std::uint8_t shield = 0;
-    ShieldType shieldShape = ShieldType::None;
-};
-
-enum class RouteNodeKind : std::uint8_t { Attack = 1, Base = 2, Encounter = 3 };
-constexpr std::uint8_t FlagshipLevel = 4;
-enum class SignalKind : std::uint8_t { Derelict = 1, Distress, Decoy };
-struct RouteNode {
-    RouteNodeKind kind = RouteNodeKind::Attack;
-    std::uint8_t level = 1, row = 0, lane = 0;
-    std::uint32_t links = 0;
-};
-
-struct ContractMount {
-    glm::ivec3 cell{0};
-    std::uint8_t weapon = 0;
-};
-
-struct ContractStatus {
-    ContractPhase phase = ContractPhase::Station;
-    std::uint32_t mission = 0;
-    std::uint32_t credits = 0;
-    std::uint16_t remaining = 0;
-    bool gun = false;
-    bool shield = false;
-    bool ready = false;
-    std::uint8_t readyPlayers = 0;
-    std::uint8_t players = 0;
-    ContractResult result = ContractResult::None;
-    std::uint64_t acknowledgedSequence = 0;
-    std::uint32_t gunPrice = 0;
-    std::uint32_t shieldPrice = 0;
-    std::uint32_t reward = 0;
-    bool invulnerable = false;
-    std::uint8_t offer = 1;
-    std::array<std::uint16_t, ContractWeaponKinds> inventory{};
-    std::vector<ContractMount> mounts;
-    std::uint8_t currentNode = NoRouteNode, selectedNode = NoRouteNode;
-    std::uint32_t visitedNodes = 0;
-    std::vector<RouteNode> route;
-    std::uint32_t run = 1;
-    EntityId viewActor;
-    std::uint64_t elapsedTicks = 0;
-    std::uint32_t creditsEarned = 0;
-    std::uint16_t attacksCleared = 0, enemiesDefeated = 0, basesVisited = 1, weaponsFound = 0;
-    std::uint8_t damageUpgrades = 0, shieldUpgrades = 0;
-    std::uint8_t rewardWeapon = 0, rewardUpgrade = 0;
-    bool alive = true, rewardClaimed = false;
-    std::uint8_t livingPlayers = 0, pendingRewards = 0;
-    std::uint8_t shieldBuild = 0;
-    float shieldHP = 0, shieldCapacity = 0, shieldRegeneration = 0, shieldRechargeRemaining = 0;
-    float weaponEnergy = 0, weaponEnergyCapacity = 0, weaponEnergyRegeneration = 0;
-    float weaponEnergyRechargeRemaining = 0;
-    std::uint32_t repairPrice = 0, missingHullBlocks = 0;
-    std::array<ContractLoot, 3> loot{};
-    std::uint8_t energyUpgrades = 0;
-    float threatPoints = 0;
-    float encounterThreat = 0;
 };
 
 struct EntitySnapshot {
@@ -418,13 +311,6 @@ using ProjectileImpactEventPacket =
 using MissionStateEventPacket =
     std::array<std::uint8_t, MissionStateEventPacketSize>;
 using LobbyStatusPacket = std::array<std::uint8_t, LobbyStatusPacketSize>;
-using ContractActionPacket = std::array<std::uint8_t, ContractActionPacketSize>;
-using ContractStatusPacket = std::array<std::uint8_t, ContractStatusPacketSize>;
-
-bool encodeContractAction(const ContractAction& action, ContractActionPacket& packet);
-DecodeError decodeContractAction(const std::uint8_t* data, std::size_t size, ContractAction& action);
-bool encodeContractStatus(const ContractStatus& status, ContractStatusPacket& packet);
-DecodeError decodeContractStatus(const std::uint8_t* data, std::size_t size, ContractStatus& status);
 
 bool encodeEntityId(const EntityId& id, EntityIdPacket& packet);
 DecodeError decodeEntityId(const std::uint8_t* data, std::size_t size, EntityId& id);

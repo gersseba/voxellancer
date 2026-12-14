@@ -10,10 +10,12 @@
 
 #include "ai/character.h"
 #include "equipment/hardpoint.h"
+#include "equipment/rocketbay.h"
 #include "equipment/weapon.h"
 #include "equipment/weaponcatalog.h"
 #include "factions/factionmatrix.h"
 #include "factions/factionrelation.h"
+#include "property/property.h"
 #include "resource/weaponbuilder.h"
 #include "resource/worldobjectbuilder.h"
 #include "voxel/specialvoxels/hardpointvoxel.h"
@@ -29,13 +31,15 @@
 #endif
 
 namespace {
-    struct LegacyGun {
+    struct AdditionalWeapon {
         const char* key;
         const char* name;
     };
-    const std::array<LegacyGun, 4> LegacyGuns{{
+    const std::array<AdditionalWeapon, 7> AdditionalWeapons{{
         {"gun", "Legacy Gun"}, {"ioncannon", "Ion Cannon"},
-        {"railgun", "Legacy Railgun"}, {"snowcanon", "Snow Cannon"}
+        {"railgun", "Legacy Railgun"}, {"snowcanon", "Snow Cannon"},
+        {"hornetlauncher", "Hornet Launcher"}, {"hydralauncher", "Hydra Launcher"},
+        {"moxtarlauncher", "Moxtar Launcher"}
     }};
 }
 
@@ -61,7 +65,7 @@ void WeaponRangeScenario::populateWorld() {
     m_target = target->handle<Ship>();
     m_world->god().scheduleSpawn(target);
 
-    auto* player = worldObjectBuilder("contractship").buildShip();
+    auto* player = worldObjectBuilder("bolt").buildShip();
     player->info().setName("Weapon range fighter");
     player->info().setInvulnerable(true);
     player->character()->setFaction(factions.playerFaction());
@@ -84,17 +88,18 @@ void WeaponRangeScenario::selectGun(std::size_t index) {
     if (!player) throw std::logic_error("Weapon range player ship is unavailable.");
     const std::string key = gunKey(index);
     const std::string name = gunName(index);
-    for (const auto& mount : player->components().hardpoints()) {
-        if (mount->voxel()->cell() == glm::ivec3(3, 2, 6)) {
-            mount->setMountable(key, true);
-            mount->setWeapon(std::shared_ptr<Weapon>(WeaponBuilder(key).build()));
-            m_selectedGun = index;
-            m_selectedName = name;
-            m_noticeRemaining = 3.0f;
-            return;
-        }
-    }
-    throw std::logic_error("Weapon range fighter is missing its test hardpoint.");
+    const auto& hardpoints = player->components().hardpoints();
+    // Prefer the forward mount of the original test hull; otherwise use the player's first hardpoint.
+    auto mount = std::find_if(hardpoints.begin(), hardpoints.end(),
+        [](const auto& candidate) { return candidate->voxel()->cell() == glm::ivec3(3, 2, 6); });
+    if (mount == hardpoints.end()) mount = hardpoints.begin();
+    if (mount == hardpoints.end()) throw std::logic_error("Weapon range fighter has no hardpoint.");
+    (*mount)->setMountable(key, true);
+    (*mount)->setWeapon(std::shared_ptr<Weapon>(WeaponBuilder(key).build()));
+    stockRockets();
+    m_selectedGun = index;
+    m_selectedName = name;
+    m_noticeRemaining = 3.0f;
 }
 
 std::string WeaponRangeScenario::gunKey(std::size_t index) {
@@ -102,14 +107,14 @@ std::string WeaponRangeScenario::gunKey(std::size_t index) {
     if (index < WeaponCatalogSize) {
         return catalogWeapon(static_cast<std::uint8_t>(index + 1)).key;
     }
-    return LegacyGuns[index - WeaponCatalogSize].key;
+    return AdditionalWeapons[index - WeaponCatalogSize].key;
 }
 
 std::string WeaponRangeScenario::gunName(std::size_t index) {
     if (index >= GunCount) throw std::out_of_range("Unknown weapon range gun.");
     if (index < WeaponCatalogSize)
         return catalogWeapon(static_cast<std::uint8_t>(index + 1)).name;
-    return LegacyGuns[index - WeaponCatalogSize].name;
+    return AdditionalWeapons[index - WeaponCatalogSize].name;
 }
 
 void WeaponRangeScenario::selectNumber(unsigned number) {
@@ -118,5 +123,18 @@ void WeaponRangeScenario::selectNumber(unsigned number) {
 }
 
 void WeaponRangeScenario::update(float deltaSec) {
+    stockRockets();
     m_noticeRemaining = std::max(0.0f, m_noticeRemaining - deltaSec);
+}
+
+void WeaponRangeScenario::stockRockets() {
+    auto* player = m_player.get();
+    if (!player) return;
+    const std::string key = gunKey(m_selectedGun);
+    if (Property<std::string>(key + ".general.type", "gun").get() != "rocketlauncher") return;
+    auto& bay = player->components().rocketBay();
+    if (bay.installed() && bay.total() >= 5) return;
+    // Tier 0 is the lightest rocket, and MaxTier lets this launcher fire every type.
+    bay = rockets::Bay(rockets::MaxTier, 1000);
+    bay.add(0, 50);
 }

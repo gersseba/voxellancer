@@ -5,6 +5,8 @@
 #include <fstream>
 #include <random>
 
+#include <SFML/Network/Dns.hpp>
+
 #include "conquesthost.h"
 
 namespace conquest {
@@ -29,9 +31,10 @@ std::unique_ptr<ConquestClient> ConquestClient::connectLocal(std::uint16_t port,
 }
 
 std::unique_ptr<ConquestClient> ConquestClient::connect(const std::string& address, std::uint16_t port, std::string* error, std::uint64_t identity) {
-    const auto resolved = sf::IpAddress::resolve(address);
+    const auto resolved = sf::Dns::resolve(address);
     auto socket = std::make_unique<sf::TcpSocket>();
-    if (!resolved || socket->connect(*resolved, port, sf::seconds(3)) != sf::Socket::Status::Done) {
+    if (!resolved || resolved->empty() ||
+        socket->connect(resolved->front(), port, sf::seconds(3)) != sf::Socket::Status::Done) {
         if (error) *error = "Could not connect to " + address + ".";
         return nullptr;
     }

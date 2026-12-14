@@ -129,7 +129,7 @@ void God::remove() {
     for (WorldObject* worldObject : m_scheduledRemovals) {
         if (m_salvageTracking && worldObject->objectType() == WorldObjectType::Ship) {
             if (m_salvage.size() >= 4096)
-                throw std::overflow_error("Contract salvage queue exceeded its limit.");
+                throw std::overflow_error("Salvage queue exceeded its limit.");
             RemovedShipEquipment record{m_world.entityId(worldObject).value(), {}, {}, 0};
             auto& components = worldObject->components();
             for (const auto& mount : components.hardpoints()) {

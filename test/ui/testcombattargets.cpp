@@ -1,5 +1,6 @@
 #include <bandit/bandit.h>
 
+#include "ui/hud/combathud.h"
 #include "ui/hud/combattargets.h"
 
 using namespace bandit;
@@ -32,6 +33,21 @@ go_bandit([]() {
             AssertThat(targetNearestCrosshair(candidates)->index, Equals(3u));
             AssertThat(targetNearestCrosshair({}).has_value(), IsFalse());
             AssertThat(cycleTarget({}, std::nullopt, 1).has_value(), IsFalse());
+        });
+    });
+
+    describe("Combat targeting marker clearance", []() {
+        it("keeps central markers outside the player ship area", []() {
+            const auto moved = CombatHud::clearOfOwnShip({0.5f, 0.62f});
+            AssertThat(moved.x < 0.34f || moved.x > 0.66f ||
+                moved.y < 0.42f || moved.y > 0.82f, IsTrue());
+        });
+
+        it("does not move markers that already clear the ship", []() {
+            const glm::vec2 original{0.2f, 0.3f};
+            const auto moved = CombatHud::clearOfOwnShip(original);
+            AssertThat(moved.x, EqualsWithDelta(original.x, 0.0001f));
+            AssertThat(moved.y, EqualsWithDelta(original.y, 0.0001f));
         });
     });
 });

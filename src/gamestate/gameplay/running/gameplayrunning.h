@@ -36,7 +36,7 @@ public:
 #ifndef VOXELLANCER_HEADLESS_SERVER
     bool connectRemotePreview(std::uint16_t port);
     bool connectRemotePreview(std::unique_ptr<TcpClient> client);
-    // Drops the server connection without treating it as a finished contract session.
+    // Drops the server connection.
     void disconnectRemotePreview();
     // A spectator sends no input and shows the interpolated server state instead of a prediction.
     void setSpectating(bool spectating) { m_spectating = spectating; }
@@ -44,17 +44,8 @@ public:
     void setLocalScenarioActive(bool active);
     bool localScenarioActive() const { return m_localScenarioActive; }
     std::optional<voxellancer::protocol::LobbyStatus> remoteLobbyStatus() const;
-    std::optional<voxellancer::protocol::ContractStatus> contractStatus() const;
-    std::optional<voxellancer::protocol::ContractStatus> connectedContractStatus() const;
-    bool contractSessionEnded() const;
     bool remoteWorldReady() const;
     const std::string& remoteConnectionError() const;
-    bool submitContractAction(voxellancer::protocol::ContractActionKind action,
-        std::uint8_t weapon = 0, glm::ivec3 cell = glm::ivec3(0),
-        std::uint8_t node = voxellancer::protocol::NoRouteNode,
-        voxellancer::protocol::RewardChoice choice = voxellancer::protocol::RewardChoice::None,
-        std::uint8_t shield = 0);
-    std::uint64_t contractActionSequence() const;
     std::uint64_t remotePreviewTick() const;
     void submitRemoteInput(
         const glm::vec3& movement,
@@ -103,8 +94,6 @@ protected:
     void queueRemoteInput(const glm::vec3& movement, const glm::vec3& aim,
         bool firePrimary, bool suspendAutoLevel = false, bool fireRockets = false);
     bool m_localScenarioActive = false;
-    bool m_contractSessionEnded = false;
-    std::optional<bool> m_submittedInvulnerability;
     std::optional<voxellancer::protocol::EntityId> m_remoteViewActor;
     std::string m_remoteConnectionError;
     std::optional<voxellancer::protocol::EntitySnapshot> m_remotePreviewSnapshot;

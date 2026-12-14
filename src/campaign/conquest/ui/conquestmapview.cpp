@@ -231,6 +231,8 @@ namespace {
 void ConquestMapView::clear() {
     m_nodes.clear();
     m_fleets.clear();
+    m_hits.clear();
+    m_effectFrameSet = false;
 }
 
 namespace {
@@ -241,8 +243,7 @@ namespace {
 }
 
 void ConquestMapView::syncNode(World& world, const ConquestSession& session, const Node& node) {
-    // The sun is left out of the zoomed-in view; it would only intrude at the edge.
-    const bool wanted = node.kind == NodeKind::Sun ? !session.detailed() : session.nodeShown(node);
+    const bool wanted = node.kind == NodeKind::Sun || session.nodeShown(node);
     auto& slot = m_nodes[node.id];
     const bool fine = node.kind == NodeKind::Planet && session.detailed();
     if (slot.object.valid() && (!wanted || slot.tag != std::uint32_t(fine))) remove(world, slot.object);
@@ -363,8 +364,17 @@ void ConquestMapView::updateEffects(World& world, const ConquestSession& session
     const float now = world.particleEngine().time();
     const float delta = std::clamp(now - m_effectTime, 0.0f, 0.1f);
     m_effectTime = now;
-    if (delta <= 0.0f) return;
     const auto frame = frameOf(session);
+    if (m_effectFrameSet) {
+        const auto change = mapspace::change({m_effectCenter, m_effectZoom}, frame);
+        world.particleEngine().transformParticles(change.scale, change.translation);
+        for (auto& hit : m_hits)
+            hit.position = hit.position * change.scale + change.translation;
+    }
+    m_effectCenter = frame.center;
+    m_effectZoom = frame.zoom;
+    m_effectFrameSet = true;
+    if (delta <= 0.0f) return;
 
     // Corona: embers leave the sun's surface and drift outward.
     m_sunTimer += delta;

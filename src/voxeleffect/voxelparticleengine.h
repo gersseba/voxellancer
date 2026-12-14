@@ -38,6 +38,7 @@ public:
 
     void addParticle(const VoxelParticleSetup& particleSetup, const VoxelCluster* creator);
     void removeParticle(int index);
+    void transformParticles(float scale, const glm::vec3& translation);
     void clear();
 
     void update(float deltaSec);

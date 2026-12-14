@@ -51,8 +51,8 @@ namespace {
 
     float hullPoints(const std::string& archetype) {
         static const std::pair<const char*, float> table[]{
-            {"Fighter", 100}, {"Interceptor", 80}, {"Gunship", 250}, {"Corvette", 450}, {"Frigate", 600},
-            {"Cruiser", 1400}, {"Courier", 120}, {"Freighter", 400}, {"Miner", 300}};
+            {"Fighter", 100.0f}, {"Interceptor", 80.0f}, {"Gunship", 250.0f}, {"Corvette", 450.0f}, {"Frigate", 600.0f},
+            {"Cruiser", 1400.0f}, {"Courier", 120.0f}, {"Freighter", 400.0f}, {"Miner", 300.0f}};
         for (const auto& entry : table)
             if (archetype == entry.first) return entry.second;
         return 100;

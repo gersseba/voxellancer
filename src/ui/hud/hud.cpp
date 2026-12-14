@@ -151,6 +151,7 @@ void HUD::draw() {
         const glm::vec2 crosshair = glm::vec2(0.5f) + glm::vec2(clip.x, -clip.y) / (2 * clip.w);
         m_painter->crosshair(crosshair, 0.012f, m_firing ? glm::vec3(1) : Accent);
         for (auto& handle : m_contacts) {
+            if (m_combatMarkers) break;
             WorldObject* object = handle.get();
             if (!object) continue;
             const auto marker = projectContactMarker(clipPoint(object->transform().position()));
@@ -172,7 +173,7 @@ void HUD::draw() {
             m_painter->text(object->info().shieldStatus(), {marker.position.x, y},
                 0.014f, color, 0.2f, FontAlign::CENTER);
         }
-        if (m_leadPoint) {
+        if (m_leadPoint && !m_combatMarkers) {
             const auto marker = projectContactMarker(clipPoint(*m_leadPoint));
             if (marker.onScreen) {
                 const bool aligned = m_leadTarget.valid() &&
