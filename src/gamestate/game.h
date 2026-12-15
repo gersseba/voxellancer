@@ -44,9 +44,7 @@ public:
     // Hosts (true) or joins (false) a multiplayer Conquest game.
     void setConquestMultiplayerLauncher(std::function<void(bool, const std::string&)> launcher);
     void setJoinAddress(const std::string& address);
-#ifndef __EMSCRIPTEN__
     void conquestConnected(std::unique_ptr<conquest::ConquestClient> client);
-#endif
     void conquestFailed(const std::string& error);
     void conquestEnded(const std::string& reason);
     void setConnectionError(const std::string& error);

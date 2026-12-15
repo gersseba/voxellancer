@@ -5,7 +5,6 @@
 
 #include "equipment/hardpoint.h"
 #include "equipment/weapons/gun.h"
-#include "equipment/weapons/rocketlauncher.h"
 #include "property/property.h"
 #include "settings/settingsstore.h"
 #include "world/handler/splash.h"
@@ -13,21 +12,9 @@
 #include "worldobject/ship.h"
 #include "worldobject/worldobjectcomponents.h"
 
-namespace {
-    bool isLauncher(const std::string& weapon) {
-        return Property<std::string>(weapon + ".general.type", "gun").get() == "rocketlauncher";
-    }
-
-    // A launcher fires its rocket, so its projectile is that rocket rather than a bullet.
-    std::string projectileOf(const std::string& weapon) {
-        return isLauncher(weapon) ? Property<std::string>(weapon + ".general.rocket").get()
-            : Property<std::string>(weapon + ".general.bullet").get();
-    }
-}
-
 WeaponTuning::WeaponTuning(const std::string& weapon):
     m_weapon(weapon),
-    m_projectile(projectileOf(weapon))
+    m_projectile(Property<std::string>(weapon + ".general.bullet").get())
 {
     const auto add = [&](const std::string& label, const std::string& key,
                          float minimum, float maximum, bool integer = false) {
@@ -36,19 +23,12 @@ WeaponTuning::WeaponTuning(const std::string& weapon):
         m_fields.push_back({label, minimum, maximum, initial, integer, key});
         m_values.push_back(initial);
     };
-    if (isLauncher(weapon)) {
-        // Launchers have no ammunition count: their only limits are the interval and energy.
-        Property<float>(weapon + ".general.energyCost", 0);
-        add("INTERVAL SEC", weapon + ".general.cooldownTime", 0.02f, 5);
-        add("ENERGY / TRIGGER", weapon + ".general.energyCost", 0, 100);
-        return;
-    }
     add("VELOCITY U/S", m_projectile + ".general.speed", 1, 2000);
     add("INTERVAL SEC", weapon + ".general.cooldownTime", 0.02f, 5);
     Property<float>(weapon + ".general.energyCost", 0);
     add("ENERGY / TRIGGER", weapon + ".general.energyCost", 0, 100);
     const std::string impact = m_projectile + ".impact.";
-    if (Property<bool>(impact + "enabled", false)) {
+    {
         Property<float>(impact + "scatter", 0);
         Property<int>(impact + "pellets", 1);
         Property<float>(impact + "radius", 0);
@@ -65,8 +45,6 @@ WeaponTuning::WeaponTuning(const std::string& weapon):
         add("PROPAGATION DEGREES", impact + "propagationAngle", 0, 360);
         add(m_splash ? "PENETRATION" : "PROPAGATION FRACTION", impact + "propagationFraction", 0, 1);
         if (m_splash) m_fields[5].initial = m_values[5] * centerShare();
-    } else {
-        add("LIFETIME SEC", m_projectile + ".general.lifetime", 0.02f, 30);
     }
 }
 
@@ -110,31 +88,17 @@ void WeaponTuning::persist(SettingsStore& settings) const {
 }
 
 void WeaponTuning::refresh(World& world) const {
-    if (isLauncher(m_weapon)) {
-        for (auto* ship : world.ships()) {
-            for (const auto& mount : ship->components().hardpoints()) {
-                auto* launcher = dynamic_cast<RocketLauncher*>(mount->weapon().get());
-                if (launcher && launcher->equipmentKey() == m_weapon) {
-                    launcher->setCooldownTime(value(0));
-                    launcher->setEnergyCost(value(1));
-                }
-            }
-        }
-        return;
-    }
     auto profile = WeaponProfile::load(m_projectile);
-    float lifetime = profile.enabled ? value(3)/value(0) : value(3);
-    if (profile.enabled) {
-        profile.speed = value(0);
-        profile.range = value(3);
-        profile.shield = value(4);
-        profile.normal = profile.armor = m_values.at(5);
-        profile.scatter = value(6);
-        profile.pellets = static_cast<int>(value(7));
-        profile.radius = value(8);
-        profile.propagationAngle = value(9);
-        profile.propagationFraction = value(10);
-    }
+    const float lifetime = value(3)/value(0);
+    profile.speed = value(0);
+    profile.range = value(3);
+    profile.shield = value(4);
+    profile.normal = profile.armor = m_values.at(5);
+    profile.scatter = value(6);
+    profile.pellets = static_cast<int>(value(7));
+    profile.radius = value(8);
+    profile.propagationAngle = value(9);
+    profile.propagationFraction = value(10);
     for (auto* ship : world.ships()) {
         for (const auto& mount : ship->components().hardpoints()) {
             auto* gun = dynamic_cast<Gun*>(mount->weapon().get());

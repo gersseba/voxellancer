@@ -6,7 +6,6 @@
 
 #include "equipment/weapon.h"
 #include "equipment/weapons/gun.h"
-#include "equipment/weapons/rocketlauncher.h"
 
 #include "property/property.h"
 
@@ -17,19 +16,7 @@ WeaponBuilder::WeaponBuilder(const std::string& name):
 }
 
 Weapon* WeaponBuilder::build() {
-    // Currently only decides whether the weapons going to be a Gun
-    // or a RocketLauncher
-    std::string type = Property<std::string>(m_name + ".general.type");
-
-    if (type == "gun") {
-        return buildGun();
-    } else if(type == "rocketlauncher") {
-        return buildRocketLauncher();
-    } else {
-        glow::fatal("No such weapon '%;'", type);
-        assert(false);
-        return nullptr;
-    }
+    return buildGun();
 }
 
 Gun* WeaponBuilder::buildGun() {
@@ -46,15 +33,3 @@ Gun* WeaponBuilder::buildGun() {
 
     return gun;
 }
-
-RocketLauncher* WeaponBuilder::buildRocketLauncher() {
-    RocketLauncher* rocketLauncher = new RocketLauncher(m_name);
-
-    rocketLauncher->setVisuals(Visuals::fromProperties(m_name + ".visuals"));
-    rocketLauncher->setCooldownTime(Property<float>(m_name + ".general.cooldownTime"));
-    rocketLauncher->setEnergyCost(Property<float>(m_name + ".general.energyCost", 0));
-    rocketLauncher->setProjectileName(Property<std::string>(m_name + ".general.rocket"));
-
-    return rocketLauncher;
-}
-

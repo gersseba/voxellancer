@@ -4,14 +4,12 @@ title: Voxel ships, collision, and damage
 description: Explains voxel-cluster composition, damage propagation, structural splitting, and the mechanics tests that protect them.
 tags: [voxel, ships, collision, damage, splitting]
 sources:
-  - id: openwiki-source-73209b501dbd294eb50ebb1b
-    resource: repo://data/worldobjects/basicship.ini
   - id: openwiki-source-81c84cf80afa3e3814d0ea15
     resource: repo://src/equipment/shield.cpp
+  - id: openwiki-source-ecba07e7ff1617238fcf1460
+    resource: repo://src/resource/colorcoder.cpp
   - id: openwiki-source-f59b1c47d9e37da164ed7197
     resource: repo://src/resource/worldobjectbuilder.cpp
-  - id: openwiki-source-b32fdfef4d9b74807d5e47a1
-    resource: repo://src/scenarios/shieldshowcasescenario.cpp
   - id: openwiki-source-bd9ee3e5f4c4b40eba3d2469
     resource: repo://src/server/tcpserver.cpp
   - id: openwiki-source-5755e4066d8d2af940b39780
@@ -26,13 +24,9 @@ sources:
     resource: repo://src/world/handler/splitdetector.cpp
   - id: openwiki-source-e87ba6349c61cb4b332a392c
     resource: repo://src/world/handler/splitter.cpp
-  - id: openwiki-source-d822b999e031aa3b7a0868ab
-    resource: repo://src/world/world.cpp
   - id: openwiki-source-89530116c908dec0f6883227
     resource: repo://src/worldobject/worldobjectcomponents.cpp
-  - id: openwiki-source-bd4b1081566fcaeb3305fe3d
-    resource: repo://test/equipment/testshield.cpp
-generated: { by: "copilot", at: "2026-11-19T09:46:20.407Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-12-09T20:56:10.071Z" }
 verified:
   - by: openwiki/0.9.0
     at: 2026-12-09T20:56:10.071Z

@@ -28,7 +28,6 @@ class Ship;
 class Starfield;
 class VoxelCluster;
 class WorldTreeRenderer;
-#ifndef VOXELLANCER_HEADLESS_SERVER
 #include "protocol/serverprotocol.h"
 class HudOverlay;
 #include "ui/hud/combathud.h"
@@ -37,7 +36,6 @@ class DeveloperConsole;
 namespace conquest { class ConquestMap; }
 #include "voxeleffect/combateffects.h"
 class CombatEffectRenderer;
-#endif
 
 class GamePlayScene: public Scene {
 public:
@@ -49,7 +47,6 @@ public:
     bool worldTreeRendererEnabled() const;
     void setWorldTreeRendererEnabled(bool enabled);
     void setFps(float fps);
-#ifndef VOXELLANCER_HEADLESS_SERVER
     HudOverlay& hudOverlay();
     bool stationKey(int key);
     // Target cycling and panel toggles of the Conquest combat HUD; true when the key was used.
@@ -62,7 +59,6 @@ public:
     std::optional<voxellancer::protocol::EntityId> remoteLeadTarget() const;
     std::optional<CrosshairAim> remoteAimPoint(
         const glm::vec3& origin, const glm::vec3& direction) const;
-#endif
 
 
 protected:
@@ -76,7 +72,6 @@ protected:
 
     Property<glm::vec3> m_defaultLightDir;
     float m_fps;
-#ifndef VOXELLANCER_HEADLESS_SERVER
     mutable std::unique_ptr<HudOverlay> m_hudOverlay;
     mutable std::unique_ptr<DeveloperConsole> m_developerConsole;
     mutable bool m_worldPaused = false;
@@ -119,7 +114,6 @@ protected:
     void updateCombatTarget();
     void updateCombatEffects();
     void drawEffectPreview() const;
-#endif
 
 
     void drawImpl(const Camera& camera) const override;

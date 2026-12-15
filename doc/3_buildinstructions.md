@@ -43,7 +43,10 @@ exit code. Options are passed as `-D<NAME>=<value>` before `-P`:
 | `GENERATOR` | CMake generator for a new build directory |
 | `VCPKG_ROOT` | vcpkg checkout, overriding discovery |
 | `SQUAD_SIZE` | 1–400, `MultiplayerLargeCombat` only |
+| `SUITE` | `all` (default), `client`, `campaign` or `combat`: build and run `all_tests`, `client_tests`, `campaign_server_tests` or `combat_server_tests` on their own, e.g. `-DSUITE=campaign` |
 | `ARGS` / `TEST_ARGS` | extra `;`-separated game or `all_tests` arguments, e.g. `-DTEST_ARGS=--only=Shield` |
+
+The test executables stop a hung run after `VL_TEST_TIMEOUT` seconds (default 600, 0 turns it off).
 
 vcpkg is located from `-DVCPKG_ROOT`, the `VCPKG_ROOT` or
 `VCPKG_INSTALLATION_ROOT` environment variables, the toolchain of an existing
@@ -149,9 +152,9 @@ The tool serves the build on a private loopback port, launches its own headless
 browser/profile, verifies readiness, and cleans both up afterwards. It does not
 access your normal browser profile or modify saved game settings.
 
-- Gun groups are the ten definition keys: `pulselaser`, `pulselasermk2`,
-  `heavyautocannon`, `kineticrailgun`, `plasmamortar`, `scattercannon`, `gun`,
-  `ioncannon`, `railgun`, `snowcanon`.
+- Gun groups are the eight definition keys: `pulselaser`, `pulselasermk2`,
+  `heavyautocannon`, `kineticrailgun`, `plasmamortar`, `scattercannon`,
+  `ioncannon`, `snowcanon`.
 - Gun effects: `muzzle`, `projectile` (core and trailing geometry), `impact`.
 - Shield groups: `hullshield`, `sphereshield`. Effects: `shield-idle`,
   `shield-hit`, `shield-break`, `shield-recharge`. Transient shield captures

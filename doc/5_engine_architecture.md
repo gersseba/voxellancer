@@ -27,11 +27,36 @@ players, and combat missions started on demand.
 
 - **Combat** (`src/combat/`): a scene behaves like an executable script. A
   `CombatSpec` defines the setup (hostile and allied ships, their AI, cover) and the
-  exit conditions (all hostiles destroyed, all players lost, an optional time limit,
-  an optional "ally must survive"). `CombatRunner` plays it and reports a
+  exit conditions (all hostiles destroyed; no friendly left: players, allies and
+  reinforcements; an optional time limit; an optional "ally must survive"). A scene needs
+  no player, so AI-only battles run, and it goes on after the players are lost while
+  any friendly lives. `start()` registers the runner with the world, which calls it after every update, so nobody
+  polls it; a `CombatListener` (`addListener`) gets `onCombatTick` each tick and `onCombatFinished`
+  once. `ConquestArena` is such a listener. `abort()` ends it early with outcome `Aborted` and the state at that moment. `CombatRunner` plays it and reports a
   `CombatResult`: outcome, hostiles defeated, surviving allies, elapsed ticks, each
   player's ship state and the equipment carried by destroyed hostiles. It knows
   nothing about campaigns, credits, routes or loot.
+  `CombatSetup` / `CombatScenario` (`combatscenario.h`) describe a scenario as data
+  and build it: each `CombatShipSetup` has a `ShipLoadout` (`shiploadout.h`: hull key, resolved gun/shield/
+  reactor values, rockets; no campaign types, built by `combat::buildShip` in
+  `shipbuilder.h`; the campaign translates its `OwnedShip` through
+  `conquest::toLoadout`, scenarios may use `conquest::stockLoadout`), side (player, ally,
+  hostile), position, yaw, squad and a `CombatAi` (archetype, `ShootingSkill`
+  lead/tracking/accuracy, engagement range, or `passive` for no AI). Unset AI values
+  default from the hull. The runner remembers each ship's AI, so `resumeAi` hands a
+  ship back to the same configuration. `CombatScenario::addGroup` lets further ships join a running fight on either side; a
+  group (0 = friendly, 1 = hostile, then joins in order) reports `groupActors`, `groupAlive`
+  and `groupRockets`. `ConquestCombatScenario`, `LargeCombatScenario`
+  and `WeaponRangeScenario` are `CombatScenario`s; a conquest `Plan` carries
+  `fleetAi`/`hostileAi` lists parallel to its ships. `AiDuelScenario` is a
+  `CombatScenario` too: one two-ship duel with the normal exit conditions. The AI comparison is
+  sixteen of them, each in its own `voxellancer-server --scenario ai-duel --duel N` process
+  that `--scenario ai-comparison` starts and summarises.
+  Ending a fight early: the menu's **End combat** entry (shown only while a fight runs)
+  calls `ConquestSession::requestEndCombat`, a replica sends `CommandKind::EndCombat`, and
+  the host aborts the arena. The campaign gets the state as it stands through `endCombat`
+  and, for now, counts the enemy party as defeated. A pilot whose flagship is lost
+  spectates (free camera, no HUD) while the fleet fights on.
 - **Campaign interface** (`src/campaign/campaign.h`): what the server hosts around
   combat. A campaign builds specs, starts runners, turns results into rewards and
   its next state, and exchanges opaque action and status packets with its clients.
@@ -57,7 +82,9 @@ players, and combat missions started on demand.
   conquest`, whose `ConquestHost` runs the session at 30 Hz for one player (it exits when the
   player leaves). `ConquestClient` holds a replica `ConquestSession`: commands are sent to the
   host (`conquestwire` messages over `ConquestConnection`), and layout/state come back.
-  Combat runs on the server: on `BeginCombat` the host starts a `ConquestArena` (its own combat `TcpServer` on a free port, announced to the client via `Message::Combat`). The client joins that port as a remote preview and returns to the map when the session leaves Combat mode. The arena waits for exactly one client (30 s join timeout: nothing is fought); a drop-out mid-fight counts as a lost flagship. For testing, a server started with `VL_CONQUEST_DEBUG` set accepts `DebugEndCombat` and ends the fight with a fixed result (UiScript: `endcombat win|lose`); without the variable the command is rejected.
+  Combat runs on the server: on `BeginCombat` the host starts a `ConquestArena` (its own combat `TcpServer` on a free port, announced to the client via `Message::Combat`). The client joins that port as a remote preview and returns to the map when the session leaves Combat mode. `ConquestSession` is the authority: it holds the rules and runs commands (`execute`, typed `run` overloads). `ConquestReplica` (`conquestreplica.{h,cpp}`, not in the web build) derives from it, shows the state a server sends, overrides every player action to send the typed command instead, and extrapolates the map between states; `ConquestClient` owns one. A client `World` owns its local player, skybox, particles and combat effects as one `ClientPresentation` (`world/clientpresentation.h`, absent from the headless server); gameplay code reaches the world through `GamePlay::world()`, and UI classes get it injected. The host talks to the fight only through `CombatInstance` (`combatinstance.h`): plan at start, then live messages (`addAllies`, `addHostiles`, `addGuest`, `abort`, `forceResult`) and reads of its latest state, so the campaign keeps running and can feed a running fight. `ConquestArena` is the in-process implementation. `RemoteCombatInstance` (`remotecombat.{h,cpp}`) runs the same fight in a child `voxellancer-server --combat-instance <port>` (own `World` singleton, own player port) over a loopback `Connection`: the host sends the plan (`encodePlan`) and later control messages, the child reports a `Status` about every 0.1 s; tickets chosen by the host identify added fleets and guests. Enable with `VL_COMBAT_PROCESSES=on` on the server (POSIX only; a failed spawn falls back to the in-process arena). Starting the child blocks the host until it is ready (follow-up: make that asynchronous). The arena waits for exactly one client (30 s join timeout: nothing is fought); a drop-out mid-fight counts as a lost flagship. For testing, a server started with `VL_CONQUEST_DEBUG` set accepts `DebugEndCombat` and ends the fight with a fixed result (UiScript: `endcombat win|lose`); without the variable the command is rejected.
+  **Commands:** player actions are typed structs in `conquestcommand.h` (`cmd::Buy`, `cmd::FitGear`, ...). A replica session encodes them into the fixed `Command` wire record; the authoritative session `decode`s them, which is the single place where ranges are validated, and runs them through `ConquestSession::run`. New kinds are appended to `CommandKind`.
+
   **Multiplayer:** `--lobby` opens `ConquestHost` on all interfaces. Players greet with a persistent identity and ready up (`Message::Ready`); the game starts when all are ready. Each player has a `ConquestSession` (the host's is the primary that owns the `ConquestWorld`; the others are constructed with `ConquestSession(primary, PlayerKey)` and share its world) and their own `PlayerKey` fleet, wallet and jobs. The host ticks the world once (`tickWorld`, then `advance` per session) unless some session is in a briefing or fight or every session is docked. A routed shared-campaign player is restored by `recoverFleet` (pre-fight ships at `OwnedShip::condition` 0.25, loot cleared); docking resets condition. One fight at a time runs in a `ConquestArena` (bound to all interfaces) for the player it concerns, and the others get a world state (0 running, 1 waiting for a fight, 2 all docked). The same Combat message carries an offers bitmask (1 wingman, 2 spectate, 4 own fleet; `ProtocolVersion` 15): `ConquestHost::joinOffers` grants it to Map-mode sessions while the arena runs, `Command{JoinFight}` requests it, and `ConquestArena::addGuest` registers a late joiner that `TcpServer::allowLateJoiners` then binds to a wingman, a spectator slot (input ignored) or reinforcement ships added by `CombatRunner::addReinforcements`. `ConquestSession::beginAssist`/`endAssist` bracket the guest's time in the fight; one guest is served at a time. A save (`SaveVersion` 7) holds the world, the host's player and one blob per other identity; players that leave are stored and restored by identity.
   When a player is involved, both fleets are locked in a `PendingCombat` until the
   caller plays it with `src/combat/` and reports back (`completeCombat`); a time-out
@@ -87,12 +114,26 @@ simulation code, not a complete data-model split: `WorldObject` and voxel
 content still serve simulation and client presentation roles in the graphical
 build.
 
+### Platform layer
+
+Platform specifics live in `src/platform/` so generic code does not branch on
+the OS or on web: `platform::ChildProcess` (spawn/stop helper processes on
+POSIX and Windows; unsupported on web, where `supported()` is false),
+`platform::IsWeb`, and `platform::setCursorVisible`. `ConquestClient` has the
+same public API on every platform; on web it is a stub whose `connect*` calls
+fail with an error. Combat-instance child processes speak a versioned
+protocol (`instancewire::ProtocolVersion`); a mismatching campaign is refused
+with a `Failed` reply.
+
+Large conquest classes are split by domain into several files
+(`conquestsession*.cpp`, `conquestworld*.cpp`) sharing a `*detail.h` header.
+
 ## Startup paths
 
 ### Main menu and graphical startup
 
 Normal startup opens `MainMenu` without starting a network server.
-`MainMenuState` offers Conquest, Scenarios, Resume, Settings, and Exit. Conquest
+`MainMenuState` offers Conquest, Scenarios, Resume, Settings, and Exit, plus End combat while a Conquest fight runs. Conquest
 selection starts its dedicated host process and asynchronous client connection;
 host/join choices use the Conquest protocol and lobby. Scenarios remain fully
 local. Menu input suppresses gameplay device polling and sends neutral remote
@@ -104,7 +145,7 @@ remote replicas supply visible world geometry. Selecting a local scenario
 neutralizes remote input and keeps polling the connection while simulating the
 local world. Remote snapshots and events do not modify that world; local
 simulation pauses in the menu. The campaign client continues independently.
-P opens the menu to pause a local scenario; F1–F7 switch local
+P opens the menu to pause a local scenario; F3 and F7 switch local
 scenarios, but are disabled in the remote session.
 
 `UiFont` renders the generated Voxellancer Flight atlas in menu, HUD, loading,
@@ -334,9 +375,8 @@ equipped shield capacity; losing one scales current charge and maximum capacity
 by the surviving fraction. Losing every generator leaves the shield inactive,
 including after refits or base refills. Generator removals and positions replicate
 to clients for module markers. Active shields intercept projectiles and absorb collision damage before
-it reaches hull voxels. Profiled weapons spend shield HP continuously; legacy
-unprofiled shots use the configured hit capacity (five by default) before
-breaking it. The shield showcase sets all three shields to 100 legacy hits.
+it reaches hull voxels. Profiled weapons spend shield HP continuously; all
+guns are profiled.
 `CombatEffects`, owned only by presentation worlds, produces bounded,
 instanced voxel boxes for gun flashes, projectile cores/trails, hull sparks,
 and shield effects. Local gun/collision hooks and authoritative remote events
@@ -390,8 +430,8 @@ construction and exposes explicit frame stepping and schema-based overrides.
 writes every requested frame plus configuration/metrics and a visual report.
 The only browser-specific pieces are launch/control and image capture; effect
 geometry, timing, validation, and OpenGL/WebGL rendering remain shared.
-The shield showcase scenario (F7) places the player in a fighter
-between two friendly cruisers, one using each shield shape.
+The shield range scenario (F7, `ConquestCombatScenario::practice()`) places the
+player in a fighter against two idle cruisers.
 
 ### Profiled weapons
 

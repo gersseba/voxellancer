@@ -65,14 +65,12 @@ void Mover::moveWorldObjects(float deltaSec) {
         if (projectile && projectile->profile.enabled) {
             continue;
         }
-        if (worldObject->objectType() == WorldObjectType::Bullet ||
-            worldObject->objectType() == WorldObjectType::Rocket) {
+        if (worldObject->objectType() == WorldObjectType::Rocket) {
             projectileStartPositions.emplace_back(
                 worldObject, worldObject->transform().position());
         }
         std::list<VoxelCollision>* collisionsPointer = nullptr;
-        if (worldObject->objectType() == WorldObjectType::Bullet ||
-            worldObject->objectType() == WorldObjectType::Rocket) {
+        if (worldObject->objectType() == WorldObjectType::Rocket) {
             BenchmarkCpuScope scope(BenchmarkMetric::ProjectileMovement);
             collisionsPointer = &worldObject->physics().movePrepared(deltaSec,this);
         } else {

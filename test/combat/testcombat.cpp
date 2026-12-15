@@ -4,7 +4,10 @@
 #include <optional>
 #include <vector>
 
+#include "ai/character.h"
 #include "combat/combat.h"
+#include "campaign/conquest/conquestloadout.h"
+#include "combat/combatscenario.h"
 #include "property/property.h"
 #include "property/propertydirectory.h"
 #include "property/propertymanager.h"
@@ -128,6 +131,39 @@ go_bandit([]() {
             AssertThat(scene.runner->result().players.front().alive, IsFalse());
         });
 
+        it("goes on without the player while an ally lives and fails once the last friendly is gone", []() {
+            WorldResetGuard guard;
+            auto& world = *World::instance(World::Mode::Server);
+            auto scene = startScene(world, 1, 1);
+            destroy(world, scene.player);
+            scene.runner->update();
+            AssertThat(scene.runner->result().outcome == CombatOutcome::Running, IsTrue());
+            AssertThat(scene.runner->result().players.front().alive, IsFalse());
+            destroy(world, shipsWhere(world, *scene.runner, scene.player, false).front());
+            scene.runner->update();
+            AssertThat(scene.runner->result().outcome == CombatOutcome::Failure, IsTrue());
+        });
+
+        it("records the state of a scene that is aborted and ignores a finished one", []() {
+            WorldResetGuard guard;
+            auto& world = *World::instance(World::Mode::Server);
+            auto scene = startScene(world, 2, 1);
+            destroy(world, shipsWhere(world, *scene.runner, scene.player, true).front());
+            scene.runner->abort();
+            const auto& result = scene.runner->result();
+            AssertThat(result.outcome == CombatOutcome::Aborted, IsTrue());
+            AssertThat(result.hostilesRemaining(), Equals(std::size_t(1)));
+            AssertThat(result.alliesSurvived, Equals(std::size_t(1)));
+            AssertThat(scene.runner->finished(), IsTrue());
+
+            World::reset(false);
+            auto& second = *World::instance(World::Mode::Server);
+            auto done = startScene(second, 0, 0);
+            done.runner->update();
+            done.runner->abort();
+            AssertThat(done.runner->result().outcome == CombatOutcome::Success, IsTrue());
+        });
+
         it("succeeds immediately when the spec has no hostiles", []() {
             WorldResetGuard guard;
             auto& world = *World::instance(World::Mode::Server);
@@ -164,6 +200,152 @@ go_bandit([]() {
                 scene.runner->update();
             }
             AssertThat(scene.runner->result().outcome == CombatOutcome::Failure, IsTrue());
+        });
+    });
+
+    describe("CombatScenario", []() {
+        before_each([]() { loadData(); World::reset(false); });
+
+        it("gives every ship the AI its setup describes and keeps it when the AI is resumed", []() {
+            WorldResetGuard guard;
+            auto& world = *World::instance(World::Mode::Server);
+            CombatSetup setup;
+            setup.engagementRange = 50.0f;
+            auto ship = [](CombatSide side, float x) {
+                CombatShipSetup entry;
+                entry.loadout = conquest::stockLoadout("bolt");
+                entry.side = side;
+                entry.position = glm::vec3(x, 0.0f, 0.0f);
+                return entry;
+            };
+            setup.ships = {ship(CombatSide::Player, 0), ship(CombatSide::Ally, 100),
+                ship(CombatSide::Hostile, 300), ship(CombatSide::Hostile, 400)};
+            setup.ships[1].ai.archetype = AiArchetype::Cruiser;
+            setup.ships[1].ai.skill = {0.5f, 0.6f, 0.25f};
+            setup.ships[2].ai.passive = true;
+            setup.ships[3].ai.engagementRange = 7.0f;
+
+            CombatScenario scenario(world, setup);
+            scenario.load();
+            AssertThat(scenario.playerShip() == scenario.ship(0), IsTrue());
+            auto fightOf = [&](std::size_t index) {
+                return std::dynamic_pointer_cast<FightTask>(scenario.ship(index)->character()->task());
+            };
+            const auto ally = fightOf(1);
+            AssertThat(ally != nullptr, IsTrue());
+            AssertThat(ally->archetype() == AiArchetype::Cruiser, IsTrue());
+            AssertThat(ally->shooting().skill().accuracy, Equals(0.25f));
+            AssertThat(ally->engagementRange(), Equals(50.0f));
+            AssertThat(scenario.ship(2)->character()->task() == nullptr, IsTrue());
+            AssertThat(fightOf(3)->engagementRange(), Equals(7.0f));
+
+            scenario.ship(1)->character()->setTask(nullptr);
+            scenario.runner()->resumeAi(*world.entityId(scenario.ship(1)));
+            AssertThat(fightOf(1)->archetype() == AiArchetype::Cruiser, IsTrue());
+            AssertThat(fightOf(1)->shooting().skill().accuracy, Equals(0.25f));
+        });
+    });
+
+    describe("CombatScenario groups and listeners", []() {
+        before_each([]() { loadData(); World::reset(false); });
+
+        struct Recorder : CombatListener {
+            int ticks = 0, finished = 0;
+            CombatOutcome outcome = CombatOutcome::Running;
+            void onCombatTick(CombatRunner&) override { ++ticks; }
+            void onCombatFinished(const CombatResult& result) override { ++finished; outcome = result.outcome; }
+        };
+
+        it("drives its listeners from world updates and reports the end once", []() {
+            WorldResetGuard guard;
+            auto& world = *World::instance(World::Mode::Server);
+            CombatSetup setup;
+            setup.engagementRange = 1000.0f;
+            CombatShipSetup ally, hostile;
+            ally.loadout.hull = hostile.loadout.hull = "bolt";
+            ally.side = CombatSide::Ally;
+            hostile.side = CombatSide::Hostile;
+            hostile.position = glm::vec3(0, 0, -500);
+            setup.ships = {ally, hostile};
+            Recorder recorder;
+            CombatScenario scenario(world, setup);
+            scenario.addListener(&recorder);
+            scenario.load();
+            world.update(0.05f);
+            world.update(0.05f);
+            AssertThat(recorder.ticks, Equals(2));
+            AssertThat(recorder.finished, Equals(0));
+            destroy(world, scenario.groupActors(1).front());
+            world.update(0.05f);
+            world.update(0.05f);
+            AssertThat(recorder.finished, Equals(1));
+            AssertThat(recorder.outcome == CombatOutcome::Success, IsTrue());
+            AssertThat(recorder.ticks, Equals(3));
+        });
+
+        it("adds groups to either side and tracks each one's ships and rockets", []() {
+            WorldResetGuard guard;
+            auto& world = *World::instance(World::Mode::Server);
+            CombatSetup setup;
+            CombatShipSetup player, hostile;
+            player.loadout.hull = hostile.loadout.hull = "bolt";
+            player.side = CombatSide::Player;
+            hostile.side = CombatSide::Hostile;
+            hostile.position = glm::vec3(0, 0, -500);
+            setup.ships = {player, hostile};
+            CombatScenario scenario(world, setup);
+            scenario.load();
+            AssertThat(scenario.groupCount(), Equals(std::size_t(2)));
+
+            CombatShipSetup joiner;
+            joiner.loadout.hull = "bolt";
+            joiner.loadout.rocketBay = rockets::Bay(1, 40);
+            joiner.loadout.rocketBay->add(0, 2);
+            joiner.position = glm::vec3(100, 0, 0);
+            auto second = joiner;
+            second.position = glm::vec3(200, 0, 0);
+            const auto friendly = scenario.addGroup(CombatSide::Ally, {joiner, second});
+            joiner.position = glm::vec3(0, 0, -900);
+            const auto enemy = scenario.addGroup(CombatSide::Hostile, {joiner});
+            AssertThat(scenario.groupActors(friendly).size(), Equals(std::size_t(2)));
+            AssertThat(scenario.runner()->isHostile(scenario.groupActors(enemy).front()), IsTrue());
+            AssertThat(scenario.runner()->isHostile(scenario.groupActors(friendly).front()), IsFalse());
+            AssertThat(scenario.runner()->result().hostilesTotal, Equals(std::size_t(2)));
+
+            destroy(world, scenario.groupActors(friendly)[1]);
+            const auto alive = scenario.groupAlive(friendly);
+            AssertThat(static_cast<bool>(alive[0]), IsTrue());
+            AssertThat(static_cast<bool>(alive[1]), IsFalse());
+            const auto left = scenario.groupRockets(friendly);
+            AssertThat(left.size(), Equals(std::size_t(2)));
+            AssertThat(left[1].front().count, Equals(std::uint16_t(2)));
+        });
+    });
+
+    describe("CombatScenario without a campaign", []() {
+        before_each([]() { loadData(); World::reset(false); });
+
+        it("runs an AI-only battle from loadouts written by hand", []() {
+            WorldResetGuard guard;
+            auto& world = *World::instance(World::Mode::Server);
+            CombatSetup setup;
+            setup.engagementRange = 1000.0f;
+            auto ship = [](CombatSide side, float x) {
+                CombatShipSetup entry;
+                entry.loadout.hull = "bolt";
+                entry.side = side;
+                entry.position = glm::vec3(x, 0.0f, 0.0f);
+                return entry;
+            };
+            setup.ships = {ship(CombatSide::Ally, 0), ship(CombatSide::Hostile, 400)};
+            CombatScenario scenario(world, setup);
+            scenario.load();
+            AssertThat(scenario.playerShip() == nullptr, IsTrue());
+            scenario.runner()->update();
+            AssertThat(scenario.runner()->result().outcome == CombatOutcome::Running, IsTrue());
+            AssertThat(scenario.runner()->result().players.empty(), IsTrue());
+            scenario.runner()->abort();
+            AssertThat(scenario.runner()->result().outcome == CombatOutcome::Aborted, IsTrue());
         });
     });
 

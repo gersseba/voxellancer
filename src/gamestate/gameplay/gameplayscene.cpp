@@ -1,5 +1,5 @@
 #include "gameplayscene.h"
-#include "scenarios/aicomparisonscenario.h"
+#include "scenarios/aiduelscenario.h"
 #include "scenarios/weaponrangescenario.h"
 
 #include <sstream>
@@ -39,9 +39,7 @@
 #include "gamestate/gameplay/gameplay.h"
 #include "gamestate/game.h"
 #include "gamestate/gameplay/input/gameplayfreecaminput.h"
-#ifndef VOXELLANCER_HEADLESS_SERVER
 #include "gamestate/gameplay/running/gameplayrunning.h"
-#endif
 
 #include "geometry/viewport.h"
 #include "geometry/sphere.h"
@@ -52,7 +50,6 @@
 #include "sound/soundmanager.h"
 
 #include "ui/hud/hud.h"
-#ifndef VOXELLANCER_HEADLESS_SERVER
 #include "campaign/conquest/conquestclient.h"
 #include "campaign/conquest/conquestsession.h"
 #include "campaign/conquest/ui/conquestmap.h"
@@ -68,7 +65,6 @@
 #include "physics/physics.h"
 #include "world/worldlogic.h"
 #include "utils/safenormalize.h"
-#endif
 #include "ui/uifont.h"
 #include "ui/voxelfontconstants.h"
 
@@ -77,11 +73,9 @@
 #include "voxel/voxelaimselection.h"
 #include "voxeleffect/voxelparticleengine.h"
 #include "voxeleffect/voxelparticlesetup.h"
-#ifndef VOXELLANCER_HEADLESS_SERVER
 #include "voxel/voxel.h"
 #include "voxel/voxelcluster.h"
 #include "voxeleffect/voxelexplosiongenerator.h"
-#endif
 
 #include "world/world.h"
 #include "worldobject/ship.h"
@@ -91,7 +85,6 @@
 
 #include "player.h"
 
-#ifndef VOXELLANCER_HEADLESS_SERVER
 namespace {
     std::uint64_t remoteEntityKey(voxellancer::protocol::EntityId entity) {
         return (static_cast<std::uint64_t>(entity.index) << 32) |
@@ -109,30 +102,25 @@ struct GamePlayScene::RemoteVoxelProxy {
     std::uint64_t geometryRevision = 0;
     ShieldType shieldType = ShieldType::None;
 };
-#endif
 
 GamePlayScene::GamePlayScene(GamePlay& gamePlay):
     m_gamePlay(gamePlay),
     m_voxelRenderer(VoxelRenderer::instance()),
     m_starField(std::make_shared<Starfield>()),
     m_worldTreeRendererEnabled(false),
-    m_worldTreeRenderer(new WorldTreeRenderer()),
+    m_worldTreeRenderer(new WorldTreeRenderer([this]() -> World& { return m_gamePlay.world(); })),
     m_defaultLightDir("vfx.lightdir"),
     m_fps(0.0f)
-#ifndef VOXELLANCER_HEADLESS_SERVER
     , m_hudOverlay(new HudOverlay())
     , m_combatHud(new CombatHud())
-#endif
 {
-#ifndef VOXELLANCER_HEADLESS_SERVER
     m_hudOverlay->setMinimized(true);
     m_hudOverlay->setVisible(true);
     m_hudOverlay->setFocusChangedCallback(
         [this]() { m_gamePlay.refreshMouseCursorMode(); });
     m_effectRenderer = std::make_unique<CombatEffectRenderer>();
     m_conquestMap = std::make_unique<conquest::ConquestMap>([this] { m_gamePlay.launchConquestCombat(); });
-    m_developerConsole = std::make_unique<DeveloperConsole>(m_gamePlay.game()->settings(), World::instance()->combatEffects());
-#endif
+    m_developerConsole = std::make_unique<DeveloperConsole>(m_gamePlay.game()->settings(), m_gamePlay.world().combatEffects(), [this]() -> World& { return m_gamePlay.world(); });
     addRenderPass(m_starField, 0);
 }
 
@@ -140,13 +128,12 @@ GamePlayScene::~GamePlayScene() = default;
 
 void GamePlayScene::update(float deltaSec) {
     m_starField->update(deltaSec, m_gamePlay.cameraHead().position());
-#ifndef VOXELLANCER_HEADLESS_SERVER
     m_effectPreviewTime += deltaSec;
     updateRemoteVoxelProxies();
     updateRemoteInfoOverlay();
     const bool servicesWereVisible = m_developerConsole->developerVisible();
     if (m_gamePlay.running().localScenarioActive() && m_developerConsole->developerVisible()) {
-        m_developerConsole->updateDeveloper(World::instance()->player().ship());
+        m_developerConsole->updateDeveloper(m_gamePlay.world().player().ship());
     } else if (m_developerConsole->developerVisible()) {
         m_developerConsole->setDeveloper(false);
     }
@@ -157,23 +144,19 @@ void GamePlayScene::update(float deltaSec) {
         m_gamePlay.setMouseCursorFree(false);
     }
     updateCombatTarget();
-    World::instance()->player().hud().setStatusLabels(!combatHud());
+    m_gamePlay.world().player().hud().setStatusLabels(!combatHud());
     const bool conquestMap = m_gamePlay.conquestMapVisible();
     if (conquestMap) m_gamePlay.setMouseCursorFree(true);
     else if (m_conquestMapShown) m_gamePlay.setMouseCursorFree(false);
     m_conquestMapShown = conquestMap;
     updateCombatEffects();
-#endif
 }
 
 void GamePlayScene::applyDeveloperConfiguration() {
-#ifndef VOXELLANCER_HEADLESS_SERVER
     if (!m_gamePlay.running().remotePreviewActive())
-        m_developerConsole->refreshDeveloper(*World::instance());
-#endif
+        m_developerConsole->refreshDeveloper(m_gamePlay.world());
 }
 
-#ifndef VOXELLANCER_HEADLESS_SERVER
 bool GamePlayScene::stationKey(int key) {
 #ifndef __EMSCRIPTEN__
     if (auto* client = m_gamePlay.conquestClient(); client && client->inLobby()) {
@@ -198,7 +181,7 @@ bool GamePlayScene::stationKey(int key) {
             m_gamePlay.startLocalScenario(WeaponRangeScenario::ScenarioId);
         if (opening && m_gamePlay.freecamActive()) m_gamePlay.setFreecamActive(false);
         m_developerConsole->setDeveloper(opening);
-        if (opening) m_developerConsole->updateDeveloper(World::instance()->player().ship());
+        if (opening) m_developerConsole->updateDeveloper(m_gamePlay.world().player().ship());
         m_gamePlay.setMouseCursorFree(opening);
         return true;
     }
@@ -258,7 +241,7 @@ void GamePlayScene::updateRemoteVoxelProxies() {
     const bool cockpit = actor && !m_gamePlay.freecamActive();
     const glm::vec3 listener = m_gamePlay.freecamActive() ?
         m_gamePlay.freecamInput().cameraHead().position() :
-        World::instance()->player().cameraHead().position();
+        m_gamePlay.world().player().cameraHead().position();
     const auto queueCue = [&](voxellancer::protocol::EntityId id, CombatCueKind kind,
                              const glm::vec3& localPosition) {
         const auto key = remoteEntityKey(id);
@@ -427,7 +410,7 @@ void GamePlayScene::updateRemoteVoxelProxies() {
     if (remotePreviewActive) for (const auto& event : damageEvents) {
         queueCue(event.entity, CombatCueKind::Hull, glm::vec3(event.cell));
         if (cockpit && event.entity == actor->id)
-            World::instance()->combatEffects().kick(0.2f);
+            m_gamePlay.world().combatEffects().kick(0.2f);
     }
     const auto impacts = running.drainProjectileImpactEvents();
     constexpr std::size_t MaxImpactsPerFrame = 64;
@@ -438,7 +421,7 @@ void GamePlayScene::updateRemoteVoxelProxies() {
     for (std::size_t index = firstImpact; index < impacts.size(); ++index) {
         const auto& impact = impacts[index];
         if (const auto gun = CombatEffectSettings::gun(impact.projectileKey))
-            World::instance()->combatEffects().impact(*gun,impact.position,impact.normal,impact.scale);
+            m_gamePlay.world().combatEffects().impact(*gun,impact.position,impact.normal,impact.scale);
     }
 
     const auto shieldHitEvents = running.drainShieldHitEvents();
@@ -452,13 +435,13 @@ void GamePlayScene::updateRemoteVoxelProxies() {
     for (std::size_t index = firstShieldHitEvent;
          index < shieldHitEvents.size(); ++index) {
         const auto& event = shieldHitEvents[index];
-        World::instance()->combatEffects().shieldHit(
+        m_gamePlay.world().combatEffects().shieldHit(
             event.entity,event.localImpactPosition,event.absorbedDamage);
-        const auto localActor = World::instance()->entityId(World::instance()->player().ship());
+        const auto localActor = m_gamePlay.world().entityId(m_gamePlay.world().player().ship());
         if (!m_gamePlay.freecamActive() &&
             ((remotePreviewActive && actor && event.entity == actor->id) ||
              (!remotePreviewActive && localActor && event.entity == *localActor)))
-            World::instance()->combatEffects().kick(std::min(0.45f,event.absorbedDamage/100.0f));
+            m_gamePlay.world().combatEffects().kick(std::min(0.45f,event.absorbedDamage/100.0f));
     }
 
     const auto missionEvents =
@@ -476,7 +459,7 @@ void GamePlayScene::updateRemoteVoxelProxies() {
         case voxellancer::protocol::MissionEventState::Started:
             break;
         }
-        World::instance()->player().hud().showMessage(
+        m_gamePlay.world().player().hud().showMessage(
             std::string("MISSION ") + state + ": " + event.missionKey);
     }
 
@@ -513,18 +496,18 @@ void GamePlayScene::updateRemoteVoxelProxies() {
             if (const auto gun = CombatEffectSettings::gun(mount.equipmentKey)) {
                 const auto direction = state.orientation*glm::vec3(0,0,-1);
                 const float offset = Property<float>(mount.equipmentKey+".general.bulletSpawnOffset",1).get();
-                World::instance()->combatEffects().fire(*gun,firingPosition+direction*offset,
+                m_gamePlay.world().combatEffects().fire(*gun,firingPosition+direction*offset,
                     direction,state.scale,event.entity);
                 if (cockpit && event.entity == actor->id &&
                     (*gun == 2 || *gun == 3 || *gun == 4 || *gun == 8))
-                    World::instance()->combatEffects().kick(0.35f);
+                    m_gamePlay.world().combatEffects().kick(0.35f);
             }
         }
     }
 }
 
 void GamePlayScene::updateCombatEffects() {
-    auto& world = *World::instance();
+    auto& world = m_gamePlay.world();
     auto& effects = world.combatEffects();
     auto& running = m_gamePlay.running();
     world.worldLogic().setShieldHitEventReplicationEnabled(!running.remotePreviewActive());
@@ -634,7 +617,7 @@ void GamePlayScene::drawEffectPreview() const {
     glDepthMask(depthMask);
     const auto view = glm::lookAt(glm::vec3(10,8,18),glm::vec3(0),glm::vec3(0,1,0));
     const auto projection = glm::perspective(glm::radians(45.0f),static_cast<float>(w)/h,0.1f,100.0f);
-    m_effectRenderer->draw(World::instance()->combatEffects().preview(
+    m_effectRenderer->draw(m_gamePlay.world().combatEffects().preview(
         m_developerConsole->effectGroup(),m_effectPreviewTime),projection*view);
     glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
     glScissor(scissor[0],scissor[1],scissor[2],scissor[3]);
@@ -647,7 +630,7 @@ std::optional<voxellancer::protocol::EntityId> GamePlayScene::remoteLeadTarget()
         m_gamePlay.freecamActive() || !Property<bool>("vfx.drawhud")) {
         return std::nullopt;
     }
-    auto& player = World::instance()->player();
+    auto& player = m_gamePlay.world().player();
     // Both the cue and the crosshair are tested as viewing directions.
     const glm::vec3 origin = player.cameraHead().position();
     const glm::vec3 cue = m_remoteLeadCue->point - origin;
@@ -678,7 +661,7 @@ std::optional<CrosshairAim> GamePlayScene::remoteAimPoint(
         const float travel = Property<float>(bullet + ".general.speed").get() *
             Property<float>(bullet + ".general.lifetime").get();
         const auto profile = WeaponProfile::load(bullet);
-        range = std::min(range, profile.enabled ? std::min(travel, profile.range) : travel);
+        range = std::min(range, std::min(travel, profile.range));
     }
     if (!std::isfinite(range)) range = Property<float>("general.infinityAimDistance");
     const Ray ray(origin, direction);
@@ -760,14 +743,14 @@ void GamePlayScene::drawRemoteContacts(const Camera& camera) const {
                     actor->position + actor->orientation * ((glm::vec3(slot.cell) - center) * actor->scale),
                     actor->orientation * glm::normalize(Property<glm::vec3>(group + "direction").get()),
                     Property<float>(group + "fieldOfAim"),
-                    speed, lifetime, profile.enabled ? profile.range : speed * lifetime,
-                    offset->second + (profile.enabled ? actor->scale : 0.0f), profile.enabled});
+                    speed, lifetime, profile.range,
+                    offset->second + actor->scale, true});
             }
         }
     }
     float nearestLead = std::numeric_limits<float>::infinity();
     glm::vec2 cueScreen(0.0f);
-    auto& player = World::instance()->player();
+    auto& player = m_gamePlay.world().player();
     const glm::vec3 origin = player.cameraHead().position();
     const glm::vec3 crosshairRay = glm::normalize(player.hud().crosshairPosition() - origin);
     const auto& contents = m_gamePlay.running().remoteEntityContents();
@@ -887,7 +870,7 @@ void GamePlayScene::drawRemoteContacts(const Camera& camera) const {
 
 void GamePlayScene::drawLocalCombatContacts(const Camera& camera) const {
     if (!combatHud() || m_gamePlay.freecamActive()) return;
-    auto* ownShip = World::instance()->player().ship();
+    auto* ownShip = m_gamePlay.world().player().ship();
     if (!ownShip) return;
 
     std::vector<voxellancer::protocol::EntityVoxelState> ownVoxels, targetVoxels;
@@ -928,12 +911,12 @@ void GamePlayScene::drawLocalCombatContacts(const Camera& camera) const {
     frame.own = makeShip(*ownShip, true, ownVoxels);
     frame.selected = m_selectedTarget;
     Ship* selected = nullptr;
-    for (auto* ship : World::instance()->ships()) {
+    for (auto* ship : m_gamePlay.world().ships()) {
         if (ship == ownShip) continue;
-        const auto relation = World::instance()->factionMatrix().getRelationToPlayer(
+        const auto relation = m_gamePlay.world().factionMatrix().getRelationToPlayer(
             ship->character()->faction()).type();
         if (relation != FactionRelationType::Enemy) continue;
-        const auto id = World::instance()->entityId(ship);
+        const auto id = m_gamePlay.world().entityId(ship);
         if (!id) continue;
         const auto marker = projectContactMarker(camera.viewProjection() * glm::vec4(ship->position(), 1.0f));
         frame.contacts.push_back({*id, ship->info().name(),
@@ -945,7 +928,7 @@ void GamePlayScene::drawLocalCombatContacts(const Camera& camera) const {
         [](const auto& a, const auto& b) { return a.distance < b.distance; });
     if (selected) frame.target = makeShip(*selected, false, targetVoxels);
     for (auto& contact : frame.contacts) {
-        if (auto* ship = dynamic_cast<Ship*>(World::instance()->worldObject(contact.id))) {
+        if (auto* ship = dynamic_cast<Ship*>(m_gamePlay.world().worldObject(contact.id))) {
             float hull = 0, maximumHull = 0, shield = 0, maximumShield = 0;
             for (const auto& entry : ship->voxelMap()) {
                 hull += entry.second->hp();
@@ -961,7 +944,7 @@ void GamePlayScene::drawLocalCombatContacts(const Camera& camera) const {
             contact.shield = maximumShield > 0 ? shield / maximumShield : 0;
         }
     }
-    if (const auto& lead = World::instance()->player().hud().leadPoint()) {
+    if (const auto& lead = m_gamePlay.world().player().hud().leadPoint()) {
         const auto marker = projectContactMarker(camera.viewProjection() * glm::vec4(*lead, 1.0f));
         if (marker.onScreen) {
             const glm::vec2 position = CombatHud::clearOfOwnShip(marker.position);
@@ -1007,15 +990,15 @@ std::vector<TargetCandidate> GamePlayScene::combatTargetCandidates() const {
     std::vector<TargetCandidate> candidates;
     const auto actor = m_gamePlay.running().remotePreviewSnapshot();
     if (!actor) {
-        auto* ownShip = World::instance()->player().ship();
+        auto* ownShip = m_gamePlay.world().player().ship();
         if (!ownShip) return candidates;
-        const glm::vec3 origin = World::instance()->player().cameraHead().position();
-        const glm::vec3 crosshair = glm::normalize(World::instance()->player().hud().crosshairPosition() - origin);
-        for (auto* ship : World::instance()->ships()) {
+        const glm::vec3 origin = m_gamePlay.world().player().cameraHead().position();
+        const glm::vec3 crosshair = glm::normalize(m_gamePlay.world().player().hud().crosshairPosition() - origin);
+        for (auto* ship : m_gamePlay.world().ships()) {
             if (ship == ownShip) continue;
-            const auto relation = World::instance()->factionMatrix().getRelationToPlayer(
+            const auto relation = m_gamePlay.world().factionMatrix().getRelationToPlayer(
                 ship->character()->faction()).type();
-            const auto id = World::instance()->entityId(ship);
+            const auto id = m_gamePlay.world().entityId(ship);
             if (relation != FactionRelationType::Enemy || !id) continue;
             const glm::vec3 offset = ship->position() - origin;
             const float distance = glm::length(offset);
@@ -1024,7 +1007,7 @@ std::vector<TargetCandidate> GamePlayScene::combatTargetCandidates() const {
         }
         return candidates;
     }
-    auto& player = World::instance()->player();
+    auto& player = m_gamePlay.world().player();
     const glm::vec3 origin = player.cameraHead().position();
     const glm::vec3 crosshair = glm::normalize(player.hud().crosshairPosition() - origin);
     for (const auto& contact : m_gamePlay.running().remoteReplicaSnapshots()) {
@@ -1050,8 +1033,8 @@ void GamePlayScene::updateCombatTarget() {
     if (!present) m_selectedTarget = cycleTarget(candidates, std::nullopt, 1);
     if (!m_gamePlay.running().remotePreviewSnapshot()) {
         auto* target = m_selectedTarget ? dynamic_cast<WorldObject*>(
-            World::instance()->worldObject(*m_selectedTarget)) : nullptr;
-        World::instance()->player().setTarget(target);
+            m_gamePlay.world().worldObject(*m_selectedTarget)) : nullptr;
+        m_gamePlay.world().player().setTarget(target);
     }
 }
 
@@ -1062,14 +1045,14 @@ bool GamePlayScene::combatKey(int key, int mods) {
         m_selectedTarget = cycleTarget(combatTargetCandidates(), m_selectedTarget,
             mods & GLFW_MOD_SHIFT ? -1 : 1);
         if (!m_gamePlay.running().remotePreviewSnapshot())
-            World::instance()->player().setTarget(m_selectedTarget
-                ? World::instance()->worldObject(*m_selectedTarget) : nullptr);
+            m_gamePlay.world().player().setTarget(m_selectedTarget
+                ? m_gamePlay.world().worldObject(*m_selectedTarget) : nullptr);
         return true;
     case GLFW_KEY_T:
         m_selectedTarget = targetNearestCrosshair(combatTargetCandidates());
         if (!m_gamePlay.running().remotePreviewSnapshot())
-            World::instance()->player().setTarget(m_selectedTarget
-                ? World::instance()->worldObject(*m_selectedTarget) : nullptr);
+            m_gamePlay.world().player().setTarget(m_selectedTarget
+                ? m_gamePlay.world().worldObject(*m_selectedTarget) : nullptr);
         return true;
     case GLFW_KEY_L: m_combatHud->toggleList(); return true;
     case GLFW_KEY_V: m_combatHud->togglePanel(); return true;
@@ -1163,7 +1146,6 @@ void GamePlayScene::updateRemoteInfoOverlay() {
 
     m_hudOverlay->setTextLines(lines);
 }
-#endif
 
 bool GamePlayScene::worldTreeRendererEnabled() const {
     return m_worldTreeRendererEnabled;
@@ -1174,11 +1156,9 @@ void GamePlayScene::setWorldTreeRendererEnabled(bool enabled) {
     glow::debug()<< "Drawing Worldtree " << enabled;
 }
 
-#ifndef VOXELLANCER_HEADLESS_SERVER
 HudOverlay& GamePlayScene::hudOverlay() {
     return *m_hudOverlay;
 }
-#endif
 
 void GamePlayScene::setFps(float fps) {
     m_fps = fps;
@@ -1191,16 +1171,14 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
     visualCamera.setZFar(camera.zFar());
     visualCamera.setProjectionOffset(camera.projectionOffset());
     float kick = 0;
-#ifndef VOXELLANCER_HEADLESS_SERVER
     if (!m_gamePlay.freecamActive() && !m_developerConsole->developerVisible())
-        kick = World::instance()->combatEffects().cameraKick();
-#endif
+        kick = m_gamePlay.world().combatEffects().cameraKick();
     visualCamera.setEye(camera.eye()+camera.orientation()*glm::vec3(0,0.06f,0.18f)*kick);
     visualCamera.setOrientation(camera.orientation());
     {
         BenchmarkCpuScope cpuScope(BenchmarkMetric::SkyboxDraw);
         BenchmarkGpuScope gpuScope(BenchmarkMetric::SkyboxDraw);
-        World::instance()->skybox().draw(visualCamera);
+        m_gamePlay.world().skybox().draw(visualCamera);
     }
 
     m_voxelRenderer->program()->setUniform("lightdir", m_defaultLightDir.get());
@@ -1211,55 +1189,43 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
         m_voxelRenderer->prepareDraw(visualCamera);
         UiFont::instance()->setCamera(camera);
         if (!m_gamePlay.running().remotePreviewActive()) {
-            for (WorldObject* worldObject : World::instance()->worldObjects()) {
+            for (WorldObject* worldObject : m_gamePlay.world().worldObjects()) {
                 if (worldObject->objectType() == WorldObjectType::Bullet &&
                     CombatEffectSettings::gun(worldObject->info().definitionKey())) continue;
                 glm::vec3 offset(0);
-#ifndef VOXELLANCER_HEADLESS_SERVER
-                if (const auto id = World::instance()->entityId(worldObject))
-                    offset = World::instance()->combatEffects().recoil(*id);
-#endif
+                if (const auto id = m_gamePlay.world().entityId(worldObject))
+                    offset = m_gamePlay.world().combatEffects().recoil(*id);
                 VoxelRenderer::instance()->draw(*worldObject,offset);
             }
         }
-#ifndef VOXELLANCER_HEADLESS_SERVER
         for (const auto& proxy : m_remoteVoxelProxies) {
             if (CombatEffectSettings::gun(proxy->definitionKey)) continue;
             if (proxy->cluster && proxy->cluster->voxelCount() > 0) {
                 VoxelRenderer::instance()->draw(*proxy->cluster,
-                    World::instance()->combatEffects().recoil(proxy->id));
+                    m_gamePlay.world().combatEffects().recoil(proxy->id));
             }
         }
-#endif
     }
     m_voxelRenderer->afterDraw();
 
-#ifndef VOXELLANCER_HEADLESS_SERVER
-    m_effectRenderer->draw(World::instance()->combatEffects().boxes(),visualCamera.viewProjection());
-#endif
+    m_effectRenderer->draw(m_gamePlay.world().combatEffects().boxes(),visualCamera.viewProjection());
     {
         BenchmarkCpuScope cpuScope(BenchmarkMetric::HudDraw);
         BenchmarkGpuScope gpuScope(BenchmarkMetric::HudDraw);
-#ifndef VOXELLANCER_HEADLESS_SERVER
         const bool waitingForRemoteWorld = m_gamePlay.waitingForRemoteWorld();
-#else
-        const bool waitingForRemoteWorld = false;
-#endif
         constexpr float overlayDistance = 8.0f;
         std::ostringstream fpsText;
         const GLboolean depthTestEnabled = glIsEnabled(GL_DEPTH_TEST);
         glDisable(GL_DEPTH_TEST);
         if (!waitingForRemoteWorld) {
-#ifndef VOXELLANCER_HEADLESS_SERVER
-            if (!m_gamePlay.aiComparison() && !m_developerConsole->developerVisible() &&
+            if (!m_gamePlay.aiDuel() && !m_developerConsole->developerVisible() &&
                 !m_gamePlay.conquestMapVisible())
-#endif
             {
                 // Mirrors drawRemoteContacts, which hands contacts to the combat HUD under the same conditions.
                 const bool combatMarkers = combatHud() && Property<bool>("vfx.drawhud") &&
-                    World::instance()->player().ship() != nullptr;
-                World::instance()->player().hud().setCombatMarkers(combatMarkers);
-                World::instance()->player().hud().draw();
+                    m_gamePlay.world().player().ship() != nullptr;
+                m_gamePlay.world().player().hud().setCombatMarkers(combatMarkers);
+                m_gamePlay.world().player().hud().draw();
             }
             fpsText << "FPS: " << std::fixed << std::setprecision(1) << m_fps;
         }
@@ -1268,7 +1234,6 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
             UiFont::instance()->drawScreen(
                 fpsText.str(), glm::vec2(0.025f, 0.025f), 0.0225f);
         }
-#ifndef VOXELLANCER_HEADLESS_SERVER
         if (!waitingForRemoteWorld) {
             drawRemoteContacts(visualCamera);
         } else {
@@ -1328,12 +1293,9 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
                     glm::vec4(0.25f, 0.85f, 0.95f, 1), FontAlign::CENTER, 0.8f);
             }
         }
-        if (const auto* comparison = m_gamePlay.aiComparison()) {
-            std::array<int,5> counts{};
-            for (const auto& duel : comparison->duels())
-                ++counts[static_cast<std::size_t>(duel.result)];
+        if (const auto* comparison = m_gamePlay.aiDuel()) {
             const glm::vec4 cyan(0.25f,0.85f,0.95f,1);
-            const auto& watched = comparison->duels()[comparison->watchedPair()];
+            const auto& watched = comparison->duel();
             for (int side = 0; side < 2; ++side) {
                 const auto* ship = watched.ships[side].get();
                 if (!ship) continue;
@@ -1344,45 +1306,34 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
                     marker.position,0.025f,color,FontAlign::CENTER);
                 UiFont::instance()->drawScreen(
                     std::string(side == 0 ? "A " : "B ")+
-                    AiComparisonScenario::behaviourName(watched.behaviours[side])+
+                    AiDuelScenario::behaviourName(watched.behaviours[side])+
                     (marker.behind ? " BEHIND" : "")+" / "+
                     std::to_string(std::lround(glm::distance(camera.eye(),ship->position())))+" U",
                     {glm::clamp(marker.position.x,0.16f,0.84f),marker.position.y+0.03f},
                     0.015f,color,FontAlign::CENTER,0.30f);
             }
-            UiFont::instance()->drawScreen("AI LAB / 16 CONTROLLED PAIRS",
-                {0.025f,0.11f},0.020f,cyan,FontAlign::LEFT,0.47f);
-            UiFont::instance()->drawScreen("WINS  A "+std::to_string(counts[1])+
-                " / B "+std::to_string(counts[2])+" / "+
+            UiFont::instance()->drawScreen("AI LAB / DUEL "+std::to_string(comparison->index()+1)+" OF "+
+                std::to_string(AiDuelScenario::DuelCount),{0.025f,0.11f},0.020f,cyan,FontAlign::LEFT,0.47f);
+            UiFont::instance()->drawScreen(std::string(AiDuelScenario::resultName(watched.result))+
+                " / A "+std::to_string(std::lround(watched.hull[0]*100))+"% B "+
+                std::to_string(std::lround(watched.hull[1]*100))+"% / "+
                 std::to_string(static_cast<std::uint64_t>(
-                    comparison->elapsedTicks()/SimulationTickRunner::TickRate))+" S / VIEW "+
-                std::to_string(comparison->watchedPair()+1),
+                    comparison->elapsedTicks()/SimulationTickRunner::TickRate))+" S",
                 {0.025f,0.15f},0.015f,glm::vec4(1),FontAlign::LEFT,0.47f);
-            for (std::size_t index = 0; index < comparison->duels().size(); ++index) {
-                const auto& duel = comparison->duels()[index];
-                const std::string row = std::to_string(index+1)+" "+
-                    AiComparisonScenario::experimentName(duel.experiment)+" A "+
-                    std::to_string(static_cast<int>(std::lround(duel.hull[0]*100)))+
-                    "% B "+std::to_string(static_cast<int>(std::lround(duel.hull[1]*100)))+
-                    "% / "+AiComparisonScenario::resultName(duel.result);
-                UiFont::instance()->drawScreen(row,{0.025f,0.195f+float(index)*0.022f},
-                    0.013f,index == comparison->watchedPair() ? cyan : glm::vec4(1),
-                    FontAlign::LEFT,0.47f);
-            }
-            UiFont::instance()->drawScreen(comparison->finished() ?
+            UiFont::instance()->drawScreen(comparison->resolved() ?
                 "FINISHED / TIMEOUTS ARE NOT WINS" : "120 S LIMIT / MATCHED HULLS AND GUNS",
-                {0.025f,0.64f},0.014f,cyan,FontAlign::LEFT,0.47f);
-            UiFont::instance()->drawScreen("1-9 / 0 FIRST 10 / COMMA PERIOD ALL / F CAMERA",
-                {0.025f,0.68f},0.013f,glm::vec4(1),FontAlign::LEFT,0.47f);
+                {0.025f,0.19f},0.014f,cyan,FontAlign::LEFT,0.47f);
+            UiFont::instance()->drawScreen("1-9 / 0 DUEL 1-10 / COMMA PERIOD ALL / F CAMERA",
+                {0.025f,0.23f},0.013f,glm::vec4(1),FontAlign::LEFT,0.47f);
             UiFont::instance()->drawScreen(
-                std::string(AiComparisonScenario::experimentName(watched.experiment))+
+                std::string(AiDuelScenario::experimentName(watched.experiment))+
                 " / LEAD - TRACK - ACCURACY",
                 {0.56f,0.11f},0.016f,cyan,FontAlign::LEFT,0.41f);
             for (int side = 0; side < 2; ++side) {
                 const auto& skill = watched.skills[side];
                 const auto& fire = watched.fire[side];
                 const std::string label = std::string(side == 0 ? "A " : "B ")+
-                    AiComparisonScenario::behaviourName(watched.behaviours[side]);
+                    AiDuelScenario::behaviourName(watched.behaviours[side]);
                 const auto percent = [](float value) { return std::to_string(std::lround(value*100)); };
                 UiFont::instance()->drawScreen(label+" / "+
                     percent(skill.lead)+" - "+percent(skill.tracking)+" - "+percent(skill.accuracy)+"%",
@@ -1410,7 +1361,6 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
                 FontAlign::CENTER
             );
         }
-#endif
         if (depthTestEnabled) {
             glEnable(GL_DEPTH_TEST);
         }
@@ -1419,7 +1369,7 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
     {
         BenchmarkCpuScope cpuScope(BenchmarkMetric::ParticleDraw);
         BenchmarkGpuScope gpuScope(BenchmarkMetric::ParticleDraw);
-        World::instance()->particleEngine().draw(visualCamera);
+        m_gamePlay.world().particleEngine().draw(visualCamera);
     }
 
     if (m_worldTreeRendererEnabled) {
@@ -1427,7 +1377,5 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
         BenchmarkGpuScope gpuScope(BenchmarkMetric::WorldTreeDraw);
         m_worldTreeRenderer->draw(visualCamera);
     }
-#ifndef VOXELLANCER_HEADLESS_SERVER
     drawEffectPreview();
-#endif
 }

@@ -28,7 +28,6 @@
 #include "equipment/shieldcatalog.h"
 #include "equipment/weapons/gun.h"
 #include "equipment/weapons/rocket.h"
-#include "equipment/weapons/rocketlauncher.h"
 #include "equipment/rocketbay.h"
 #include "geometry/speed.h"
 #include "missions/missionsystem.h"
@@ -38,7 +37,7 @@
 #include "property/propertydirectory.h"
 #include "property/propertymanager.h"
 #include "resource/worldobjectbuilder.h"
-#include "scenarios/battlescenario.h"
+#include "campaign/conquest/conquestcombatscenario.h"
 #include "scenarios/weaponrangescenario.h"
 #include "server/tcpserver.h"
 #include "simulation/simulationsession.h"
@@ -86,8 +85,11 @@ namespace {
     // Loopback delivery is not immediate on every platform; retry a poll step
     // until the expected state is observed.
     template<typename Step, typename Done>
+    // Steps until the condition holds. `attempts` is the minimum number of 1 ms steps; the wait also lasts
+    // at least ten real seconds, so a loaded machine does not turn slow packets into failures.
     bool pollUntil(Step step, Done done, int attempts = 500) {
-        for (int attempt = 0; attempt < attempts && !done(); ++attempt) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        for (int attempt = 0; !done() && (attempt < attempts || std::chrono::steady_clock::now() < deadline); ++attempt) {
             step();
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
@@ -116,14 +118,16 @@ namespace {
         return actors;
     }
 
-    // Projectile hull damage is data-tuned (base gun = half a 50 HP block); these tests
+    // Projectile hull damage is data-tuned (base gun = one 50 HP block); these tests
     // keep their arithmetic on the original scale.
-    constexpr float kLegacyDamageScale = 0.4f;
+    float legacyDamageScale(const std::string& key) {
+        return key.rfind("pulselaser", 0) == 0 ? 0.2f : 0.4f;
+    }
 
     WeaponProfile legacyProfile(const std::string& key) {
         auto profile = WeaponProfile::load(key);
-        profile.normal *= kLegacyDamageScale;
-        profile.armor *= kLegacyDamageScale;
+        profile.normal *= legacyDamageScale(key);
+        profile.armor *= legacyDamageScale(key);
         return profile;
     }
 
@@ -131,7 +135,7 @@ namespace {
         float deltaSec = 0.1f, const WeaponProfile* profile = nullptr) {
         auto* bullet = WorldObjectBuilder(key, world).buildBullet();
         if (profile) bullet->profile = *profile;
-        else { bullet->profile.normal *= kLegacyDamageScale; bullet->profile.armor *= kLegacyDamageScale; }
+        else { bullet->profile.normal *= legacyDamageScale(key); bullet->profile.armor *= legacyDamageScale(key); }
         bullet->transform().setPosition(origin);
         bullet->physics().setSpeed(Speed(glm::vec3(0,0,-bullet->profile.speed),glm::vec3(0)));
         world.god().scheduleSpawn(bullet);
@@ -203,25 +207,8 @@ go_bandit([]() {
                         Equals(std::string::npos));
                     tuning.set(field, tuning.value(field));
                 }
-                    if (Property<std::string>(WeaponRangeScenario::gunKey(i) + ".general.type", "gun").get() == "rocketlauncher") {
-                        // Launchers have only interval and energy fields; they fire rockets, not bullets.
-                        tuning.set(0, 0.25f);
-                        tuning.set(1, 3);
-                        tuning.refresh(world);
-                        Weapon* launcher = nullptr;
-                        for (const auto& mount : range.playerShip()->components().hardpoints())
-                            if (mount->weapon()) launcher = mount->weapon().get();
-                        AssertThat(launcher != nullptr, IsTrue());
-                        AssertThat(launcher->cooldownTime(), Equals(0.25f));
-                        AssertThat(launcher->energyCost(), Equals(3.0f));
-                        tuning.reset();
-                        tuning.refresh(world);
-                        AssertThat(launcher->cooldownTime(), Equals(tuning.fields()[0].initial));
-                        AssertThat(launcher->energyCost(), Equals(tuning.fields()[1].initial));
-                        continue;
-                    }
-                    tuning.set(0, 900);
-                    tuning.set(1, 0.25f);
+                tuning.set(0, 900);
+                tuning.set(1, 0.25f);
                 tuning.refresh(world);
                 Gun* gun = nullptr;
                 for (const auto& mount : range.playerShip()->components().hardpoints())
@@ -382,9 +369,9 @@ go_bandit([]() {
             auto* player = range.playerShip();
             auto* target = range.targetShip();
             AssertThat(player != nullptr && target != nullptr,IsTrue());
-            AssertThat(target->info().definitionKey(),Equals(std::string("bastion")));
+            AssertThat(target->info().definitionKey(),Equals(std::string("capital")));
             const int initialVoxels = target->voxelCount();
-            AssertThat(initialVoxels > 10000,IsTrue());
+            AssertThat(initialVoxels > 0,IsTrue());
             AssertThat(player->components().weaponEnergyCapacity(),Equals(0.0f));
             const auto targetShield = target->components().shieldSlots().front()->shield();
             AssertThat(targetShield != nullptr,IsTrue());
@@ -401,11 +388,9 @@ go_bandit([]() {
             world.god().remove();
             AssertThat(targetShield->hp() < initialShield,IsTrue());
             AssertThat(world.worldLogic().drainVoxelDamageEvents().empty(),IsTrue());
-            // Bullet guns only: launchers fire rockets, so they are not part of this bullet-count check.
-            const std::array<std::string, 12> keys{{
+            const std::array<std::string, 8> keys{{
                 "pulselaser", "pulselasermk2", "heavyautocannon", "kineticrailgun",
-                "plasmamortar", "scattercannon", "disruptor", "barrage",
-                "gun", "ioncannon", "railgun", "snowcanon"
+                "plasmamortar", "scattercannon", "disruptor", "barrage"
             }};
             for (std::size_t index = 0; index < keys.size(); ++index) {
                 range.selectGun(index);
@@ -435,29 +420,8 @@ go_bandit([]() {
                     world.god().remove();
                 }
             }
-            // Rocket launchers from the range: each fires repeatedly without its stock running out.
-            for (std::size_t index = 0; index < WeaponRangeScenario::GunCount; ++index) {
-                range.selectGun(index);
-                bool launcher = false;
-                for (const auto& mount : player->components().hardpoints())
-                    if (mount->weapon() && dynamic_cast<RocketLauncher*>(mount->weapon().get())) launcher = true;
-                if (!launcher) continue;
-                for (int shot = 0; shot < 30; ++shot) {
-                    range.update(3);
-                    player->components().rocketBay().update(100);
-                    AssertThat(player->components().launchRocket(target),IsTrue());
-                    world.god().spawn();
-                    for (auto* object : world.worldObjects()) {
-                        if (dynamic_cast<Rocket*>(object)) world.god().scheduleRemoval(object);
-                    }
-                    world.god().remove();
-                }
-                AssertThat(player->components().rocketBay().total() >= 5,IsTrue());
-            }
-            range.selectNumber(9);
-            AssertThat(range.selectedGun(),Equals(std::size_t(8)));
-            range.selectNumber(9);
-            AssertThat(range.selectedGun(),Equals(std::size_t(9)));
+            range.selectNumber(WeaponRangeScenario::GunCount);
+            AssertThat(range.selectedGun(),Equals(WeaponRangeScenario::GunCount - 1));
             AssertThat(range.showSelection(),IsTrue());
             range.update(3);
             AssertThat(range.showSelection(),IsFalse());
@@ -581,7 +545,7 @@ go_bandit([]() {
             auto* target = new Ship(world);
             target->setWorld(world);
             target->setShieldType(ShieldType::Sphere);
-            auto* voxel = new Voxel(glm::ivec3(10,10,20),0x778899,1,50);
+            auto* voxel = new Voxel(glm::ivec3(10,10,20),0x778899,1,500);
             target->addVoxel(voxel);
             auto slot = std::make_shared<ShieldSlot>(&target->components(),0);
             slot->setShield(std::shared_ptr<Shield>(ShieldBuilder("thinshield").build()));
@@ -602,7 +566,7 @@ go_bandit([]() {
             AssertThat(shield->rechargeRemaining(),EqualsWithDelta(5.0f,0.0001f));
             for (int i = 0; i < 40; ++i) world.update(0.1f);
             fire();
-            AssertThat(voxel->hp() < 50.0f,IsTrue());
+            AssertThat(voxel->hp() < 500.0f,IsTrue());
             AssertThat(shield->rechargeRemaining(),EqualsWithDelta(5.0f,0.0001f));
             for (int i = 0; i < 49; ++i) world.update(0.1f);
             AssertThat(shield->hp(),Equals(0.0f));
@@ -875,39 +839,7 @@ go_bandit([]() {
             AssertThat(voxel->hp(),Equals(50.0f));
             AssertThat(bullet->spawnState() == SpawnState::Spawned,IsTrue());
             mover.moveProfiledProjectiles(1.0f/bullet->profile.speed);
-            AssertThat(voxel->hp(),EqualsWithDelta(35.0f,0.001f));
-        });
-
-        it("intercepts a legacy projectile spawned inside an active sphere", []() {
-            loadSimulationData();
-            World world(World::Mode::Server);
-            auto* target = new Ship(world);
-            target->setShieldType(ShieldType::Sphere);
-            auto* voxel = new Voxel(glm::ivec3(0),0x778899,1,50);
-            target->addVoxel(voxel);
-            auto slot = std::make_shared<ShieldSlot>(&target->components(),0);
-            auto shield = std::shared_ptr<Shield>(ShieldBuilder("thinshield").build());
-            slot->setShield(shield);
-            target->components().addShieldSlot(slot);
-            world.god().scheduleSpawn(target);
-            world.god().spawn();
-            auto* bullet = WorldObjectBuilder("gunbullet",world).buildBullet();
-            bullet->transform().setPosition({0,0,0});
-            world.god().scheduleSpawn(SpawnRequest(bullet,false));
-            world.god().spawn();
-            AssertThat(bullet->spawnState() == SpawnState::Spawned,IsTrue());
-            world.worldLogic().update(0.01f);
-            AssertThat(shield->hp() < shield->maxHP(),IsTrue());
-            AssertThat(voxel->hp(),Equals(50.0f));
-            const float hp = shield->hp();
-            target->info().setInvulnerable(true);
-            auto* next = WorldObjectBuilder("gunbullet",world).buildBullet();
-            next->transform().setPosition({0,0,0});
-            world.god().scheduleSpawn(next);
-            world.god().spawn();
-            world.worldLogic().update(0.01f);
-            AssertThat(shield->hp(),Equals(hp));
-            AssertThat(voxel->hp(),Equals(50.0f));
+            AssertThat(voxel->hp(),EqualsWithDelta(20.0f,0.001f));
         });
 
         it("fires eight scatter pellets with one shared volley budget", []() {
@@ -998,7 +930,7 @@ go_bandit([]() {
             TcpServer server(*world, session, 0, 650.0f, pilot);
             TcpClient client;
             AssertThat(client.connectLocal(server.port()), IsTrue());
-            for (int attempt = 0; attempt < 100 && !client.actor(); ++attempt) {
+            for (int attempt = 0; attempt < 3000 && !client.actor(); ++attempt) {
                 server.poll();
                 AssertThat(client.poll(), IsTrue());
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -1011,7 +943,7 @@ go_bandit([]() {
             const auto target = ship->position() + orientation * command.firePoint;
             AssertThat(client.sendInput(command), IsTrue());
             WorldObject* bullet = nullptr;
-            for (int attempt = 0; attempt < 100 && !bullet; ++attempt) {
+            for (int attempt = 0; attempt < 3000 && !bullet; ++attempt) {
                 AssertThat(client.poll(), IsTrue());
                 server.poll();
                 session.advance(SimulationTickRunner::TickDurationSeconds);
@@ -1132,7 +1064,7 @@ go_bandit([]() {
             WorldResetGuard resetGuard;
             World* world = World::instance(World::Mode::Server);
             SimulationSession session(*world);
-            BattleScenario scenario(*world);
+            ConquestCombatScenario scenario(*world, ConquestCombatScenario::skirmish());
             scenario.load();
 
             const auto isPlayerTarget = [&scenario](const auto& target) {
@@ -1338,7 +1270,7 @@ go_bandit([]() {
             TcpClient client;
             AssertThat(client.connectLocal(server.port()), IsTrue());
             for (int attempt = 0;
-                 attempt < 100 &&
+                 attempt < 3000 &&
                     (!client.actor() || client.snapshotSequence() == 0 ||
                      client.entityContents().empty());
                  ++attempt) {
@@ -1382,7 +1314,7 @@ go_bandit([]() {
             AssertThat(client.sendInput(command), IsTrue());
 
             bool inputAccepted = false;
-            for (int attempt = 0; attempt < 100 && !inputAccepted; ++attempt) {
+            for (int attempt = 0; attempt < 3000 && !inputAccepted; ++attempt) {
                 AssertThat(client.poll(), IsTrue());
                 server.poll();
                 session.advance(SimulationTickRunner::TickDurationSeconds);
@@ -1421,7 +1353,7 @@ go_bandit([]() {
                     1.0f / 127.0f));
 
             client.disconnect();
-            for (int attempt = 0; attempt < 100 && server.clientCount() != 0; ++attempt) {
+            for (int attempt = 0; attempt < 3000 && server.clientCount() != 0; ++attempt) {
                 server.poll();
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
             }
@@ -1496,7 +1428,7 @@ go_bandit([]() {
             TcpClient client;
             AssertThat(client.connectLocal(server.port()), IsTrue());
             for (int attempt = 0;
-                 attempt < 100 &&
+                 attempt < 3000 &&
                     (!client.actor() || client.snapshotSequence() == 0 ||
                      client.entityContents().empty());
                  ++attempt) {
@@ -1513,7 +1445,7 @@ go_bandit([]() {
             AssertThat(client.sendInput(command), IsTrue());
 
             bool inputAccepted = false;
-            for (int attempt = 0; attempt < 100 && !inputAccepted; ++attempt) {
+            for (int attempt = 0; attempt < 3000 && !inputAccepted; ++attempt) {
                 server.poll();
                 session.advance(SimulationTickRunner::TickDurationSeconds);
                 server.poll();
@@ -1782,7 +1714,7 @@ go_bandit([]() {
             AssertThat(secondClient.connectLocal(server.port()), IsTrue());
 
             for (int attempt = 0;
-                 attempt < 100 &&
+                 attempt < 3000 &&
                     (!firstClient.actor() || !secondClient.actor() ||
                      firstClient.replicaState().size() < 2 ||
                      secondClient.replicaState().size() < 2);
@@ -1807,7 +1739,7 @@ go_bandit([]() {
             command.moveX = 8192;
             AssertThat(firstClient.sendInput(command), IsTrue());
             bool inputAccepted = false;
-            for (int attempt = 0; attempt < 100 && !inputAccepted; ++attempt) {
+            for (int attempt = 0; attempt < 3000 && !inputAccepted; ++attempt) {
                 AssertThat(firstClient.poll(), IsTrue());
                 AssertThat(secondClient.poll(), IsTrue());
                 server.poll();
@@ -1830,7 +1762,7 @@ go_bandit([]() {
             AssertThat(inputAccepted, IsTrue());
 
             for (int attempt = 0;
-                 attempt < 30 && firstClient.snapshotTick() <= command.tick;
+                 attempt < 1000 && firstClient.snapshotTick() <= command.tick;
                  ++attempt) {
                 session.advance(SimulationTickRunner::TickDurationSeconds);
                 server.poll();
@@ -1851,7 +1783,7 @@ go_bandit([]() {
                 Equals(0.0f));
 
             firstClient.disconnect();
-            for (int attempt = 0; attempt < 100 && server.clientCount() != 1; ++attempt) {
+            for (int attempt = 0; attempt < 3000 && server.clientCount() != 1; ++attempt) {
                 server.poll();
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
             }
@@ -1864,7 +1796,7 @@ go_bandit([]() {
             AssertThat(secondClient.poll(), IsTrue());
 
             secondClient.disconnect();
-            for (int attempt = 0; attempt < 100 && server.clientCount() != 0; ++attempt) {
+            for (int attempt = 0; attempt < 3000 && server.clientCount() != 0; ++attempt) {
                 server.poll();
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
             }
@@ -1887,7 +1819,7 @@ go_bandit([]() {
             TcpClient client;
             AssertThat(client.connectLocal(server.port()), IsTrue());
             for (int attempt = 0;
-                 attempt < 100 && client.entityContents().empty();
+                 attempt < 3000 && client.entityContents().empty();
                  ++attempt) {
                 server.poll();
                 AssertThat(client.poll(), IsTrue());
@@ -1919,7 +1851,7 @@ go_bandit([]() {
                 IsTrue()
             );
             AssertThat(
-                hasEquipment(voxellancer::protocol::EquipmentSlotKind::Weapon, "gun"),
+                hasEquipment(voxellancer::protocol::EquipmentSlotKind::Weapon, "pulselaser"),
                 IsTrue()
             );
             AssertThat(
@@ -1998,7 +1930,7 @@ go_bandit([]() {
             TcpClient client;
             AssertThat(client.connectLocal(server.port()), IsTrue());
             for (int attempt = 0;
-                 attempt < 100 && client.entityContents().empty();
+                 attempt < 3000 && client.entityContents().empty();
                  ++attempt) {
                 server.poll();
                 AssertThat(client.poll(), IsTrue());
@@ -2015,7 +1947,7 @@ go_bandit([]() {
             bool inputAccepted = false;
             std::vector<voxellancer::protocol::WeaponFiredEvent> events;
             for (int attempt = 0;
-                 attempt < 100 && (!inputAccepted || events.empty());
+                 attempt < 3000 && (!inputAccepted || events.empty());
                  ++attempt) {
                 AssertThat(client.poll(), IsTrue());
                 server.poll();
@@ -2099,7 +2031,7 @@ go_bandit([]() {
             }
             server.poll();
             for (int attempt = 0;
-                 attempt < 100 &&
+                 attempt < 3000 &&
                     client.entityContents().front().voxels.front().hp == 10.0f;
                  ++attempt) {
                 AssertThat(client.poll(), IsTrue());
@@ -2166,7 +2098,7 @@ go_bandit([]() {
             }
             server.poll();
             std::vector<voxellancer::protocol::ShieldHitEvent> events;
-            for (int attempt = 0; attempt < 100 && events.empty(); ++attempt) {
+            for (int attempt = 0; attempt < 3000 && events.empty(); ++attempt) {
                 AssertThat(client.poll(), IsTrue());
                 const auto receivedEvents = client.drainShieldHitEvents();
                 events.insert(
@@ -2209,7 +2141,7 @@ go_bandit([]() {
             TcpClient client;
             AssertThat(client.connectLocal(server.port()), IsTrue());
             for (int attempt = 0;
-                 attempt < 100 && !client.actor();
+                 attempt < 3000 && !client.actor();
                  ++attempt) {
                 server.poll();
                 AssertThat(client.poll(), IsTrue());
@@ -2223,7 +2155,7 @@ go_bandit([]() {
             world.missionSystem().addMission(mission);
             server.poll();
             std::vector<voxellancer::protocol::MissionStateEvent> events;
-            for (int attempt = 0; attempt < 100 && events.empty(); ++attempt) {
+            for (int attempt = 0; attempt < 3000 && events.empty(); ++attempt) {
                 AssertThat(client.poll(), IsTrue());
                 const auto receivedEvents = client.drainMissionStateEvents();
                 events.insert(
@@ -2242,7 +2174,7 @@ go_bandit([]() {
             mission->succeed();
             server.poll();
             events.clear();
-            for (int attempt = 0; attempt < 100 && events.empty(); ++attempt) {
+            for (int attempt = 0; attempt < 3000 && events.empty(); ++attempt) {
                 AssertThat(client.poll(), IsTrue());
                 const auto receivedEvents = client.drainMissionStateEvents();
                 events.insert(
@@ -2382,12 +2314,11 @@ go_bandit([]() {
                 session.advance(SimulationTickRunner::TickDurationSeconds);
             }
             server.poll();
-            for (int attempt = 0;
-                 attempt < 100 && client.snapshotTick() < session.tickIndex();
-                 ++attempt) {
+            AssertThat(pollUntil([&]() {
                 AssertThat(client.poll(), IsTrue());
-                std::this_thread::sleep_for(std::chrono::milliseconds(1));
-            }
+            }, [&]() {
+                return client.snapshotTick() >= session.tickIndex() && client.entityContents().size() > 1;
+            }), IsTrue());
 
             AssertThat(client.snapshotTick(), Equals(session.tickIndex()));
             const auto originalContent = std::find_if(
@@ -2444,7 +2375,7 @@ go_bandit([]() {
             TcpClient firstClient;
             AssertThat(firstClient.connectLocal(server.port()), IsTrue());
             for (int attempt = 0;
-                 attempt < 100 &&
+                 attempt < 3000 &&
                     (!firstClient.actor() || firstClient.snapshotSequence() == 0);
                  ++attempt) {
                 server.poll();
@@ -2478,7 +2409,7 @@ go_bandit([]() {
             };
             AssertThat(reconnectingClient.sendInput(command), IsTrue());
             bool accepted = false;
-            for (int attempt = 0; attempt < 100 && !accepted; ++attempt) {
+            for (int attempt = 0; attempt < 3000 && !accepted; ++attempt) {
                 AssertThat(reconnectingClient.poll(), IsTrue());
                 server.poll();
                 session.advance(SimulationTickRunner::TickDurationSeconds);

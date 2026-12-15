@@ -152,10 +152,8 @@ Ini Objects
 
 ## bullets
 
- * gunbullet
  * ionbullet
  * pulselaser_bullet
- * railgunbullet
  * snowball
 
 
@@ -166,10 +164,8 @@ Ini Objects
 
 ## guns
 
- * gun
  * ioncannon
  * pulselaser
- * railgun
  * snowcanon
 
 

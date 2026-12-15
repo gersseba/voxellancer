@@ -45,7 +45,7 @@ go_bandit([]() {
                     EquipmentSlotKind::Weapon,
                     0,
                     voxel.cell,
-                    "gun"
+                    "pulselaser"
                 }});
             AssertThat(weaponVisuals.color(), Equals(0x00FF00u));
             AssertThat(weaponVisuals.emissiveness(), Equals(0.3f));

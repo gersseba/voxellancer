@@ -1,7 +1,7 @@
 ---
 type: architecture
 title: Client-server simulation and replication
-description: Explains how Voxellancer runs an authoritative simulation server, connects the graphical client over TCP, and presents replicated state with interpolation and bounded prediction.
+description: Explains how Voxellancer runs an authoritative simulation server, connects the graphical client over TCP or an in-process loopback, and presents replicated state with interpolation and bounded prediction.
 tags: [architecture, networking, simulation, client, server]
 verified:
   - by: openwiki/0.9.0
@@ -35,9 +35,7 @@ sources:
     resource: repo://src/simulation/simulationsession.cpp
   - id: openwiki-source-7b722948afd514b26fa2b16c
     resource: repo://src/utils/simulationtickrunner.h
-  - id: openwiki-source-3742844d97ced7569ebb10f5
-    resource: repo://test/server/testtcpserver.cpp
-generated: { by: "copilot", at: "2026-11-19T09:46:20.407Z" }
+generated: { by: "openwiki/0.9.0", at: "2026-12-09T20:56:10.071Z" }
 ---
 
 # Client-server simulation and replication
@@ -46,9 +44,11 @@ Voxellancer separates authoritative gameplay state from graphical presentation.
 `voxellancer-server` owns the simulation and accepts client input; `voxellancer`
 renders the game, samples player input, and displays the server's replicated
 world. The separately built `voxellancer-client` is a headless transport and
-integration probe, not the graphical game client. The detailed world update
-order is covered in [world simulation](world-simulation.md), while this page
-follows data between the processes.
+integration probe, not the graphical game client: it connects to a port, sends a
+demonstration input command, and waits for it to be acknowledged and reflected in
+a later snapshot. The detailed world update order is covered in
+[world simulation](world-simulation.md), while this page follows data between the
+processes.
 
 ## Runtime boundary
 
@@ -57,19 +57,31 @@ and the selected scenario, and owns a `SimulationSession` and `TcpServer`.
 During normal operation, simulation advancement and network polling run
 sequentially on the same server thread.
 
-Normal graphical startup opens the main menu. Selecting Contracts singleplayer
-starts a sibling `voxellancer-server` with the contracts scenario on a free
-loopback port, then connects asynchronously without blocking the menu. The
-connection transfers back to the graphical thread for polling and presentation.
-The multiplayer menu path connects to port 27801 instead. Startup errors are
-shown and logged, and owned server processes are stopped on exit. The synchronous
-pre-GLFW connection remains for non-menu benchmark paths, not ordinary Contracts.
+Normal graphical startup opens the main menu. From the menu, singleplayer and
+multiplayer are launched through callbacks that spawn a sibling
+`voxellancer-server` with `LocalServerProcess` and connect asynchronously,
+without blocking the menu. `LocalServerProcess` resolves the matching
+`voxellancer-server` executable next to the running client, builds scenario
+arguments, starts the child process, and stops it on exit. Conquest singleplayer
+spawns `voxellancer-server --scenario conquest --listen`; Conquest multiplayer
+hosting adds `--lobby`. The connection runs on a worker thread
+(`std::async`/future) and is handed back to the graphical thread for polling and
+presentation once established. Startup errors are shown and logged, and owned
+server processes are stopped on exit.
 
-The browser uses `LocalContractSession`: a separate server-mode `World`,
-`SimulationSession` and the same packet handlers connected through a paired
-`LocalStream`. This preserves the authority boundary without a child process or
-browser TCP listener. Conquest has a distinct strategic host/replica connection
-and a temporary combat-server hand-off; see
+The synchronous pre-GLFW connection remains only for non-menu paths such as
+`--local-singleplayer`, `--server-preview`, and `--multiplayer-client` used by
+benchmarks and integration probes. There, `connectToLocalServer` reserves a free
+loopback port, starts the server, and blocks until a `TcpClient` connects before
+the window is created. The menu-driven path does not use this synchronous route.
+
+There is no longer a browser-specific `LocalContractSession`: the contracts
+campaign was removed, and `src/client/localcontractsession.cpp` no longer
+exists. In-process replication is still supported generically through
+`LocalStream::createPair()`, which returns two paired endpoints polled on the
+same thread; `TcpClient::connectInProcess` and the `TcpServer` in-process
+constructor use a pair instead of a TCP socket. Conquest has its own strategic
+host/replica connection and a temporary combat-server hand-off; see
 [campaigns and combat](campaigns-and-combat.md).
 
 With `--target-players`, the server accepts clients into a lobby before loading
@@ -77,8 +89,27 @@ the scenario or advancing simulation ticks. It waits for the configured number
 of clients, then loads the selected scenario, assigns one ship actor to each
 connection, sends actor assignments and initial snapshots, and broadcasts that
 the world has started. The player target is bounded by the server's 16-client
-limit. Without a target-player lobby, the server follows its immediate scenario
-startup path.
+limit, and the lobby wait has a deadline in benchmark mode. Without a
+target-player lobby, the server follows its immediate scenario startup path.
+
+## Server entrypoint
+
+`voxellancer-server` is driven by `src/server/main.cpp`. Its usage is
+`voxellancer-server [--scenario battle|benchmark|conquest|conquest-balance|ai-comparison|ai-duel [--duel index]] [--listen] [--lobby] [--listen-port port] [--target-players count]`.
+`--listen` (or `--listen-port`, or `--target-players`) is required for any
+networked scenario; the standalone AI experiments (`ai-comparison`, `ai-duel`)
+and `conquest-balance` run without a listener. The server builds a headless
+`SimulationSession` and ticks it in a loop (`runServer`): each iteration
+advances the session by the elapsed wall-clock time, then calls
+`server.poll()`. It also emits per-second network statistics gathered from
+`server.clientStatistics()`.
+
+The scenario selects the interest radius and scenario population: `benchmark`
+uses a 1,500-unit radius (large combat), everything else uses the 650-unit
+default. The benchmark/large-combat path integrates `BenchmarkProfiler`
+(scoped CPU metrics such as `ServerPoll` and `ServerSnapshotBuild`, plus
+counters) and writes a JSON report of per-tick simulation and network-poll
+timings.
 
 ## Authoritative simulation
 
@@ -91,67 +122,113 @@ are server-owned; clients send input intent, not authoritative transforms or
 damage outcomes.
 
 The graphical client schedules remote input two simulation ticks ahead. The
-server validates commands against the assigned ship and its tick/sequence
-constraints, applies accepted state at a tick boundary, and acknowledges each
+server validates each command against the assigned ship (actor validity and
+protocol encoding) and rejects it when the per-actor queue is full, applies
+accepted state at a tick boundary via `advanceToTick`, and acknowledges each
 result. Input is therefore ordered against simulation ticks rather than
 render-frame timing.
 
 ## TCP protocol and replication flow
 
-The current transport uses SFML TCP sockets. The server binds to the local host,
-and allows up to 16 clients. Each TCP frame has a four-byte little-endian
-payload length followed by a protocol-version byte and message-type byte. The
-current protocol version is 37; a version mismatch is rejected rather than
-negotiated. TCP supplies reliable, ordered delivery for all messages; there is
-no separate UDP snapshot channel.
+The transport uses SFML TCP sockets (or a paired `LocalStream` in-process). The
+server binds to the local host by default, or to all interfaces when constructed
+with `anyInterface` (used by Conquest multiplayer hosting). It allows up to 16
+clients. Each TCP frame has a four-byte little-endian payload length followed by
+a protocol-version byte and a message-type byte. The current protocol version is
+39 (`voxellancer::protocol::ProtocolVersion`); a version mismatch is rejected
+rather than negotiated. TCP supplies reliable, ordered delivery for all
+messages; there is no separate UDP snapshot channel.
 
 At 30 simulation ticks per second, the server sends snapshots every two ticks
 (15 Hz). Each client receives entities within its interest radius, plus its
 assigned actor; the normal battle radius is 650 world units, while the
-large-combat server path uses 1,500. Snapshots are per-client baseline deltas.
-When an entity first becomes visible, the server also sends its definition key,
-voxel state, and equipment state. Subsequent equipment changes and authoritative
-voxel damage/removal, shield-hit, weapon-fired, and mission-state events use
-separate typed messages. Projectile impacts also have authoritative events.
-Snapshot state includes transforms, velocities, shield/hull/energy fractions,
-scale, maximum mass, and engine state. Campaign actions and status remain
-validated server-side rather than being inferred from presentation.
+large-combat/benchmark server path uses 1,500. Snapshots are per-client baseline
+deltas. When an entity first becomes visible, the server also sends its
+definition key, voxel state, and equipment state. Subsequent equipment changes
+and authoritative voxel damage/removal, shield-hit, weapon-fired, and
+mission-state events use separate typed messages. Projectile impacts also have
+authoritative events. Snapshot state includes transforms, velocities,
+shield/hull/energy fractions, scale, maximum mass, and engine state. Campaign
+actions and status remain validated server-side rather than being inferred from
+presentation.
 
-If a client cannot apply a snapshot delta, it requests a resynchronization. The
-server clears that connection's snapshot and equipment baselines and sends a
-full snapshot. While resynchronization is pending, the client discards queued
-state-dependent messages from the old baseline and waits for a new full
-baseline before resuming replica updates. The server also limits how frequently
-a connection can request another resynchronization.
+```mermaid
+sequenceDiagram
+    participant C as TcpClient
+    participant S as TcpServer
+    participant W as SimulationSession
+    C->>S: connect TCP or LocalStream
+    S-->>C: actor assignment
+    S-->>C: full snapshot baseline
+    loop every simulation tick
+        C->>S: input command two ticks ahead
+        S->>W: validate and queue for actor
+        W-->>S: apply at tick boundary
+        S-->>C: input acknowledgement
+        S-->>C: snapshot delta and typed events
+    end
+    C->>S: snapshot resync request
+    S-->>C: full snapshot baseline
+```
+
+The diagram shows connection and actor setup, the per-tick input/snapshot loop,
+and the resynchronization path.
+
+If a client cannot apply a snapshot delta, it requests a resynchronization. On
+the client, `requestSnapshotResync` clears the replica state, all pending
+event queues, the entity contents, and the snapshot interpolator, resets the
+snapshot sequence to zero, and sets a `resyncPending` flag. While that flag is
+set, `processFrames` discards state-dependent messages from the old baseline
+(voxel removal/damage, shield-hit, weapon-fired, mission-state, and
+projectile-impact events) and skips any snapshot delta whose baseline sequence
+is non-zero, until a full snapshot (baseline sequence zero) arrives and clears
+the flag. There is no separate expected-revision sentinel; resynchronization is
+driven by the pending flag plus the baseline sequence check. On the server, the
+resync handler clears that connection's snapshot and equipment baselines, resets
+its snapshot sequence, and immediately sends a full snapshot. The server also
+rate-limits resync requests: a connection that has already resynced cannot
+request another within the snapshot interval.
 
 ## Client presentation and prediction
 
-The client interpolates position, orientation, velocity, and other replicated
-fields between snapshots. When rendering beyond the newest snapshot, it
-extrapolates remote position and orientation for at most 50 milliseconds. The
-controlled ship is predicted from the latest authoritative state, replicated
+The client interpolates position, orientation, velocity, engine state, and the
+shield/hull/energy fractions between the two most recent snapshots
+(`SnapshotInterpolator`). Rendering runs on a render tick that trails the newest
+snapshot by an interpolation delay of 50 ms (`RemoteInterpolationDelaySeconds`).
+When rendering beyond the newest snapshot, it extrapolates remote position and
+orientation for at most 50 ms (`MaxPredictionSeconds`). Entity content changes
+(definition, voxel, and equipment state) are drained per change and rebuilt into
+renderable voxel clusters in the scene: each voxel's visuals come from
+`remoteVoxelVisuals` (which resolves engine/weapon equipment visuals or falls
+back to base slot colors), and the cluster center is the density-weighted
+`remoteVoxelCenter`.
+
+The controlled ship is predicted from the latest authoritative state, replicated
 engine and mass data, and pending input commands, with a four-tick prediction
-limit. Each later authoritative snapshot becomes the new reconciliation point.
-This prediction is presentation support, not a second authority: it does not
-simulate collisions or decide combat outcomes.
+limit (`InputPredictor::MaxPredictionTicks`). Each later authoritative snapshot
+becomes the new reconciliation point, and acknowledged commands are removed from
+the pending queue. This prediction is presentation support, not a second
+authority: it does not simulate collisions or decide combat outcomes.
+
+`GamePlayRunning` consumes the replicated stream each frame: it polls the
+`TcpClient`, drains acknowledgements and typed events, samples interpolated
+replicas into `remoteReplicaSnapshots`, and runs `InputPredictor` for the
+controlled actor. Remote input commands are queued two ticks ahead of the latest
+snapshot tick with a one-tick prediction target, bounded by a 128-entry pending
+queue.
 
 ## Operational limits and tests
 
-The server listener currently binds only to the local host. The path has no
-authentication or encryption layer and is intended for local development, not
-internet hosting. The simulation and socket polling also share one thread, so
-network-load and hosting-capacity behavior must be measured before changing that
-ownership model.
-
-Solo Contracts can opt into `solo-contract.checkpoint` in the user config
-directory. It persists station progression, equipment and surviving hull cells,
-not an in-progress fight or individual voxel HP. Invalid/incompatible checkpoints
-are rejected rather than silently overwritten. Conquest saves are separate and
-have different failure behavior.
+The server listener binds only to the local host unless explicitly constructed
+with `anyInterface`. The path has no authentication or encryption layer and is
+intended for local development and LAN-style hosting, not internet hosting. The
+simulation and socket polling also share one thread, so network-load and
+hosting-capacity behavior must be measured before changing that ownership model.
 
 Protocol encoding and validation are covered in `test/protocol`; server/client
 flows, lobby startup, actor assignment, snapshots, resynchronization, and event
-replication are covered in `test/server`; interpolation and prediction have
-focused tests in `test/client`, and fixed-step/session behavior is covered in
-`test/simulation`. See [application runtime](runtime.md) for graphical startup
-and [build and test](../development/build-and-test.md) for validation commands.
+replication are covered in `test/server`; interpolation, voxel visuals, and
+prediction have focused tests in `test/client`; and fixed-step/session behavior
+is covered in `test/simulation`. See [application runtime](runtime.md) for
+graphical startup and [build and test](../development/build-and-test.md) for
+validation commands.

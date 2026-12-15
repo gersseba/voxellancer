@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:2734338eaf605d988f707a73db01afdb3fb5915bcd8ab1853631fcc29ce01955",
+  "pageVersion": "sha256:12ea54a4ec4295806d68ac094fcf67852e3870b4054be72773cbc52d293330b2",
   "claims": [
     {
       "id": "claim_7e9ca4eab6ad4d9881c057660615c12e",
-      "statement": "The browser effect lab uses EffectSequence and the shared CombatEffectRenderer in a startup path before normal Game and Contracts session creation.",
+      "statement": "The browser Effect Lab runs the shared CombatEffectRenderer over an EffectSequence from a startEffectLab() path in src/web/main.cpp that returns before property directories are read or a Game is constructed.",
       "evidence": [
         {
           "resource": "repo://src/voxeleffect/effectsequence.h",
           "version": "repo-file-v1:sha256:277be27a3b8e299f95ff4bbf68da8ea182757403e00af0142cf9bda3aaec4358"
         },
         {
-          "resource": "repo://src/web/effectlab.cpp#L85-L108",
-          "version": "repo-lines-v1:sha256:0a62a595095c45fb1f85224fd009a0a548e6c8bca6d5642486c1367abdba5c7b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzZWJkNzAyMzZjMjQ5ZWU4YWQwNDgwZDdlZTg1YWQ3ZDIwMDFiM2RlZWM0ZjUwODJlNDdlYmIwZmIxODExODEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZjZDc4MTdmZmJhZjExZmY1N2I3NGExNTMwYjc0NDdjYWI0NzM4NDY5YmQzNjI5Y2JhNmU0MDEwYWU2MDU2MDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRmMWM1YTg0OTNlNWVmNzE3NTQ4Mjk3OWZlM2QyNzYxMjRmNmE2N2NlNjZiOTZmZWE0OGU3ZjQ0ZTFkNzU2YzkifQ"
+          "resource": "repo://src/web/effectlab.cpp#L88-L108",
+          "version": "repo-lines-v1:sha256:96e3b4f131675fae415180feb8f331454dd172c4ee055eb95be9df3dc63733a0:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdiMWI2Njg0MjUxYjZmYTI1NWFiZmQ4Y2U0YmNmNWE3NGJkZDM4OWFhYThjOGFhNzkxMjg2MmUyMjRhNDk2MWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzZWJkNzAyMzZjMjQ5ZWU4YWQwNDgwZDdlZTg1YWQ3ZDIwMDFiM2RlZWM0ZjUwODJlNDdlYmIwZmIxODExODEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlYTEzM2IwY2NjNWJiMGMzZTBmMGJiZWRkNTg3MThlMzU2Yjk1ZTJjZjM0MGViMDgxZWJlNWYwMzQ0ZjBmYTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRmMWM1YTg0OTNlNWVmNzE3NTQ4Mjk3OWZlM2QyNzYxMjRmNmE2N2NlNjZiOTZmZWE0OGU3ZjQ0ZTFkNzU2YzkifQ"
         },
         {
-          "resource": "repo://src/web/main.cpp#L110-L145",
-          "version": "repo-lines-v1:sha256:4a3ce86f657ab43b457c1a7cc8f5fa14b0d866a2ad53ef5eb45e4eb7c940f29a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiODUzNDFkMmExYzg4YzQ5NzEwYWZhOWMyZTdiZWE4OTdjMzk1ZTRkYWQ2YzZhNzkwMmEwNGYxMDJkZWQ1MmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmZTQzZmI5OWE5NTdiNzhlMmVlYmRkYTNkMDQ3NmI1ZjA0OGEwN2Y0MjcwNjk5MTA0MmQ0ZWIyOTUyNzE4YjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlYTEzM2IwY2NjNWJiMGMzZTBmMGJiZWRkNTg3MThlMzU2Yjk1ZTJjZjM0MGViMDgxZWJlNWYwMzQ0ZjBmYTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRkN2U5ZjMyMDk2YjIzMjQxZjVhOWFlODEzYTI3MmNjNTk1NTkyZmUyZWY3NGQyOWU1MGY2Njk4ZTJiMjM5OWMifQ"
+          "resource": "repo://src/web/main.cpp#L110-L159",
+          "version": "repo-lines-v1:sha256:d67e14aef1a524ea1d86ea331f614a77e228e72e159cd74486d05eb121fce0b0:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiODUzNDFkMmExYzg4YzQ5NzEwYWZhOWMyZTdiZWE4OTdjMzk1ZTRkYWQ2YzZhNzkwMmEwNGYxMDJkZWQ1MmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU4YzY0YWYwODA5ZjljMzMxZGMxOWJjZWFlNzEzZjk5YmRmZjI5ZTU3ODRmZGQ2NWZlYjFjOTM0ZWRmOTZhNzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlYTEzM2IwY2NjNWJiMGMzZTBmMGJiZWRkNTg3MThlMzU2Yjk1ZTJjZjM0MGViMDgxZWJlNWYwMzQ0ZjBmYTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU4ZDE2M2JiYWNmNGE5YTM2NjBkOThmNTM5NDQwNjIzODYxMWIyZTc0MDk2ZGY0NDY2NmU1NmU5Y2RiMzg2ZGQifQ"
         }
       ]
     },
@@ -36,15 +36,219 @@
     },
     {
       "id": "claim_dc23b4515ecb4fdf9bc250c7f05175c8",
-      "statement": "Gun/effect editors are local and save only the selected configuration group; reset does not persist until explicitly saved.",
+      "statement": "Gun and effect editors are local to the developer console and persist only the selected configuration group under scoped SettingsStore keys; RESET changes the live draft but is not persisted unless SAVE is invoked.",
       "evidence": [
         {
           "resource": "repo://README.md#L159-L189",
-          "version": "repo-lines-v1:sha256:3970ff2da3a823c906a626bd693559b40354efe616e3e0ec1d378f79d672b824:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkOTZhMzdhZmEzM2Q3NmMwZGMzZTI0OTAyYmQ5NmIyMzU4ZmVhNTAwNjVhODU5MWQ5ZmM1MDM3ZmY0MmE3NWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1OWRmN2JkMTYzZTUyMTQ0NWE2NDA0YWQ2N2E4ZDRiNDFjYjgxY2YzYjlhMzdiMjViNWVmMDc5NGNkYzcwYjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI1YmFlNGI5YzJmODMxMDc0NTM3ZGFhOGMyNzU2NTA3MzE0Y2Y5NjkyZDRkODE2YzJhZmU1NDc0ZGMyOGQ2Y2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJmNTFhMGU4OTVkYjEwMmNhOTk1Y2RlNGZjMjJiNWJjZDU2OTRiZDllMjQ1OTJkNDZhZjEyNTE1MjZiNGE0NGUifQ"
+          "version": "repo-lines-v1:sha256:e09787678a9445ea0f4f6dfb6cdbf090104dae832702433e1c0233069a85811e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIwZTU2YWEwNzM1OWM2NWJiZGMyNGExOGI1M2Y5N2M0MDNhNDE4ZGNmYmJiNWUzN2Y2ODc5ZjU4MjM4ZDE4MTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1OWRmN2JkMTYzZTUyMTQ0NWE2NDA0YWQ2N2E4ZDRiNDFjYjgxY2YzYjlhMzdiMjViNWVmMDc5NGNkYzcwYjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3ZWRlMzY4OGJhODE5ZTUyZGZjNmRhOTMwZDNmOWY4MGIxYjMyNmFlNzRhN2QwZTRjNjU2ODNlY2RkYTc2NzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJmNTFhMGU4OTVkYjEwMmNhOTk1Y2RlNGZjMjJiNWJjZDU2OTRiZDllMjQ1OTJkNDZhZjEyNTE1MjZiNGE0NGUifQ"
         },
         {
-          "resource": "repo://src/campaign/contracts/ui/stationoutfitter.cpp",
-          "version": "repo-file-v1:sha256:38de258fb15ae9218ded4ebabe376551c71f431769daa7ee9105ca12cbe21bd2"
+          "resource": "repo://src/ui/developerconsole.cpp#L154-L162",
+          "version": "repo-lines-v1:sha256:617db0b94b2efba4231ba8b98531c969ad8c5bb68caf452ee3dd7dca4ecdd8b9:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODBkOTM0ZDY3NTcxOWUwZWE2YjA4NzI5MmJiYzk5ZTU1ODEwNjZkYWJiNTg0N2E2YjU3NGM1ZjI0OTNkZDc5YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmE1NzVjMmM2NTg1ZGUyYTU1M2E5YTU3YzMzYWYwNDhiYjhkZjdlYTlhM2VmZGNiZDQ4ZjJlYjNkY2RmYmUxMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzU2NmRmYTA4N2UzYzczNjkwMTA2OTUzZmQ5YjBjODM0YTkzNTI5ZTk1M2ZhOTE1YjAyNjM2MGMzOGRlODg3MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTViYjA3ZmEwMTE0ZDcwMjM2M2ZiNzA4NjJkNWIxNjQ1MWIzYmQ3MWQ2MzNhNWZiMTFkYjg0MmNlMWU2OTEzNiJ9"
+        },
+        {
+          "resource": "repo://src/ui/developerconsole.cpp#L174-L181",
+          "version": "repo-lines-v1:sha256:1982c5a0e5dfdbb8f259f5b07479cb69835fe36bdd8dccb00597ecac32192d9c:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2U2YjY4YjExZmI5Njk0ZTkxMGJlNzg4OThhNGRmYzA3M2FhOGQ0N2ZjNjA2M2E0NmNhZWIzZGQ4OTE0Y2I4OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzI4NTM3NzgyN2NiYzJjNTA1OWU3OTFkNTI4ZmVlNzI0ODcyNTEwZGE5YTFmYzllMGNkZWEzZjRiODc5M2IyZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDgzZThkMGFmNWRlMGE5Y2NiMGE4ZTE2Y2M0NGI3N2RjYTMzN2NhZTM3NjZmN2Q0NjI3YzUyZjcwYWQzOTY5NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2JkZjM5MzRiNGMxZjg2MzUzNjIxNmRmZTgyYzhiMzU5OWRjOTNlYTdjZWRiMzlhZDE1NmY2NmViNDE2OTA5OSJ9"
+        },
+        {
+          "resource": "repo://src/voxeleffect/combateffects.cpp#L131-L135",
+          "version": "repo-lines-v1:sha256:9c785200d2117ad179ea8cea74d3602925a43d5d2bdac64efa539cda42ee3852:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzlmM2QzZTQ2NzQ2NmFhMzQ4YzkxMWViYjc5MGJmZDViMzA3M2JlMDEwYjRkYzE3NTc5ZGM5YmYyYzUzZjg5ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWM0OTJkZmU1NDI1ZDVhZjQ1NDJmMmY0OTFmODdmY2E0ZTVmMmVjZmI3Y2JhMzRlYmVhODBhNzYwZDQ4ZmM3NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTk2ODE3OTc2NzM2YTEwYzBhYmJlNDBmN2Q5MTZmNzliYzRlNWY4ZWI2OGM4MTY2NzdkODVkMjJiODI3YTljNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWI1ODRkNjJlMjA5OGMyMzgzNGNhYjczMTkyZGRlY2NmOWE5Y2NlMDgxY2YwZTE1YjhiZTg0NjRiYzdjMGNlOCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_f84eedabe7cc4820b3969911e28be3dc",
+      "statement": "CombatEffects owns the client-side presentation model for gun and shield visuals, organized as nine settings groups (six guns, hull shield, sphere shield, global) whose bounded fields drive muzzle, projectile, trail, impact, recoil, shield idle/hit/break/recharge, brightness, view distance, box budget, and camera kick.",
+      "evidence": [
+        {
+          "resource": "repo://src/voxeleffect/combateffects.cpp#L14-L145",
+          "version": "repo-lines-v1:sha256:815ed772cf4cd843e6857d8038baa854d3ce84550c46f73aeed1753ed1ed6c2d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzZjhhNTIyNzZjYmEzN2U4ZjgyMGFlOGM5NjYwZTI4ZDBlYTU2YzAyYjI5Y2E1YWFhMjEyZTFjNDUyNWViZmJlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI5MTI3NTVhZGEzZDhmMmUzZjBhZWQ4NzEzYTNhYWFhOTcyZGEyMDEzOWZmYzBiMzg0NmEwZWYyNTk3MzgzNWFjIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIyZTViNzJlNzUwNzdkZWU3OGVmOWJhZGNhMzljZWQ2MjIzZTAzNjZjNmYwNzU2MzI3ZjBlOGVkNmJhNTI2MjlhIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiNGExMzYxNjBlNTU0OGRiNjUyZTM4YTFkNDc5ZDkyNDkzMTU5ZmY3NmFmYTc0N2UzNjVjYjA4YTA2MGVlZjZlIn0"
+        },
+        {
+          "resource": "repo://src/voxeleffect/combateffects.cpp#L208-L320",
+          "version": "repo-lines-v1:sha256:c20a57ef98dce32b414547b1de7a0be8810a49479d44eef386016282144e95b9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIyNmE3YTI1ZjYzN2Q3ODA2MzEzY2UxODNiZTRiYmJlNWY4NTFmZGQ1MTJlNTRjZDQwMmY4Yjc5ODY0ZTE4NGQyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJiNjE1M2ZkMTM4NTA3Yjc4NTYwM2RkOTA2MTFkMDE0MGFjZDUzYzBhZjkyNWMwYzI4MmE5YTIwYWEwMDU4N2FiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI5N2FhMTgxYzE2ZTNjNjgyMjA1NGI1ZGZkMjQ2ODVjMmI0MzRhYmRhN2I3MmMxZGRhODgzZjdkMjQzYmE4MzdkIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJjNDQ2OGU2MjczNjg3MTQ1NzA4MzQyMjc1ZDlkM2Y0ZTVmMGFjNDgyNzFhNTBmOTkyNzU2NzM5MzMxMDZkOWM2In0"
+        },
+        {
+          "resource": "repo://src/voxeleffect/combateffects.h#L21-L28",
+          "version": "repo-lines-v1:sha256:03d3d52a00b525aa9b05488b0292140f6568fc68ed7139d0ada9cd65ad74b41e:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTEwZjMyMGNhY2IxZmQ3ZGYzZGZmYjMyNTY5ZTIyMzhiNjc0ZmUxYzBkNjM3Nzk4ZThkZmU2MzMwY2RkZmJiMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDgyYzMwNTVmOWFmNGJiMjcxM2ZkYWE5ZGYxZDVkNWQ5MTZjODBiOWJiNzdlZTk2MGMzZmQ1ZjU2MTczMmFmMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGYzNWVlMzRhMWFhMTdkYzIyMGQyZWUyZDlmZWM2NzMxYmI4YzBmY2MyOWJjNTllODFkNzZhYTAxOWM2OWNiOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjEyNzRhN2Q1Y2Y3NDRjMDNkNDJhYjFkYTk3ODc0ZTY4MjdhYWRlMjcxZWYwZTMyYmU0ODc0OGU4MTI1MTBhNyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_62ae26d975ac4deb9647814061ddaa53",
+      "statement": "CombatEffects produces a transient list of CombatEffectBox items each frame from bursts, trails, shield pulses, and shield states, bounded by the global BoxBudget; nearby simultaneous shield hits merge into one bounded pulse and break/recharge transitions derive from the entity shield fraction.",
+      "evidence": [
+        {
+          "resource": "repo://src/voxeleffect/combateffects.cpp#L199-L292",
+          "version": "repo-lines-v1:sha256:7d042fe9e1f3faa6f205860e7dc978ef48cb529ac12599276135962bd0e0f1c9:eyJzZWxlY3RlZExpbmVDb3VudCI6OTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4YTkwZmY4OWE2ZGUzMWIxMjc4M2FmY2M1NGE5ODM3ZWFjMDY3MmE2MDVhNGRmNWNhZTM3ZDgzNzlhMWYzMjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4ZjkxNmU5MWVlYzQwOTdkNDNjYjM2MTA2OGIzNDNmYzIyMmMyZWMyNGFiYjc4Y2YwN2Y3YWZhNGEyYzQ3ZjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdkMmUyM2FmODhhZjc3ODFjZGJmM2JhNjkzNmVhNmYyMzJkY2NiYTE4OTZjNjZiODE2MWEzMzU4NTg5OWJiNWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwOGEwYzc4ZTMzMzQ3MTk5NTM4ZmZjMmIwNzhiNWI5ZmQ4YWZkMThlYzJhY2JjMzZjYTY5NGRmYTE5NWQ0ODgifQ"
+        },
+        {
+          "resource": "repo://src/voxeleffect/combateffects.cpp#L318-L324",
+          "version": "repo-lines-v1:sha256:d3d95b7d5eb6f0a499d5aaac4b2238546b1d25ea26feeb2fedbd4737fc683ee4:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDhlOWZiYTVlOWNhZmM1MzRjZDg0OWQ4OGY1MTkxYTI1NjExZWNlNTYzODAwMjU4YTJmZDAxYTFhYjQ4Njk5NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmMwY2U0MjdiMjBiZjc5NzRiNDc0MDAyYzUyODMxZGM0ODkyNGRjYjNhNmE5NGIyYWY3ODY0OTIwMTQ0NWJkMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjllMzRmMjNjMzIyN2RmMjhkMGJhYjM3NjA4YjUxYWMxOTNhOGM2YTc3ZjIwNWYxNjhiOWNiZTI2N2NhMWViMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWY2MTc5NzM1OWQzYThjNWNjNTFiYjlkZmFjYjkxM2U1NWMzZmQyMGU4M2UzMTNlMDY5Yzk2Zjk1MzQ4ZDE4NSJ9"
+        },
+        {
+          "resource": "repo://src/voxeleffect/combateffects.h#L93-L137",
+          "version": "repo-lines-v1:sha256:7d233a4ed638fec0e8df2833268fcd73e33df2e863c18befd791f786cd88d3a9:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllZDBhYTQxYzE1MTY4NTAyOTUyZGRhNTIyMTFkMTBkMDIyNDFlMzE2YzYzNzFlYjJiYzQ5MWQ5OTY1MmI2MjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJlYzFmMzhkYjRjZWEyYjQ0MmZlZjlhOTFiNTkwYzQxZGU2MjFhNWVjZTkzN2ZiMzZlYzI3MDUwYzczNWE0MzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUxOTVhYTdjZWQ0YWI5NDEyMTgzNjE2ZDVlMDgwYzhjMmJiZDYzY2NmZWZmYTY0ZmE0OTgzZTdlZWQyMWVhMTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhMWQxYTYzMzkwMjI5Yzc5ODM0N2U4M2EwNDA1NDQxYzk0MDAwMzUyODRhZDE2OGMxYmY2Y2RmMWQ3MGEzNzAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8e5c1fbdd1b7497abb5d7b7f8ba32885",
+      "statement": "CombatEffectRenderer draws the box list with the data/shader/effects/combat program as 14-vertex triangle-strip boxes via glMultiDrawArrays with additive blending and depth writes disabled, saving and restoring prior GL state.",
+      "evidence": [
+        {
+          "resource": "repo://src/voxeleffect/combateffectrenderer.cpp#L13-L19",
+          "version": "repo-lines-v1:sha256:06c51506bb176f78e49b99212b2fbcc9e954200b841992aacf1a0c7eed3a1856:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWRkNTdiNGRmNDcyZDVmYjgyNzc4MGI5NWYxNzYxYTlkMDY3YmNjMWVlMmM5ZjhiYWQ0MDIzZGU2ZGI2N2EwNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWQ5ZTEyNTQ2NDI1NTc2ZDNkZWFlOGM5YjlkYmYxMjhkNWQ2ZGRhZjVkN2ZlODU3OTM0OTI3ZGVmZmEzYjlkZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDgwOGYzNTcxZThjYjc3ZjBkNDRhOWEzY2IxMDI4YTFmZWE1MzdjZGMwNjJhOTNkNTFmNjc1ZTBmNzQ1NjJiMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDZhZmI5ZGQwOWU1MjUzYTQwNzVlYzc0OGVlODRhMTUzYmZkNDQwZWNjNTA3MmQ5ZDJjNWZkNjFjM2ViNjg5OSJ9"
+        },
+        {
+          "resource": "repo://src/voxeleffect/combateffectrenderer.cpp#L26-L92",
+          "version": "repo-lines-v1:sha256:9abda6a7712b403503606355a97cee9a737691958c870c9cce6b061c1139f41b:eyJzZWxlY3RlZExpbmVDb3VudCI6NjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkYmRhYzBmOWZkZDQ4MDY2ZTAzYTllZDJhNGNkMDY0ODRjMTY5NDgxYmI5YTMzZjdlNzc4NTNkZTRhYjZmYzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhOGQ2M2Q1NDI0MjM4OTk5MzhhN2E4NmE3OTYwOGQwMTkwZjY4YzU2N2Y0MzdlMDdjY2QzYzc4YWZlYzYzYjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNiOGFmZjIxMGRiMTgyNzg1M2UxZjkxNGVjNmJlODRmOThiNTQ5MGQ0YjUxNzI0MTRiODIwNTQ4NjE1YWU2ZWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5f654ce1c718454eb8818891d7c27224",
+      "statement": "VoxelParticleEngine is a client-only presentation subsystem owned by World::ClientPresentation; a headless server world throws when particleEngine() is requested, and generators skip spawning on worlds without presentation.",
+      "evidence": [
+        {
+          "resource": "repo://src/voxeleffect/voxelexplosiongenerator.cpp#L48-L52",
+          "version": "repo-lines-v1:sha256:847bac6854d50864d1a8e9a261530718b5fc8bd25295996680a59645dd3132d2:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGFmOTNmYjZiOTk3NjdiZTIwNzU4MzgzZTI3ZWQ5OTEyMjljZjA1NGE1MzY1NjNiZDQwYmRjYzA2YTcwN2ZlZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTg3ZjkwOTA3NjUyNGQ1MzM5NWI4MTEyNTA2MjNlMDg2NmFlYWE1NWUxZTAzNmMwOWZhYmExNzA0ZGE4NDEzYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmQ1OTIzZjQ2ZDQ1ODMyMDQ4YWI3YmQyZDU4Zjc5NmM2MzQxZWRiMzcxNjE5YTYxZTIzZDFlMzUwZWNjOTNhZiJ9"
+        },
+        {
+          "resource": "repo://src/world/clientpresentation.h#L12-L18",
+          "version": "repo-lines-v1:sha256:4d2b8bf08ed2891cc2f7bde4186d128b60f6cca3f41f2e5cd64d4d9e94509eba:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWYwOGZkNjdmNDAyMWEzMzgyYjg0NDdlZmYzMjc1ODcyYWUxOWViMGRiYTM2YWQyZDk0MmQ1OWUwZjUxZDU2YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDFhNGI1OTA2ZGVlMGNhMTU5ZWRkNmMxMzBlY2ZmNTEzYWI1Zjc4ZmY4YzJkOWQ2YzJkMDE3Y2UxMTE3OGNhYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWVmMjkxMWUyOGYxYWNiYjQ3ZTZkMGMxODc4MDNhMjg0OTM0NjNmNGNjYjA0MDhjYmVlNmNlMGE5Njg3NjJkOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjEsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWExZDFhNjMzOTAyMjljNzk4MzQ3ZTgzYTA0MDU0NDFjOTQwMDAzNTI4NGFkMTY4YzFiZjZjZGYxZDcwYTM3MCJ9"
+        },
+        {
+          "resource": "repo://src/world/world.cpp#L85-L96",
+          "version": "repo-lines-v1:sha256:4782605a6e79d96745a248cb407ed274f0b89eaa9981e2154ca249805c398f30:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM4MGZiOTYyMjVlZDZjMjQzMWFkZmFlNjlhMjVhNDI5NjExZjA5NGRjYzE1ODk2NTRmMzgzYmVkYzExYjM5YjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE3YzY3OGQwY2MyZGY5NWI5NGQ2NDllNTE2YjlkYmI4YmFlNDMwZTJkZDlmMDJlNTAyYTNhOGEwN2VkNDdiNzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlmY2QzNjNiZTg1MTU0ZDhhOWFiY2M2M2RkNDFjNzJhOGNkOTU3OGYxYjFhMDM0YzhlZmMzYTlhOGFkMTQ4MTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZiMTgwOGQ0OTdhYjhkMTM1Y2JiYzQyNzE5MWJhNDAwMmU5OWQzYjQwMTFjNTg4NTc3M2I4MDQzM2E3M2I0MDcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d955909854fa40c7ab025a65d43a41a3",
+      "statement": "VoxelParticleEngine keeps a CPU buffer with a free-index stack and a dirty GPU range; addParticle doubles the buffer when full, and particleChanged coalesces dirty ranges, flushing the previous range to the GPU when a spawn would widen the pending range by more than 512 entries.",
+      "evidence": [
+        {
+          "resource": "repo://src/voxeleffect/voxelparticleengine.cpp#L64-L156",
+          "version": "repo-lines-v1:sha256:a871d63812c15aca6a49cf8d2cd271e9e817a15c024cdd67b418d349b0f9efc0:eyJzZWxlY3RlZExpbmVDb3VudCI6OTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY4ZDNjYmNiMDllYjEzN2U1Mjg4MWYyMjIwMjhjYTFkMmI0ODM3ZjAyOWFkZGJmMTg3MDc1ZDA2MWJhNmUxZTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRjNTgyNmVmOWY1YmVhM2ZkMTIyZTM4MDRiYTdlZmFiNzJjNGY3OTJlNTQ4Mzg0YzIwZDlmN2M2NGVlMzQ0YzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNmOTBmZDEwMDI0Y2UwYmRmYzU1ZWUzYTU5NmM1MGM5MjZhODc2MTZjNDA2NjlkY2JiZDQ1MGI2ZjExODUzMzUifQ"
+        },
+        {
+          "resource": "repo://src/voxeleffect/voxelparticleengine.h#L56-L65",
+          "version": "repo-lines-v1:sha256:ac1483ef3532b01e4cf3172067b30366e133730f2e8dd0f111d87b8cc5ae46a0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxYjhkNDFjNmJlNDE2N2EzYjZiMTU5YjQwMmEzYmQ3MTZmMzkwZDJjMmMwZTFjYjJlYjEwNzRkZDM4MTQzZDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3MzgyOTdkN2UzZDViNDg4YzkyODU2NzIyNzQxOGFkYTg0M2FjZWNlYTIzMTI0YmQ1MWFkOTQyMmRiNWZmZmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkxZTNlMzE0OTdlOGMyODVmODZiZmU3NGQwZDkyN2ZmYzgxODUyMzU0MmFhNjMzNDNkN2VmMGQ2ZGQzNzY1OGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE5NjIxNTdlMDBiNmIyMDMwYTBmOThjNjk4Y2Q0NDA5ZjM4Mzk2ZGU3NWQxNmEzM2FlNmYyMTg3M2NhOTJkNWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_dae4af774ec54ddc864609db2cd0db9f",
+      "statement": "VoxelParticleEngine skips a spawn that would intersect its creator within 0.5 s, and VoxelParticleRemover amortizes expiry and intersection checks over a rotating window sized by particle.checkinterval, using a four-thread ThreadPool when particle.multithreaded is enabled.",
+      "evidence": [
+        {
+          "resource": "repo://src/voxeleffect/particlechecks/voxelparticleremover.cpp#L14-L63",
+          "version": "repo-lines-v1:sha256:cadf2c1962ca715b858fd25c78d58339c2785082dcc8c02bbfdca1e4bbd7ef61:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2YzQ3NDEzZjA0ODI5NTNhZWE3NDllZjg1MGY5MjI5MGI3MzM3OWFkNWM0YjQyNDNhZjI0MmIwYjFiMWVlZjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUwMGU4M2I3NDliNjZkZmE1N2E3ZDExN2NmNTlmYmU1ODhlMjgwZWI5YmNkMWFkMmRjYTg5ZjI3MWMyNTkxODUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk3ZTFkYzA1NDQ2Njc5NTgzNzJmYjg0NGE5ZTQyMmY0MTZkM2RjNGU1ZDU5NjQ5ZmE4ZGEyZDlmYmRhNGQ1MTcifQ"
+        },
+        {
+          "resource": "repo://src/voxeleffect/voxelparticleengine.cpp#L29-L30",
+          "version": "repo-lines-v1:sha256:b2c0cbc6847032249bd9c2337141a436f66804089ca543d69b3b769a86c6ed7f:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTEzYzJlNmY3MWQwZDE3MmRhNjUwZWY4ZDg0OWUwNDE1NmI4MjBiNzhlODJkMzg2Y2RkYzg0YzE2MWQyNjg1OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODY4Zjc2MWQyMTY0YTg3OTM1OWZhYTc5NTVlMDc5YjY4ZTUzOTMyZDIyNDYxMzNmNDY4OWNjNGI3MTUxMzc1YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWZjZThhOGFjMTgwMmMxYWRkYjQ1MTVkYTk3YjkzMTQ3M2YwYmE2ODcyYTQ1OWY1NTE5Zjg4ZjE0YTA1YTA1YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYThkNjVhMDg5NTc4NTc2MGRkMWE2MzNlM2U4NjM2ZjkwZjY4ZTZkYzcyYjM3Y2MxMzU3MjdjY2Y4YzM5ZTU5NiJ9"
+        },
+        {
+          "resource": "repo://src/voxeleffect/voxelparticleengine.cpp#L64-L68",
+          "version": "repo-lines-v1:sha256:e85632ba12c64ea4431ac36b3bbd6bf384e655edad08efb1d92bec2abdfa875e:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjhkM2NiY2IwOWViMTM3ZTUyODgxZjIyMjAyOGNhMWQyYjQ4MzdmMDI5YWRkYmYxODcwNzVkMDYxYmE2ZTFlMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDJiNDA1YmExYTRkZDIyY2JkNzc5MGMwNzM3MmU0MjdhOGEzOTQ5MmJmZTc0MjIwZDgxYWJhMjE5ZDcxNmY0YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGM1ODI2ZWY5ZjViZWEzZmQxMjJlMzgwNGJhN2VmYWI3MmM0Zjc5MmU1NDgzODRjMjBkOWY3YzY0ZWUzNDRjOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGQzNDFiMzFiYjEzMTBlY2I3M2NkNmNhZTgzMjdiMTEwZWQyYWJiYjI1M2FkMGRmZTY5ZGI3N2EyNGJkZjI3MSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_025d35272a99440397636b067e06226a",
+      "statement": "VoxelParticleRenderer draws all particles with a single instanced GL_TRIANGLE_STRIP draw using a shared voxel cube and per-instance attributes at divisor 1; the vertex shader integrates position and orientation on the GPU from creation time while the fragment shader discards fragments past f_deathTime.",
+      "evidence": [
+        {
+          "resource": "repo://data/shader/voxelparticle/voxelparticle.frag#L20-L27",
+          "version": "repo-lines-v1:sha256:7f7abd5917d9c69ae179fe8effb0ba5e3f4857913f2990aca6b2cec882eecf2b:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTE3MDk3OWZkNDFhMDY4MDU3NTFhNGM0NzY3YTg4MGZmOTZlNjEyMTViMzYwMTRhY2NjNzM4ZWU5NjNlODExOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTM2NTM3NTUwYmZkODRlM2ExMDE0MWE4OTM1NmRlMDFiN2ZmMjRhODQxYWE3NjA2ZWYxN2ZiN2U3MmNjYWZiOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzhjZTgxYThmMTM1Zjk5YzUwYWE5NTc2YTZlM2ViZjM1NWI1NWZiNjc3ZjliYTMzZGQ2OGNkZDc1M2JiODFiMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTM4ZGU3NGJlOTdiZjNhYmE3ODcyYTYxYmEwZTQyMDg0MDA4YzgxZThhMjAyYTYxMjEzNGM3NTVhYWY3ZmEwNiJ9"
+        },
+        {
+          "resource": "repo://data/shader/voxelparticle/voxelparticle.vert#L32-L48",
+          "version": "repo-lines-v1:sha256:854f59a8eb9ca855a9d0727a2cd814b8f48797f0455de93ae498ff53e6de9e44:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxNzA5NzlmZDQxYTA2ODA1NzUxYTRjNDc2N2E4ODBmZjk2ZTYxMjE1YjM2MDE0YWNjYzczOGVlOTYzZTgxMTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0MTg5ZjY4MjdmMjBkMDUzZjI3Zjg2YjBmMGYxM2MwZDRkZWM2MjZkOTc0NzUzMzZmYjYwMmMxOTVhYTI3OWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVkNzMxZTU1OTM0MzUyNWVhMzVkNzY1NzIzNzM1NDdmNjYyZjBmOWQ2Yjg0ZmZiZmYxZjllOTY1Yzk3NTZjMWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkzOGRlNzRiZTk3YmYzYWJhNzg3MmE2MWJhMGU0MjA4NDAwOGM4MWU4YTIwMmE2MTIxMzRjNzU1YWFmN2ZhMDYifQ"
+        },
+        {
+          "resource": "repo://src/voxeleffect/voxelparticlerenderer.cpp#L53-L61",
+          "version": "repo-lines-v1:sha256:dbd9c124247f521f94fc6944b108ff3cba9e386bebc4bd2198abffb08f75cf8d:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWQyNzNiZWE1YjdlZWM1MjFjYmU5Y2EzN2I4NWIwMGM0YmQ2MzIyYzYwNTE4MTMxYzcyNTQ4MGFjY2MzZGZiNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjgwMjU5ZDViODBkMzkxNzBlOTRhOTJhOGJkNTg4NGU5MDg5MmNlZDJlZTAxMzNmODUxZmYzZWNjOTBiZTVmNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTQ3MzVmMWY2NGVjMTllYzMzZmYyNWVlM2JkMjc0YjEzMzQyNzQxNjE1YmM4NTNiY2IyZjhlNTkyZDhjYTA5YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjA2ODAzZjhlMzgzNjdhNmI0OWYzNzVlZTNmZTliYTgxNDU2NGQ0ODI3YjBlZjIwOGIxNTRjY2EwYzQ3MzQ5MSJ9"
+        },
+        {
+          "resource": "repo://src/voxeleffect/voxelparticlerenderer.cpp#L86-L121",
+          "version": "repo-lines-v1:sha256:39b82666357ecb9bba0884618c37a0e683150d528631ab675335765b0fcb1a22:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMTNiODE4OTNlNmE2YzVlMDEyYjhmNDI5NTM4M2M2ZDk2ODI3NWVhNzYyNzVjM2JkNThmNjVjZmYxZjg5NzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFmMDRjNWUwM2Q4MzA4MWI3N2QyNzI5MTZlM2RjNjU3MDBjYWE5ZTk2Y2EyODY1MDZjZTE3NDdiODc0ZDUxMzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJkY2JkMmQwYmQ2YTg1YTRhOWY3ZDE4ZjMwMTVjMWUwMmNlODM0MzZiYjRjYzRjNTcxNzUwMmZkOWI1M2UyODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkODA4NTY1NzZlODU3ZGFlOWIzYzAxZWFkNzc0ODM5YmYyNGZkYzZkMTkyZjMzMzIzNmRjMmZhMDM0MzkwMjAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_563709f7d5c143c59ceef6b8e2a993ab",
+      "statement": "EffectSequence steps a private CombatEffects model at a fixed frame rate, validating group and kind and rejecting mismatched gun/shield combinations, restarting when seeking backward, and producing deterministic per-frame geometry for a given settings state; transient shield sequences suppress idle decoration that only shield-idle keeps.",
+      "evidence": [
+        {
+          "resource": "repo://src/voxeleffect/effectsequence.cpp#L43-L58",
+          "version": "repo-lines-v1:sha256:23fd90fe21d3adb52721c35c1483747a30895fcf9b739be5a5020e8ba9f7c58d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkYTliZmQxNjViYWE5ZDY2NTY2ZDFhZTNkZTI0NjI2MTBhZmU4ZjNlNTkxMWJlM2M3OTVmNTcyMTIxZjdlNGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyNmRlMjBhZmZhM2FkN2NkY2RiNjQyNWJjYTNhNzg4NWJiOGNlNTkwOTMwOTM2ODhkMmYxZWU2N2EyMjk1Y2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
+        },
+        {
+          "resource": "repo://src/voxeleffect/effectsequence.cpp#L6-L21",
+          "version": "repo-lines-v1:sha256:ebb83f27c33818566ccbcde15bf96cb02940204c7fce0ef170450a4de68646da:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2MDcyYzYyNWE3MzAxNmQ2NzIzMzI1ZmRlNDhlOTZjOThiOTgzYTgxYWQyYzY3YjhmMWUxOTY0NWNhNzI3MWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0ZDFiMmJmMzVjYjkyYjFiM2UzYTI5YWNjNjY3ZTg3ZjU2ZTI4ZTkwM2YwN2UwN2NkNDJjZmQ0MTI3ZTIwZGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJmNmRiMmVlMzk5MDU2ZjY1Y2M1ODRhY2JmZGViZjlmZTQ1NDQ3MzM1MmY2Y2FiYjg2ZjhkOGRlMTFmM2I3YzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjljY2Y2NDAxYTE5YmViMTgzODAyM2Q5MjhjZDQ3OWYzY2ZiMjFkYzJmOWIxNzAzYTFjZjc1NzFhODA0NmMyYWYifQ"
+        },
+        {
+          "resource": "repo://test/voxeleffect/testeffectsequence.cpp#L7-L62",
+          "version": "repo-lines-v1:sha256:9c832862e572d0a744695e41d61541dfca183ce0a25ed327ed980cc2b2c09f70:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzODNkMDc1ZWNhMmRhOWQyMTIyZjJhMTIzZWQyNGUyMDhiMDI1ZDM2ZmVkZGU5ZTBlZDY2OGEzZGI4MmVlNWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5YzEzNTkwNjY1NjMyM2QxYzVlYTQxNjU0ZWU2NmFmYjU4NWFjZGNmYWVhY2ExMjFkNWUzMGJmMTkzZWVkZDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMwMjJkMzdkZjA5NDI3MzFlYzI4Yzk1Y2Q0ZmJjNDUzNzZiM2JiZWI1OGVmY2I2M2NmZjc3YzllODY4OGE2MzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkZGQ2M2FkM2RlOTk3Yzk2ZDkwNGNiNTkxZDkxNWMzNzNlZjFlMWVkYWVlODhlZTZlN2Q4YTFhMTMxOWY0NjcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_16b0df48ae704a8c8108524395b3a1cb",
+      "statement": "The Effect Lab exposes a Module.effectLab JavaScript bridge with describe(), frame(index), set(group,key,value), and loadSettings(text); frame returns pixel metrics computed from readPixels, and the bridge never persists settings back to storage.",
+      "evidence": [
+        {
+          "resource": "repo://src/web/effectlab.cpp#L129-L180",
+          "version": "repo-lines-v1:sha256:eef3af526bf734076736c912a464027e633c30d85e5065fd2aa99b0205b21669:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1ZWRjZGI4OTJhYTQ5NGQxOWE2Y2FjYjk5OGI1YmZmOTk1OWU3YTY0MDY1YTY5ZGYwNDE4ZDQxYjdiODVmNWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0ZTkyYjM2MzkzNzM2YzY5MjI3NmQyYmQwZmZhZGE2YWI4NDNkMmEyNzQxNWJkOTFjMjdhOThiZjRiNjA4MzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM0YmUwMWQ2ZjhlMDU0MWVjMzZmZDhlNjExM2IxN2UzOGRiNzdlYzI2NzNiY2U3NWVhY2NjZmE3OTc3YmNhZWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM5OGZkOTA5NjYwYWVhNzg5ODk2OGVkNWVkNDdhNGE3NGNlNGEwN2EyOGQ0MWEwMDAxZDNhYjVhYzM1MmZlMTgifQ"
+        },
+        {
+          "resource": "repo://tools/capture-effects.mjs#L164-L181",
+          "version": "repo-lines-v1:sha256:caa0908698d9b2c1173b2f3b9550f1a25ab51d6a025d8d835effad0ffa2b6f3f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyMTUzNjg2YjM1NmEzYzIyZjA0MzIwNjQ1NTY5M2EzMWU1NWEyNzcwMWI4NmE5Yzg2YTQ1YzE5MDdkMTk0YTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlZmI0Nzg1N2VhNjA4NDg0ZDZhZjA2ZTY0MzMzMjdhNWQ0ZDliY2Y5NmFkMTgwMjVmYzAwYWIzYTYxOTVkNDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA3MTVjM2JkZDQ3MDk1YzlhMThhZDEwMzhhOGY1MGQxNDQyYTBhYTc0MDc0N2I3OTcwYzk1M2QwYjg3MWM4MDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUxZTgxNjU0NGE3YTIzNTI3YzFkZGNhZDAyYzY5YTY3YmNkYmRjOGNkZTk1OThjY2NjNzIxNGQ5NmM4YmFkMGYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_91d8a007f20e445090bf269ae1a07dc1",
+      "statement": "In capture mode the Effect Lab draws frame 0 once and waits for the capture script; otherwise it installs Space/Right/R keyboard controls and an emscripten main loop at the requested FPS that loops every 2 seconds for transient effects and 8 seconds for shield-idle.",
+      "evidence": [
+        {
+          "resource": "repo://src/web/effectlab.cpp#L181-L199",
+          "version": "repo-lines-v1:sha256:011d09e5ba3af7223ab4cd15c7611a8a2c3af04d1eda6fb2de24b2243f33669c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2N2EzMmE4MDIyNzc4NTM4YWJmMDBmOWU4MjliZGI4YmExYjcwODM5MGZmMGYzNTU1NmFkMjNjNzhhOWJiYWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU5OTgyNDAwN2NkNGNmMjlkNzcxN2U5MGJiNWY5M2RhMDgwMjdiYTY1ODYxMmE2Y2I2MmZhMjc1MjEyMzRjYzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJmOTMyOGExZjgzZjM5YTRmNWNlYzc3MjNjZGQ5NDZmNDUyZjRhOWM5NGI2ZWNlNTQxMzAxNjE1M2VmNzgwMjUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_fbbd100feb554902bccdcbce2b07354e",
+      "statement": "tools/run-web.py configures and builds the web/ CMake project with the Emscripten and vcpkg toolchains, then serves the build directory on 127.0.0.1:8000 and opens voxellancer-web.html, adding the scenario/group/effect query parameters when --effect-lab is passed.",
+      "evidence": [
+        {
+          "resource": "repo://tools/run-web.py#L18-L68",
+          "version": "repo-lines-v1:sha256:7060f773b03224d03bc1ae43b3229b7babde0470095faf7b25266d7cdc89a7ce:eyJzZWxlY3RlZExpbmVDb3VudCI6NTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmYzFhNTg2NGE0MTgxYTRkMDk5MjA2NzFlNTgyN2QwMjZmZDMxMjhkY2E2MWI2N2E1MTkzMzM5Yjk4NWRhMzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYzMmZhMDYyN2E2OGU1ZmMzZmIzOGQyODZmMTU4NGVlMjFlMDMwMzBhOWQyOTA4ODk0MjRiZDRiYmQxNTVkZTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg5M2JkNjZlMmJiNzFmM2I4YTkyNDA2NGJiZjdiMDdjNTkwM2E3NzNmYTRmOGMzNTQ2MDYwMzg2NjcxZDNhNzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNDEzNDBjYzIzOWExNTljZTliNjAyMmU5ZjYzMjI4MzJlMmVhZDc2Y2FlOWU0NzU0ZDIxMGViOGZiNmQ1ZTgifQ"
+        },
+        {
+          "resource": "repo://web/CMakeLists.txt#L48-L59",
+          "version": "repo-lines-v1:sha256:f7eeafb96176851aae246d17847ab613da30054aa4700b59d729d4fdc3e3e224:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlOWUyZDM3NWE3MjEwNDQ4YjYxYTk5Zjk4ZTdiOTI2MWE3NmE0ZmI2ZDQyODNiMDQyOGU4MzhkZTM1MDg1ZjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1NDU5ZWQ0MmJkOTY1NDQ5MDQzNzkwZGFkYWI2M2YwOWNlYmU5OGU4MDg3ZjkwOWFmNjk2ZTE0YTlkNGEzNWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY1NDFhMDQ4NTc3NzM4OTlmZjE5MDk0NmZiMjY0YzhiODlkMzQ1ODBhMWU4ZTZhZjNkNzBhYzNhYjk3MDk4YjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4782196723654245b5a435309f6b34c0",
+      "statement": "tools/capture-effects.mjs requires Node.js 22+, discovers Chrome/Chromium via --browser or CHROME_PATH, rejects existing output directories, serves an existing build over a local HTTP server, drives the Effect Lab through the DevTools protocol, and captures each indexed frame only after the preceding PNG is written.",
+      "evidence": [
+        {
+          "resource": "repo://tools/capture-effects.mjs#L145-L196",
+          "version": "repo-lines-v1:sha256:caf24a23277dbf7326de7f2ea01802e46c07fb7d3edf51c9db411261938458f4:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1MzIyMmRkYTljOTRlNjc3ZTBkNjA4ZTYyNDNkMmFiYmU1YzNkOTcyOTE0MWJmMWQxY2M5N2ZiZWU3YTExY2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0NzUyOWI4ODliYWJlZTBmYzFjYjk3NmYwMTkxNjk4NzhjMGZiN2IwMjU5ZWVmYmNiMGRmYzVkOGI0NGIwYTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgwMWQ4ZTI2NDdmNzVmOTViZjcwOTA0ZDZkNGVkOGE4ZTFkNGE4ZWViNGFlNzMxY2E5NjgyMzFkZDIwYmZjYTIifQ"
+        },
+        {
+          "resource": "repo://tools/capture-effects.mjs#L39-L70",
+          "version": "repo-lines-v1:sha256:5b0a805af716cb976b71dd0dda434a83367eee2ef62848f12262294646bdb9d5:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1ZDU5NjczZjcxNTM0ZjFkMTFjZTVkZWY0NmEwMjBlNjQ0MmFkNGNlZjc1M2UxY2M3MjBhZjQ1ZjkyYTBmZTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIwNDIwOGU0YzQyMDIwNjlhN2MyYjIyODMyYWNkMGQxNTM5NGEwNGEwNDg3YmJhZWY5OTQ5MjI3YjJlMGUwMzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ5N2U4OTU1YmExY2QzOTc1ZDAwZDM0OGNmZTUzYzEwYjAzYzA3MjQ5MTEwZjkwMWQ5YTZmMDI4ZGQ3MjIxNDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZmZDMyNGFkYTI4ZTE4MmVjYjZkYjFkYWM4NTgyZGUyZGYyYjY1MzQ0OWJmMTJiOWZmZGFjYjViODEzMjU1OGUifQ"
+        },
+        {
+          "resource": "repo://tools/capture-effects.mjs#L99-L103",
+          "version": "repo-lines-v1:sha256:446d6555b8e41ad025b6413298f98164da01b79078228ff7aa93392916883dd0:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWM1Y2M0ODEwMzRjODNjYzI4ZmI3NDUwYjFkYzIzZWUzZTM4NjcwZDAwYWE3NDJhNDZlYzhmYTEzM2NjYTg3MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzcxNzhlMTcyYzkzMjEyNzJiZWIyZjA2MjRmOTIzNDNiMjhkYWE4NDkyZTM4NTE3ZWNiNGNkOTlhMGE5NWEwMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTkzOGNlMTQwMjVlOTQyYWFhNmNhYzNlZThkZjJkYjgzNmI1NjY2ZDFjZjY3OGJhYmU4MGMzNjFkMmU1YTA1OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2IzNzYyOGIxNWMzYTE4ZGViZTllM2VlNDljODkxMzliNjhjYzZiY2EwOGU5M2Y4ZDg4ZWI4OTgzMGVlNjZhNyJ9"
         }
       ]
     }

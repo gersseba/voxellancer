@@ -144,8 +144,8 @@ void ShootingController::update(float deltaSec, std::vector<Handle<WorldObject>>
         }
         const float distance = glm::distance(origin,desiredPoint);
         aim.point = origin+aim.direction*distance;
-        const float range = gun->profile().enabled ? std::min(gun->profile().range,
-            gun->bulletSpeed()*gun->bulletLifetime()) : gun->bulletSpeed()*gun->bulletLifetime();
+        const float range = std::min(gun->profile().range,
+            gun->bulletSpeed()*gun->bulletLifetime());
         if (!fire || m_recharging || !gun->canFire() ||
             (WorldObjectGeometryHelper::sphereToSphereDistance(owner,target) >= range && !reachable) ||
             (m_skill.lead == 1 && !reachable)) continue;

@@ -1,7 +1,5 @@
 #include "gameplay.h"
-#ifndef VOXELLANCER_HEADLESS_SERVER
 #include "voxeleffect/combateffects.h"
-#endif
 
 #include <stdexcept>
 
@@ -12,9 +10,7 @@
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
 
-#ifdef __EMSCRIPTEN__
-#include <emscripten.h>
-#endif
+#include "platform/platform.h"
 #include "gamestate/game.h"
 #include "gamestate/gameplay/running/gameplayrunning.h"
 #include "gamestate/gameplay/paused/gameplaypaused.h"
@@ -26,17 +22,9 @@
 #include "utils/statemachine/trigger.h"
 #include "utils/statemachine/triggeredtransition.h"
 
-#include "scenarios/basescenario.h"
-#include "scenarios/battlescenario.h"
-#include "scenarios/gamescenario.h"
-#include "scenarios/frozengamescenario.h"
-#include "scenarios/friendlyfirescenario.h"
-#include "scenarios/missionscenario.h"
-#include "scenarios/scriptedscenario.h"
-#include "scenarios/piratescenario.h"
+#include "world/basescenario.h"
 #include "scenarios/largecombatscenario.h"
-#include "scenarios/shieldshowcasescenario.h"
-#include "scenarios/aicomparisonscenario.h"
+#include "scenarios/aiduelscenario.h"
 #include "scenarios/weaponrangescenario.h"
 #include "campaign/conquest/conquestclient.h"
 #include "campaign/conquest/conquestcombatscenario.h"
@@ -68,17 +56,13 @@ GamePlay::GamePlay(Game* game) :
     m_game(game),
     m_scene(new GamePlayScene(*this)),
     m_soundManager(new SoundManager()),
-    m_runningState(new GamePlayRunning(this, *World::instance())),
+    m_runningState(new GamePlayRunning(this, world())),
     m_pausedState(new GamePlayPaused(this)),
-#ifndef VOXELLANCER_HEADLESS_SERVER
     m_waitingInput(new GamePlayInput(*this, true)),
-#endif
     m_normalInput(new GamePlayNormalInput(*this)),
     m_freecamInput(new GamePlayFreecamInput(*this)),
     m_freecamActive(false),
-#ifndef VOXELLANCER_HEADLESS_SERVER
     m_mouseCursorFree(false),
-#endif
     m_initialScenario(0)
 {
     updateView();
@@ -92,6 +76,10 @@ GamePlay::~GamePlay() = default;
 
 Game* GamePlay::game() {
     return m_game;
+}
+
+World& GamePlay::world() const {
+    return *World::instance();
 }
 
 GamePlayScene& GamePlay::scene() {
@@ -114,11 +102,11 @@ void GamePlay::setFreecamActive(bool active) {
     m_freecamActive = active;
 
     if (m_freecamActive) {
-        m_freecamInput->setPosition(World::instance()->player().cameraHead().cameraDolly()->position());
-        m_freecamInput->setOrientation(World::instance()->player().cameraHead().cameraDolly()->orientation());
+        m_freecamInput->setPosition(world().player().cameraHead().cameraDolly()->position());
+        m_freecamInput->setOrientation(world().player().cameraHead().cameraDolly()->orientation());
 
-        World::instance()->player().move(glm::vec3(0));
-        World::instance()->player().rotate(glm::vec3(0));
+        world().player().move(glm::vec3(0));
+        world().player().rotate(glm::vec3(0));
 
         Property<bool>("vfx.drawhud").set(false);
     } else {
@@ -126,7 +114,6 @@ void GamePlay::setFreecamActive(bool active) {
     }
 }
 
-#ifndef VOXELLANCER_HEADLESS_SERVER
 bool GamePlay::waitingForRemoteWorld() const {
     if (!m_runningState->remotePreviewActive()) {
         return false;
@@ -154,49 +141,22 @@ void GamePlay::setMouseCursorFree(bool free) {
 }
 
 void GamePlay::refreshMouseCursorMode() {
-    GLFWwindow* window = glfwGetCurrentContext();
-    if (window == nullptr) {
-        return;
-    }
-
-    const bool cursorVisible =
-        m_game->mainMenuVisible() ||
-        m_mouseCursorFree || m_scene->hudOverlay().focused();
-#ifdef __EMSCRIPTEN__
-    EM_ASM({ Module.canvas.style.cursor = $0 ? "default" : "none"; }, cursorVisible);
-#else
-    const int desiredMode = cursorVisible
-        ? GLFW_CURSOR_NORMAL
-        : GLFW_CURSOR_HIDDEN;
-    if (glfwGetInputMode(window, GLFW_CURSOR) == desiredMode) {
-        return;
-    }
-
-    if (!cursorVisible && glfwGetWindowAttrib(window, GLFW_FOCUSED)) {
-        int width = 0;
-        int height = 0;
-        glfwGetWindowSize(window, &width, &height);
-        glfwSetCursorPos(window, width / 2.0, height / 2.0);
-    }
-    glfwSetInputMode(window, GLFW_CURSOR, desiredMode);
-#endif
+    platform::setCursorVisible(
+        m_game->mainMenuVisible() || m_mouseCursorFree || m_scene->hudOverlay().focused());
 }
-#endif
 
 const Scene& GamePlay::scene() const {
     return *m_scene;
 }
 
 const CameraHead& GamePlay::cameraHead() const {
-    return m_freecamActive ? m_freecamInput->cameraHead() : World::instance()->player().cameraHead();
+    return m_freecamActive ? m_freecamInput->cameraHead() : world().player().cameraHead();
 }
 
 InputHandler& GamePlay::inputHandler() {
-#ifndef VOXELLANCER_HEADLESS_SERVER
     if (waitingForRemoteWorld()) {
         return *m_waitingInput;
     }
-#endif
     if (m_freecamActive) {
         return *m_freecamInput.get();
     } else {
@@ -212,8 +172,13 @@ void GamePlay::setInitialScenario(int scenario) {
     m_initialScenario = scenario;
 }
 
-AiComparisonScenario* GamePlay::aiComparison() const {
-    return dynamic_cast<AiComparisonScenario*>(m_scenario.get());
+AiDuelScenario* GamePlay::aiDuel() const {
+    return dynamic_cast<AiDuelScenario*>(m_scenario.get());
+}
+
+void GamePlay::loadAiDuel(std::size_t index) {
+    m_aiDuel = index;
+    loadScenario(AiDuelScenario::ScenarioId);
 }
 
 WeaponRangeScenario* GamePlay::weaponRange() const {
@@ -221,60 +186,41 @@ WeaponRangeScenario* GamePlay::weaponRange() const {
 }
 
 void GamePlay::loadScenario(int i) {
-#ifndef __EMSCRIPTEN__
-    TextureRenderer loadRenderer("data/textures/loading.dds");
-    loadRenderer.display("Loading Scenario...");
-#endif
+    if (!platform::IsWeb) {
+        TextureRenderer loadRenderer("data/textures/loading.dds");
+        loadRenderer.display("Loading Scenario...");
+    }
 
     m_soundManager->stopAll();
-#ifndef VOXELLANCER_HEADLESS_SERVER
-    World& presentationWorld = *World::instance();
+    World& presentationWorld = world();
     if (presentationWorld.player().ship()) presentationWorld.player().setTarget(nullptr);
     presentationWorld.particleEngine().clear();
-#endif
     if (m_scenario) {
         m_scenario->clear();
     }
     updateView();
-    World& world = *World::instance();
+    World& world = this->world();
     world.setShieldShape(Property<std::string>("gameplay.shieldShape","SPHERE").get());
 
     switch (i) {
-    case 0:
-        m_scenario.reset(new ScriptedScenario(world, "data/scripts/scenarios/demo.lua"));
+    case ConquestCombatScenario::SkirmishId:
+        m_scenario.reset(new ConquestCombatScenario(world, ConquestCombatScenario::skirmish()));
         break;
-    case 1:
-        m_scenario.reset(new GameScenario(world));
-        break;
-    case BattleScenario::ScenarioId:
-        m_scenario.reset(new BattleScenario(world));
-        break;
-    case 3:
-        m_scenario.reset(new FrozenGameScenario(world));
-        break;
-    case 4:
-        m_scenario.reset(new PirateScenario(world));
-        break;
-    case 5:
-        m_scenario.reset(new FriendlyFireScenario(world));
-        break;
-    case ShieldShowcaseScenario::ScenarioId:
-        m_scenario.reset(new ShieldShowcaseScenario(world));
+    case ConquestCombatScenario::PracticeId:
+        m_scenario.reset(new ConquestCombatScenario(world, ConquestCombatScenario::practice()));
         break;
     case LargeCombatScenario::ScenarioId:
         m_scenario.reset(new LargeCombatScenario(world));
         break;
-    case AiComparisonScenario::ScenarioId:
-        m_scenario.reset(new AiComparisonScenario(world));
+    case AiDuelScenario::ScenarioId:
+        m_scenario.reset(new AiDuelScenario(world, m_aiDuel));
         break;
     case WeaponRangeScenario::ScenarioId:
         m_scenario.reset(new WeaponRangeScenario(world));
         break;
-#ifndef VOXELLANCER_HEADLESS_SERVER
     case ConquestCombatScenario::ScenarioId:
         m_scenario.reset(new ConquestCombatScenario(world, {m_conquestPlan.hostiles, m_conquestPlan.fleet, m_conquestPlan.hostileShips}));
         break;
-#endif
     default:
         m_scenario.reset(new BaseScenario(world));
     }
@@ -282,79 +228,62 @@ void GamePlay::loadScenario(int i) {
     m_scenario->load();
 }
 
-#ifndef VOXELLANCER_HEADLESS_SERVER
 void GamePlay::startLocalScenario(int scenario) {
     endConquest();
     m_runningState->setLocalScenarioActive(true);
     if (m_freecamActive) setFreecamActive(false);
     m_scene->hudOverlay().setFocused(false);
     setMouseCursorFree(false);
-    World::instance()->player().move(glm::vec3(0));
-    World::instance()->player().rotate(glm::vec3(0));
+    world().player().move(glm::vec3(0));
+    world().player().rotate(glm::vec3(0));
     loadScenario(scenario);
 }
 
-#ifdef __EMSCRIPTEN__
-void GamePlay::startConquest() {
-#else
 void GamePlay::startConquest(std::unique_ptr<conquest::ConquestClient> client) {
-#endif
     endConquest();
-#ifndef __EMSCRIPTEN__
     m_conquestClient = std::move(client);
     if (!m_conquestClient)
-#endif
         m_conquest = std::make_unique<conquest::ConquestSession>();
     m_conquestActive = true;
     m_runningState->setLocalScenarioActive(true);
     if (m_freecamActive) setFreecamActive(false);
     m_scene->hudOverlay().setFocused(false);
-    World::instance()->player().move(glm::vec3(0));
-    World::instance()->player().rotate(glm::vec3(0));
-    loadScenario(99);
+    world().player().move(glm::vec3(0));
+    world().player().rotate(glm::vec3(0));
+    loadScenario(BaseScenario::ScenarioId);
     createConquestPresentation();
 }
 
 void GamePlay::endConquest() {
-#ifndef __EMSCRIPTEN__
     if (m_combatJoined) {
         m_runningState->disconnectRemotePreview();
         m_combatJoined = false;
     }
     m_combatJoinAttempts = 0;
-#endif
     m_conquestActive = false;
     m_conquestView.reset();
     m_conquest.reset();
-#ifndef __EMSCRIPTEN__
     m_conquestClient.reset();
-#endif
 }
 
 conquest::ConquestSession* GamePlay::conquest() const {
     if (!m_conquestActive) return nullptr;
-#ifndef __EMSCRIPTEN__
     if (m_conquestClient) return &m_conquestClient->session();
-#endif
     return m_conquest.get();
 }
 
 bool GamePlay::conquestMapVisible() const {
-#ifndef __EMSCRIPTEN__
     if (m_conquestClient && !m_conquestClient->ready()) return false;
-#endif
     return conquest() && conquest()->mode() != conquest::ConquestSession::Mode::Combat;
 }
 
 void GamePlay::launchConquestCombat() {
     if (!conquest() || conquest()->mode() != conquest::ConquestSession::Mode::Briefing) return;
-#ifndef __EMSCRIPTEN__
     // On a server the fight runs there; updateConquest joins it once the server announces it.
     if (m_conquestClient) {
         conquest()->beginCombat();
         return;
     }
-#endif
     const auto* briefing = conquest()->briefing();
     m_conquestPlan = {briefing->hostiles, conquest()->ships(), conquest()->hostileWave()};
     m_conquestView.reset();
@@ -365,12 +294,11 @@ void GamePlay::launchConquestCombat() {
 
 void GamePlay::enterConquestCombatView() {
     // The map parks the camera rigidly; combat flight wants the default camera inertia back.
-    World::instance()->player().cameraHead().cameraDolly()->setInertia(80.0f, 80.0f);
-    World::instance()->player().move(glm::vec3(0));
-    World::instance()->player().rotate(glm::vec3(0));
+    world().player().cameraHead().cameraDolly()->setInertia(80.0f, 80.0f);
+    world().player().move(glm::vec3(0));
+    world().player().rotate(glm::vec3(0));
 }
 
-#ifndef __EMSCRIPTEN__
 void GamePlay::joinConquestCombat(std::uint16_t port) {
     auto client = std::make_unique<TcpClient>();
     const auto& address = m_conquestClient ? m_conquestClient->address() : std::string();
@@ -380,7 +308,7 @@ void GamePlay::joinConquestCombat(std::uint16_t port) {
     }
     m_conquestView.reset();
     enterConquestCombatView();
-    loadScenario(99);
+    loadScenario(BaseScenario::ScenarioId);
     createPresentationShip();
     m_runningState->connectRemotePreview(std::move(client));
     m_runningState->setLocalScenarioActive(false);
@@ -392,15 +320,22 @@ void GamePlay::leaveConquestCombat() {
     m_runningState->disconnectRemotePreview();
     m_combatJoined = false;
     m_combatJoinAttempts = 0;
-    loadScenario(99);
+    loadScenario(BaseScenario::ScenarioId);
     createConquestPresentation();
 }
-#endif
+
+bool GamePlay::conquestCombatRunning() const {
+    const auto* session = conquest();
+    return session && session->canEndCombat();
+}
+
+void GamePlay::endConquestCombat() {
+    if (auto* session = conquest()) session->requestEndCombat();
+}
 
 void GamePlay::updateConquest(float deltaSec) {
     auto* session = conquest();
     if (!session) return;
-#ifndef __EMSCRIPTEN__
     if (m_conquestClient) {
         m_conquestClient->update(deltaSec);
         if (!m_conquestClient->connected()) {
@@ -412,24 +347,36 @@ void GamePlay::updateConquest(float deltaSec) {
         const bool fighting = session->mode() == conquest::ConquestSession::Mode::Combat;
         if (fighting && !m_combatJoined && m_conquestClient->combatPort()) joinConquestCombat(m_conquestClient->combatPort());
         else if (!fighting && m_combatJoined) leaveConquestCombat();
-        m_runningState->setSpectating(fighting && m_conquestClient->spectating());
+        // Spectating hides all UI and hands over a free camera.
+        const bool spectating = fighting && m_conquestClient->spectating();
+        if (spectating != m_runningState->spectating()) {
+            m_runningState->setSpectating(spectating);
+            setFreecamActive(spectating);
+        }
     }
-#endif
     session->setOptions(Property<bool>("general.playerShipUndestroyable"), Property<bool>("general.unlimitedFunds"));
     if (m_game->mainMenuVisible()) return;
     using Mode = conquest::ConquestSession::Mode;
     if (session->mode() != Mode::Combat && m_conquestView)
-        m_conquestView->update(*World::instance(), *session);
+        m_conquestView->update(world(), *session);
     if (session->mode() == Mode::Map) {
         session->update(deltaSec);
     } else if (session->mode() == Mode::Combat) {
         auto* combat = dynamic_cast<ConquestCombatScenario*>(m_scenario.get());
         if (!combat) return;
-        combat->update();
+        if (session->takeEndRequest()) combat->abort();
+        if (!m_conquestClient) {
+            // Without a flagship the pilot watches the rest of the fleet fight from a free camera.
+            const bool lost = !combat->finished() && !combat->playerAlive();
+            if (lost != m_runningState->spectating()) {
+                m_runningState->setSpectating(lost);
+                setFreecamActive(lost);
+            }
+        }
         if (!combat->finished()) return;
         session->applyRocketsLeft(combat->rocketsLeft());
         session->endCombat(combat->playerAlive(), combat->alliesSurvived(), combat->hostilesRemaining());
-        loadScenario(99);
+        loadScenario(BaseScenario::ScenarioId);
         createConquestPresentation();
     }
 }
@@ -437,11 +384,11 @@ void GamePlay::updateConquest(float deltaSec) {
 void GamePlay::createConquestPresentation() {
     createPresentationShip();
     m_conquestView = std::make_unique<conquest::ConquestMapView>();
-    m_conquestView->build(*World::instance(), *conquest());
+    m_conquestView->build(world(), *conquest());
 }
 
 void GamePlay::createPresentationShip() {
-    World& world = *World::instance();
+    World& world = this->world();
     Ship* ship = WorldObjectBuilder("bolt", world).buildShip();
     world.god().scheduleSpawn(ship);
     world.god().spawn();
@@ -450,20 +397,14 @@ void GamePlay::createPresentationShip() {
     }
     world.player().setShip(ship);
 }
-#endif
 
 void GamePlay::update(float deltaSec) {
-#ifndef VOXELLANCER_HEADLESS_SERVER
     if (!m_scene->developerConsoleVisible() && !m_game->mainMenuVisible())
-        World::instance()->combatEffects().advance(deltaSec);
-#endif
+        world().combatEffects().advance(deltaSec);
     if (!m_game->mainMenuVisible()) {
         if (auto* range = weaponRange()) range->update(deltaSec);
     }
-#ifndef VOXELLANCER_HEADLESS_SERVER
     updateConquest(deltaSec);
-#endif
-#ifndef VOXELLANCER_HEADLESS_SERVER
     m_scene->applyDeveloperConfiguration();
     refreshMouseCursorMode();
     if (m_scene->hudOverlay().focused()) {
@@ -482,11 +423,8 @@ void GamePlay::update(float deltaSec) {
             }
         }
     }
-#endif
-#ifdef __EMSCRIPTEN__
-    // Read the latest local-server snapshot before targeting this frame's input.
-    GameState::update(deltaSec);
-#endif
+    // The browser reads the latest local-server snapshot before targeting this frame's input.
+    if (platform::IsWeb) GameState::update(deltaSec);
     if (m_game->mainMenuVisible()) {
         m_runningState->submitRemoteInput(glm::vec3(0), glm::vec3(0), false);
     } else {
@@ -496,12 +434,10 @@ void GamePlay::update(float deltaSec) {
     if (m_freecamActive) {
         m_soundManager->setListener(m_freecamInput->cameraHead().position(), m_freecamInput->cameraHead().orientation());
     } else {
-        m_soundManager->setListener(World::instance()->player().cameraHead().position(), World::instance()->player().cameraHead().orientation());
+        m_soundManager->setListener(world().player().cameraHead().position(), world().player().cameraHead().orientation());
     }
 
-#ifndef __EMSCRIPTEN__
-    GameState::update(deltaSec);
-#endif
+    if (!platform::IsWeb) GameState::update(deltaSec);
     m_scene->update(deltaSec);
 }
 
@@ -509,24 +445,20 @@ void GamePlay::onEntered() {
     GameState::onEntered();
     m_soundManager->activate();
     loadScenario(m_initialScenario);
-#ifndef VOXELLANCER_HEADLESS_SERVER
     if (m_game->mainMenuEnabled()) {
         createPresentationShip();
     }
     refreshMouseCursorMode();
-#endif
 }
 
 void GamePlay::onLeft() {
     m_soundManager->deactivate();
-#ifndef VOXELLANCER_HEADLESS_SERVER
     m_mouseCursorFree = false;
     m_scene->hudOverlay().setFocused(false);
     refreshMouseCursorMode();
-#endif
     GameState::onLeft();
 }
 
 void GamePlay::updateView() {
-    World::instance()->player().hud().setView(&m_game->viewer().view());
+    world().player().hud().setView(&m_game->viewer().view());
 }

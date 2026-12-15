@@ -38,10 +38,9 @@
 #include "client/tcpclient.h"
 #include "benchmark/benchmarkmode.h"
 #include "benchmark/benchmarkrunner.h"
-#include "scenarios/battlescenario.h"
+#include "campaign/conquest/conquestcombatscenario.h"
 #include "scenarios/largecombatscenario.h"
-#include "scenarios/shieldshowcasescenario.h"
-#include "scenarios/aicomparisonscenario.h"
+#include "scenarios/aiduelscenario.h"
 #include "scenarios/weaponrangescenario.h"
 
 #include "display/stereorenderinfo.h"
@@ -63,13 +62,10 @@
 
 #include "display/rendering/texturerenderer.h"
 
-#if defined(__APPLE__)
-static GLint MajorVersionRequire = 4;
-static GLint MinorVersionRequire = 1;
-#else
+// Shaders are #version 330; request the same core profile on every platform so
+// drivers cannot hand out a lenient compatibility context.
 static GLint MajorVersionRequire = 3;
-static GLint MinorVersionRequire = 1;
-#endif
+static GLint MinorVersionRequire = 3;
 
 static Game* game;
 
@@ -603,16 +599,16 @@ int main(int argc, char* argv[]) {
             game->gamePlay().setInitialScenario(99);
         } else if (scenario == "shield-showcase") {
             game->gamePlay().setInitialScenario(
-                ShieldShowcaseScenario::ScenarioId);
+                ConquestCombatScenario::PracticeId);
         } else if (scenario == "ai-comparison") {
-            game->gamePlay().setInitialScenario(AiComparisonScenario::ScenarioId);
+            game->gamePlay().setInitialScenario(AiDuelScenario::ScenarioId);
         } else if (scenario == "weapon-range") {
             game->gamePlay().setInitialScenario(WeaponRangeScenario::ScenarioId);
         }
 
         if (!showMainMenu && clParser.localSingleplayer()) {
             if (benchmarkMode == BenchmarkMode::None) {
-                game->gamePlay().setInitialScenario(BattleScenario::ScenarioId);
+                game->gamePlay().setInitialScenario(ConquestCombatScenario::SkirmishId);
             }
             if (!game->gamePlay().running().connectRemotePreview(
                     std::move(preconnectedClient))) {

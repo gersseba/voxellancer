@@ -1,6 +1,8 @@
 #ifndef __EMSCRIPTEN__
 
 #include "conquesthost.h"
+#include "conquestarena.h"
+#include "remotecombat.h"
 
 #include <algorithm>
 #include <chrono>
@@ -318,7 +320,10 @@ void ConquestHost::publish() {
         const std::uint16_t port = m_arena && (m_fighting == session || assisting) ? m_arena->port() : 0;
         const std::uint8_t halted = m_paused ? (m_allDocked ? 2 : 1) : 0;
         // Bit 7 tells a spectator's client not to predict or send input for a ship it does not fly.
-        const std::uint8_t offers = joinOffers(peer) | (session->assisting() == ConquestSession::Assist::Spectator ? 0x80 : 0);
+        // A flagship that was lost turns its pilot into a spectator while the rest of the fleet fights on.
+        const bool flagshipLost = m_arena && m_fighting == session && !m_arena->finished() && !m_arena->flagshipAlive();
+        const std::uint8_t offers = joinOffers(peer)
+            | (session->assisting() == ConquestSession::Assist::Spectator || flagshipLost ? 0x80 : 0);
         if (port != peer.sentCombat || halted != peer.sentHalted || offers != peer.sentOffers) {
             wire::Writer combat;
             combat.put(static_cast<std::uint8_t>(Message::Combat));
@@ -369,8 +374,8 @@ void ConquestHost::serviceGuests() {
             continue;
         }
         if (m_arena->pendingGuests()) continue;   // one at a time, so every connection gets the right ship
-        const auto role = kind == Assist::Wingman ? ConquestArena::Role::Wingman
-            : kind == Assist::Spectator ? ConquestArena::Role::Spectator : ConquestArena::Role::Fleet;
+        const auto role = kind == Assist::Wingman ? CombatInstance::Role::Wingman
+            : kind == Assist::Spectator ? CombatInstance::Role::Spectator : CombatInstance::Role::Fleet;
         peer.arenaGuest = m_arena->addGuest(role, kind == Assist::Fleet ? session->fieldedShips() : std::vector<OwnedShip>());
         if (peer.arenaGuest) session->beginAssist(kind);
         peer.wanted = Assist::None;
@@ -431,9 +436,15 @@ void ConquestHost::updateCombat(float elapsedSeconds) {
     if (!m_arena) {
         if (auto* session = fighter()) {
             try {
-                m_arena = std::make_unique<ConquestArena>(
-                    ConquestCombatScenario::Plan{session->briefing()->hostiles, session->fieldedShips(), session->hostileWave(), session->invulnerable()},
-                    30.0f, m_multiplayer);
+                const ConquestCombatScenario::Plan plan{session->briefing()->hostiles, session->fieldedShips(), session->hostileWave(), session->invulnerable()};
+                if (!m_combatProcess.empty()) {
+                    try {
+                        m_arena = std::make_unique<RemoteCombatInstance>(m_combatProcess, plan, 30.0f, m_multiplayer);
+                    } catch (const std::exception&) {
+                        m_arena.reset();
+                    }
+                }
+                if (!m_arena) m_arena = std::make_unique<ConquestArena>(plan, 30.0f, m_multiplayer);
                 m_fighting = session;
             } catch (const std::exception&) {
                 // Without an arena the fleet cannot fight; the encounter is left as it was.
@@ -447,6 +458,7 @@ void ConquestHost::updateCombat(float elapsedSeconds) {
         return;
     }
     if (const auto forced = m_fighting->takeForcedResult()) m_arena->forceResult(*forced);
+    if (m_fighting->takeEndRequest()) m_arena->abort();
     feedArena();
     m_arena->update(elapsedSeconds);
     serviceGuests();

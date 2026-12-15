@@ -45,8 +45,8 @@ namespace {
     }
 }
 
-DeveloperConsole::DeveloperConsole(SettingsStore& settings, CombatEffects& effects):
-    m_settings(settings), m_combatEffects(effects), m_quad(new ScreenQuad()) {
+DeveloperConsole::DeveloperConsole(SettingsStore& settings, CombatEffects& effects, std::function<World&()> world):
+    m_world(std::move(world)), m_settings(settings), m_combatEffects(effects), m_quad(new ScreenQuad()) {
     m_combatEffects.settings.restore(settings);
     for (std::size_t i = 0; i < WeaponRangeScenario::GunCount; ++i) {
         const auto key = WeaponRangeScenario::gunKey(i);
@@ -175,9 +175,9 @@ ConfigurationMenu DeveloperConsole::configuration() {
     return {gun.fields(),
         [&gun](std::size_t field) { return gun.value(field); },
         [this,&gun](std::size_t field,float value) {
-            gun.set(field,value); gun.refresh(*World::instance()); configurationChanged();
+            gun.set(field,value); gun.refresh(m_world()); configurationChanged();
         },
-        [this,&gun]() { gun.reset(); gun.refresh(*World::instance()); configurationChanged(); },
+        [this,&gun]() { gun.reset(); gun.refresh(m_world()); configurationChanged(); },
         [this,&gun]() { gun.persist(m_settings); }};
 }
 
@@ -271,7 +271,7 @@ void DeveloperConsole::activate(int id) {
         m_weapon = id - 99; m_tuningField = 0; m_gunMenu = false;
     }
     if (id == 8) {
-        auto* ship = World::instance()->player().ship();
+        auto* ship = m_world().player().ship();
         if (!ship) throw std::logic_error("Developer armory ship is unavailable.");
         const auto key = WeaponRangeScenario::gunKey(m_weapon - 1);
         const auto cell = m_mounts.at(m_mount).cell;
@@ -281,7 +281,7 @@ void DeveloperConsole::activate(int id) {
         if (mount == mounts.end()) throw std::logic_error("Developer armory mount no longer exists.");
         (*mount)->setMountable(key, true);
         (*mount)->setWeapon(std::shared_ptr<Weapon>(WeaponBuilder(key).build()));
-        refreshDeveloper(*World::instance());
+        refreshDeveloper(m_world());
     }
     layout();
 }

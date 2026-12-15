@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <utility>
 #include <optional>
 #include <vector>
 
@@ -18,7 +19,7 @@ class World;
  * A combat scene is a self-contained script: an CombatSpec describes the setup and
  * the exit conditions, an CombatRunner plays it, and an CombatResult reports what
  * happened. Nothing in here knows about credits, routes or loot; any system that wants to
- * wrap combat (a meta game, a test harness) builds a spec and reads the
+ * wrap combat (the Conquest campaign, a test harness) builds a spec and reads the
  * result.
  */
 
@@ -27,6 +28,10 @@ struct CombatShip {
     std::unique_ptr<Ship> ship;
     AiArchetype archetype = AiArchetype::Interceptor;
     ShootingSkill skill = ShootingSkill::defaults();
+    // Unset: the spec's engagement range.
+    std::optional<float> engagementRange;
+    // No AI at all: the ship holds still (a practice target). It still counts as a hostile or ally.
+    bool passive = false;
 };
 
 struct CombatSpec {
@@ -45,7 +50,10 @@ struct CombatSpec {
     procedural::CoverArena coverArena;
 };
 
-enum class CombatOutcome : std::uint8_t { Running, Success, Failure };
+// Success: every hostile is gone. Failure: nobody on the friendly side is left (players, allies and
+// reinforcements); the scene goes on while any of them lives, even after every player ship is lost.
+// Aborted: the scene was ended from outside with ships still fighting; the result is the state at that moment.
+enum class CombatOutcome : std::uint8_t { Running, Success, Failure, Aborted };
 
 struct CombatShipResult {
     voxellancer::protocol::EntityId actor;
@@ -58,6 +66,8 @@ struct CombatResult {
     CombatOutcome outcome = CombatOutcome::Running;
     std::size_t hostilesTotal = 0, hostilesDefeated = 0;
     std::size_t alliesTotal = 0, alliesSurvived = 0;
+    // Friendly AI ships that joined later and are still alive.
+    std::size_t reinforcementsAlive = 0;
     std::uint64_t elapsedTicks = 0;
     std::vector<CombatShipResult> players;
     // Equipment carried by destroyed hostiles when they were removed.
@@ -66,15 +76,39 @@ struct CombatResult {
     std::size_t hostilesRemaining() const { return hostilesTotal - hostilesDefeated; }
 };
 
+class CombatRunner;
+
+// What plugs into a running scene: a campaign, a test setup or a scripted scenario registers one and
+// the runner calls it, so nobody has to poll the runner.
+class CombatListener {
+public:
+    virtual ~CombatListener() = default;
+    // Once per simulation tick while the scene runs, after the counts were refreshed.
+    virtual void onCombatTick(CombatRunner&) {}
+    // Once, when the scene ends (success, failure or abort); the result is final.
+    virtual void onCombatFinished(const CombatResult&) {}
+};
+
 class CombatRunner {
 public:
     CombatRunner(World& world, std::vector<voxellancer::protocol::EntityId> players,
         CombatSpec spec);
 
-    // Spawns hostiles, allies and cover. Players are expected to be in the world already.
+    ~CombatRunner();
+
+    // Spawns hostiles, allies and cover. Players are expected to be in the world already. From here on the
+    // runner follows the world's updates itself and calls its listeners.
     void start();
-    // Evaluates the exit conditions; call once per simulation tick.
+    // The listener must outlive the runner or be removed first. Listeners added after the scene ended are not called.
+    void addListener(CombatListener* listener);
+    void removeListener(CombatListener* listener);
+    // Evaluates the exit conditions. start() already runs this after every world update, so calling it
+    // by hand is only needed where the world is not updated (tests). The scene needs no player: AI-only
+    // fights run the same way, and it goes on after the players are lost as long as anyone friendly lives.
     void update();
+    // Ends a running scene now (the player left, say) and records the state it was in. Does nothing once
+    // the scene has finished.
+    void abort();
 
     bool started() const { return m_started; }
     bool finished() const { return m_result.outcome != CombatOutcome::Running; }
@@ -98,14 +132,23 @@ private:
     World& m_world;
     std::vector<voxellancer::protocol::EntityId> m_players;
     std::vector<voxellancer::protocol::EntityId> m_hostiles, m_allies, m_reinforcements;
-    std::vector<AiArchetype> m_archetypes;   // of the reinforcements
-    std::vector<ShootingSkill> m_skills;
+    // How each AI ship was configured, so resumeAi hands a ship back to the same AI.
+    std::vector<std::pair<voxellancer::protocol::EntityId, CombatShip>> m_ai;
     CombatSpec m_spec;
     std::uint64_t m_startTick = 0;
     bool m_started = false;
     CombatResult m_result;
 
+    // Gives `ship` its FightTask; `config.ship` is not used. Returns null for a passive ship.
+    std::shared_ptr<FightTask> assignAi(Ship* ship, const std::vector<Handle<WorldObject>>& targets,
+        const CombatShip& config, bool engageNow);
+    static CombatShip aiOf(const CombatShip& entry);
     void alertSquad();
     void collectSalvage();
     void refreshPlayers();
+    void measure();
+    void notifyFinished();
+    std::vector<CombatListener*> m_listeners;
+    // Lets the world observer know whether the runner still exists.
+    std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
 };

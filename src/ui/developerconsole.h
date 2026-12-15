@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <functional>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -23,7 +24,7 @@ class World;
 // Developer console for the weapon range: gun and rocket tuning, combat effects and mount fitting.
 class DeveloperConsole : public ContextDependant {
 public:
-    DeveloperConsole(SettingsStore& settings, CombatEffects& effects);
+    DeveloperConsole(SettingsStore& settings, CombatEffects& effects, std::function<World&()> world);
     ~DeveloperConsole();
     void setDeveloper(bool enabled);
     bool developerVisible() const { return m_visible; }
@@ -39,6 +40,7 @@ public:
 private:
     struct Button { glm::vec4 bounds; std::string label; int id; bool enabled; };
     struct Mount { glm::ivec3 cell; std::uint8_t weapon; };
+    std::function<World&()> m_world;
     SettingsStore& m_settings;
     CombatEffects& m_combatEffects;
     std::vector<glm::ivec3> m_cells;

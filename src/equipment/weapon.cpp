@@ -16,9 +16,8 @@
 #include "worldobject/worldobjectcomponents.h"
 
 
-Weapon::Weapon(WeaponType type, const std::string& equipmentKey):
+Weapon::Weapon(const std::string& equipmentKey):
     Equipment(equipmentKey),
-    m_type(type),
     m_cooldown(0.0f),
     m_cooldownTime(0.0f),
     m_hardpoint(nullptr)
@@ -53,10 +52,6 @@ const std::string Weapon::projectileName() const {
     return m_projectileName;
 }
 
-WeaponType Weapon::type() const {
-    return m_type;
-}
-
 void Weapon::update(float deltaSec) {
     m_cooldown = std::max(m_cooldown - deltaSec, -deltaSec);
     m_age += deltaSec;
@@ -87,8 +82,7 @@ bool Weapon::canFire() {
     if (m_cooldown > 0) return false;
     if (!m_hardpoint || !m_hardpoint->components()) return true;
     const auto& components = *m_hardpoint->components();
-    const float cost = (m_type == WeaponType::Gun ? components.effectiveGunEnergyCost(m_energyCost) : m_energyCost) *
-        m_shot.energy;
+    const float cost = components.effectiveGunEnergyCost(m_energyCost) * m_shot.energy;
     return components.weaponEnergyCapacity() == 0 ||
         components.weaponEnergy() + 0.00001f >= cost;
 }
@@ -108,8 +102,7 @@ void Weapon::onFired() {
     World* world = owner ? owner->world() : nullptr;
     if (owner) {
         auto& components = owner->components();
-        const float cost = (m_type == WeaponType::Gun ? components.effectiveGunEnergyCost(m_energyCost) : m_energyCost) *
-            m_shot.energy;
+        const float cost = components.effectiveGunEnergyCost(m_energyCost) * m_shot.energy;
         if (!components.consumeWeaponEnergy(cost))
             throw std::logic_error("Weapon fired without its required energy.");
     }

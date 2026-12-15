@@ -1,0 +1,539 @@
+#include "conquestsession.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <functional>
+#include <limits>
+#include <sstream>
+#include <stdexcept>
+
+#include "conquestbattle.h"
+#include "conquestsessiondetail.h"
+#include "equipment/shieldcatalog.h"
+#include "equipment/weaponcatalog.h"
+
+namespace conquest {
+
+namespace {
+    // Trading moves the price, so price unit by unit.
+    std::uint32_t quote(Market market, Good good, unsigned amount, bool buying, float factor) {
+        std::uint32_t total = 0;
+        for (unsigned i = 0; i < amount; ++i) {
+            if (buying) {
+                total += static_cast<std::uint32_t>(std::lround(market.buyPrice(good) * factor));
+                market.take(good, 1);
+            } else {
+                total += static_cast<std::uint32_t>(std::lround(market.sellPrice(good) * factor));
+                market.add(good, 1);
+            }
+        }
+        return total;
+    }
+
+    constexpr float PriceSwing = 0.15f;   // prices move this much between standing -100 and +100
+}
+
+namespace {
+    // How well supplied the workshops of a shipyard or military base are (1 elsewhere): below 0.6 the top gear,
+    // top grade and big hulls are not made, below 0.3 not even warships and heavy rockets.
+    float workshops(const Node& node) {
+        return node.base == BaseType::Yard || node.base == BaseType::Military ? node.readiness : 1.0f;
+    }
+}
+const Market* ConquestSession::market() const {
+    return m_mode == Mode::Docked && m_world.node(m_dock) ? &m_world.node(m_dock)->market : nullptr;
+}
+
+// The station owner's attitude: a friendly owner sells cheaper and pays better.
+float ConquestSession::priceFactor(bool buying) const {
+    const auto* node = m_world.node(m_dock);
+    if (!node) return 1.0f;
+    // A strained base charges more for what it sells (guns, hulls, refits), whoever runs it.
+    const float scarcity = buying ? 1.0f + node->market.premium : 1.0f;
+    if (!majorFaction(node->owner) || majorFaction(node->owner) == PlayerFaction) return scarcity;
+    const float attitude = m_world.standing(m_player, node->owner) / MaxStanding * PriceSwing;
+    return (buying ? 1.0f - attitude : 1.0f + attitude) * scarcity;
+}
+
+std::uint32_t ConquestSession::hullBuyPrice(std::uint8_t hull) const {
+    return static_cast<std::uint32_t>(std::lround(hullInfo(hull).price * (1.0f + (market() ? market()->premium : 0.0f))));
+}
+
+std::uint32_t ConquestSession::buyPrice(Good good) const {
+    const auto* store = market();
+    return store ? static_cast<std::uint32_t>(std::lround(store->buyPrice(good) * priceFactor(true))) : 0u;
+}
+
+std::uint32_t ConquestSession::sellPrice(Good good) const {
+    const auto* store = market();
+    return store ? static_cast<std::uint32_t>(std::lround(store->sellPrice(good) * priceFactor(false))) : 0u;
+}
+
+// Doing business raises the owner's opinion a little.
+void ConquestSession::trade(float value) {
+    if (const auto* node = m_world.node(m_dock); node && majorFaction(node->owner))
+        m_world.adjustStanding(m_player, node->owner, std::min(2.0f, value / 1000.0f));
+}
+
+unsigned ConquestSession::captiveCount() const {
+    unsigned count = 0;
+    for (const auto& entry : m_captives) count += entry.second;
+    return count;
+}
+
+unsigned ConquestSession::cargoUsed() const {
+    unsigned used = captiveCount() * CaptiveSpace;
+    for (const auto amount : m_cargo) used += amount;
+    return used;
+}
+
+std::uint32_t ConquestSession::ransomPrice(FactionId captive) const {
+    const auto* base = m_mode == Mode::Docked ? m_world.node(m_dock) : nullptr;
+    if (!base) return 0;
+    const auto owner = majorFaction(ruler(*base));
+    if (owner == captive) return scaleReward(250);
+    if (criminal(owner)) return scaleReward(100);
+    if (criminal(captive)) return scaleReward(150);
+    return 0;
+}
+
+bool ConquestSession::ransomCaptives(FactionId captive, unsigned count) {
+    const auto held = m_captives.find(captive);
+    if (m_mode != Mode::Docked || held == m_captives.end()) return false;
+    const auto price = ransomPrice(captive);
+    if (!price) return fail("THIS BASE WANTS NO CAPTIVES OF THAT KIND");
+    const unsigned n = count == 0 ? held->second : std::min(count, held->second);
+    m_credits += price * n;
+    held->second -= n;
+    if (!held->second) m_captives.erase(held);
+    const auto owner = majorFaction(ruler(*m_world.node(m_dock)));
+    if (owner != PlayerFaction && !criminal(owner)) m_world.adjustStanding(m_player, owner, std::min(6.0f, static_cast<float>(n)));
+    m_message = std::to_string(n) + " CAPTIVE(S) HANDED OVER: +" + std::to_string(price * n) + " CREDITS";
+    return true;
+}
+
+unsigned ConquestSession::cargoCapacity() const {
+    unsigned capacity = 0;
+    for (const auto& ship : m_ships) capacity += hullInfo(ship.hull).cargo;
+    return capacity;
+}
+
+bool ConquestSession::buy(Good good, unsigned amount) {
+    if (m_mode != Mode::Docked || amount == 0) return false;
+    auto* store = m_world.market(m_dock);
+    if (store->available(good) < amount) return fail("NOT ENOUGH STOCK");
+    if (cargoUsed() + amount > cargoCapacity()) return fail("CARGO HOLD FULL");
+    const auto cost = quote(*store, good, amount, true, priceFactor(true));
+    if (!pay(cost)) return false;
+    trade(static_cast<float>(cost));
+    store->take(good, amount);
+    m_cargo[static_cast<std::size_t>(good)] += amount;
+    m_message = "BOUGHT " + std::to_string(amount) + " " + goodInfo(good).name;
+    return true;
+}
+
+bool ConquestSession::sell(Good good, unsigned amount) {
+    if (m_mode != Mode::Docked || amount == 0) return false;
+    auto& held = m_cargo[static_cast<std::size_t>(good)];
+    if (held < amount) return fail("NOT ENOUGH CARGO");
+    auto* store = m_world.market(m_dock);
+    const auto income = quote(*store, good, amount, false, priceFactor(false));
+    m_credits += income;
+    trade(static_cast<float>(income));
+    store->add(good, amount);
+    held -= amount;
+    m_message = "SOLD " + std::to_string(amount) + " " + goodInfo(good).name;
+    return true;
+}
+
+std::vector<std::size_t> ConquestSession::fieldedIndices() const {
+    std::vector<std::size_t> indices;
+    for (std::size_t i = 0; i < m_ships.size(); ++i)
+        if (i == 0 || hasCaptain(m_ships[i])) indices.push_back(i);
+    return indices;
+}
+
+std::vector<OwnedShip> ConquestSession::fieldedShips() const {
+    std::vector<OwnedShip> fielded;
+    for (const auto i : fieldedIndices()) fielded.push_back(m_ships[i]);
+    return fielded;
+}
+
+void ConquestSession::syncStrength() {
+    const auto fleet = playerFleet();
+    if (!fleet) return;
+    const auto fielded = fieldedShips();
+    // The fleet is as quick as its worst navigated ship.
+    float pace = 1.0f;
+    for (const auto& ship : fielded) pace = std::min(pace, crewOf(ship).mapSpeed);
+    m_world.setShips(*fleet, fleetOf(fielded));
+    m_world.setPace(*fleet, pace);
+}
+
+std::vector<std::uint8_t> ConquestSession::shipsForSale() const {
+    const auto* node = m_mode == Mode::Docked ? m_world.node(m_dock) : nullptr;
+    if (!node) return {};
+    auto hulls = hullsOfFaction(majorFaction(ruler(*node)));
+    const auto sells = [&](const std::string& kind) {
+        const bool civil = kind == "Courier" || kind == "Freighter" || kind == "Miner";
+        switch (node->base) {
+        case BaseType::Yard: return true;
+        case BaseType::Military: return kind != "Courier" && kind != "Freighter" && kind != "Miner";
+        case BaseType::Settlement: return civil || kind == "Fighter" || kind == "Interceptor" || kind == "Gunship";
+        case BaseType::Hub: return civil;
+        default: return civil || kind == "Fighter";
+        }
+    };
+    const float supply = workshops(*node);
+    hulls.erase(std::remove_if(hulls.begin(), hulls.end(), [&](std::uint8_t hull) {
+        const std::string kind = hullInfo(hull).archetype;
+        if (!sells(kind)) return true;
+        const bool civil = kind == "Courier" || kind == "Freighter" || kind == "Miner";
+        if (supply < 0.3f && !civil && kind != "Fighter" && kind != "Interceptor") return true;
+        return supply < 0.6f && kind == "Cruiser";
+    }), hulls.end());
+    return hulls;
+}
+
+bool ConquestSession::buyShip(std::uint8_t hull) {
+    if (m_mode != Mode::Docked || hull >= HullCount) return false;
+    const auto forSale = shipsForSale();
+    if (std::find(forSale.begin(), forSale.end(), hull) == forSale.end())
+        return fail("THIS YARD DOES NOT BUILD THAT HULL");
+    if (!pay(hullBuyPrice(hull))) return false;
+    m_ships.push_back(newShip(hull));
+    m_ships.back().playerOwned = true;
+    autoCrew();
+    syncStrength();
+    m_message = std::string("BOUGHT A ") + hullInfo(hull).name;
+    return true;
+}
+
+bool ConquestSession::sellShip(std::size_t index) {
+    if (m_mode != Mode::Docked || index >= m_ships.size()) return false;
+    if (m_ships.size() == 1) return fail("KEEP AT LEAST ONE SHIP");
+    const unsigned capacity = cargoCapacity() - hullInfo(m_ships[index].hull).cargo;
+    if (cargoUsed() > capacity) return fail("SELL CARGO FIRST: THE HOLD WOULD OVERFLOW");
+    m_credits += shipValue(m_ships[index]) / 2;
+    // The crew stays with you and moves to another ship that needs them.
+    m_reserve.insert(m_reserve.end(), m_ships[index].crew.begin(), m_ships[index].crew.end());
+    m_ships.erase(m_ships.begin() + static_cast<std::ptrdiff_t>(index));
+    autoCrew();
+    syncStrength();
+    m_message = "SHIP SOLD";
+    return true;
+}
+
+namespace {
+    struct Family {
+        std::uint32_t faction;
+        std::vector<const char*> weapons, shields;
+        std::vector<gear::Mod> mods;
+    };
+
+    const Family& familyOf(std::uint32_t major) {
+        using gear::Mod;
+        static const std::vector<Family> families{
+            {faction::Confederation, {"pulselaser", "pulselasermk2", "kineticrailgun", "disruptor"}, {"thinshield", "thinshieldmk2", "fluxshield"},
+                {Mod::Overcharge, Mod::ColdStart, Mod::CapacitorBank, Mod::HardlightShield}},
+            {faction::Alliance, {"heavyautocannon", "pulselaser", "plasmamortar", "barrage"}, {"bulwarkshield", "thinshieldmk2"},
+                {Mod::BreakerRound, Mod::HollowPoint, Mod::SurgeCore, Mod::HardlightShield}},
+            {faction::Outlaws, {"scattercannon", "pulselaser", "heavyautocannon", "plasmamortar", "barrage", "disruptor"}, {"thinshield", "fluxshield"},
+                {Mod::Redline, Mod::HairTrigger, Mod::GamblersCore, Mod::SprintShield, Mod::Overcharge}}};
+        for (const auto& family : families)
+            if (family.faction == major) return family;
+        return families.front();
+    }
+
+    std::uint32_t itemValue(const ConquestSession::Item& item) {
+        using Item = ConquestSession::Item;
+        switch (item.kind) {
+        case Item::Weapon: return weaponPriceOf(item.id, item.mk);
+        case Item::Shield: return shieldPriceOf(item.id, item.mk);
+        case Item::Reactor: return reactorPriceOf(item.id, item.mk);
+        case Item::Launcher: return rockets::launcherPrice(item.mk);
+        default: return gear::modInfo(static_cast<gear::Mod>(item.id)).price;
+        }
+    }
+}
+
+namespace {
+    // Highest Mk of rocket launcher and highest rocket tier a base type sells.
+    unsigned launcherMaxMk(BaseType type) {
+        switch (type) {
+        case BaseType::Military: return 4;
+        case BaseType::Yard: case BaseType::Settlement: return 3;
+        case BaseType::Hub: return 2;
+        default: return 1;
+        }
+    }
+}
+
+std::vector<std::uint8_t> ConquestSession::rocketStock() const {
+    std::vector<std::uint8_t> stock;
+    const auto* node = m_mode == Mode::Docked ? m_world.node(m_dock) : nullptr;
+    if (!node) return stock;
+    const unsigned maxTier = workshops(*node) < 0.3f ? std::min(2u, launcherMaxMk(node->base)) : launcherMaxMk(node->base);
+    std::mt19937 random(static_cast<std::uint32_t>(m_seed * 2654435761u + node->id * 69069u + year() / 2));
+    for (std::uint8_t id = 0; id < rockets::TypeCount; ++id) {
+        const auto& rocket = rockets::type(id);
+        if (rocket.foundOnly || rocket.tier > maxTier) continue;
+        // A settlement's shelf rotates: the heavier rockets are not always there.
+        const bool rotates = node->base == BaseType::Settlement && rocket.tier >= 3;
+        const bool present = !rotates || random() % 100 < 70;
+        if (present) stock.push_back(id);
+    }
+    return stock;
+}
+
+std::uint32_t ConquestSession::rocketBuyPrice(std::uint8_t type) const {
+    return static_cast<std::uint32_t>(std::lround(rockets::type(type).price * priceFactor(true)));
+}
+
+std::uint32_t ConquestSession::rocketSellPrice(std::uint8_t type) const {
+    return static_cast<std::uint32_t>(std::lround(rockets::type(type).price * 0.5f * priceFactor(false)));
+}
+
+bool ConquestSession::buyRocket(std::size_t ship, std::uint8_t type, unsigned count) {
+    if (m_mode != Mode::Docked || ship >= m_ships.size() || count == 0 || count > 1000) return false;
+    const auto stock = rocketStock();
+    if (std::find(stock.begin(), stock.end(), type) == stock.end()) return fail("THIS BASE DOES NOT SELL THAT ROCKET");
+    auto& target = m_ships[ship];
+    if (!target.launcher) return fail("FIT A ROCKET LAUNCHER FIRST");
+    const unsigned size = rockets::type(type).size, free = rocketCapacity(target) - rocketsUsed(target);
+    count = std::min(count, free / size);
+    if (count == 0) return fail("THE ROCKET BAY IS FULL");
+    if (!pay(rocketBuyPrice(type) * count)) return false;
+    bool merged = false;
+    for (auto& stack : target.rocketStock)
+        if (stack.type == type) { stack.count = static_cast<std::uint16_t>(stack.count + count); merged = true; }
+    if (!merged) target.rocketStock.push_back({type, static_cast<std::uint16_t>(count)});
+    m_message = "BOUGHT " + std::to_string(count) + " " + rockets::type(type).name;
+    if (!rockets::fires(target.launcher, rockets::type(type))) m_message += " (LAUNCHER TOO LOW TO FIRE THEM)";
+    return true;
+}
+
+bool ConquestSession::sellRocket(std::size_t ship, std::size_t stack, unsigned count) {
+    if (m_mode != Mode::Docked || ship >= m_ships.size() || stack >= m_ships[ship].rocketStock.size() || count == 0) return false;
+    auto& entries = m_ships[ship].rocketStock;
+    count = std::min<unsigned>(count, entries[stack].count);
+    m_credits += rocketSellPrice(entries[stack].type) * count;
+    entries[stack].count = static_cast<std::uint16_t>(entries[stack].count - count);
+    if (entries[stack].count == 0) entries.erase(entries.begin() + static_cast<std::ptrdiff_t>(stack));
+    m_message = "ROCKETS SOLD";
+    return true;
+}
+
+bool ConquestSession::moveRocket(std::size_t ship, std::size_t stack, int direction) {
+    if (m_mode != Mode::Docked || ship >= m_ships.size() || (direction != -1 && direction != 1)) return false;
+    auto& entries = m_ships[ship].rocketStock;
+    const auto other = static_cast<long>(stack) + direction;
+    if (stack >= entries.size() || other < 0 || other >= static_cast<long>(entries.size())) return false;
+    std::swap(entries[stack], entries[static_cast<std::size_t>(other)]);
+    return true;
+}
+
+void ConquestSession::applyRocketsLeft(const std::vector<std::vector<rockets::Stack>>& left) {
+    const auto indices = fieldedIndices();
+    for (std::size_t i = 0; i < indices.size() && i < left.size(); ++i) m_ships[indices[i]].rocketStock = left[i];
+}
+
+std::vector<ConquestSession::Item> ConquestSession::armouryStock() const {
+    std::vector<Item> stock;
+    const auto* node = m_mode == Mode::Docked ? m_world.node(m_dock) : nullptr;
+    if (!node) return stock;
+    const auto& family = familyOf(majorFaction(ruler(*node)));
+    const auto type = node->base;
+    const float supply = workshops(*node);
+    unsigned maxMk = type == BaseType::Military ? gear::MaxSoldMk : type == BaseType::Yard || type == BaseType::Settlement ? 3 : 2;
+    if (supply < 0.6f) maxMk = std::min(maxMk, 3u);
+    if (supply < 0.3f) maxMk = std::min(maxMk, 2u);
+    // Stock rotates every two years and differs per base; everything is derived from shared state.
+    std::mt19937 random(static_cast<std::uint32_t>(m_seed * 2654435761u + node->id * 40503u + year() / 2));
+    const auto chance = [&random](unsigned percent) { return random() % 100 < percent; };
+    // Share of the family's guns, shields and reactors on the shelf above Mk I.
+    const unsigned weaponShare = type == BaseType::Military ? 90 : type == BaseType::Settlement ? 80 : type == BaseType::Yard ? 50 : 35;
+    const unsigned partShare = type == BaseType::Yard ? 80 : type == BaseType::Settlement ? 70 : type == BaseType::Military ? 60 : 40;
+    // Military bases sometimes sell mods of any tier, settlements the common and uncommon ones more often.
+    if ((type == BaseType::Military && supply >= 0.6f) || type == BaseType::Settlement) {
+        std::vector<gear::Mod> pool;
+        for (const auto mod : family.mods) if (type == BaseType::Military || gear::modTier(mod) <= 2) pool.push_back(mod);
+        const unsigned first = type == BaseType::Military ? 55 : 75, second = type == BaseType::Military ? 25 : 40;
+        for (unsigned n = 0; n < 2 && !pool.empty() && chance(n ? second : first); ++n) {
+            unsigned total = 0;
+            for (const auto mod : pool) total += gear::modWeight(gear::modTier(mod));
+            unsigned roll = random() % total;
+            for (std::size_t i = 0; i < pool.size(); ++i) {
+                const unsigned weight = gear::modWeight(gear::modTier(pool[i]));
+                if (roll < weight) {
+                    stock.push_back({Item::Mod, static_cast<std::uint8_t>(pool[i]), 1});
+                    pool.erase(pool.begin() + static_cast<std::ptrdiff_t>(i));
+                    break;
+                }
+                roll -= weight;
+            }
+        }
+    }
+    for (std::uint8_t mk = 1; mk <= (supply < 0.3f ? std::min(2u, launcherMaxMk(type)) : launcherMaxMk(type)); ++mk) stock.push_back({Item::Launcher, 0, mk});
+    for (std::uint8_t mk = 1; mk <= maxMk; ++mk) {
+        // The first of each kind is always on the shelf.
+        for (const auto key : family.weapons)
+            if (mk == 1 || key == family.weapons.front() || chance(weaponShare)) stock.push_back({Item::Weapon, catalogWeaponId(key), mk});
+        for (const auto key : family.shields)
+            if (mk == 1 || key == family.shields.front() || chance(partShare)) stock.push_back({Item::Shield, catalogShieldId(key), mk});
+        for (std::uint8_t tier = 0; tier < EnergyTierCount; ++tier)
+            if (mk == 1 || tier == 0 || chance(partShare)) stock.push_back({Item::Reactor, tier, mk});
+    }
+    return stock;
+}
+
+std::uint32_t ConquestSession::buyPriceOf(const Item& item) const {
+    return static_cast<std::uint32_t>(std::lround(itemValue(item) * priceFactor(true)));
+}
+
+std::uint32_t ConquestSession::sellPriceOf(const Item& item) const {
+    return static_cast<std::uint32_t>(std::lround(itemValue(item) * 0.5f * priceFactor(false)));
+}
+
+bool ConquestSession::buyGear(std::size_t stockIndex) {
+    const auto stock = armouryStock();
+    if (stockIndex >= stock.size()) return false;
+    if (!pay(buyPriceOf(stock[stockIndex]))) return false;
+    m_items.push_back(stock[stockIndex]);
+    m_message = "BOUGHT GEAR";
+    return true;
+}
+
+bool ConquestSession::sellGear(std::size_t inventoryIndex) {
+    if (m_mode != Mode::Docked || inventoryIndex >= m_items.size()) return false;
+    m_credits += sellPriceOf(m_items[inventoryIndex]);
+    m_items.erase(m_items.begin() + static_cast<std::ptrdiff_t>(inventoryIndex));
+    m_message = "GEAR SOLD";
+    return true;
+}
+
+bool ConquestSession::fitGear(std::size_t ship, int slot, std::size_t inventoryIndex) {
+    if (m_mode != Mode::Docked || ship >= m_ships.size() || inventoryIndex >= m_items.size()) return false;
+    auto& target = m_ships[ship];
+    target.normalize();
+    const Item item = m_items[inventoryIndex];
+    const bool weaponSlot = slot >= 0 && slot < static_cast<int>(target.weapons.size());
+    if (slot == LauncherSlot) {
+        if (item.kind != Item::Launcher) return fail("THAT IS NOT A ROCKET LAUNCHER");
+        const std::string problem = whyNotLauncher(target, item.mk);
+        if (!problem.empty()) return fail(problem.c_str());
+        if (target.launcher) m_items.push_back({Item::Launcher, 0, target.launcher});
+        target.launcher = item.mk;
+        m_items.erase(m_items.begin() + static_cast<std::ptrdiff_t>(inventoryIndex));
+        m_message = "FITTED";
+        return true;
+    }
+    if (!weaponSlot && slot != ShieldSlot && slot != ReactorSlot) return fail("NO SUCH SLOT");
+
+    // The part that gets replaced goes back to the armoury.
+    std::vector<Item> returned;
+    const auto giveBack = [&returned](std::uint8_t kind, std::uint8_t id, std::uint8_t mk) {
+        if (id || kind == Item::Reactor) returned.push_back({kind, id, mk});
+    };
+    const auto giveBackMod = [&returned](std::uint8_t mod) {
+        if (mod) returned.push_back({Item::Mod, mod, 1});
+    };
+    std::string why;
+    if (item.kind == Item::Mod) {
+        const auto slotKind = weaponSlot ? gear::ModSlot::Weapon : slot == ShieldSlot ? gear::ModSlot::Shield : gear::ModSlot::Reactor;
+        if (!gear::validMod(item.id) || gear::modInfo(static_cast<gear::Mod>(item.id)).slot != slotKind)
+            return fail("THAT MOD DOES NOT FIT THIS SLOT");
+        const auto* here = m_world.node(m_dock);
+        if (gear::modTier(static_cast<gear::Mod>(item.id)) >= 2 && !(here && (here->base == BaseType::Yard || here->base == BaseType::Military)))
+            return fail("ONLY A SHIPYARD OR MILITARY BASE CAN FIT THAT MOD");
+        Gear& g = weaponSlot ? target.weaponGear[slot] : slot == ShieldSlot ? target.shieldGear : target.energyGear;
+        if (weaponSlot && !target.weapons[slot]) return fail("FIT A WEAPON FIRST");
+        giveBackMod(g.mod);
+        g.mod = item.id;
+    } else if (weaponSlot) {
+        if (item.kind != Item::Weapon) return fail("THAT IS NOT A WEAPON");
+        why = whyNotWeapon(target, slot, item.id, item.mk, 0);
+        if (!why.empty()) return fail(why.c_str());
+        giveBack(Item::Weapon, target.weapons[slot], target.weaponGear[slot].mk);
+        giveBackMod(target.weaponGear[slot].mod);
+        target.weapons[slot] = item.id;
+        target.weaponGear[slot] = Gear{item.mk, 0};
+    } else if (slot == ShieldSlot) {
+        if (item.kind != Item::Shield) return fail("THAT IS NOT A SHIELD");
+        why = whyNotShield(target, item.mk, 0);
+        if (!why.empty()) return fail(why.c_str());
+        giveBack(Item::Shield, target.shield, target.shieldGear.mk);
+        giveBackMod(target.shieldGear.mod);
+        target.shield = item.id;
+        target.shieldGear = Gear{item.mk, 0};
+    } else {
+        if (item.kind != Item::Reactor) return fail("THAT IS NOT A REACTOR");
+        why = whyNotReactor(target, item.mk, 0);
+        if (!why.empty()) return fail(why.c_str());
+        giveBack(Item::Reactor, target.energy, target.energyGear.mk);
+        giveBackMod(target.energyGear.mod);
+        target.energy = item.id;
+        target.energyGear = Gear{item.mk, 0};
+    }
+    m_items.erase(m_items.begin() + static_cast<std::ptrdiff_t>(inventoryIndex));
+    m_items.insert(m_items.end(), returned.begin(), returned.end());
+    m_message = "FITTED";
+    return true;
+}
+
+bool ConquestSession::unfitGear(std::size_t ship, int slot, int what) {
+    if (m_mode != Mode::Docked || ship >= m_ships.size()) return false;
+    auto& target = m_ships[ship];
+    target.normalize();
+    if (slot == LauncherSlot) {
+        if (!target.launcher) return false;
+        if (!target.rocketStock.empty()) return fail("SELL OR USE THE ROCKETS FIRST");
+        m_items.push_back({Item::Launcher, 0, target.launcher});
+        target.launcher = 0;
+        m_message = "GEAR REMOVED";
+        return true;
+    }
+    const bool weaponSlot = slot >= 0 && slot < static_cast<int>(target.weapons.size());
+    if (!weaponSlot && slot != ShieldSlot && slot != ReactorSlot) return fail("NO SUCH SLOT");
+    Gear& g = weaponSlot ? target.weaponGear[slot] : slot == ShieldSlot ? target.shieldGear : target.energyGear;
+    if (what == 1) {
+        if (!g.mod) return false;
+        m_items.push_back({Item::Mod, g.mod, 1});
+        g.mod = 0;
+        m_message = "MOD REMOVED";
+        return true;
+    }
+    if (slot == ReactorSlot) return fail("A SHIP NEEDS A REACTOR: FIT ANOTHER ONE");
+    if (weaponSlot) {
+        if (!target.weapons[slot]) return false;
+        m_items.push_back({Item::Weapon, target.weapons[slot], g.mk});
+        target.weapons[slot] = 0;
+    } else {
+        if (!target.shield) return false;
+        m_items.push_back({Item::Shield, target.shield, g.mk});
+        target.shield = 0;
+    }
+    if (g.mod) m_items.push_back({Item::Mod, g.mod, 1});
+    g = Gear();
+    m_message = "GEAR REMOVED";
+    return true;
+}
+
+bool ConquestSession::refit(std::size_t ship) {
+    if (m_mode != Mode::Docked || ship >= m_ships.size()) return false;
+    auto& target = m_ships[ship];
+    if (target.grade >= MaxGrade) return fail("THE HULL IS AT ITS HIGHEST GRADE");
+    // Your own yard refits for free.
+    const auto* base = m_world.node(m_dock);
+    const bool own = base && base->owner == PlayerFaction;
+    if (!base || (base->base != BaseType::Yard && !own)) return fail("ONLY A SHIPYARD CAN REFIT A HULL");
+    if (!own && workshops(*base) < 0.6f && target.grade + 1 >= MaxGrade)
+        return fail("THE YARD LACKS THE SUPPLIES FOR A TOP-GRADE REFIT. RELIEVE ITS SUPPLY LINES.");
+    if (!own && !pay(static_cast<std::uint32_t>(std::lround(refitPrice(target.hull, target.grade) * priceFactor(true))))) return false;
+    ++target.grade;
+    m_message = "HULL REFITTED TO GRADE " + std::to_string(target.grade);
+    return true;
+}
+
+}

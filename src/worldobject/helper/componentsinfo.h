@@ -9,7 +9,6 @@ public:
 
     float maxBulletRange() const;
     float maxForwardSpeed() const;
-    float maxRocketRange() const;
 
     void updateInfo();
 
@@ -20,9 +19,7 @@ private:
 
     void calculateBulletRange();
     void calculateForwardSpeed();
-    void calculateRocketRange();
 
     float m_maxBulletRange;
     float m_maxForwardSpeed;
-    float m_maxRocketRange;
 };

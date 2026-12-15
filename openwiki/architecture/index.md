@@ -1,5 +1,7 @@
 # Files
 
-- [Client-server simulation and replication](client-server-simulation.md) - Explains how Voxellancer runs an authoritative simulation server, connects the graphical client over TCP, and presents replicated state with interpolation and bounded prediction.
-- [Application runtime and game states](runtime.md) - Explains Voxellancer startup, frame dispatch, nested game states, rendering ownership, and current stereo-view behavior.
-- [World simulation and object lifecycle](world-simulation.md) - Describes the World-owned simulation subsystems, ordered combat pipeline, and safe object spawning and removal.
+- [AI Tasks, Input, and HUD/UI](ai-and-ui.md) - Documents the ship AI stack (AiTask, BoardComputer, ShootingController, fight/fly/patrol tasks), player input handling and flight-plane assistance, and the HUD/UI toolkit including the ServerProtocol-driven CombatHud and conquest campaign screens.
+- [Conquest Campaign and Combat Encounters](campaigns-and-combat.md) - How the Conquest campaign's authoritative world/session, host and replication layers meet the generic Combat scenario runner, and how a fight is spun up, joined and settled back into the strategic game.
+- [Client-server simulation and replication](client-server-simulation.md) - Explains how Voxellancer runs an authoritative simulation server, connects the graphical client over TCP or an in-process loopback, and presents replicated state with interpolation and bounded prediction.
+- [Application runtime and game states](runtime.md) - How the voxellancer binaries boot (CLI parsing, SDL/GL context, main loop) and how the client-side game states and scenes are structured across native, web, and ship-viewer entrypoints.
+- [World Simulation, Physics, and Collision](world-simulation.md) - The authoritative per-tick simulation kernel. WorldLogic phases, God spawn/despawn scheduler, Physics and Movement, CollisionDetector and WorldTree broadphase, WorldObjectComponents and handler subsystems, and the EventPoll/Mission scripting trigger layer.

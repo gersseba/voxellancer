@@ -1,0 +1,360 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:ec471ec8db1a8d6ba0c04b4f23f4baff76b87f5bf34c7604ac9bba0a8ffaa933",
+  "claims": [
+    {
+      "id": "claim_f5af57bddd654e0e87dc296f26f28693",
+      "statement": "AiTask (src/ai/aitask.h) is the basic unit of ship AI: a polymorphic task with update(deltaSec), isFinished(), and inCombat(); each Ship's Character holds and executes exactly one AiTask at a time.",
+      "evidence": [
+        {
+          "resource": "repo://src/ai/aitask.h#L13-L29",
+          "version": "repo-lines-v1:sha256:b854486a21dca192f1c0bb138a301d45df83dd1c902555c9cdb7952c46970ce0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2MmVhZTUzMmJiNTFjZGY2NDg3OTU4YzkwZDRiNzdkZWIyM2RhNzI3NDkzMGZhYzUxNTQ3MmNkOTkxZGQyMzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMWQxYTYzMzkwMjI5Yzc5ODM0N2U4M2EwNDA1NDQxYzk0MDAwMzUyODRhZDE2OGMxYmY2Y2RmMWQ3MGEzNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5YzVmZmY2MzUzZWE5NTY4MWI5MmVlYjFkZTBmZTVlYjQ0YWY5YTMzZTU0ZmM3ZjljNWJmNWEyNTJiZTE0OWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIifQ"
+        },
+        {
+          "resource": "repo://src/ai/character.h#L21-L29",
+          "version": "repo-lines-v1:sha256:087065ee4020dd7a8325d1f63a169daebb8162ce7ef398583432a6c9b077b4ae:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjBjZTRkNWMyZmNlMDBhMDhjYTQ5NzA0Y2QyOTQ2OGUxMWM0NGY5ZTdmZWQxMmRlMjVmZWY4NzYzNWVhZmIzZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTQ1ZTUxYjZhYzk3MDgzMjVhYWNiZmVlNTA4Y2Q2MjZkNTk2ZjdjM2Y4OGEwM2I2ZTgwMWZhNTY1MTkxYjg3NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjAyMDRmN2FiMDQyNzVjMGFlZjc5YmVlMGViZDFlMTg0NTk3ODk4YTkxOWRlYjgyZjY2ODk2M2Q4YmExOTgwYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2RiYjEwZjc1ZjY4OTA0NDk4MTljOWQ1N2U1YWU3Yjc4NmZiNzNjNTExMWM1ZDgyOWMzN2JjMThmM2UwNTNlOCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_25904cd844624a66b543a6fb08e124c4",
+      "statement": "BoardComputer abstracts a WorldObject's systems for AI and player use: moveTo projects the transform ~1s ahead and writes a local-space direction into an EngineState (with an anti-overshoot fake-target when decelerate is false), rotateTo reduces the facing error to signed bang-bang Euler steps plus explicit or automatic up-correction, and update applies the accumulated EngineState only when a task wrote one, then clears it.",
+      "evidence": [
+        {
+          "resource": "repo://src/ai/boardcomputer.cpp#L337-L344",
+          "version": "repo-lines-v1:sha256:4e7fa8ea20093b2a78426134edcceceb380d15f22eca6c2c4fed7bf3b2694994:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjI1MjEwYzM0MzQ0YjdlMGNkNmRjMzhlMDBmODE1MmU3NjkxYWJlMDYzYTUyZjExNmVlMDdlZDgyMDc3NjRlNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzI1NDc3N2UwM2UwMzVhMzQ0MjIzZTM0OGEzNGEyMzlmMzNkMjliYzg4OTNhOTVlODIxZWJkMTdhODI1NzFiYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://src/ai/boardcomputer.cpp#L86-L149",
+          "version": "repo-lines-v1:sha256:f1f0f0172c878c763b02407d8b2859aa1cca66f749e34af7e101343bfe697bf2:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3NDExZjE0ZjJlY2EzNGVlNjU4ZGUzNzMxZjc1ZWE4MzEwZWEzZjMxZTg3MjcyZTA2NTZkYTM4Y2VkMmIzZWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdhZjBlNjhhNGZlN2UyMGFkZTcxOTRhNWIzNDIwNWZiMGUxYWQ5NzZiY2YxZmE1NTQxN2ExMWU4ODZmNTE3NDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYzMGExZTc0NWI1NTg5MWI4NTUwYjY3NTU0YThhNjUxNjY5ZmYyYmIwZTUxYmM0NTVhOGFmMjhiMTQwMzg1NWMifQ"
+        },
+        {
+          "resource": "repo://src/ai/boardcomputer.h#L36-L44",
+          "version": "repo-lines-v1:sha256:4e271604960254ff0be8b0f978119c7044e44f00f3d83e7a5d2337cd15432ea2:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDE3OWU4MTAwMTk4M2QwZGNlMWI0ZDllMjQ3ZDk5YmNhMDNlYzMzYWY5YjVkZmZmMTQyOWZiZTY4MGU4OGRjMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDdiZTQxZDEyOTdkZWY0NmQ3MmU4ZTViNGQ3MGQ2NWVhNTY0YjVlN2MwMTcwYzUyYjgzNDQ5ZWUyNWRhNWNmYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTlmYmM0OTE0NjQ2MDkyZDViN2U2ZThmOTRiYmRiOGEwOWI1ZjZiMTJkMTVjZWZmYTliZWEzMGMxNzYzNWJmMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGJiYTc1MDI3ZTExNzE5YTljODM2Y2ExYzA2ODgxOTVmMTY4YzYwMDhkMzQ3ZTMwMTI3ZjFiMTg4OWNkY2U3MiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_d3ba8cae0a6d456ba0c9a5908e296fad",
+      "statement": "BoardComputer::shootBullet uses per-hardpoint GunTargetSelection entries refreshed on a 45-tick cycle staggered by a StaggeredPhase key from the hardpoint voxel position, preferring the current target unless a candidate is 25% closer, rejecting out-of-range or out-of-field-of-aim targets, and adding distance-scaled random noise before firing.",
+      "evidence": [
+        {
+          "resource": "repo://src/ai/boardcomputer.cpp#L190-L273",
+          "version": "repo-lines-v1:sha256:de2f4adf71c783e13e4def7bbeb0c572f0f894a25a055d4c9762449575972d63:eyJzZWxlY3RlZExpbmVDb3VudCI6ODQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2NWUxMjYxMDdjODdmYzgwMWIzNGVmNGNiOTJlYTE2MjA1NTk2MDM0ZmZjMjYyNTIwOTlhZmJhNTc2ZmVmYTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ0ODIwMGZkZThhZGYwZjI5ZDY2Y2M5N2NlN2FkMDRlNTI5OGJiMDdiMGRiYzQyM2Y5NmU2OWI3NWVhMjhkN2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNhZWYzZDljMGNmYzI5ODk5MmI1NzlhZTJiM2M1OGY1ZmM5YjY0MzIyN2VlNGE1NzJjZDk4YWRkYzNhYjU4Y2EifQ"
+        },
+        {
+          "resource": "repo://src/ai/boardcomputer.cpp#L275-L331",
+          "version": "repo-lines-v1:sha256:e998b53ccef072875de3b09e45575845d7161b83202d90384bba291aec1a301d:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmOTUyZGRiZDEwZjcwY2Q0ZmZhNDkyMjYyZjFmMjI3Mzg2OTVjYWE3YWI2NTAzNTJmMmU2ODcyMWY4MWI4NzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE2YTk0NTZlYTUyMWY5YzU4MDEzMmNjYzgxNjI5OWUyZjBhNzAzMWFiNjZlMjRkNjk4M2U4N2I3NzA0OGRiYTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7b816056be7d40ca8de54048be951b06",
+      "statement": "ShootingController (src/ai/shootingcontroller.h) drives per-gun aiming with a validated ShootingSkill of lead/tracking/accuracy in [0,1] (defaults from aiShooting.* properties): it prunes stale aims, manages weapon-energy recharge hysteresis (pause below the most expensive affordable gun, resume at 60% capacity), slews the aim direction at a tracking-scaled rate toward the lead-blended intercept, and fires with Gaussian accuracy noise whose sigma is calibrated from the target's view-dependent voxel silhouette or sphere-shield radius so hit probability equals 0.1 + 0.9*accuracy; every shot carries a ShotRecord into a shared ShotStatistics.",
+      "evidence": [
+        {
+          "resource": "repo://src/ai/shootingcontroller.cpp#L27-L39",
+          "version": "repo-lines-v1:sha256:722593081157a86d28452a94a8f3f029ccd71062f9cdf041364d2ff6893b5680:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiODk4OTA2MjE1NThlMzYxOWI4YzZkNzU5YzRiNzAxOTcxNTVmMTA1Y2Q2NTQ5YTcwZjRhNzgzYzZjMGVlZTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY0NWI3NjM1ODE4YmU0ZWU4MDhiMzQyYzdiMGZmNmVhZDFjY2M4ODNlZDQyODQ2NTZmNDhlZTc4N2M5ZWU1M2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxNDI3MTAyNzRhZTFjNGQ2YWQ0MWI2ZjFmMzhkYzU2ZTVlNzAzNzhlYzNiNTAzOGE0MjdmNDY4Y2M0YzkzZTUifQ"
+        },
+        {
+          "resource": "repo://src/ai/shootingcontroller.cpp#L83-L194",
+          "version": "repo-lines-v1:sha256:e5b09d5d30e7098a37bc74a13d87a14f15aee1ea9612805df18736026cbd5d71:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwNTEyMThiOGU3YzU0MjIxMWY0ODMyNzE0NzUzN2M0NmFmZTIzZjg2ZWVlYjMwM2I4MGEyOTY4ZDExZTRkNTFlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0ODkzZjQwZTM3ODFlYjg5NmM4MmQwNDZhMDgwNjdhMTFlMzVjZGYyZjFkZmFmMjZmZWE5MGI4ZGI2Njc2NDEzIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJjZGY4YmY3NzNlMzIwMmM1NmIzYjNjMDU3NGFjOTFhNWM1MTlhNmY1YWFiODQyNjhmOWIzODg2ZmE0NzMxYWJjIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MSwiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIn0"
+        },
+        {
+          "resource": "repo://src/ai/shootingcontroller.h#L15-L54",
+          "version": "repo-lines-v1:sha256:8a9f2b1d4d5c3b9db895204df1c77ae965538f45e3ed764098f1e3b78e345d2d:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVhYzFjMmU5MmI5Y2FhOGY5ZDc4Y2NhMTVlNGQyZTNiMGVmNTZiZGUwNWY5MzBhZTFjNDQ0YmRjYmUyYjNmOWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMWQxYTYzMzkwMjI5Yzc5ODM0N2U4M2EwNDA1NDQxYzk0MDAwMzUyODRhZDE2OGMxYmY2Y2RmMWQ3MGEzNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYzZTc1YjRlZTFkYWJlMTAyNTdlZWJkNmE0YTM4NjNmMWE0MDVmMzg0OGZkNzljNWU5MThhYjFiNjdlMzU5OGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_34f72b421c664a128f06cd00692d0f85",
+      "statement": "FightTask selects an AiArchetype (Fighter/Cruiser/Interceptor, defaulted from the owner's ShipType) and owns a matching FightTaskImplementation plus a ShootingController; setEngagementRange puts the ship in a dormant hold facing the nearest target until a target closes within range or hull/shield integrity drops (tracked separately so shield regeneration cannot mask hull damage), then update drives the implementation, the shooting controller, and rocket fire at the primary target.",
+      "evidence": [
+        {
+          "resource": "repo://src/ai/basictasks/fighttask.cpp#L137-L158",
+          "version": "repo-lines-v1:sha256:807b2662aa2353202e8306dcc4cb971b2f1f45827958dc739dd586bb59f8d04a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4NWVlYmMwYzJkMjE2MWM4YWE4ZmE3NzQ3M2NhYWZkZGU2NWNhYTAzZWJmYzNlNDkyYTA3Y2UxZWRkMWJiYWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRjMTM3ZGQxNmVjZjMwODE0Yjg3NGU1NDFlZTg4OGFkODEzZmUwMWVhNmI4ZWY4MjI0OTM4MmY3MzdjNTVkNjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/ai/basictasks/fighttask.cpp#L18-L61",
+          "version": "repo-lines-v1:sha256:8281fe4c05bb578c427c18906b612842bd29ca409e538b1cbf3ae83698723139:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmMDRkOTljMGY1ZDM1MjFmNjdmN2M1ODdkMjBkZDM1OTJhNTAyNGI5MDM1MjllMWU0Njg4NDRmN2ZhZTgxMzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI4Yzg0ZTU1ZTA5YzY1MmJmMWNhMThhZWUzMDdmYzcyNTkwM2RlMTU5Y2QyZTAxZThmNTQ3ZGFlNGFkN2FkNWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgzODczNTdjYzA2MjVmNTExYTFiODMyODkzNmE1ZjU1YTg4Mjk4ZGI0MGE4NDJjMjdhNDg5OWJiZWM2N2JhYTIifQ"
+        },
+        {
+          "resource": "repo://src/ai/basictasks/fighttask.cpp#L63-L87",
+          "version": "repo-lines-v1:sha256:4dac6bb18715ccbbcc0ba62ca3e5d9d8b79afde4e300f915e5dd2d5a8774c8c4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1ZjhmOGRlNDdiNGQ5NTE4MDBmZjc0NGNjNTc0MTJhZWYyMTQ3YjZhNGJjZmEzNTQxODExNzc4NmY4NmUxMTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAwNmI0YjI3MTExZjFmYzBlNzQzMDZkZjIyZDE3YmMxMGZhODQ1OTgxYTVhZDQ3MGU1NmJkMmJmZDI5Y2U0NjIifQ"
+        },
+        {
+          "resource": "repo://test/ai/testfighttask.cpp#L107-L137",
+          "version": "repo-lines-v1:sha256:ea158706ff9bdeadeac4e475ec07d92b90feaeb1a57515362ae744579b5cb185:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlNDU3MmYyNjViYTBkNWY1ODQ1ZGQ4MjFhNTIwMzNjZDk3NzVmNzRjNzA0N2UwNTg3NDkwODMwMjM2MDUzNDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5YzEzNTkwNjY1NjMyM2QxYzVlYTQxNjU0ZWU2NmFmYjU4NWFjZGNmYWVhY2ExMjFkNWUzMGJmMTkzZWVkZDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg0YjczOWM3MGUwZDgzYmU5NTYxNGQ1NjkzYTgyYWViYWI0MmNhNGQ0ZmNmNGE2MDI3ZjBmZTMzNzliY2U4OTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiOTM2NmYzZWUzY2JlZTYwYTRjMDFiOGQ3M2Q1M2M5ZDc5ZWQ3MzlhMTE4YWFkMTA2YzYxNWVjODBjNDU4YTYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f23d3eb1c2de490eab5b8668954c2cf1",
+      "statement": "FighterFightTask runs an IDLE/APPROACH/ENGAGE/EVADE state machine keyed on maxBulletRange and minEnemyDistance; CruiserFightTask collapses to IDLE/ENGAGE; InterceptorFightTask replaces states with a physics controller that computes desired velocity from cruise speed, standoff range, and closing speed, flips into separating mode on imminent collision, and clamps per-axis engine inputs to [-1,1] like player controls.",
+      "evidence": [
+        {
+          "resource": "repo://src/ai/basictasks/cruiserfighttask.cpp#L78-L108",
+          "version": "repo-lines-v1:sha256:7173e1ade1373aaa491c01068a550bd768b6e2af7892baeb22fb1c212abcbd5b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViYzkzNTAxZTA4Mzk5OGE4NDI5NGU2YTM5MzRjODI5NGVlZmIzY2Q3N2IyNTcxMzJkMDFmMDYwMDdjNzZiYTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJkODlhZDI5ZTAxODNiMDFiN2RiZmMwMGVjYjUwNzc4YWU0Y2Q0MzhjZjg1YmNiODMyZDFmNDllOTcxOThkMTgifQ"
+        },
+        {
+          "resource": "repo://src/ai/basictasks/fighterfighttask.cpp#L128-L183",
+          "version": "repo-lines-v1:sha256:261f1f6bcc5a552c3dff060298a9ec0307cf926e58ab6cbb351b5e71686d5a61:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEzMjE2ZTBkYWFhNzY1ZDdiODIwYTJkNmJlYTkyMTdlNTYwNGZmZGY3M2RhMDM3OWY3ZWY1ZTY0OTcxOTg5OWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI5YjExMmI2M2U5ZmJhZWM2ZTdiOTJiNWVjNDMwMDU3NTE5ODE3NDVhOTE5YjlmODgxZjZlM2U5MzBiZTBjMDMifQ"
+        },
+        {
+          "resource": "repo://src/ai/basictasks/interceptorfighttask.cpp#L26-L92",
+          "version": "repo-lines-v1:sha256:20a4390609e7191f6f78cee97214f77c50b69bd2b99e3a07988f47d081c6a24b:eyJzZWxlY3RlZExpbmVDb3VudCI6NjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiZjBiMWMyYzAxM2ZhMTA5ZmVlZGY5ZmU2ZGM4YmM5ZDE2YzVmNDNlMzViMzAyOWUzNjI1NDhhZjVlZDY4ZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgzZTQ5NDIwMjI1MTNiODBjYjk2MWQ4N2VhYTI3ZTEzNDcyNmFjYzgxNzA4ZDAzZDBjMDExNzM5MjMwNDFjMDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
+        },
+        {
+          "resource": "repo://test/ai/testfighttask.cpp#L330-L373",
+          "version": "repo-lines-v1:sha256:a65689a29604b5dcf42b98f2a23715d96d4c9bd5c4bc36e4d4bb4925a88085f1:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5ZTMwOGNiZmFjODhiNzBkYzk3YzUwZDBkYzQ4OTY0M2UxODJiYTI5NmZlMTlmMTJkMDBhZmI1OTg0NzQ2MjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZjZjQ1ZDhmMzgyNTg3N2UzNjZiYjQ4OGUwMGUyZWVkNWQ0ZDI0YmY2NGU0MjQ5NzU1NTE5MGU2YzhiMmIxNGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQzZGU0ZTNhYjYxYTY4MDBlYTY0ODZjZmUxZmJiZGMyNDE5ZmMxZjgwNmYxZWUyMTM4ODVlM2YxMzAyMjY0NjkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_691ce75fbc414dd8b6ace4aa6d56c8b3",
+      "statement": "Primary-target selection in fight tasks is staggered and hysteretic: fighters prefer the nearest ShipType::Fighter and only fall back to non-fighters when none exist, a challenger must be 25% closer to displace the current target, and useSharedSquadTarget() overrides selection with the squad leader's target.",
+      "evidence": [
+        {
+          "resource": "repo://src/ai/basictasks/cruiserfighttask.cpp#L52-L76",
+          "version": "repo-lines-v1:sha256:c43cb58c6753aef456ead64424e806b4cf85864c3ea6238f960c20834cf071c4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiNzZjNmM5OWZiYTkzYjYwY2M0ZTVjYjNmNDRhODUxZDdkNDM5YTJkNjA5NTU5NWFkM2FkZGMzNDQ1OTIyMWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0ZTFiY2JmMTgyMzVlY2EwNGJlOGQ2ZTRlYTM1ZmMwMTlhZmY2OGJhOGI4NjA4ZjNjZWRhZGQ2MTE2ZTk1YjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE1M2E5NzQ0MDY4OGJjOGViM2IxM2VhMjExMjE1NTc1NzYxNzM5OTdlZDU4ZDAxMzc4ZDQ5YWI2ODA4ODEzMTUifQ"
+        },
+        {
+          "resource": "repo://src/ai/basictasks/fighterfighttask.cpp#L72-L126",
+          "version": "repo-lines-v1:sha256:b51ddbe1418804110e944e65572c0053d34a4778cc9c2b95129c68349e52f81b:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhlMzlkYzU3ZjA0ZTc4ZjhmYzk1ZmM1NDg4YjcyMTA2NDk1NTIwNWZmMjNmMWI1ODRkNTZjNzdiNjkxMDk3MDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY3ZTVmMmJiNjcwZDcwMDFlNzA1OTYyN2ZhMTQ5NTViZGNhM2ZkOTcxNzc2N2E5MDBmNzRhZTYwYTIzZDUzN2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRiNjc4OTdkZDliNDNkM2RkZGQ5YWY0N2Q5ZTcwNDM5OTFhOGZkZjAyMmYyYWM1M2JiODRhMGNlZjVlMDNkNzIifQ"
+        },
+        {
+          "resource": "repo://test/ai/testfighttask.cpp#L139-L198",
+          "version": "repo-lines-v1:sha256:a92744caa02d1eb77e103cb7eb4864074dca9b6c1134ba04c7b08e31fc3f568f:eyJzZWxlY3RlZExpbmVDb3VudCI6NjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJmOTE2OTlkZTIwOGY1ZmUzZGZkNWJiZDEzMWI5ZDMzNDJmMjdkNmNhZTY5ZjYyZjM1ZmQwODU5N2U0MzQ1ZTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5YzEzNTkwNjY1NjMyM2QxYzVlYTQxNjU0ZWU2NmFmYjU4NWFjZGNmYWVhY2ExMjFkNWUzMGJmMTkzZWVkZDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZlM2U1ZTQwNDBjODUzMDBhMmIwNmFiNDU2M2U0ODllNzkzODQyODNmNGI1OGY3ZmYwYmYxZjMzMjY2MDA1YzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNiYWNjYWU3NDVjMjQyODMwNjMwZmQ5NDYxODU1NTYyNjlhM2RjNDI5YWZkMTQwM2QyYzFkZWE5YjRmZTFkNDUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_87bef84505b84513a3e782146f34d292",
+      "statement": "AiGroupTasks operate on Squads, never steering ships directly: they react to onNewLeader/onMemberJoin by installing per-member AiTasks. DefendAreaTask patrols a projected point loop (leader FlyToTask, members FormationMemberTask) and switches every member to FightTask seeded with enemies found by a WorldTreeQuery over a defend-range sphere filtered by faction relation; PatrolWaypointsTask is the pure patrol variant.",
+      "evidence": [
+        {
+          "resource": "repo://src/ai/aigrouptask.h#L11-L33",
+          "version": "repo-lines-v1:sha256:b4ee81868d41e9867b19e2ee139c8808664400d640d97c0eeba66c9d43153935:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjIyY2YwNzMyNTkyYzI0NzE0MWNiZTYxZWZhMTEwMTI2MTJmNWEzMTIyYjlhZjliYmFmNTJmNTcyNGQxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMWQxYTYzMzkwMjI5Yzc5ODM0N2U4M2EwNDA1NDQxYzk0MDAwMzUyODRhZDE2OGMxYmY2Y2RmMWQ3MGEzNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjczNjM2YzRkYTFlMDA0NzFkNTcwMjI1ZWJkNDk2NzQ2ZGFhMmFmODE5OGNmNWFiZmJkYTYwZGU3NzIxZGY3NjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIifQ"
+        },
+        {
+          "resource": "repo://src/ai/grouptasks/defendareatask.cpp#L38-L137",
+          "version": "repo-lines-v1:sha256:759aed7eea1fd0e0f3526f3238a9f35636ba352bd2597f57219214d3264bbea7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwNjgyZDM3ZDI5MDIzMTg1M2FhM2FmM2U1MzAwMGRjMGM5M2RhZWFkYTZjYWMxYTZmNmI5YjAwNzBlYjkzMmJjIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlZDhhZWZiNjRiN2YwMDAyODE5NzUyMjcxOGZlNzhhZTEyOTU2ZWRiMDdiYzUwOTMxNWI3OGZmMmFjMDJhYjBmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0ZDQ2NWYyYWNkNTJhZDljYjY0ZTQ2M2Y3NTExNzk5NWM0ZmFiMDZmMGI0NDYyZjQ0MThjMTNkZjgxZTY0OWYwIn0"
+        },
+        {
+          "resource": "repo://src/ai/grouptasks/patrolwaypointstask.cpp#L38-L59",
+          "version": "repo-lines-v1:sha256:d45d3ece7f95e275f1458e8c4d4510f319f70ff007869f72b71170d24d422114:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYxNDA1OTE3YzZiOWMyZGQ4OTQzNmViZGIwNjQ4MTNjMzkzNTdiOWZlZjVhZjZkYjY4MzdlMTQ2YWZjNjIwZjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk4ODAzMjIxYjNjNWRlMWFhYjhhNDI3ZWViZDA0ZTY4ZTE5Y2NlZDA0ZWJiN2Y2MzJjN2Q0NWIzYWZhYmYyM2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFiMTRiY2I4OTY5ZjE5NjIzMDhlMDkxNTU0ZWVjMWFlZjI4ODRlYmIwMGVmODNhODA2YjcxNTdjYzM5NjgyODgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1e458938e3b94febb2fb856e51c77b90",
+      "statement": "FlightPlane (src/utils/flightplane.h) constrains flight to the XZ plane: project drops y, leveledOrientation builds the nearest yaw-only orientation, playerInput adds gentle auto-leveling unless manual rotation or mouse steering suspends it, and cruiseInput gives AI ships altitude return with yaw owned by navigation and pitch/roll by the assist.",
+      "evidence": [
+        {
+          "resource": "repo://src/utils/flightplane.cpp#L50-L103",
+          "version": "repo-lines-v1:sha256:79a54c2c6e182a53869953197b8b6a466013c22b1869efc35593f8b7741bca37:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhMzIwZWZjMzI4ZjUzZmZmMmFhYmM1NzQ1YzdkM2EzYTg3OTNjMGRiNDk4YmUzOTk4YmUzNTkwY2Q3MjhjYWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/utils/flightplane.h#L9-L19",
+          "version": "repo-lines-v1:sha256:766357ad49e4b933f911937597d2f5bb88ea19c641cc9e9b8f0bba1041380759:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2NTc0MmQ5N2IyNDE0NzU3Yzk5MTk0MTE3MzVhZjA5MDdkZjNmYzRiZGQwMGVkNjdhZTE0OTdiOTk1MDllYzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRjZmE1ODIxNDY5YTI5NmRjYjc5NjNhY2QyMTExMzBkODAzYjI4OWYxOGViMWU3Zjg1YTkwYjEwY2ViYjAwY2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://test/ai/testflightplane.cpp#L56-L249",
+          "version": "repo-lines-v1:sha256:ace43d9101394ff2a763a8671697e044c0065739e17b8ab1e6a68e94e0b06a26:eyJzZWxlY3RlZExpbmVDb3VudCI6MTk0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI3ZDkyNjUyMjRjNTFmMTM0NTliOTFlYzM3ODBlNTY0YWIyNzBlMjNiOGExYzU1M2E1YjU3M2ZhNzk4NTUzNTRmIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJlM2ZjMTE0ZGI5MzQ2MmVlMDk4NjNkMjk0ZTE3ZDBjMzc0MDM0MTZhMzcwYWVjM2RiNzg4OGI5MDUzM2IyNzJmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI0M2IzZjUxMTkzMjk5MjIyOGE5MjAyMTAyZDYzYmExZWIzOTM2ZTlmNjE1MTc0OGE1YTY4ZjVjZjY0OTgxMGZiIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyZGJmN2E5OTQ5ZGY0OWQyM2EyZjk5YmNjMjk1ZmZhMjI5ZTg2ZWRhNmMyOTZhMzliY2RjY2U1M2E2ZWIzN2NjIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_3a713c8b3cba4de7b484cac72cf5b039",
+      "statement": "InputHandler is the platform-facing interface (key/text/mouse/scroll/resize/update). GamePlay owns a GamePlayInput chain: GamePlayInput handles shared keys (console, menu, station/combat hotkeys, M cursor-free, F freecam) and routes mouse buttons to the HudOverlay before flight input; GamePlayNormalInput flies the ship; GamePlayFreecamInput drives a CameraDolly.",
+      "evidence": [
+        {
+          "resource": "repo://src/gamestate/gameplay/gameplay.h#L95-L99",
+          "version": "repo-lines-v1:sha256:8cc32e4b4fc3d0861859f7bd2fdc83199b3039b61015ddca816879803e17cefc:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTdmNDIwMzNjM2NhZjhhODM0YmNiNWE1Mzc2NWVkY2FmM2QwZDdjM2EzODFlYmE5NzdjZTE4MzVlZTAxMTFmMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWNkNWNjOTcxMWM4NGY2YWM2NzA5YThmODViNGQwZjZiMjExNzcyYjRkYTA1ODk2MWI3ZTJiNDNlZTEzZDJlOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWYyZDkxOTU4YTg3YWU1ZmFjNjlmMDAyYmJkMGI3YzQwM2QxZGUyZTgyZmM3ZWQ2ODVjYTU0NTgxNDIzNjkxNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTkyNzcyYjFlYjI3ZDYzMTViM2JlZjNmOTUxMTRmMWI5ZDkwODA0NTU3NTM5Njc4ZjgyY2JmYmYwZTdlMTVkNiJ9"
+        },
+        {
+          "resource": "repo://src/gamestate/gameplay/gameplayinput.cpp#L27-L143",
+          "version": "repo-lines-v1:sha256:a30b1b2382669ad18266888e86697cb33e22a0b56163d2902a74ae45c1f4f24c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI4ZjVhZTllZjgxNzk2MDdhM2YwYWFlMTY4MTE4Y2Q2NTcyZjQyMzc2MDliZDJlMjI5ZjUzN2Y3MGM3M2MwNDY1IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIwZmM1ZDhlYzdkNTNhOTE5MzMyNTY2M2RjMGU3Y2JmYmQ4M2U4N2RmNzdlMWM5NjZiNjY1N2ZlNjU3ODQwZTBkIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyYmI4M2NmMTNhNTA3NThhMDNmZjcyMjRjOGRhMzE0NDY5MGE2MTI5MzAyYjY0OGNmZjFhMDM5NWVmMjJiMDU1In0"
+        },
+        {
+          "resource": "repo://src/input/inputhandler.h#L4-L17",
+          "version": "repo-lines-v1:sha256:7c9a4f5cde1413c626239b7974af38fbf8dd00472a7619a99c325e33437a328d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwMDIxNWI4OTdkMjVlM2RjZDdhY2FiNjE4ZTA4OWM5NGVhZjEyOGJiYTQyYjhlZWQzOTRhNzI0ZWM2ZWNjYTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMWQxYTYzMzkwMjI5Yzc5ODM0N2U4M2EwNDA1NDQxYzk0MDAwMzUyODRhZDE2OGMxYmY2Y2RmMWQ3MGEzNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ1ZTA0ZDlhNzE2NDg2MGEzNGQxNzA3ZDdhM2QwOWU1MzRmN2EzN2EyYjJjNGFlZTgzY2Y4MTQwMDM5NmNmODEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b8023f30302d4e16afa02c7515d92093",
+      "statement": "GamePlayNormalInput maps devices to gameplay through a fixed set of ActionKeyMappings (fire, rockets, move/rotate axes, select next/previous), each backed by primary and secondary Property<InputMapping> (input.mapping* keys): joystick buttons/axes are polled each frame, mouse rotation derives from cursor displacement clamped and dead-zoned by input.deadzoneMouse, a short right-click selects at the crosshair while a long hold steers, and applyUpdates normalizes to unit vectors and calls GamePlayRunning::submitRemoteInput so a connected server receives the same command before local Player::move/rotate apply.",
+      "evidence": [
+        {
+          "resource": "repo://src/gamestate/gameplay/input/gameplaynormalinput.cpp#L195-L241",
+          "version": "repo-lines-v1:sha256:ea75cd5c31ae86070fa505a7c06557f53dc4592e1c9fbd41383aaafa0549de30:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwYjA5ZGEwODJlMGI2N2YwNTMxYmFkNjNjYmUwMGUzZDYyODQ5MjEwMjhkNGRiNzNiMzdkM2EwMWVhNjgxZDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5ZjkzMDgzYzE5NzEyMWI5ODI3MDBiYThhZmFiZDE3MjJjZjFkM2U3NDA0NTA5ZTgwZWZhMjcyNDdmNjJmMDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg4ZWJjMGI1NWI4OGE2MDgwY2QyZDAxNjg2Y2JkZjA4ZGJhOGRlY2RiYjcyYjM2OGI1NTM0NzU5MzExY2U5MTcifQ"
+        },
+        {
+          "resource": "repo://src/gamestate/gameplay/input/gameplaynormalinput.cpp#L257-L301",
+          "version": "repo-lines-v1:sha256:9e1e5e292c8c8f81f67b3cbda93657dcfcfe77ef1fdaad2a0939630eeb8b1e75:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlNzc0ODNkM2ExMGNhMzhkY2JkYjVkYjMwNzU2MTA1OGVmOWQ5YzFiNmEyNmQ2MjM0MWFjZGQwYjI1MzkzZDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEyZWEwY2ZiYzFkNDY5YmViZjg5MDM5MWFkMjI3YWVlNjE5ZDY4NTc4ODk5OTM2NWY3YzQxNTQ1NTdjYmY0YjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY5NDU0ZDc2NDQ3Y2EzNWQzOTMwZTA1ZDU3ZmMzYjJjMTU3NWQyODYzZjk0ZDQyMmMzMTMzMDNlYjQ5NzExMTYifQ"
+        },
+        {
+          "resource": "repo://src/gamestate/gameplay/input/gameplaynormalinput.cpp#L339-L369",
+          "version": "repo-lines-v1:sha256:6dac86e78e3df92b68f0223cb1731d1cf05fe3ac4ccf513e391770f6e04008d6:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkZmY1NjZjYzIwZTBlOTllZDQyNjhiMmU4N2FjNTMxODU0NzFiNjVlYjA2N2YzMDMxY2U1MTA5ZGI4ZmUwNDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjNTYwYzhhOTU0MzAyODAyOGY5OTdmMWRmMTU0ZWU5MjYzOGJhMzkxYTFmODVlNTJhYzkyODZlNWE4ODMxOTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE2ZDA5ODFjNzg2MmI3NGQ4YTZmZjQ5YTQ3MDVkZDYwZDgwZGNlZDgyZjQ5OTExM2Y3MmE5YzMxZTAyOGZlZjMifQ"
+        },
+        {
+          "resource": "repo://src/gamestate/gameplay/input/gameplaynormalinput.h#L66-L90",
+          "version": "repo-lines-v1:sha256:64d8165ba4edb47ce29dce686936e15bc1c0a33e72a72732a127a49ec0c191d8:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1MzliZTMzMDEzNmIyMmM0YTdlNGU1YTdmOWUxMTc1NWVkZTk2MjlkZjYyODdjZDhiODkxY2ZkNTQxZjAxZWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMWQxYTYzMzkwMjI5Yzc5ODM0N2U4M2EwNDA1NDQxYzk0MDAwMzUyODRhZDE2OGMxYmY2Y2RmMWQ3MGEzNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNkYjk2ZmVmNGEyM2I2Y2ZhMmZjZDkzMjNkZmQ1ZDUzMjQ5N2E0ZTJjYzg0Yjg4N2FmNGMxODE0YWZjNDhmMzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8fbae7e22ce9466ca0a5cccdcbdbe1d9",
+      "statement": "InputConfigurator interactively rebinds the action list: F11 starts keyboard configuration, F10 starts gamepad configuration when a joystick is present; it walks the action vector showing prompts via HUD::showMessage, records axis idle values and tracks the largest deflection past the deadzone as maxValue, and writes the result through InputConfigWriter (web persistence under Emscripten) when complete.",
+      "evidence": [
+        {
+          "resource": "repo://src/gamestate/gameplay/input/gameplaynormalinput.cpp#L128-L145",
+          "version": "repo-lines-v1:sha256:4e476400bedb8ba484339fe2c433420e2caed036aa24ed57e44a44d17fb3ca2b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5NThhOWE3ODIyMWNjYjdlMmU0ZGZiZWZiNGQyYTUzZmU5MmMwZDc2ODRmMTA0OWU1MWM5MzQwMDUwNTUyOWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY5YjRhYmE0YmU2MWQ0ZTFjYzM3MTZmZDVhOTEzMmI2NGUwOGUzODc3MGVlNmYxZDQ5NzgwNDc4Zjc4MzMzNGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA5ZjkzMDgzYzE5NzEyMWI5ODI3MDBiYThhZmFiZDE3MjJjZjFkM2U3NDA0NTA5ZTgwZWZhMjcyNDdmNjJmMDcifQ"
+        },
+        {
+          "resource": "repo://src/input/inputconfigurator.cpp#L92-L149",
+          "version": "repo-lines-v1:sha256:f40453ed911a14257e7053cfe22bcb9d7dbeed2a0f833df92e52f1de78a546e8:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyYjcxYmMyMmZjMjYwMmM1Yzk5NWRiMDY4M2VhYWNmZGI1YWExMmJlMDA3ODE3M2Y2MGNhMjZkMGQ3ZmFlOTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY0ZGZkMWRmODAwYWM3OTVhZDM2NmY5NTc4MDBhMzY5OTBiM2VkZTFiOWQ3MWJlZWE2NmFhNmY0NWQ3NGM0NDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0NzgwYjYzOWYzMjdjNGU1MTU3MTZiNDYzMTgwNDU4MGUxNDRmMGUwNTk5OTM0NzIxNTJiMjVmMzg2OTI1NDgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1b3427406c4746919ef2d7dd8909936a",
+      "statement": "Local target selection lives in Player-owned TargetSelector: selectTarget cycles World::worldObjects() from the current target, wrapping, locking the first object whose WorldObjectInfo::canLockOn() is true (excluding the player's ship); HUD::selectAtCrosshair instead picks the smallest on-screen contact marker containing the projected crosshair. Player::setTarget pushes the choice to both Ship::setTargetObject and HUD::setTarget.",
+      "evidence": [
+        {
+          "resource": "repo://src/player.cpp#L104-L111",
+          "version": "repo-lines-v1:sha256:7e3446960b10c731d63bc95f2c82af36b58537a2ddfe9a34553c8f1af88ebeb5:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2M0NGFhNTY1YzU4Y2NhMzY2ZTAxYTAzNjgzYTk3ODkzNDcxZjExMzgzZGQwZmMyNzdmMGRmZmZlZWI1ZjllMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzYyYWI2MTQ5ZTViODNlMTZhYWMxZWEyNzA1NTViYzkzYmJhMjljYTU3MTYwNTkzOTA3ZjhhZmIxZjA5Yzc1NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjEsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiJ9"
+        },
+        {
+          "resource": "repo://src/ui/hud/hud.cpp#L87-L104",
+          "version": "repo-lines-v1:sha256:969592ac5a80506350b023320f39ef2de7e159ec87a30add81af60c3a478b5a1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA2Y2Q0ZmEwY2NhMzY3ZGUxMWI3NTYyYTYzYjgyNmM2N2NiMmQwYmM0NWJlYTc5Y2EyZDBkMGJlOTE0YmE1MTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYyNmZhNDViYTZlYTMxOTU2YTY0MjdlZGYxNTM1NzRhNzgzMDllZDA3YmFjZDYzMzUzYjRiZjkzMWVlNzQ0OTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAwMDI4NWJlMThmZDM4MjllNDJjZjk2ZDhhZTM4NGMzMDUyNTQzODY1NzE3MWNlNGFkNTgzNjM3ZmFjOTQ2ZmQifQ"
+        },
+        {
+          "resource": "repo://src/ui/targetselector.cpp#L19-L71",
+          "version": "repo-lines-v1:sha256:fe4d45308144507408dcb4b686b0363eda7ae0e298d636f3cffb6e36d2609769:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIwNGZhYThlMTcyNjU1YTYxOWI5ZjlhZjJhMjY3OWYwZmU5Yzk1MTgwODkxNTQxNWQ4MDMzMzhlZDk0ZjY5N2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBmYzVkOGVjN2Q1M2E5MTkzMzI1NjYzZGMwZTdjYmZiZDgzZTg3ZGY3N2UxYzk2NmI2NjU3ZmU2NTc4NDBlMGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f7f4107df2154a6ba328541943bcff1f",
+      "statement": "In remote-preview mode target selection is pure ServerProtocol snapshot arithmetic in ui/hud/combattargets.h: cycleTarget sorts TargetCandidates by distance and steps modulo the candidate count (recovering to the nearest when the current target is gone), and targetNearestCrosshair picks the candidate with the highest crosshair cosine.",
+      "evidence": [
+        {
+          "resource": "repo://src/ui/hud/combattargets.h#L9-L37",
+          "version": "repo-lines-v1:sha256:c953d2ff2a9b4472849e05434dcd1a04733853f6aa3f5acc5abcfbe39272555d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3NjcwODdkNmY3MTNmMWNiMWQzYWFlMzMxZmZhMGUzNTYyZWRiZmQyMzBjYTgwZTgzY2U1MzY1NDIzMTkzYjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkyYjM0NmU5NTUyOTc4YTQ2OGY4NGQ0MmUzMWE2YThiNGM1MGY0ZmM4OWRhMzU5ZDdiMDQ4ZjNmYThlMWE4ODIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://test/ui/testcombattargets.cpp#L16-L37",
+          "version": "repo-lines-v1:sha256:714606b0838fc537259b11d9f50c4d7a3f6d875cad443918eb6f3b6a06d816c7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ5ZDk2ZmQ1MzRhMTBlMTk4ZTMwNDNhM2QwOWU2MTcyMTE1YTdlMGZiYTRjYmM2ZGViMzQyMWRiZDA0MDM1YmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyZDExY2FmNDNlOTdlZjM2OWU2YmVlZDFhMjY4YmQwNTgzOGYyOWI5ZGQyNTRiZjY5YmE2NDg4NDE0NzIzNGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYzYTNjOTgxZDdmMzQ5ODAzMjM3NzAwNjZhZDU1ODY1MGQ0ZDJlNGQ2MTE1MTFlMjM1OTI3NTYxM2FkNDMyZGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk1MTliMjRlZmQ0YjY5NGZjYzUzMzViODBiOTUzYWRmODAxZGQ3YTFmOTlkODYzZTgxMzA1OTI0YjI1NTM4MWYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1458a9e09f30482d988c837a7509e3b1",
+      "statement": "HUD owns the crosshair (a camera-space direction placed 5 m out, set from a normalized mouse offset via view fov/aspect), the 500 m WorldTreeScanner contact list filtered by WorldObjectInfo::showOnHud, the lead indicator computed per hardpoint by HardpointAimHelper (leadIsLinedUp gates Player::fire between lead-assisted and crosshair fire), faction-colored contact brackets/arrows, and TimedNotice mission title/caption/message lines; setCombatMarkers suppresses markers when CombatHud draws them so each contact appears once.",
+      "evidence": [
+        {
+          "resource": "repo://src/player.cpp#L75-L93",
+          "version": "repo-lines-v1:sha256:4f0e0364d304137e21f6a0a538e735aab22b9cc827cfd84ee55a0b62530db1f6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyNzQyOTY2YzIzNzU5NjFkZDhjYmMwODY5NThmNzVkYWZlODg0NjA2MzBjMTBmYTI2NDQ3OTgzOTQ3ZjY1MWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFlMmM0ZGMyNTYzYjBkN2MyYzJmOTMyZDJmMzZiY2E3MjVhY2M5ZTY5OTk1NjVjYWE5YWEyYjZkNWIwNzE0YTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRmNGU1M2E5YzU3ODUzZjVlMWI4YjlhOTkyZmY2NjM3MTk2NGM1NTcyN2U4ZDYzNTY2YjI2YTEzNmZmNjdkNjcifQ"
+        },
+        {
+          "resource": "repo://src/ui/hud/hud.cpp#L147-L203",
+          "version": "repo-lines-v1:sha256:8db800e1622e17a062363f5c9f76311030b32a620759a24d12008184be37648c:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1MTg2NmU3YjBmNjVkNDJhZDkwZGQzODU2OWEyOWI5OTgzZDNjNGRmYjJlYmQ3MDFhYmZlYzNmNDYwM2ExNGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY3YjAyNzk4M2Q0ZjAyZTYyYjZiNzc4ODc5MGU4YjQxZWRhMDFmOTdmMjZmNzEyNmM1Y2UwNDQ5MDg3NDhmYjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU2NWE4NDhkYWIyMzk5MDI1ZWZiN2U3NWEwZjRhYjUwY2JmNTQ5YzY4YmQ5YmRjZjdkMDZhNzEyYWJhNGY4NzAifQ"
+        },
+        {
+          "resource": "repo://src/ui/hud/hud.cpp#L46-L145",
+          "version": "repo-lines-v1:sha256:7283448042d3b6635c5272046e725fa9ba6b05b028a64f58782525e79b0787cf:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIyOTU4NGJjYzVhN2Q4MTU1NGM0YWYyNDg0MjJiNjI0YTYwZWU5MjIyY2M4NTk4MmMxZjAwNTMzYTA1NDhiNjdiIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxOWU3NjM1NWNmMTE5OTQ4MGMzZjk5ODM2YjE0ODZjODQxZDg5MWZhYWQ5MDRjNjA4ZTA5MzAyMmQzNzU3YWVlIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2U0ZDg0ZTgxMzI5ZjgxMGQ0OGE3ZTJjOTlmZTVlYmVhZDkzMzA0ZWIzZTM3MTk2Njk1Y2U2ZDY1MmNjNzBjIn0"
+        },
+        {
+          "resource": "repo://test/ui/testhud.cpp#L46-L96",
+          "version": "repo-lines-v1:sha256:ff511a1dfc657e7d6d2a85916bf280e6475872856c90b25a24516eec410abfde:eyJzZWxlY3RlZExpbmVDb3VudCI6NTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2OTZmNjBjY2Q4NDc5ODY0Zjc4ZjMxODBkYmIxZThiZWU1NjBmMjU3YzBjYmYxMzM5MmFlNzgxOGI4ZmRjNWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5YzEzNTkwNjY1NjMyM2QxYzVlYTQxNjU0ZWU2NmFmYjU4NWFjZGNmYWVhY2ExMjFkNWUzMGJmMTkzZWVkZDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllYmZmN2YxMWYyZjcwMjQ5MjA1NWEyNzMzZjE3OGVlNzBlZmI2ZmFkMWU0OTk2YzkzNGYwYjgzZTBiYzc2ZGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY0YmNhNzVhYTEyYjFhYTM4NDUwYTcxMDBiNDZkMGFjZjIwZjZjZWY1NTU2MDE5Yjg0ZjA2N2UwM2MyN2UwZWYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f566572f494b41de8944bd56ff1fc3b5",
+      "statement": "CombatHud is pure presentation: GamePlayScene builds a CombatHudFrame (nearest-first contacts clamped to the screen edge and kept clear of the own-ship area, the selected EntityId, own and optional target CombatHudShip) from local world state or ServerProtocol EntitySnapshot/EntityContentSnapshot lists including per-voxel state cached as silhouette layouts per definitionKey; L/V/B toggle the enemy list, status panel, and own-ship view while selection state stays with the caller.",
+      "evidence": [
+        {
+          "resource": "repo://src/gamestate/gameplay/gameplayscene.cpp#L1057-L1059",
+          "version": "repo-lines-v1:sha256:4e83b6c4b85f09c537bbf956e200d9d78a948a5555d45fcce2f769d0af4c6c44:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2Y0NDEzNGE1YWJkNzA2YWMwZmM0YmM1YjgzNmZkNjAzNTJhNDM4ZGFkYmM5NTlhYjRhNTJmYTA0OWI3MDc3NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDBhZjI1OTAxNWM3MmQ0ZmNmMDdhMWNkNTI4ZGMwY2ZjNmMxNDk4MmU0NmFhNzhmMTFmNjYzNWNmNmY3NmNkZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjBmOTdlYjdiYjUwMDEyYjRhMzljZWYxNDM3MmVhZGEyNjU1MGUzYWZmMTQyZTViYmJmNDQ0MTgyMDI1YjdmNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjIwNWQ0MTg0OTRiMDk4MmM3YTJhNWY4NzE4MTcwMTgyN2ZhNDk5MWYzNjkyYzE5MjFlZWMxZDIwNzdhODJkYiJ9"
+        },
+        {
+          "resource": "repo://src/gamestate/gameplay/gameplayscene.cpp#L759-L867",
+          "version": "repo-lines-v1:sha256:f75c00bdebe104e0556e2cec0855eccb77d4ca666c863a7856a3aff45f4765d8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI5NWRiZWVlMzA2YzBlNjk0YTk5OTNhYTIzMzMwZmE1ZmI3ODU3YWRjOTk1NDFlYTUyMTcwOWJhZDg3MWMxZTg4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI5ZDdkMjA5YjAwNzZjMDBiOGJjYTJmY2MxMzcyMzMwNjE2Y2U0NTUzMTliOWM1YjU4NGZmNjE3MTdhZjA4ZmEyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlMzcyYWNjNDA1MWE1ZGY4NzYzMzUzN2Q1YmYxNjkzYmI5ZWNkOWU5YTA5ZDNkMmQxMjE5NzU1ZTU2YTBkNjNiIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIxOWU3NjM1NWNmMTE5OTQ4MGMzZjk5ODM2YjE0ODZjODQxZDg5MWZhYWQ5MDRjNjA4ZTA5MzAyMmQzNzU3YWVlIn0"
+        },
+        {
+          "resource": "repo://src/ui/hud/combathud.h#L12-L75",
+          "version": "repo-lines-v1:sha256:33ee8dded52d9068c59618619fd903249eb2f30d7cc98de457ac615e0af043a4:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3YjlhYTAzYWZhN2NlNDMwMzRmOGNlMGY0YjJiODhlYjBjMTFiNDMwMDE0NzIwN2E2ZWJjYjU2Y2ZiYjcyOWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMWQxYTYzMzkwMjI5Yzc5ODM0N2U4M2EwNDA1NDQxYzk0MDAwMzUyODRhZDE2OGMxYmY2Y2RmMWQ3MGEzNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQxYmE5OTIwZDY1ZTQ0NTJiMTAxNDhlNzQ3NTFjZGU2MzNkNjg1YzA3ODExNWJhNDRjMzZiNDU3MzhkOWIyZDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://test/ui/testcombattargets.cpp#L39-L52",
+          "version": "repo-lines-v1:sha256:71e17fa39b84c0ba86a11a739ab60f2d22f9402bcdad2afbdfe9dd0f3f7856fd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmYzAyYTFjYmY4MmNjNTk5OTdiMDYxM2M0MGZlY2M4ZWI2MjY3ZDZjZTJiNmUwNmJiMTI2ZTllYTQxYmQ4NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyZDExY2FmNDNlOTdlZjM2OWU2YmVlZDFhMjY4YmQwNTgzOGYyOWI5ZGQyNTRiZjY5YmE2NDg4NDE0NzIzNGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA4YzY2NmU1MGE5ZTIyZjQ0MzhlYWE2MDgxOWI0ZDMwZWUyNDE3OTExNTIxMmY5OGRkZTlhN2VhMmNjN2MzZTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8d5622cf19d84d9a9e02b4a7eaccf319",
+      "statement": "HudOverlay is a draggable, resizable, minimizable text-and-primary-action window on a ScreenQuad that receives mouse events before flight input and whose focus (with GamePlay::mouseCursorFree) decides whether the mouse steers the ship or the UI; it survives GL context rebuilds via ContextDependant.",
+      "evidence": [
+        {
+          "resource": "repo://src/gamestate/gameplay/gameplayinput.cpp#L103-L143",
+          "version": "repo-lines-v1:sha256:16ebf0e64c50b21ded9b19ef674c8063e1ee61502ac313308ca8f2e302441230:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5ZDgxY2ExMmViMjQyZTVjMmM0YzRiODc2NDI4ZDQ4NmU4MTQ5OTVkOTc2NjU0NTkxNGE3YzMyMWEyMzAzNTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzZGQyM2VlNGYyNDk0NzY0MzgzY2U4MDllNTRjM2UxZTk1YzEyNzQ0NDY2NmU2OGE4MDg5NDJjMjdlOWY1ZjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJiYjgzY2YxM2E1MDc1OGEwM2ZmNzIyNGM4ZGEzMTQ0NjkwYTYxMjkzMDJiNjQ4Y2ZmMWEwMzk1ZWYyMmIwNTUifQ"
+        },
+        {
+          "resource": "repo://src/ui/hud/hudoverlay.h#L21-L99",
+          "version": "repo-lines-v1:sha256:70634a0dd1ffec7c11916da70910505f78605ecfec5f2c72ee0ef4e497ff4fd2:eyJzZWxlY3RlZExpbmVDb3VudCI6NzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxNzkyYjQ4MzU0NTc1ZmQzMGRjNTAzOTZlZmE4OGFmMGEyZDFjNmJiZTg0ZjY0ODZjMDNhZmM4OWE4MmZjZDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMWQxYTYzMzkwMjI5Yzc5ODM0N2U4M2EwNDA1NDQxYzk0MDAwMzUyODRhZDE2OGMxYmY2Y2RmMWQ3MGEzNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIxYjY5ZDJhZTk5NzRjYzM2YzQxNWE1YWU5MGE4YmJkOWU0NWE0ZjQ1ODJjMzY4Y2RkNzRkODU5MGFmMzFkMmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_593f060b014545c5862a3c416b9a6648",
+      "statement": "UiControls is a retained-mode interaction model where screens own values and the control set owns focus/press/popup/text-editing state, emitting UiActions for Button, Toggle, Select, Slider, and TextInput kinds; UiControlRenderer draws with UiPainter, UiTheme/UiLayout/UiMetrics (UiStyle), and the UiFont voxel bitmap font, with UiTextInput providing caret/selection editing and UiTooltip delayed hover help.",
+      "evidence": [
+        {
+          "resource": "repo://src/ui/uicontrolrenderer.cpp#L7-L60",
+          "version": "repo-lines-v1:sha256:60aae6a320cce3fcb592f5066921554fb3dd4bb4a3b6080557112a22e71c2e2e:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5NTdmMTVhNGQ1M2ZiMDViZjc1YWY5NmFhZmY0MzE1ZTYwNzk3NTUyYmQ5NDc5YjUwMjc3ZDI2NWMxNDVjZDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlNzZiOGRjYWUxMmRiNjc0ZGZkYTJhZGNhMzU0MjI1MDk5NWZjNTdiZDRlNTAzY2FkNWI1OWZjNzc3N2JjMTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUwMTc3NzhlMGE2Y2Q3ZTRjMjQxNGFlZmE1YzQ3MjY3YjQ4NjQ4OTA2MTcyMzBkNmM3YzJkMThhZWY1OTdmYmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM5NjViN2ZmODNmNjE0YTE4NTgwZTY1NTM2MzhjZTE4MTgwNDQ2MDM2OGMxNTJiMTE4ZjhjZjlhNTQ0ZTI2OTIifQ"
+        },
+        {
+          "resource": "repo://src/ui/uicontrols.h#L16-L103",
+          "version": "repo-lines-v1:sha256:8637e68a2756d4766e21e8a1b0d338c68c340f9790bffca9e2703cc426ea4061:eyJzZWxlY3RlZExpbmVDb3VudCI6ODgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRmY2NlN2Q2MTJkMDQxNWYwZmI3MDQzYzBjYjJjZTU2MmE4NDBhNzc5ZTYzZWQ0NmI1NDM1YjNjMzNhMzBlOTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3MTBiZGJlY2YxYTFjZDYwYjcxY2ZjYTkxYTliNGRmZDhmOTc1N2MzZGU4YjNiMjAxOTZjZDg3YTYxYmE4M2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMyZDE3MjQyOTYzMTU2NGQ4MmYwYThjZmNmYjA5NzgzZGM4MzBmMTBkMDA3Mzg2ZTRiYmM0MjIwMDg4OGJkODIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhMWQxYTYzMzkwMjI5Yzc5ODM0N2U4M2EwNDA1NDQxYzk0MDAwMzUyODRhZDE2OGMxYmY2Y2RmMWQ3MGEzNzAifQ"
+        },
+        {
+          "resource": "repo://src/ui/uistyle.h#L6-L38",
+          "version": "repo-lines-v1:sha256:34374fc05c7ac9b5c78be203deb377563a5b3717a1a10df15b70717df310433c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczMTczNmRjMTg3MzJjYTEyNDc0MWY5MmYxZjczNzE4OTQzZTdkMWVkYjYyNzg2MjE5MzAyYjg2MmJlNWMwMDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMWQxYTYzMzkwMjI5Yzc5ODM0N2U4M2EwNDA1NDQxYzk0MDAwMzUyODRhZDE2OGMxYmY2Y2RmMWQ3MGEzNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJhY2YxZDZlYTBhMTVjYjYwMGQ5N2M5ZmUyZWIxOGJjZDJiOTk0YzE5ZWZlOGQxMzU3MThkY2YzNDUzMzAyMmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/ui/uitextinput.h#L6-L30",
+          "version": "repo-lines-v1:sha256:4d5dadeead0c42c7b322e5fee337e9644981ab423030115eeb0d84bdf3e6bf69:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyNDMzMmY4NjJlMGQ0Y2JiNzljMmQwZGM0M2YxMzM5NzJlNDZhNjZjYTVmYjE2OWMxNTExODBmZDVmZTNlYTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMWQxYTYzMzkwMjI5Yzc5ODM0N2U4M2EwNDA1NDQxYzk0MDAwMzUyODRhZDE2OGMxYmY2Y2RmMWQ3MGEzNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU5Y2JiODEzNTQxYTczZTc3NzUwMGNlZmRkODQxNGUyZjE2NDNiYWY0MmRiYmY0YWE3Y2E2M2FmYjZmMTQ1NzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/ui/uitooltip.h#L13-L28",
+          "version": "repo-lines-v1:sha256:ace9f2438a0121a70f170bb6b2cd44af6a87629f2da00bf60778a9eefaeb6c32:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI0ZmViYTNjNDAyZmEyNzk5MzM3OWVhMGQxNzIxNTcwOTk4ZjNlYmQ5YTdlZGQ5MjY3M2M0NmYxOGZhMWE2NTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViZTE1OTU5NWY1MDBkZTM5MDBmNTBhYzk5ODM5YzQ5MjY2ZDYzMTEyZGU3MmYwYjM1YWY4MGNkZjcwMTVkNjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRjNjYwZmNiMTlkZjYzYzZlZTkzMzBkM2YwOTc5NzRkYzI5MjUzYzNmOTcyMmFiZWE3NGE2ZTAxZWJlOGM2MjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhMWQxYTYzMzkwMjI5Yzc5ODM0N2U4M2EwNDA1NDQxYzk0MDAwMzUyODRhZDE2OGMxYmY2Y2RmMWQ3MGEzNzAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0b86e121969a427ebe3a85dfdf4a787c",
+      "statement": "The conquest campaign adds three UIs under src/campaign/conquest/ui/: ConquestMap (strategic node/lane map with pan/zoom, engagement selection, travel, briefing/report, engage callback), ConquestStation (docked market/jobs/shipyard/hangar/armoury/bar tabs over station art, presenting ConquestSession state and emitting actions), and ConquestMapView (the map as a non-colliding voxel scene in the client World with cosmetic particles, rebuilt after every scenario load).",
+      "evidence": [
+        {
+          "resource": "repo://src/campaign/conquest/ui/conquestmap.h#L22-L56",
+          "version": "repo-lines-v1:sha256:e4076bdea1837398d83fa80dbdf492e98fe87bd0ac177ee0eb2f552a69699d49:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyMjE4ODU2ODA3NGFmYWFlYzEyODUzMzczOTRhZWEzMDU4OTA0YmEzNzBlNDQ4ZGE2MTdjNTMxMWViZGMyZDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMWQxYTYzMzkwMjI5Yzc5ODM0N2U4M2EwNDA1NDQxYzk0MDAwMzUyODRhZDE2OGMxYmY2Y2RmMWQ3MGEzNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdhYTRiZjUwZGYzMWYxYzFmZDAzZGQ5YjliYjdjMDJhMDMyYjRjY2FkYzk2ZDQwMTMxODljOTdjOGIxOWYyMDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgwNGY4OWZjMGVjOThjOTgyNDE4M2U3OTVkM2VkZDE5ZTkzMGY3YmM0NzFmOTAxMmFhM2Q1MDNiZTJmODk3NGIifQ"
+        },
+        {
+          "resource": "repo://src/campaign/conquest/ui/conquestmapview.h#L19-L63",
+          "version": "repo-lines-v1:sha256:14ccb9c00b0819ffab41c570f9a2779fe6f20eeacd61f488ec57bc1315d2515e:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjIyY2YwNzMyNTkyYzI0NzE0MWNiZTYxZWZhMTEwMTI2MTJmNWEzMTIyYjlhZjliYmFmNTJmNTcyNGQxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVlYjczZjQ2ZWY3OGYxMzZmNGY1MTBjMTM4NDFjOTIyMjc2MGRhYzc4YmNlMTRjN2QwODExYzNkNzIyZjk2MDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
+        },
+        {
+          "resource": "repo://src/campaign/conquest/ui/conqueststation.h#L22-L87",
+          "version": "repo-lines-v1:sha256:17ec4618841d8bcbd68d9ab09175ead2807e8ee24b49f0460eb8a3796f92b472:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlOGE5NmFmMWZkYTY0MjZiMDI0MTljNTMyN2VhZjNkYjliOWRmMTRlNGNkNzJmMmJhMzZjYWVhOTY0YzJjNmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMWQxYTYzMzkwMjI5Yzc5ODM0N2U4M2EwNDA1NDQxYzk0MDAwMzUyODRhZDE2OGMxYmY2Y2RmMWQ3MGEzNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM3NWFjYmQ4OGEzOGY5YzFiOWM5NWIwMzcxMjFmNGFiZmMyNDhjYTMxODM5MGI5ZGQ1NDA2M2RhZWY4OWI4YmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgwNGY4OWZjMGVjOThjOTgyNDE4M2U3OTVkM2VkZDE5ZTkzMGY3YmM0NzFmOTAxMmFhM2Q1MDNiZTJmODk3NGIifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-09T20:56:10.071Z"
+  }
+}

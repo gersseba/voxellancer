@@ -14,17 +14,12 @@ class Projectile;
 class WorldObject;
 class SoundProperties;
 
-enum class WeaponType {
-    Gun,
-    RocketLauncher
-};
-
 /**
  * Weapon to be mounted to a Hardpoint
  */
 class Weapon: public Equipment {
 public:
-    Weapon(WeaponType type, const std::string& equipmentKey);
+    Weapon(const std::string& equipmentKey);
 
     Hardpoint* hardpoint();
     void setHardpoint(Hardpoint* hardpoint);
@@ -43,8 +38,6 @@ public:
     const std::string projectileName() const;
     void setProjectileName(const std::string& name);
 
-    WeaponType type() const;
-
     virtual void update(float deltaSec);
 
     bool canFire();
@@ -53,7 +46,6 @@ public:
 
 protected:
     Hardpoint* m_hardpoint;
-    WeaponType m_type;
 
     float m_cooldown;
     float m_cooldownTime;

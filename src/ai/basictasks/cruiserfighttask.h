@@ -22,7 +22,6 @@ public:
     virtual void update(float deltaSec) override;
 
     virtual bool isFinished() override;
-    WorldObject* rocketTarget() override;
 
 
 protected:
@@ -37,6 +36,6 @@ protected:
 
     State m_state;
     bool m_stateChanged;
-    float m_maxRocketDistance;
+    float m_closeRange;
     float m_minEnemyDistance;
 };

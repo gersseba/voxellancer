@@ -14,6 +14,7 @@
 #include "gamestate/gameplay/gameplayscene.h"
 #include "gamestate/gameplay/running/gameplayrunning.h"
 #include "gamestate/intro/intro.h"
+#include "world/basescenario.h"
 #include "ui/mainmenu.h"
 #include "settings/settingsstore.h"
 #include "utils/filesystem.h"
@@ -89,8 +90,11 @@ void Game::enableMainMenu() {
         m_conquestNote = host ? "Starting the multiplayer lobby..." : "Joining the multiplayer game...";
         m_conquestMultiplayerLauncher(host, address);
     });
+    m_mainMenu->setCombatControl(
+        [this]() { return m_gamePlay->conquestCombatRunning(); },
+        [this]() { m_gamePlay->endConquestCombat(); });
     setInitialSubState(m_gamePlay);
-    m_gamePlay->setInitialScenario(99);
+    m_gamePlay->setInitialScenario(BaseScenario::ScenarioId);
 }
 
 bool Game::mainMenuEnabled() const {
@@ -127,7 +131,6 @@ void Game::setJoinAddress(const std::string& address) {
     if (m_mainMenu) m_mainMenu->setJoinAddress(address);
 }
 
-#ifndef __EMSCRIPTEN__
 void Game::conquestConnected(std::unique_ptr<conquest::ConquestClient> client) {
     m_conquestPending = false;
     m_conquestNote.clear();
@@ -135,7 +138,6 @@ void Game::conquestConnected(std::unique_ptr<conquest::ConquestClient> client) {
     if (m_mainMenu) m_mainMenu->enterConquest();
     m_gamePlay->refreshMouseCursorMode();
 }
-#endif
 
 void Game::conquestFailed(const std::string& error) {
     m_conquestPending = false;

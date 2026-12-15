@@ -235,10 +235,9 @@ list(APPEND SERVER_SOURCE_FILES
     "${SRC_DIR}/benchmark/benchmarkprofiler.cpp"
     "${SRC_DIR}/display/rendering/visuals.cpp"
     "${SRC_DIR}/input/inputmapping.cpp"
-    "${SRC_DIR}/scenarios/basescenario.cpp"
-    "${SRC_DIR}/scenarios/battlescenario.cpp"
+    "${SRC_DIR}/world/basescenario.cpp"
     "${SRC_DIR}/scenarios/largecombatscenario.cpp"
-    "${SRC_DIR}/scenarios/aicomparisonscenario.cpp"
+    "${SRC_DIR}/scenarios/aiduelscenario.cpp"
     "${SRC_DIR}/scenarios/weaponrangescenario.cpp"
     "${SRC_DIR}/sound/soundproperties.cpp"
 )

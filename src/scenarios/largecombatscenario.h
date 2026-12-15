@@ -2,9 +2,11 @@
 
 #include <cstdint>
 
-#include "scenarios/basescenario.h"
+#include "combat/combatscenario.h"
 
-class LargeCombatScenario : public BaseScenario {
+// Two clusters of identical roster ships (blue allies, red hostiles) on the combat basis; with a
+// presentation the player flies the first blue ship.
+class LargeCombatScenario : public CombatScenario {
 public:
     static constexpr int ScenarioId = 8;
     static constexpr std::uint32_t PlacementSeed = 20261104;
@@ -14,13 +16,4 @@ public:
         World& world,
         int shipsPerTeam = 400,
         int squadSize = 0);
-
-protected:
-    void populateWorld() override;
-
-private:
-    int m_shipsPerTeam;
-    int m_squadSize;
-
-    void populateLargeCombat();
 };

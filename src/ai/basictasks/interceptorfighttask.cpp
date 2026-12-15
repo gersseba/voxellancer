@@ -55,8 +55,8 @@ void InterceptorFightTask::update(float deltaSec) {
         if (!gun || (components.weaponEnergyCapacity() > 0 &&
                 gun->energyCost() > components.weaponEnergyCapacity())) continue;
         const auto& profile = gun->profile();
-        range = std::min(range, profile.enabled ? std::min(profile.range,
-            gun->bulletSpeed()*gun->bulletLifetime()) : gun->bulletSpeed()*gun->bulletLifetime());
+        range = std::min(range, std::min(profile.range,
+            gun->bulletSpeed()*gun->bulletLifetime()));
     }
     if (range == std::numeric_limits<float>::max()) range = 300;
     const float preferred = std::max(radii+60.0f,range*0.55f);

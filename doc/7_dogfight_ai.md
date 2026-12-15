@@ -117,8 +117,9 @@ addFightTaskTarget(task, opponent)
 
 ## Sixteen controlled duels
 
-[AiComparisonScenario](../src/scenarios/aicomparisonscenario.cpp) creates
-**32 combatants** with one designated opponent each. All use the same full,
+[AiDuelScenario](../src/scenarios/aiduelscenario.cpp) is one duel: a combat
+with two combatants and one designated opponent each. The comparison runs
+sixteen of them, each as its own process, for **32 combatants** in total. All use the same full,
 shielded `bolt` hull, engines, three Pulse I guns, unlimited NPC
 energy, and no upgrades or player protection.
 
@@ -137,8 +138,8 @@ velocities while keeping A/B roles fixed:
 | 15-16 | Accuracy | 0.5 | 1 | Both interceptor, lead/tracking 1 |
 
 All start 500 U apart. Crossing starts face diagonally with opposite 25 U/s
-lateral velocities. Arenas are 50,000 U apart and target lists never cross
-pairs. Every contestant uses the same AI update phase, with matching flight
+lateral velocities. Every duel runs in its own world (headless: its own process),
+so duels never see each other. Every contestant uses the same AI update phase, with matching flight
 and shooting seeds per geometry. A/B roles also define factions and scoring.
 These are repeatable inputs, not guaranteed bitwise determinism across
 platforms, floating-point positions, or unordered world traversal.
@@ -160,9 +161,9 @@ penetrating/multiple contacts cannot double-count a volley. In-flight records
 retain statistics after the shooter dies. Hits measure contact, not necessarily
 HP loss; invulnerable calibration targets still register contacts.
 
-Both graphical and headless modes print:
+A graphical run prints the selected duel's line; the headless comparison prints:
 
-- `START`: fixture, pair count, skill levels, and counter definitions.
+- `START` (headless): fixture, pair count, skill levels, and counter definitions.
 - Per-pair lines: experiment, mirror/geometry, result, both behaviors and all
   three skills, hull, actual shots/hits/hit rates, and resolution tick.
 - `GROUP`: separate outcomes and counters for flight, lead, tracking, accuracy.
@@ -181,15 +182,15 @@ From the repository root:
 ```
 
 Or choose **Scenarios > AI Dogfight Comparison** from the main menu.
-The scenario runs locally and adds one invulnerable, unarmed observer.
+The scenario runs locally with one duel at a time and an invulnerable, unarmed observer.
 
-- **1-9 / 0:** jump to pairs 1-10.
-- **Comma / period:** previous/next pair, wrapping through all 16.
-- Selecting a pair returns from free camera.
+- **1-9 / 0:** load duels 1-10.
+- **Comma / period:** load the previous/next duel, wrapping through all 16.
+- Loading a duel returns from free camera.
 - **F:** free camera; normal flight controls move the observer.
 - **Esc:** open the menu (or exit when launched directly).
 
-The left scoreboard shows experiment, A/B hull, outcome, and selected row.
+The left panel shows the duel number, A/B hull, outcome, and time.
 The right panel shows both behaviors, lead/tracking/accuracy percentages, and
 actual shots/hits. Named A/B contact markers include distance and
 off-screen/behind cues. Normal pilot HUD is suppressed for the observer.
@@ -202,8 +203,9 @@ measurement.
 ./build/macos/voxellancer-server --scenario ai-comparison
 ```
 
-No clients, socket, graphics context, or real-time waiting are needed. It runs
-the same controlled arena and exits after all 16 results. Redirect stdout to
+No clients, socket, graphics context, or real-time waiting are needed. It starts
+one `--scenario ai-duel --duel <0-15>` process per duel (run one by itself to
+debug it), then prints their results and the summary. Redirect stdout to
 retain the report. Networking, squad, and team-size options do not change this
 fixed fixture.
 

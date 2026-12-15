@@ -29,11 +29,12 @@
 #include "equipment/weapons/gun.h"
 
 
-Player::Player():
+Player::Player(World& world):
     m_aimer(new Aimer(nullptr)),
     m_hud(new HUD(this)),
     m_cameraDolly(new CameraDolly()),
-    m_targetSelector(new TargetSelector(this))
+    m_targetSelector(new TargetSelector(this)),
+    m_world(world)
 {
 
 }
@@ -48,7 +49,7 @@ void Player::setShip(Ship* ship) {
     if (m_ship.valid()) m_ship->setPlayerControlled(false);
     m_ship = makeHandle(ship);
     m_ship->setPlayerControlled(true);
-    m_ship->character()->setFaction(World::instance()->factionMatrix().playerFaction());
+    m_ship->character()->setFaction(m_world.factionMatrix().playerFaction());
     m_ship->info().setShowOnHud(false);
     m_cameraDolly->followWorldObject(ship);
     m_aimer->setWorldObject(ship);

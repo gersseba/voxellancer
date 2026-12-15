@@ -11,8 +11,9 @@
 #include "utils/staggeredphase.h"
 
 #ifndef VOXELLANCER_HEADLESS_SERVER
-#include "voxeleffect/voxelparticleengine.h"
-#include "voxeleffect/combateffects.h"
+#include "world/clientpresentation.h"
+#else
+struct ClientPresentation {};   // a headless server world has no presentation
 #endif
 
 #include "worldtree/worldtree.h"
@@ -21,16 +22,10 @@
 #include "worldobject/worldobject.h"
 #include "collision/collisiondetector.h"
 
-#ifndef VOXELLANCER_HEADLESS_SERVER
-#include "display/rendering/skybox.h"
-#endif
 #include "scripting/scriptengine.h"
 
 #include "worldlogic.h"
 #include "god.h"
-#ifndef VOXELLANCER_HEADLESS_SERVER
-#include "player.h"
-#endif
 #include "missions/missionsystem.h"
 
 namespace {
@@ -50,22 +45,10 @@ World::World(Mode mode):
     m_deltaSec(0.0f),
     m_simulationTickIndex(0),
     m_mode(mode),
-#ifndef VOXELLANCER_HEADLESS_SERVER
-    m_player(mode == Mode::Client ? std::unique_ptr<Player>(new Player()) : nullptr),
-#endif
     m_scriptEngine(new ScriptEngine(*this)),
-#ifndef VOXELLANCER_HEADLESS_SERVER
-    m_skybox(mode == Mode::Client ? std::unique_ptr<Skybox>(new Skybox()) : nullptr),
-#endif
     m_worldLogic(new WorldLogic(*this)),
     m_worldTree(new WorldTree()),
     m_god(new God(*this)),
-#ifndef VOXELLANCER_HEADLESS_SERVER
-    m_particleEngine(mode == Mode::Client
-        ? std::unique_ptr<VoxelParticleEngine>(new VoxelParticleEngine(*this))
-        : nullptr),
-    m_combatEffects(mode == Mode::Client ? std::make_unique<CombatEffects>() : nullptr),
-#endif
     m_factionMatrix(new FactionMatrix()),
     m_eventPoller(new EventPoller(*this)),
     m_missionSystem(new MissionSystem(*this))
@@ -74,6 +57,8 @@ World::World(Mode mode):
     if (mode != Mode::Server) {
         throw std::invalid_argument("A headless server world requires server mode.");
     }
+#else
+    if (mode == Mode::Client) m_presentation = std::make_unique<ClientPresentation>(*this);
 #endif
 }
 
@@ -93,35 +78,24 @@ void World::setShieldShape(const std::string& value) {
     m_shieldShape = shieldShapeFromString(value);
 }
 
-bool World::hasPresentation() const {
 #ifdef VOXELLANCER_HEADLESS_SERVER
-    return false;
+bool World::hasPresentation() const { return false; }
+Player& World::player() { throw std::logic_error("A headless server world has no client player."); }
+Skybox& World::skybox() { throw std::logic_error("A headless server world has no skybox."); }
+VoxelParticleEngine& World::particleEngine() { throw std::logic_error("A headless server world has no voxel-particle engine."); }
 #else
-    return m_mode == Mode::Client;
-#endif
+bool World::hasPresentation() const { return m_presentation != nullptr; }
+
+ClientPresentation& World::presentation(const char* what) {
+    if (!m_presentation) throw std::logic_error(std::string("A server world has no ") + what + ".");
+    return *m_presentation;
 }
 
-Player& World::player() {
-#ifdef VOXELLANCER_HEADLESS_SERVER
-    throw std::logic_error("A headless server world has no client player.");
-#else
-    if (!m_player) {
-        throw std::logic_error("A server world has no client player.");
-    }
-    return *m_player;
+Player& World::player() { return presentation("client player").player; }
+Skybox& World::skybox() { return presentation("skybox").skybox; }
+VoxelParticleEngine& World::particleEngine() { return presentation("voxel-particle engine").particles; }
+CombatEffects& World::combatEffects() { return presentation("combat effects").effects; }
 #endif
-}
-
-Skybox &World::skybox() {
-#ifdef VOXELLANCER_HEADLESS_SERVER
-    throw std::logic_error("A headless server world has no skybox.");
-#else
-    if (!m_skybox) {
-        throw std::logic_error("A server world has no skybox.");
-    }
-    return *m_skybox;
-#endif
-}
 
 WorldLogic &World::worldLogic() {
     return *m_worldLogic;
@@ -135,27 +109,9 @@ WorldTree &World::worldTree() {
     return *m_worldTree;
 }
 
-VoxelParticleEngine &World::particleEngine() {
-#ifdef VOXELLANCER_HEADLESS_SERVER
-    throw std::logic_error("A headless server world has no voxel-particle engine.");
-#else
-    if (!m_particleEngine) {
-        throw std::logic_error("A server world has no voxel-particle engine.");
-    }
-    return *m_particleEngine;
-#endif
-}
-
 ScriptEngine& World::scriptEngine() {
     return *m_scriptEngine;
 }
-
-#ifndef VOXELLANCER_HEADLESS_SERVER
-CombatEffects& World::combatEffects() {
-    if (!m_combatEffects) throw std::logic_error("A server world has no combat effects.");
-    return *m_combatEffects;
-}
-#endif
 
 FactionMatrix &World::factionMatrix() {
     return *m_factionMatrix;
@@ -207,7 +163,7 @@ void World::update(float deltaSecs) {
 #ifndef VOXELLANCER_HEADLESS_SERVER
     if (hasPresentation()) {
         BenchmarkCpuScope scope(BenchmarkMetric::PlayerUpdate);
-        m_player->update(deltaSecs);
+        m_presentation->player.update(deltaSecs);
     }
 #endif
     m_lastUpdateTimings.playerMs =
@@ -240,7 +196,7 @@ void World::update(float deltaSecs) {
 #ifndef VOXELLANCER_HEADLESS_SERVER
     if (hasPresentation()) {
         BenchmarkCpuScope scope(BenchmarkMetric::ParticleEngineUpdate);
-        m_particleEngine->update(deltaSecs);
+        m_presentation->particles.update(deltaSecs);
     }
 #endif
     m_lastUpdateTimings.particleEngineMs =
@@ -263,11 +219,21 @@ void World::update(float deltaSecs) {
     }
     m_lastUpdateTimings.worldObjectsMs =
         std::chrono::duration<double, std::milli>(Clock::now() - sectionStart).count();
+
+    // Index-based: an observer may register another one.
+    for (std::size_t i = 0; i < m_updateObservers.size();) {
+        if (m_updateObservers[i]()) ++i;
+        else m_updateObservers.erase(m_updateObservers.begin() + i);
+    }
+}
+
+void World::addUpdateObserver(std::function<bool()> observer) {
+    m_updateObservers.push_back(std::move(observer));
 }
 
 void World::clear() {
 #ifndef VOXELLANCER_HEADLESS_SERVER
-    if (m_combatEffects) m_combatEffects->clear();
+    if (m_presentation) m_presentation->effects.clear();
 #endif
     m_worldLogic.reset();
     m_eventPoller.reset();
@@ -406,7 +372,7 @@ void World::printStatus() {
     }
     int particleCount = 0;
 #ifndef VOXELLANCER_HEADLESS_SERVER
-    particleCount = m_particleEngine ? m_particleEngine->particleCount() : 0;
+    particleCount = m_presentation ? m_presentation->particles.particleCount() : 0;
 #endif
 
     glow::info("World: status report");

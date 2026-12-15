@@ -87,6 +87,17 @@ void MainMenu::toggle() {
     m_controlsPage = MainMenuState::Page::Playing;
 }
 
+bool MainMenu::combatRunning() const {
+    return m_combatRunning && m_combatRunning();
+}
+
+// The main page's entry behind a row: End combat (5) only has a row while a fight is running.
+int MainMenu::mainEntry(int index) const {
+    if (!combatRunning()) return index;
+    if (index == 3) return 5;
+    return index > 3 ? index - 1 : index;
+}
+
 std::vector<std::string> MainMenu::labels() const {
     if (m_state.page() == MainMenuState::Page::Scenarios) {
         std::vector<std::string> items;
@@ -97,6 +108,7 @@ std::vector<std::string> MainMenu::labels() const {
     if (m_state.page() == MainMenuState::Page::Mode)
         return {"Singleplayer", "Host game", "Join game", "Server address", "Back"};
     if (m_state.page() != MainMenuState::Page::Settings) {
+        if (combatRunning()) return {"Conquest", "Scenarios", "Resume", "End combat", "Settings", "Exit"};
         return {"Conquest", "Scenarios", "Resume", "Settings", "Exit"};
     }
     std::vector<std::string> items;
@@ -111,7 +123,7 @@ bool MainMenu::enabled(int index) const {
     if (m_state.page() == MainMenuState::Page::Settings && index == static_cast<int>(Preferences.size()))
         return m_settings.status() != SettingsStore::Status::Saving;
     if (m_state.page() != MainMenuState::Page::Main) return true;
-    return index == 2 ? m_state.resumeEnabled() : true;
+    return mainEntry(index) == 2 ? m_state.resumeEnabled() : true;
 }
 
 bool MainMenu::synchronizeControls() {
@@ -137,8 +149,10 @@ bool MainMenu::synchronizeControls() {
             item.text = m_joinAddress;
             item.textLimit = 255;
         }
-        if (m_state.page() == MainMenuState::Page::Main && index == 2)
+        if (m_state.page() == MainMenuState::Page::Main && mainEntry(index) == 2)
             item.tooltip = item.enabled ? "Return to the current game." : "Start a game before using Resume.";
+        if (m_state.page() == MainMenuState::Page::Main && mainEntry(index) == 5)
+            item.tooltip = "Leave the fight. The campaign settles it as it stands and counts the enemy as defeated.";
         if (settings && index == static_cast<int>(Preferences.size()))
             item.tooltip = item.enabled ? "Write the current preferences to saved settings." : "Saving settings. Please wait.";
         if (settings && index < static_cast<int>(Preferences.size())) {
@@ -308,6 +322,12 @@ void MainMenu::activate(int index, int option, float value) {
         return;
     }
     if (m_state.page() == MainMenuState::Page::Main) {
+        index = mainEntry(index);
+        if (index == 5) {
+            if (m_endCombat) m_endCombat();
+            m_state.resume();
+            return;
+        }
         if (index == 0) {
             m_state.mode();
             m_selected = 0;

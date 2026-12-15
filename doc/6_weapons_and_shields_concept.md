@@ -44,12 +44,12 @@ ships, avoiding a half-drawn shell on large ships.
   remain compatible with existing ships. Special module voxels retain their HP.
 - Reference shield: **200 HP**, matching
   [the Starter shield](../data/equipment/shields/thinshield.ini).
-- Baseline gun: **Pulse Repeater I**, 10 shield and 25 hull damage per shot
-  (half of a 50 HP block), 10 energy, 0.5 s interval: 20 shield damage and
+- Baseline gun: **Pulse Repeater I**, 10 shield and 50 hull damage per shot
+  (one 50 HP block), 10 energy, 0.5 s interval: 20 shield damage and
   20 energy per second. The other guns' hull damage is scaled by the same
-  factor (x2.5) so their ratios hold; shield damage is unchanged.
+  factor (x5) so their ratios hold; shield damage is unchanged.
 - Damage values are target HP removed, not joules. A Pulse I shot removes 10
-  shield HP or 25 block HP.
+  shield HP or 50 block HP.
 - Reference tests use stationary targets, direct perpendicular impacts,
   no shield regeneration, and invulnerability off. Block tests use no shield.
 
@@ -65,14 +65,14 @@ budgets must be shared among their contacts.
 
 | Weapon | Velocity (U/s) | Travel distance (U) | Shield damage | Armor damage | Normal-block damage | Internal firing interval | Energy / trigger |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Pulse Repeater I | 500 | 600 | 10 | 10 | 10 | 0.50 s | 10 |
-| Pulse Repeater II | 600 | 780 | 15 | 15 | 15 | 0.40 s | 12 |
+| Pulse Repeater I | 500 | 600 | 10 | 50 | 50 | 0.50 s | 10 |
+| Pulse Repeater II | 600 | 780 | 15 | 75 | 75 | 0.40 s | 12 |
 | Heavy Autocannon | 400 | 800 | 5 | 30 | 30 | 0.50 s | 8 |
 | Railgun | 625 | 1,400 | 45 | 75 | 75 | 1.50 s | 30 |
 | Plasma Mortar | 375 | 450 | 40 | 40 total | 40 total | 1.00 s | 25 |
 | Scatter Cannon | 375 | 350 | 24 total | 32 total | 32 total | 0.80 s | 16 |
 
-Authored gun projectiles, including legacy guns, stay between 375 and 625 U/s
+Authored gun projectiles, stay between 375 and 625 U/s
 (0.75-1.25 times the Pulse Repeater I baseline of 500 U/s). These are launch
 speeds; profiled projectiles also inherit the firing ship's velocity. Homing
 rockets are outside this band.
@@ -84,8 +84,8 @@ Ratios compare one gun at full rate with every shot landing, against Pulse I's
 
 | Weapon | Role | Shield DPS | Hull DPS (normal / armor) | Energy / s | Use case |
 |---|---|---:|---:|---:|---|
-| Pulse Repeater I | Baseline all-rounder | 20 (1×) | 20 / 20 (1×) | 20 (1×) | Reliable at 600 U. A pair exactly matches the reactor, so it never runs dry. |
-| Pulse Repeater II | High-output repeater | 37.5 (1.9×) | 37.5 / 37.5 (1.9×) | 30 (1.5×) | Straight upgrade with longer range and 25% more damage per energy. A pair overdraws the reactor by 20/s, emptying it in about five seconds before throttling. |
+| Pulse Repeater I | Baseline all-rounder | 20 (1×) | 100 / 100 (1×) | 20 (1×) | Reliable at 600 U. A pair exactly matches the reactor, so it never runs dry. |
+| Pulse Repeater II | High-output repeater | 37.5 (1.9×) | 187.5 / 187.5 (1.9×) | 30 (1.5×) | Straight upgrade with longer range and 25% more damage per energy. A pair overdraws the reactor by 20/s, emptying it in about five seconds before throttling. |
 | Heavy Autocannon | Hull and armor breaker | 10 (0.5×) | 60 / 60 (3×) | 16 (0.8×) | Weak against shields but cheap and brutal against bare or armored hulls; pair it with a pulse gun that strips shields. Narrow propagation within 2 voxel lengths, if damage remains. |
 | Railgun | Long-range penetrator | 30 (1.5×) | 50 / 50 (2.5×) | 20 (1×) | Same energy rate as Pulse I but 2.3× the range and large single hits. Rewards accuracy; narrow propagation within 6 voxel lengths, if damage remains. |
 | Plasma Mortar | Shield breaker / splash | 40 (2×) | 40 / 40 (2×) | 25 (1.25×) | Fastest shield removal, at short range with a slow shell. Splash spreads hull damage over exposed surface modules. |

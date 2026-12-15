@@ -1,10 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 #include "equipment/shieldtype.h"
 #include "protocol/serverprotocol.h"
@@ -19,6 +21,7 @@ class Skybox;
 class ScriptEngine;
 class VoxelParticleEngine;
 class CombatEffects;
+struct ClientPresentation;
 class WorldObject;
 class WorldLogic;
 class WorldTree;
@@ -70,6 +73,9 @@ public:
     void printStatus();
 
     void update(float deltaSecs);
+    // Called at the end of every update() until it returns false. The observer must not outlive what it
+    // touches without saying so by returning false.
+    void addUpdateObserver(std::function<bool()> observer);
     void clear();
     std::uint64_t simulationTickIndex() const;
     const WorldUpdateTimings& lastUpdateTimings() const;
@@ -84,6 +90,9 @@ public:
     
 
 protected:
+#ifndef VOXELLANCER_HEADLESS_SERVER
+    ClientPresentation& presentation(const char* what);
+#endif
     friend class God;
 
     void addWorldObject(WorldObject* worldObject);
@@ -95,24 +104,16 @@ protected:
 
     float m_deltaSec;
     std::uint64_t m_simulationTickIndex;
+    std::vector<std::function<bool()>> m_updateObservers;
     Mode m_mode;
     ShieldType m_shieldShape = ShieldType::Sphere;
     WorldUpdateTimings m_lastUpdateTimings;
 
-#ifndef VOXELLANCER_HEADLESS_SERVER
-    std::unique_ptr<Player> m_player;
-#endif
+    std::unique_ptr<ClientPresentation> m_presentation;
     std::unique_ptr<ScriptEngine> m_scriptEngine;
-#ifndef VOXELLANCER_HEADLESS_SERVER
-    std::unique_ptr<Skybox> m_skybox;
-#endif
     std::unique_ptr<WorldTree> m_worldTree;
     std::unique_ptr<WorldLogic> m_worldLogic;
     std::unique_ptr<God> m_god;
-#ifndef VOXELLANCER_HEADLESS_SERVER
-    std::unique_ptr<VoxelParticleEngine> m_particleEngine;
-    std::unique_ptr<CombatEffects> m_combatEffects;
-#endif
     std::unique_ptr<FactionMatrix> m_factionMatrix;
     std::unique_ptr<EventPoller> m_eventPoller;
     std::unique_ptr<MissionSystem> m_missionSystem;

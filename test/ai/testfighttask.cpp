@@ -28,7 +28,7 @@
 #include "factions/factionrelation.h"
 #include "resource/weaponbuilder.h"
 #include "physics/physics.h"
-#include "scenarios/aicomparisonscenario.h"
+#include "scenarios/aiduelscenario.h"
 #include "utils/simulationtickrunner.h"
 #include "utils/aimer.h"
 #include "worldobject/helper/hardpointaimhelper.h"
@@ -403,13 +403,14 @@ go_bandit([]() {
             world.god().spawn();
         });
 
-        it("isolates one experiment variable per duel, mirrors the inputs, and records mutual losses", []() {
-            World world(World::Mode::Server);
-            AiComparisonScenario comparison(world);
-            comparison.load();
-            AssertThat(world.ships().size(),Equals(std::size_t(32)));
-            for (std::size_t index = 0; index < comparison.duels().size(); ++index) {
-                auto duel = comparison.duels()[index];
+        it("isolates one experiment variable per duel and mirrors the inputs", []() {
+            std::array<std::array<glm::vec3,2>,AiDuelScenario::DuelCount> positions;
+            for (std::size_t index = 0; index < AiDuelScenario::DuelCount; ++index) {
+                World world(World::Mode::Server);
+                AiDuelScenario scenario(world,index);
+                scenario.load();
+                AssertThat(world.ships().size(),Equals(std::size_t(2)));
+                auto duel = scenario.duel();
                 AssertThat(duel.initialHull[0],Equals(duel.initialHull[1]));
                 for (int side = 0; side < 2; ++side) {
                     auto* ship = static_cast<Ship*>(duel.ships[side].get());
@@ -428,11 +429,11 @@ go_bandit([]() {
                         AssertThat(skill.accuracy,Equals(duel.skills[side].accuracy));
                         const float value = side == 1 ? 1.0f : ((index-4)%4 < 2 ? 0.0f : 0.5f);
                         switch (duel.experiment) {
-                        case AiComparisonScenario::Experiment::Lead:
+                        case AiDuelScenario::Experiment::Lead:
                             AssertThat(skill.lead,Equals(value)); break;
-                        case AiComparisonScenario::Experiment::Tracking:
+                        case AiDuelScenario::Experiment::Tracking:
                             AssertThat(skill.tracking,Equals(value)); break;
-                        case AiComparisonScenario::Experiment::Accuracy:
+                        case AiDuelScenario::Experiment::Accuracy:
                             AssertThat(skill.accuracy,Equals(value)); break;
                         default: AssertThat(false,IsTrue());
                         }
@@ -440,72 +441,69 @@ go_bandit([]() {
                     AssertThat(task->targets().size(),Equals(std::size_t(1)));
                     AssertThat(task->targets()[0].get(),Equals(duel.ships[1-side].get()));
                     AssertThat(ship->info().invulnerable(),IsFalse());
+                    positions[index][side] = ship->position();
                 }
-                const auto x = duel.ships[0].get()->position().x-duel.center.x;
+                const auto x = duel.ships[0].get()->position().x;
                 AssertThat(duel.mirrored ? x > 0 : x < 0,IsTrue());
                 if (index%2) {
-                    auto previous = comparison.duels()[index-1];
-                    for (int side = 0; side < 2; ++side) {
-                        const auto* mirrored = duel.ships[side].get();
-                        const auto* original = previous.ships[1-side].get();
-                        AssertThat(glm::distance(mirrored->position()-duel.center,
-                            original->position()-previous.center) < 0.001f,IsTrue());
-                        AssertThat(glm::distance(mirrored->physics().speed().directional(),
-                            original->physics().speed().directional()) < 0.001f,IsTrue());
-                        AssertThat(glm::length(mirrored->orientation()-original->orientation()) < 0.001f,IsTrue());
-                    }
+                    for (int side = 0; side < 2; ++side)
+                        AssertThat(glm::distance(positions[index][side],positions[index-1][1-side]) < 0.001f,IsTrue());
                 }
             }
+        });
+
+        it("records a mutual loss", []() {
+            World world(World::Mode::Server);
+            AiDuelScenario scenario(world,0);
+            scenario.load();
             for (auto* ship : world.ships()) world.god().scheduleRemoval(ship);
             world.god().remove();
             world.update(1.0f/30);
-            AssertThat(comparison.finished(),IsTrue());
-            for (const auto& duel : comparison.duels())
-                AssertThat(duel.result,Equals(AiComparisonScenario::Result::MutualLoss));
+            AssertThat(scenario.resolved(),IsTrue());
+            AssertThat(scenario.duel().result,Equals(AiDuelScenario::Result::MutualLoss));
         });
 
-        it("keeps unfinished duels active until exactly the comparison limit and freezes timeout results", []() {
+        it("keeps an unfinished duel active until exactly the comparison limit and freezes the timeout", []() {
             World world(World::Mode::Server);
-            AiComparisonScenario comparison(world);
-            comparison.load();
+            AiDuelScenario scenario(world,0);
+            scenario.load();
             for (auto* ship : world.ships()) {
                 ship->character()->setTask(nullptr);
                 ship->physics().setSpeed(Speed());
             }
-            const auto limit = AiComparisonScenario::DurationSeconds*SimulationTickRunner::TickRate;
+            const auto limit = AiDuelScenario::DurationSeconds*SimulationTickRunner::TickRate;
             for (int tick = 0; tick < limit-1; ++tick) world.update(1.0f/30);
-            AssertThat(comparison.finished(),IsFalse());
+            AssertThat(scenario.resolved(),IsFalse());
             world.update(1.0f/30);
-            AssertThat(comparison.finished(),IsTrue());
-            for (const auto& duel : comparison.duels()) {
-                AssertThat(duel.result,Equals(AiComparisonScenario::Result::Timeout));
-                AssertThat(duel.hull[0],Equals(1.0f));
-                AssertThat(duel.hull[1],Equals(1.0f));
-            }
+            AssertThat(scenario.resolved(),IsTrue());
+            AssertThat(scenario.duel().result,Equals(AiDuelScenario::Result::Timeout));
+            AssertThat(scenario.duel().hull[0],Equals(1.0f));
+            AssertThat(scenario.duel().hull[1],Equals(1.0f));
             world.update(1.0f/30);
-            AssertThat(comparison.elapsedTicks(),Equals(static_cast<std::uint64_t>(limit)));
+            AssertThat(scenario.elapsedTicks(),Equals(static_cast<std::uint64_t>(limit)));
         });
 
-        it("allows in-flight return fire to resolve before awarding a win and keeps the result frozen", []() {
+        it("ends the combat on the first loss but lets in-flight return fire resolve before awarding a win", []() {
             World world(World::Mode::Server);
-            AiComparisonScenario comparison(world);
-            comparison.load();
+            AiDuelScenario scenario(world,0);
+            scenario.load();
             for (auto* ship : world.ships()) {
                 ship->character()->setTask(nullptr);
                 ship->physics().setSpeed(Speed());
             }
-            auto duel = comparison.duels()[0];
+            auto duel = scenario.duel();
             world.god().scheduleRemoval(duel.ships[0].get());
             world.god().remove();
             for (int tick = 0; tick < 2*SimulationTickRunner::TickRate; ++tick)
                 world.update(1.0f/30);
-            AssertThat(comparison.duels()[0].result,Equals(AiComparisonScenario::Result::Fighting));
+            AssertThat(scenario.finished(),IsTrue());
+            AssertThat(scenario.resolved(),IsFalse());
             world.update(1.0f/30);
-            AssertThat(comparison.duels()[0].result,Equals(AiComparisonScenario::Result::SideBWin));
+            AssertThat(scenario.duel().result,Equals(AiDuelScenario::Result::SideBWin));
             world.god().scheduleRemoval(duel.ships[1].get());
             world.god().remove();
             world.update(1.0f/30);
-            AssertThat(comparison.duels()[0].result,Equals(AiComparisonScenario::Result::SideBWin));
+            AssertThat(scenario.duel().result,Equals(AiDuelScenario::Result::SideBWin));
         });
 
         it("blends lead independently and rejects invalid skill changes without changing the configuration", []() {

@@ -2,7 +2,6 @@
 
 #include "benchmark/benchmarkprofiler.h"
 
-#ifndef VOXELLANCER_HEADLESS_SERVER
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -14,11 +13,9 @@
 #include "client/tcpclient.h"
 #include "property/property.h"
 #include "equipment/enginepower.h"
-#endif
 #include "gamestate/game.h"
 #include "gamestate/gameplay/gameplay.h"
 #include "gamestate/gameplay/gameplayscene.h"
-#include "gamestate/gameplay/input/gameplaynormalinput.h"
 
 #include "camera/camerahead.h"
 #include "camera/cameradolly.h"
@@ -30,7 +27,6 @@
 #include "ui/hud/hud.h"
 #include "utils/safenormalize.h"
 
-#ifndef VOXELLANCER_HEADLESS_SERVER
 namespace {
     constexpr std::size_t MaxPendingRemoteInputCommands = 128;
     constexpr std::uint64_t RemoteInputLeadTicks = 2;
@@ -58,7 +54,6 @@ namespace {
             : commandTick + RemoteInputPredictionTicks;
     }
 }
-#endif
 
 
 GamePlayRunning::GamePlayRunning(GamePlay* gamePlay, World& world):
@@ -85,7 +80,6 @@ double GamePlayRunning::simulationBacklogSeconds() const {
     return m_simulationSession.backlogSeconds();
 }
 
-#ifndef VOXELLANCER_HEADLESS_SERVER
 bool GamePlayRunning::connectRemotePreview(std::uint16_t port) {
     if (m_remotePreview) {
         return false;
@@ -266,12 +260,12 @@ void GamePlayRunning::queueRemoteInput(
     if (suspendAutoLevel)
         command.buttons |= voxellancer::protocol::SuspendAutoLevel;
     if (firePrimary) {
-        Ship* ship = World::instance()->player().ship();
+        Ship* ship = m_gamePlay->world().player().ship();
         if (ship == nullptr) {
             glow::warning("Cannot aim remote fire without a presentation ship.");
             return;
         }
-        auto& player = World::instance()->player();
+        auto& player = m_gamePlay->world().player();
         const auto origin = player.cameraHead().position();
         const auto direction = safeNormalize(player.hud().crosshairPosition() - origin,
             player.cameraHead().orientation() * glm::vec3(0, 0, -1));
@@ -334,19 +328,13 @@ void GamePlayRunning::queueRemoteInput(
     m_lastRemoteInputSnapshotSequence = m_remotePreview->snapshotSequence();
     m_lastRemoteInputCommand = command;
 }
-#endif
 
 void GamePlayRunning::update(float deltaSec) {
     GameState::update(deltaSec);
-#ifndef VOXELLANCER_HEADLESS_SERVER
     if (!m_gamePlay->game()->mainMenuEnabled()) {
         m_pauseTrigger.update(deltaSec);
     }
-#else
-    m_pauseTrigger.update(deltaSec);
-#endif
 
-#ifndef VOXELLANCER_HEADLESS_SERVER
     if ((m_localScenarioActive && !m_gamePlay->game()->mainMenuVisible() &&
             !m_gamePlay->scene().developerConsoleVisible()) ||
         (!m_remotePreview && !m_gamePlay->game()->mainMenuEnabled())) {
@@ -576,7 +564,7 @@ void GamePlayRunning::update(float deltaSec) {
                 : std::optional<voxellancer::protocol::EntitySnapshot>(*actorSnapshot);
 
             if (m_remotePreviewSnapshot) {
-                Ship* cameraShip = World::instance()->player().ship();
+                Ship* cameraShip = m_gamePlay->world().player().ship();
                 if (cameraShip != nullptr) {
                     cameraShip->transform().setPosition(
                         m_remotePreviewSnapshot->position);
@@ -588,26 +576,19 @@ void GamePlayRunning::update(float deltaSec) {
             m_remotePreviewSnapshot.reset();
             m_remoteRenderTick.reset();
         }
-        World::instance()->player().update(deltaSec);
+        m_gamePlay->world().player().update(deltaSec);
     }
-#else
-    m_simulationSession.advance(deltaSec);
-#endif
 }
 
 void GamePlayRunning::onEntered() {
     GameState::onEntered();
-#ifndef VOXELLANCER_HEADLESS_SERVER
     m_world.worldLogic().setShieldHitEventReplicationEnabled(
         !m_remotePreview);
-#endif
     m_gamePlay->soundManager().activate();
 }
 
 void GamePlayRunning::onLeft() {
     GameState::onLeft();
-#ifndef VOXELLANCER_HEADLESS_SERVER
     m_world.worldLogic().setShieldHitEventReplicationEnabled(false);
-#endif
     m_gamePlay->soundManager().deactivate();
 }

@@ -11,7 +11,7 @@
 
 #include <SFML/Network/TcpListener.hpp>
 
-#include "conquestarena.h"
+#include "combatinstance.h"
 #include "conquestconnection.h"
 #include "conquestsession.h"
 
@@ -46,6 +46,9 @@ public:
     ~ConquestHost();
 
     std::uint16_t port() const { return m_port; }
+    // Fights are run by a process of their own (this executable with --combat-instance) instead of in
+    // this one. If such a process cannot be started the fight runs here.
+    void setCombatProcess(std::string executable) { m_combatProcess = std::move(executable); }
     // The host (the only player of a single-player game) is connected.
     bool playerConnected() const;
     // True once the host has been connected and left again.
@@ -106,7 +109,8 @@ private:
     sf::TcpListener m_listener;
     std::uint16_t m_port = 0;
     std::vector<Peer> m_peers;
-    std::unique_ptr<ConquestArena> m_arena;
+    std::unique_ptr<CombatInstance> m_arena;
+    std::string m_combatProcess;
     ConquestSession* m_fighting = nullptr;
     bool m_allDocked = false;
     // The world waits while every pilot is docked or in a fight.

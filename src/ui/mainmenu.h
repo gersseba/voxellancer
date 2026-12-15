@@ -27,6 +27,12 @@ public:
     void startConquest() { m_conquest(); }
     // Hosts (true) or joins (false) a multiplayer Conquest game.
     void setConquestMultiplayer(std::function<void(bool, const std::string&)> launcher) { m_conquestMultiplayer = std::move(launcher); }
+    // Adds an "End combat" entry to the main page while `running` is true; choosing it calls `end` and
+    // returns to the game.
+    void setCombatControl(std::function<bool()> running, std::function<void()> end) {
+        m_combatRunning = std::move(running);
+        m_endCombat = std::move(end);
+    }
     void setJoinAddress(const std::string& address);
     // Called once the Conquest game is ready to be shown.
     void enterConquest() { m_state.startConquest(); }
@@ -40,6 +46,8 @@ public:
     void onScrollEvent(double offsetX, double offsetY) override;
 
 private:
+    bool combatRunning() const;
+    int mainEntry(int index) const;
     std::vector<std::string> labels() const;
     bool enabled(int index) const;
     glm::vec2 pointer() const;
@@ -60,6 +68,8 @@ private:
     std::function<void()> m_conquest;
     std::function<void(bool, const std::string&)> m_conquestMultiplayer;
     std::function<void(int)> m_scenario;
+    std::function<bool()> m_combatRunning;
+    std::function<void()> m_endCombat;
     MainMenuState::Page m_controlsPage = MainMenuState::Page::Playing;
     UiTheme m_theme;
     UiLayout m_layout;

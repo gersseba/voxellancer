@@ -69,12 +69,6 @@ bool FighterFightTask::gunsEnabled() const {
     return m_state != State::EVADE;
 }
 
-WorldObject* FighterFightTask::rocketTarget() {
-    auto* target = m_primaryTarget.get();
-    return target && m_state == State::ENGAGE && angleToTarget(target) < 15.0f &&
-        targetDistance() < componentsInfo().maxRocketRange() ? target : nullptr;
-}
-
 void FighterFightTask::selectPrimaryTarget() {
     if (useSharedSquadTarget()) {
         return;

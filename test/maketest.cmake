@@ -9,10 +9,28 @@ function(make_test TEST_TARGET) #TEST_FILES is second argument!
     source_group_by_path(${SOURCE_DIR} "\\.cpp$|\\.c$|\\.inl$"
     ${SOURCE_GROUP} ${SRC_FILES_EXCEPT_MAIN})
 
+    # The engine sources are compiled once and shared by every test executable.
+    if(NOT TARGET voxellancer-test-objects)
+        add_library(voxellancer-test-objects OBJECT ${SRC_FILES_EXCEPT_MAIN})
+        target_link_libraries(voxellancer-test-objects PUBLIC
+            ${LIBS_TO_LINK}
+            voxellancer-protocol
+            SFML::Network
+        )
+        set_target_properties(voxellancer-test-objects
+            PROPERTIES
+            LINKER_LANGUAGE CXX
+            COMPILE_DEFINITIONS_DEBUG   "${DEFAULT_COMPILE_DEFS_DEBUG}"
+            COMPILE_DEFINITIONS_RELEASE "${DEFAULT_COMPILE_DEFS_RELEASE}"
+            COMPILE_FLAGS               "${DEFAULT_COMPILE_FLAGS}"
+            FOLDER "UnitTest"
+        )
+    endif()
+
     add_executable(${TEST_TARGET}
         ${TEST_MAIN}
         ${TEST_FILES}
-        ${SRC_FILES_EXCEPT_MAIN}
+        $<TARGET_OBJECTS:voxellancer-test-objects>
     )
     SET_PROPERTY(TARGET ${TEST_TARGET} PROPERTY FOLDER "UnitTest")
 

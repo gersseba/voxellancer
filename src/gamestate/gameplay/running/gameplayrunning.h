@@ -13,17 +13,12 @@
 #include "utils/statemachine/keytrigger.h"
 #include "protocol/serverprotocol.h"
 #include "simulation/simulationsession.h"
-#ifndef VOXELLANCER_HEADLESS_SERVER
 #include "client/inputpredictor.h"
-#endif
 
 
 class GamePlay;
-class GamePlayNormalInput;
 class World;
-#ifndef VOXELLANCER_HEADLESS_SERVER
 class TcpClient;
-#endif
 
 class GamePlayRunning: public GameState {
 public:
@@ -33,13 +28,13 @@ public:
     Trigger& pauseTrigger();
     std::uint64_t simulationTickIndex() const;
     double simulationBacklogSeconds() const;
-#ifndef VOXELLANCER_HEADLESS_SERVER
     bool connectRemotePreview(std::uint16_t port);
     bool connectRemotePreview(std::unique_ptr<TcpClient> client);
     // Drops the server connection.
     void disconnectRemotePreview();
     // A spectator sends no input and shows the interpolated server state instead of a prediction.
     void setSpectating(bool spectating) { m_spectating = spectating; }
+    bool spectating() const { return m_spectating; }
     bool remotePreviewActive() const;
     void setLocalScenarioActive(bool active);
     bool localScenarioActive() const { return m_localScenarioActive; }
@@ -71,7 +66,6 @@ public:
     drainRemoteMissionStateEvents();
     std::vector<voxellancer::protocol::WeaponFiredEvent>
     drainRemoteWeaponFiredEvents();
-#endif
 
     virtual void update(float deltaSec) override;
 
@@ -84,7 +78,6 @@ protected:
     World& m_world;
     KeyTrigger m_pauseTrigger;
     SimulationSession m_simulationSession;
-#ifndef VOXELLANCER_HEADLESS_SERVER
     struct RemoteInputCommand {
         voxellancer::protocol::InputCommand command;
         bool accepted = false;
@@ -112,7 +105,5 @@ protected:
     ShipHandling m_remoteInputHandling;
     float m_remoteInputThrust = 0.0f;
     std::size_t m_remoteInputEngineSlots = 0;
-#endif
 
-    std::unique_ptr<GamePlayNormalInput> m_input;
 };

@@ -1,82 +1,89 @@
 {
   "schemaVersion": 1,
   "pages": {
+    "/openwiki/architecture/ai-and-ui.md": {
+      "pageVersion": "sha256:ec471ec8db1a8d6ba0c04b4f23f4baff76b87f5bf34c7604ac9bba0a8ffaa933",
+      "completedBy": "openwiki/0.9.0",
+      "completedRunId": "cd911959-144d-4258-924e-da521c601def",
+      "gitHead": "bb175ed8098a60e422fde9dc979004f2e21e2774",
+      "sourceFingerprint": "sha256:52915100a4cc3a0f8cc4a398b3c48bb1f7d0f1e5a6de2e8ef903ee23094b6359"
+    },
     "/openwiki/architecture/campaigns-and-combat.md": {
-      "gitHead": "751015a9b925d0768cd99a97ed850ab8ce78e07d",
-      "sourceFingerprint": "sha256:0cec97ac81e678725f55575a10ca0475c8b68176a91d3b03df9b4508c2c0ddaa",
-      "pageVersion": "sha256:bd85e9e7913cac49cd28d9a3bfcf1209bf8b75dd5f47861b9c0c11c7ef5c6bbf",
-      "completedBy": "copilot",
-      "completedRunId": "cd911959-144d-4258-924e-da521c601def"
+      "pageVersion": "sha256:4e397aa012f6de3170105f3b568276051370a95a42ed558094ea6955c06b6f73",
+      "completedBy": "openwiki/0.9.0",
+      "completedRunId": "cd911959-144d-4258-924e-da521c601def",
+      "gitHead": "bb175ed8098a60e422fde9dc979004f2e21e2774",
+      "sourceFingerprint": "sha256:52915100a4cc3a0f8cc4a398b3c48bb1f7d0f1e5a6de2e8ef903ee23094b6359"
     },
     "/openwiki/architecture/client-server-simulation.md": {
-      "gitHead": "751015a9b925d0768cd99a97ed850ab8ce78e07d",
-      "sourceFingerprint": "sha256:0cec97ac81e678725f55575a10ca0475c8b68176a91d3b03df9b4508c2c0ddaa",
-      "pageVersion": "sha256:32010d40fe3b83926c940eed716375a035d823215ede33a8b4c81314e4192adb",
-      "completedBy": "copilot",
-      "completedRunId": "cd911959-144d-4258-924e-da521c601def"
+      "pageVersion": "sha256:689b43bef129fa8fb899180ebf5f60af104de52ffe8ef9aa8863282afa543347",
+      "completedBy": "openwiki/0.9.0",
+      "completedRunId": "cd911959-144d-4258-924e-da521c601def",
+      "gitHead": "bb175ed8098a60e422fde9dc979004f2e21e2774",
+      "sourceFingerprint": "sha256:52915100a4cc3a0f8cc4a398b3c48bb1f7d0f1e5a6de2e8ef903ee23094b6359"
     },
     "/openwiki/architecture/runtime.md": {
-      "gitHead": "751015a9b925d0768cd99a97ed850ab8ce78e07d",
-      "sourceFingerprint": "sha256:0cec97ac81e678725f55575a10ca0475c8b68176a91d3b03df9b4508c2c0ddaa",
-      "pageVersion": "sha256:7a9d290bf04392d0af50b2f6b9119919b7f035028ea1e229e9dcff1c4c030529",
-      "completedBy": "copilot",
-      "completedRunId": "cd911959-144d-4258-924e-da521c601def"
+      "pageVersion": "sha256:72c62db13853b505d50c152197432f7ac29aee8ef7bba9a44de0d84624a98f26",
+      "completedBy": "openwiki/0.9.0",
+      "completedRunId": "cd911959-144d-4258-924e-da521c601def",
+      "gitHead": "bb175ed8098a60e422fde9dc979004f2e21e2774",
+      "sourceFingerprint": "sha256:52915100a4cc3a0f8cc4a398b3c48bb1f7d0f1e5a6de2e8ef903ee23094b6359"
     },
     "/openwiki/architecture/world-simulation.md": {
-      "gitHead": "751015a9b925d0768cd99a97ed850ab8ce78e07d",
-      "sourceFingerprint": "sha256:0cec97ac81e678725f55575a10ca0475c8b68176a91d3b03df9b4508c2c0ddaa",
-      "pageVersion": "sha256:8e1976294f0fb11724da68c7e212bf1a6a91a0319419412719ea00829f211f38",
-      "completedBy": "copilot",
-      "completedRunId": "cd911959-144d-4258-924e-da521c601def"
+      "pageVersion": "sha256:afc9894b608c81e659b03881dd9b20d4bcb116212e7aab0048b4fa6d29bcb290",
+      "completedBy": "openwiki/0.9.0",
+      "completedRunId": "cd911959-144d-4258-924e-da521c601def",
+      "gitHead": "bb175ed8098a60e422fde9dc979004f2e21e2774",
+      "sourceFingerprint": "sha256:52915100a4cc3a0f8cc4a398b3c48bb1f7d0f1e5a6de2e8ef903ee23094b6359"
     },
     "/openwiki/concepts/voxel-ships-and-damage.md": {
-      "gitHead": "751015a9b925d0768cd99a97ed850ab8ce78e07d",
-      "sourceFingerprint": "sha256:0cec97ac81e678725f55575a10ca0475c8b68176a91d3b03df9b4508c2c0ddaa",
-      "pageVersion": "sha256:9db9ba69b2fabebd863401a884697a83958dc89e757569beeaea26c6e03ef09c",
-      "completedBy": "copilot",
-      "completedRunId": "cd911959-144d-4258-924e-da521c601def"
+      "pageVersion": "sha256:52714bbf37078b9f08559e6eb993cc9537a9320ac1acafc72c26fdad963d6944",
+      "completedBy": "openwiki/0.9.0",
+      "completedRunId": "cd911959-144d-4258-924e-da521c601def",
+      "gitHead": "bb175ed8098a60e422fde9dc979004f2e21e2774",
+      "sourceFingerprint": "sha256:52915100a4cc3a0f8cc4a398b3c48bb1f7d0f1e5a6de2e8ef903ee23094b6359"
     },
     "/openwiki/development/build-and-test.md": {
-      "gitHead": "751015a9b925d0768cd99a97ed850ab8ce78e07d",
-      "sourceFingerprint": "sha256:0cec97ac81e678725f55575a10ca0475c8b68176a91d3b03df9b4508c2c0ddaa",
-      "pageVersion": "sha256:355b95f85dea6f81699e87534dff44dab54b5c95ceca4669218330176e7332d5",
-      "completedBy": "copilot",
-      "completedRunId": "cd911959-144d-4258-924e-da521c601def"
+      "pageVersion": "sha256:2e1706802125679e48674d99341b5e38cbe4ebff3e10b96d80b71db8ca4eb53b",
+      "completedBy": "openwiki/0.9.0",
+      "completedRunId": "cd911959-144d-4258-924e-da521c601def",
+      "gitHead": "bb175ed8098a60e422fde9dc979004f2e21e2774",
+      "sourceFingerprint": "sha256:52915100a4cc3a0f8cc4a398b3c48bb1f7d0f1e5a6de2e8ef903ee23094b6359"
     },
     "/openwiki/development/combat-effects.md": {
-      "gitHead": "751015a9b925d0768cd99a97ed850ab8ce78e07d",
-      "sourceFingerprint": "sha256:0cec97ac81e678725f55575a10ca0475c8b68176a91d3b03df9b4508c2c0ddaa",
-      "pageVersion": "sha256:2734338eaf605d988f707a73db01afdb3fb5915bcd8ab1853631fcc29ce01955",
-      "completedBy": "copilot",
-      "completedRunId": "cd911959-144d-4258-924e-da521c601def"
+      "pageVersion": "sha256:12ea54a4ec4295806d68ac094fcf67852e3870b4054be72773cbc52d293330b2",
+      "completedBy": "openwiki/0.9.0",
+      "completedRunId": "cd911959-144d-4258-924e-da521c601def",
+      "gitHead": "bb175ed8098a60e422fde9dc979004f2e21e2774",
+      "sourceFingerprint": "sha256:52915100a4cc3a0f8cc4a398b3c48bb1f7d0f1e5a6de2e8ef903ee23094b6359"
     },
     "/openwiki/integrations/lua-scripting.md": {
-      "gitHead": "751015a9b925d0768cd99a97ed850ab8ce78e07d",
-      "sourceFingerprint": "sha256:0cec97ac81e678725f55575a10ca0475c8b68176a91d3b03df9b4508c2c0ddaa",
-      "pageVersion": "sha256:7926b5d110c60b17e9f73461cdfe9c5e5456db4c390add1c81450b0b4f5b2a27",
-      "completedBy": "copilot",
-      "completedRunId": "cd911959-144d-4258-924e-da521c601def"
+      "pageVersion": "sha256:e34ab8135cb49b012fb480964eca67815b2c574c2c751f1d8d17c70e7d2f9fa5",
+      "completedBy": "openwiki/0.9.0",
+      "completedRunId": "cd911959-144d-4258-924e-da521c601def",
+      "gitHead": "bb175ed8098a60e422fde9dc979004f2e21e2774",
+      "sourceFingerprint": "sha256:52915100a4cc3a0f8cc4a398b3c48bb1f7d0f1e5a6de2e8ef903ee23094b6359"
     },
     "/openwiki/quickstart.md": {
-      "gitHead": "71be36bf42c024d882f1f378359f99bd9910fd12",
-      "sourceFingerprint": "sha256:ba88b33c721bf9476832b12094c470cf7473ec895a2b0562ba78753218c816a2",
-      "pageVersion": "sha256:287815f87c9316823e3a55c651c4ca5ee0ab8779b6d4fa3c0a7ec24751131fa9",
-      "completedBy": "copilot",
-      "completedRunId": "eedb83ee-66bc-428f-bb97-7477c0aeae9d"
+      "pageVersion": "sha256:c439c4e501335949292a71553be6a23dbdcac92dea6ea3a6990fcb9cd6f6d759",
+      "completedBy": "openwiki/0.9.0",
+      "completedRunId": "cd911959-144d-4258-924e-da521c601def",
+      "gitHead": "bb175ed8098a60e422fde9dc979004f2e21e2774",
+      "sourceFingerprint": "sha256:52915100a4cc3a0f8cc4a398b3c48bb1f7d0f1e5a6de2e8ef903ee23094b6359"
     },
     "/openwiki/workflows/content-authoring.md": {
-      "gitHead": "751015a9b925d0768cd99a97ed850ab8ce78e07d",
-      "sourceFingerprint": "sha256:de40fbe1621ee0edbaa1c8b7bcc7c88042f3f6449a7ab31273a3f0d21d3b707a",
-      "pageVersion": "sha256:5e33bd566eaec71ca5805041e19491fb5f739067d0a36627e068f51fadff5fd6",
-      "completedBy": "copilot",
-      "completedRunId": "cd911959-144d-4258-924e-da521c601def"
+      "pageVersion": "sha256:f3ed09e9d774ca4b111c744217a353883e2aa29a52045b522d5863d135b049d6",
+      "completedBy": "openwiki/0.9.0",
+      "completedRunId": "cd911959-144d-4258-924e-da521c601def",
+      "gitHead": "bb175ed8098a60e422fde9dc979004f2e21e2774",
+      "sourceFingerprint": "sha256:52915100a4cc3a0f8cc4a398b3c48bb1f7d0f1e5a6de2e8ef903ee23094b6359"
     },
     "/openwiki/workflows/ship-creation.md": {
-      "pageVersion": "sha256:3801704d417ea053eca7e98879548f5ab4eb192d179a2b7e37a202e3c14e9784",
-      "completedBy": "copilot",
+      "pageVersion": "sha256:a311a9455e120d103aa7d60a4e78a6f6a66d0964bd3e1ad1628b247ce968d1ae",
+      "completedBy": "openwiki/0.9.0",
       "completedRunId": "cd911959-144d-4258-924e-da521c601def",
-      "gitHead": "751015a9b925d0768cd99a97ed850ab8ce78e07d",
-      "sourceFingerprint": "sha256:de40fbe1621ee0edbaa1c8b7bcc7c88042f3f6449a7ab31273a3f0d21d3b707a"
+      "gitHead": "bb175ed8098a60e422fde9dc979004f2e21e2774",
+      "sourceFingerprint": "sha256:52915100a4cc3a0f8cc4a398b3c48bb1f7d0f1e5a6de2e8ef903ee23094b6359"
     }
   }
 }

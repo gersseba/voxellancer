@@ -15,18 +15,17 @@ namespace {
     std::uint64_t key(voxellancer::protocol::EntityId id) {
         return (static_cast<std::uint64_t>(id.generation) << 32) | id.index;
     }
-    const std::array<std::string, 10> Guns{{
+    const std::array<std::string, 6> Guns{{
         "pulselaser", "pulselasermk2", "heavyautocannon", "kineticrailgun",
-        "plasmamortar", "scattercannon", "gun", "ioncannon", "railgun", "snowcanon"
+        "plasmamortar", "scattercannon"
     }};
-    const std::array<std::string, 10> Projectiles{{
+    const std::array<std::string, 6> Projectiles{{
         "pulselaser_bullet", "pulselasermk2_bullet", "heavyautocannon_bullet",
-        "kineticrailgun_bullet", "plasmamortar_bullet", "scattercannon_bullet",
-        "gunbullet", "ionbullet", "railgunbullet", "snowball"
+        "kineticrailgun_bullet", "plasmamortar_bullet", "scattercannon_bullet"
     }};
-    bool rail(std::size_t gun) { return gun == 3 || gun == 8; }
-    bool plasma(std::size_t gun) { return gun == 4 || gun == 7; }
-    bool kinetic(std::size_t gun) { return gun == 2 || gun == 5 || gun == 6; }
+    bool rail(std::size_t gun) { return gun == 3; }
+    bool plasma(std::size_t gun) { return gun == 4; }
+    bool kinetic(std::size_t gun) { return gun == 2 || gun == 5; }
     float nextSweepWait(std::uint32_t& state, float period) {
         state ^= state << 13;
         state ^= state >> 17;
@@ -49,9 +48,8 @@ namespace {
 
 CombatEffectSettings::CombatEffectSettings() {
     m_names = {{"Pulse Repeater I", "Pulse Repeater II", "Heavy Autocannon", "Railgun",
-        "Plasma Mortar", "Scatter Cannon", "Legacy Gun", "Ion Cannon", "Legacy Railgun",
-        "Snow Cannon", "Hull shield", "Spherical shield", "Global effects"}};
-    const float hues[]{188,196,32,265,285,42,30,210,265,180};
+        "Plasma Mortar", "Scatter Cannon", "Hull shield", "Spherical shield", "Global effects"}};
+    const float hues[]{188,196,32,265,285,42};
     for (std::size_t g = 0; g < GunCount; ++g) {
         m_fields[g] = {
             {"MUZZLE SIZE",0,3,rail(g) ? 0.5f : 0.8f,false,"muzzleSize"},

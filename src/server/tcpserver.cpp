@@ -1156,7 +1156,7 @@ void TcpServer::allowLateJoiners(std::size_t maxClients) {
 
 void TcpServer::enableCampaign(std::unique_ptr<Campaign> meta) {
     if (m_campaign) {
-        throw std::logic_error("A meta game is already enabled.");
+        throw std::logic_error("A campaign is already enabled.");
     }
     m_campaign = std::move(meta);
     m_session.setPlayerInputEnabled(false);

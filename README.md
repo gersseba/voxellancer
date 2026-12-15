@@ -157,11 +157,10 @@ cmake -DMODE=Run -DRUN=WeaponRange -P tools/agent-check.cmake
 ```
 
 Fly a single-gun fighter with unlimited energy against a shielded, stationary
-C306, the largest available ship. **1–6** select the catalog guns in order;
-**7** selects the legacy gun, **8** the ion cannon, and **9** toggles the
-legacy railgun and snow cannon. The selection appears briefly on screen.
+C306, the largest available ship. **1–8** select the catalog guns in order.
+The selection appears briefly on screen.
 **0** resets the fighter and target. This standalone local test does not use a
-server or alter campaign progress; launcher tuning is available in the console.
+server or alter campaign progress.
 
 **F2** opens the developer armory with all authored weapons and free per-mount
 fitting. From another mode it enters the local weapon range. **T** switches between armory
@@ -233,10 +232,11 @@ flow for multiplayer.
 
 - **Conquest** opens a continuously simulated solar system with a persistent
   fleet, economy, jobs, faction fleets, docking services and combat engagements.
-- **Scenarios** opens the scripted demo, legacy fleet, battle, frozen scene,
-  pirates, friendly fire, shield showcase, 800-ship combat, AI comparison,
-  and weapon range. Selecting one starts it afresh.
+- **Scenarios** opens a skirmish, the shield range, 800-ship combat,
+  AI comparison and weapon range, all built from Conquest roster ships. Selecting one starts it afresh.
 - **Resume** returns to the current Conquest or scenario session.
+- **End combat** appears during a Conquest fight: it ends the fight as it stands and
+  counts the enemy party as defeated. A lost flagship turns you into a spectator.
 - **Settings** changes VSync, antialiasing, the flight HUD, invulnerability,
   and music/sound effects. Changes apply immediately; **Save settings** persists
   them in the user configuration directory.

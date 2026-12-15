@@ -1,6 +1,6 @@
-#ifndef __EMSCRIPTEN__
-
 #include "conquestclient.h"
+
+#ifndef __EMSCRIPTEN__
 
 #include <fstream>
 #include <random>
@@ -10,6 +10,10 @@
 #include "conquesthost.h"
 
 namespace conquest {
+
+ConquestSession& ConquestClient::session() { return *m_session; }
+
+bool ConquestClient::connected() const { return m_connection.connected(); }
 
 namespace {
     std::uint64_t randomIdentity() {
@@ -66,7 +70,7 @@ std::uint64_t ConquestClient::persistentIdentity() {
 
 ConquestClient::ConquestClient(std::unique_ptr<sf::TcpSocket> socket, std::string address, std::uint64_t identity):
     m_connection(std::move(socket)), m_address(std::move(address)) {
-    m_session = std::make_unique<ConquestSession>([this](const Command& command) { sendCommand(command); });
+    m_session = std::make_unique<ConquestReplica>([this](const Command& command) { sendCommand(command); });
     wire::Writer hello;
     hello.put(static_cast<std::uint8_t>(Message::Hello));
     hello.put(ProtocolVersion);
@@ -123,6 +127,30 @@ void ConquestClient::update(float elapsedSeconds) {
         }
     }
 }
+
+}
+
+#else
+
+#include <stdexcept>
+
+namespace conquest {
+
+std::unique_ptr<ConquestClient> ConquestClient::connectLocal(std::uint16_t, std::string* error, std::uint64_t) {
+    if (error) *error = "Servers are not available in the browser.";
+    return nullptr;
+}
+
+std::unique_ptr<ConquestClient> ConquestClient::connect(const std::string&, std::uint16_t, std::string* error, std::uint64_t) {
+    return connectLocal(0, error, 0);
+}
+
+std::uint64_t ConquestClient::persistentIdentity() { return 0; }
+ConquestSession& ConquestClient::session() { throw std::logic_error("There is no server session in the browser."); }
+bool ConquestClient::connected() const { return false; }
+void ConquestClient::update(float) {}
+void ConquestClient::joinFight(ConquestSession::Assist) {}
+void ConquestClient::setReady(bool) {}
 
 }
 
