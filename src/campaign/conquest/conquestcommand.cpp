@@ -28,7 +28,7 @@ Command encode(const Typed& command) {
         else if constexpr (std::is_same_v<T, Sell>) return {CommandKind::Sell, static_cast<std::int32_t>(c.good), wire(c.amount)};
         else if constexpr (std::is_same_v<T, BuyShip>) return {CommandKind::BuyShip, c.hull};
         else if constexpr (std::is_same_v<T, SellShip>) return {CommandKind::SellShip, wire(c.ship)};
-        else if constexpr (std::is_same_v<T, BuyGear>) return {CommandKind::BuyGear, wire(c.stockIndex)};
+        else if constexpr (std::is_same_v<T, BuyGear>) return {CommandKind::BuyGear, wire(c.stockIndex), wire(c.forShip)};
         else if constexpr (std::is_same_v<T, SellGear>) return {CommandKind::SellGear, wire(c.inventoryIndex)};
         else if constexpr (std::is_same_v<T, AcceptJob>) return {CommandKind::AcceptJob, static_cast<std::int32_t>(c.job)};
         else if constexpr (std::is_same_v<T, BeginCombat>) return {CommandKind::BeginCombat};
@@ -41,7 +41,8 @@ Command encode(const Typed& command) {
         else if constexpr (std::is_same_v<T, LeaveContact>) return {CommandKind::LeaveContact};
         else if constexpr (std::is_same_v<T, FitGear>) return {CommandKind::FitGear, wire(c.ship), c.slot, wire(c.inventoryIndex)};
         else if constexpr (std::is_same_v<T, UnfitGear>) return {CommandKind::UnfitGear, wire(c.ship), c.slot, c.what};
-        else if constexpr (std::is_same_v<T, Refit>) return {CommandKind::Refit, wire(c.ship)};
+        else if constexpr (std::is_same_v<T, JoinFaction>) return {CommandKind::JoinFaction};
+        else if constexpr (std::is_same_v<T, LeaveFaction>) return {CommandKind::LeaveFaction};
         else if constexpr (std::is_same_v<T, Hire>) return {CommandKind::Hire, wire(c.offerIndex)};
         else if constexpr (std::is_same_v<T, Dismiss>) return {CommandKind::Dismiss, wire(c.ship), wire(c.crewIndex)};
         else if constexpr (std::is_same_v<T, DebugGrant>) return {CommandKind::DebugGrant, static_cast<std::int32_t>(c.credits)};
@@ -74,10 +75,10 @@ std::optional<Typed> decode(const Command& command) {
         if (command.kind == CommandKind::Buy) return Buy{static_cast<Good>(command.a), count(command.b)};
         return Sell{static_cast<Good>(command.a), count(command.b)};
     case CommandKind::BuyShip:
-        if (command.a < 0 || command.a >= static_cast<int>(HullCount)) return std::nullopt;
+        if (command.a < 0 || command.a >= static_cast<int>(hullCount())) return std::nullopt;
         return BuyShip{static_cast<std::uint8_t>(command.a)};
     case CommandKind::SellShip: return SellShip{index(command.a)};
-    case CommandKind::BuyGear: return BuyGear{index(command.a)};
+    case CommandKind::BuyGear: return BuyGear{index(command.a), index(command.b)};
     case CommandKind::SellGear: return SellGear{index(command.a)};
     case CommandKind::AcceptJob: return AcceptJob{count(command.a)};
     case CommandKind::BeginCombat: return BeginCombat{};
@@ -92,7 +93,8 @@ std::optional<Typed> decode(const Command& command) {
     case CommandKind::LeaveContact: return LeaveContact{};
     case CommandKind::FitGear: return FitGear{index(command.a), command.b, index(command.c)};
     case CommandKind::UnfitGear: return UnfitGear{index(command.a), command.b, command.c};
-    case CommandKind::Refit: return Refit{index(command.a)};
+    case CommandKind::JoinFaction: return JoinFaction{};
+    case CommandKind::LeaveFaction: return LeaveFaction{};
     case CommandKind::Hire: return Hire{index(command.a)};
     case CommandKind::Dismiss: return Dismiss{index(command.a), index(command.b)};
     case CommandKind::DebugGrant: return DebugGrant{count(command.a)};

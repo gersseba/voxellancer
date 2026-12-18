@@ -796,25 +796,20 @@ void GamePlayScene::drawRemoteContacts(const Camera& camera) const {
         // The module legend appears only in fights, not while flying freely.
         if (showLead && marker.onScreen && distance < 450 && !root.empty() &&
             proxy != m_remoteVoxelProxyIndex.end() && proxy->second->cluster) {
-            const bool hasGenerators = std::any_of(content->equipment.begin(), content->equipment.end(),
-                [](const auto& slot) { return slot.kind == SlotKind::ShieldGenerator ||
-                    slot.kind == SlotKind::EnergyGenerator; });
             const bool hasShield = std::any_of(content->equipment.begin(), content->equipment.end(),
                 [](const auto& slot) { return slot.kind == SlotKind::Shield && !slot.equipmentKey.empty(); });
-            if (hasGenerators || hasShield) {
+            if (hasShield) {
                 const glm::vec4 moduleColor(1.0f,0.82f,0.38f,1.0f);
                 for (const auto& slot : content->equipment) {
-                    const bool generator = slot.kind == SlotKind::ShieldGenerator;
-                    const bool energy = slot.kind == SlotKind::EnergyGenerator;
-                    if (!generator && !energy && (slot.kind != SlotKind::Weapon || slot.equipmentKey.empty())) continue;
+                    if (slot.kind != SlotKind::Weapon || slot.equipmentKey.empty()) continue;
                     const auto point = contact.position + contact.orientation *
                         ((glm::vec3(slot.cell) - proxy->second->cluster->transform().center()) * contact.scale);
                     const auto module = projectContactMarker(camera.viewProjection() * glm::vec4(point, 1));
                     if (!module.onScreen) continue;
-                    font->drawScreen(generator ? "G" : energy ? "E" : "o", module.position - glm::vec2(0,0.009f),
+                    font->drawScreen("o", module.position - glm::vec2(0,0.009f),
                         0.018f, moduleColor, FontAlign::CENTER);
                 }
-                font->drawScreen(hasGenerators ? "G: SHIELD / E: ENERGY / o: GUN" : "GENERATORS OFFLINE / o: GUN",
+                font->drawScreen("o: GUN",
                     marker.position + glm::vec2(0,0.04f), 0.013f, moduleColor, FontAlign::CENTER);
             }
         }

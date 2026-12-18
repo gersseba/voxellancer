@@ -152,28 +152,24 @@ namespace {
         return sum;
     }
 
-    // Buys the cheapest next step up for the ship: a refit once every part is at the hull's cap,
-    // else one more Mk for the weakest part. False when nothing is affordable or left.
+    // Buys the cheapest next step up for the ship: one more Mk for a part below the tier cap of its hull.
+    // False when nothing is affordable or left.
     bool upgrade(OwnedShip& ship, std::uint32_t& credits) {
         ship.normalize();
-        const unsigned cap = maxMk(ship.grade);
+        const unsigned weaponCap = maxMk(ship.hull, gear::ModSlot::Weapon), shieldCap = maxMk(ship.hull, gear::ModSlot::Shield),
+            reactorCap = maxMk(ship.hull, gear::ModSlot::Reactor);
         struct Step { std::uint32_t cost; Gear* gear; unsigned kind; std::uint8_t id; };
         std::vector<Step> steps;
         for (std::size_t i = 0; i < ship.weapons.size(); ++i)
-            if (ship.weapons[i] && ship.weaponGear[i].mk < cap && whyNotWeapon(ship, i, ship.weapons[i], ship.weaponGear[i].mk + 1u, 0).empty())
+            if (ship.weapons[i] && ship.weaponGear[i].mk < weaponCap && whyNotWeapon(ship, i, ship.weapons[i], ship.weaponGear[i].mk + 1u, 0).empty())
                 steps.push_back({weaponPriceOf(ship.weapons[i], ship.weaponGear[i].mk + 1u), &ship.weaponGear[i], 0, ship.weapons[i]});
-        if (ship.shield && ship.shieldGear.mk < cap)
-            steps.push_back({shieldPriceOf(ship.shield, ship.shieldGear.mk + 1u), &ship.shieldGear, 1, ship.shield});
-        if (ship.energyGear.mk < cap)
-            steps.push_back({reactorPriceOf(ship.energy, ship.energyGear.mk + 1u), &ship.energyGear, 2, ship.energy});
-        if (steps.empty()) {
-            if (ship.grade >= MaxGrade) return false;
-            const auto cost = refitPrice(ship.hull, ship.grade);
-            if (cost > credits) return false;
-            credits -= cost;
-            ++ship.grade;
-            return true;
-        }
+        if (ship.shield && ship.shieldGear.mk < shieldCap)
+            steps.push_back({shieldPriceOf(ship.shield, ship.shieldGear.mk + 1u, hullInfo(ship.hull).shieldVoxels), &ship.shieldGear, 1, ship.shield});
+        if (ship.energyGear.mk < reactorCap)
+            steps.push_back({reactorPriceOf(ship.energy, ship.energyGear.mk + 1u, hullInfo(ship.hull).energyVoxels), &ship.energyGear, 2, ship.energy});
+        if (ship.thrusterGear.mk < maxMk(ship.hull, gear::ModSlot::Thruster))
+            steps.push_back({thrusterPriceOf(ship.thruster, ship.thrusterGear.mk + 1u, hullInfo(ship.hull).engineVoxels), &ship.thrusterGear, 3, ship.thruster});
+        if (steps.empty()) return false;
         const auto best = std::min_element(steps.begin(), steps.end(), [](const Step& a, const Step& b) { return a.cost < b.cost; });
         if (best->cost > credits) return false;
         credits -= best->cost;
@@ -183,7 +179,7 @@ namespace {
 
     std::vector<std::uint8_t> combatHullsByPrice() {
         std::vector<std::uint8_t> hulls;
-        for (const auto hull : hullsOfFaction(faction::Confederation)) {
+        for (const auto hull : hullsOfFaction(faction::Federation)) {
             const std::string kind = hullInfo(hull).archetype;
             if (kind != "Courier" && kind != "Freighter" && kind != "Miner") hulls.push_back(hull);
         }

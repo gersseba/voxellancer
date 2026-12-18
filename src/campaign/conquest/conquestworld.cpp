@@ -26,6 +26,7 @@ NodeId ConquestWorld::addNode(std::string name, NodeKind kind, FactionId owner, 
     m_nodes[id] = {id, std::move(name), kind, owner, orbit};
     // Matches the voxel bodies drawn on the map (about 358 world units per map unit).
     m_nodes[id].defense = defenseOf(kind);
+    m_nodes[id].rightful = owner;
     m_nodes[id].radius = kind == NodeKind::Sun ? 0.16f : kind == NodeKind::Planet ? 0.13f : 0.0f;  // moons are decoration
     updateNodes();
     return id;
@@ -101,6 +102,39 @@ void ConquestWorld::setBase(NodeId node, BaseType base) {
     if (found != m_nodes.end()) found->second.base = base;
 }
 
+void ConquestWorld::setPlanet(NodeId node, float radius, std::uint8_t look) {
+    const auto found = m_nodes.find(node);
+    if (found == m_nodes.end()) return;
+    found->second.radius = radius;
+    found->second.look = look;
+}
+
+void ConquestWorld::setBiome(NodeId node, BiomeType type, float extent, std::uint8_t look) {
+    const auto found = m_nodes.find(node);
+    if (found == m_nodes.end()) return;
+    found->second.biome = type;
+    found->second.extent = extent;
+    found->second.look = look;
+}
+
+BiomeEffect ConquestWorld::biomeAt(glm::vec2 point, const FleetShips& ships) const {
+    BiomeEffect total;
+    for (const auto& entry : m_nodes) {
+        const auto& node = entry.second;
+        if (node.biome == BiomeType::None || glm::distance(node.position, point) > node.extent) continue;
+        const auto effect = biomeEffect(node.biome, ships);
+        total.speed *= effect.speed;
+        total.concealment *= effect.concealment;
+        total.damage += effect.damage;
+        total.blocksDocking = total.blocksDocking || effect.blocksDocking;
+    }
+    return total;
+}
+
+float ConquestWorld::concealmentAt(glm::vec2 point) const {
+    return biomeAt(point, {}).concealment;
+}
+
 void ConquestWorld::setHidden(NodeId node, bool hidden) {
     const auto found = m_nodes.find(node);
     if (found == m_nodes.end()) return;
@@ -149,6 +183,8 @@ void ConquestWorld::earn(float seconds) {
 }
 
 float ConquestWorld::standing(PlayerKey player, FactionId faction) const {
+    // A member is treated as its faction is: only diplomacy counts while the player's own reputation is frozen.
+    if (const auto side = member(player)) return majorFaction(faction) == side ? MaxStanding : relation(side, faction);
     const auto found = m_standing.find(player);
     if (found == m_standing.end()) return 0;
     const auto value = found->second.find(majorFaction(faction));
@@ -158,12 +194,27 @@ float ConquestWorld::standing(PlayerKey player, FactionId faction) const {
 void ConquestWorld::adjustStanding(PlayerKey player, FactionId faction, float delta) {
     const auto major = majorFaction(faction);
     auto found = m_standing.find(player);
-    if (!major || major == PlayerFaction || found == m_standing.end()) return;
+    if (!major || major == PlayerFaction || found == m_standing.end() || member(player)) return;
     for (auto& entry : found->second) {
         // The acting faction takes the full change, the others a share by how they relate to it.
-        const float share = entry.first == major ? 1.0f : factionRelation(major, entry.first) / 100.0f * 0.4f;
+        const float share = entry.first == major ? 1.0f : relation(major, entry.first) / 100.0f * TransitiveShare;
         entry.second = std::clamp(entry.second + delta * share, -MaxStanding, MaxStanding);
     }
+}
+
+FactionId ConquestWorld::member(PlayerKey player) const {
+    const auto found = m_member.find(player);
+    return found == m_member.end() ? 0 : found->second;
+}
+
+void ConquestWorld::joinFaction(PlayerKey player, FactionId faction) {
+    if (majorFaction(faction)) m_member[player] = majorFaction(faction);
+}
+
+// The old reputation comes back, but time has passed: it moves part of the way to neutral.
+void ConquestWorld::leaveFaction(PlayerKey player) {
+    if (!m_member.erase(player)) return;
+    for (auto& entry : m_standing[player]) entry.second *= LeaveRetention;
 }
 
 bool ConquestWorld::hostileToPlayer(PlayerKey player, FactionId faction) const {
@@ -191,7 +242,7 @@ void ConquestWorld::setMarket(NodeId id, const Market& market) {
     it->second.market = market;
     const auto owner = it->second.owner == PlayerFaction ? it->second.formerOwner : it->second.owner;
     const auto* info = factionInfo(majorFaction(owner));
-    it->second.market.lawful = info && info->alignment == Alignment::Lawful;
+    it->second.market.lawful = lawAbiding(owner);
 }
 
 bool ConquestWorld::retreat(std::uint32_t combatId) {
@@ -231,7 +282,7 @@ void ConquestWorld::setPace(FleetId id, float pace) {
 
 void ConquestWorld::updateSpeed(Fleet& fleet) const {
     const float base = fleet.player ? PlayerSpeed : speedOf(factionRole(fleet.faction));
-    fleet.speed = base * fleetSpeedFactor(fleet.ships) * fleet.pace;
+    fleet.speed = base * fleetSpeedFactor(fleet.ships) * fleet.pace * biomeAt(fleet.position, fleet.ships).speed;
 }
 
 bool ConquestWorld::order(FleetId id, NodeId destination) {
@@ -364,6 +415,12 @@ void ConquestWorld::advance(float seconds) {
     tickEscorts(seconds);
     for (auto& entry : m_fleets) {
         auto& fleet = entry.second;
+        if (fleet.moving) {
+            const auto biome = biomeAt(fleet.position, fleet.ships);
+            updateSpeed(fleet);
+            if (biome.damage > 0)
+                for (auto& ship : fleet.ships) ship.health = std::max(std::min(ship.health, BiomeDamageFloor), ship.health - biome.damage * seconds);
+        }
         advanceFleet(fleet, seconds);
         if (fleet.at && !fleet.moving && fleet.state == FleetState::Idle) {
             for (auto& ship : fleet.ships) ship.health = std::min(1.0f, ship.health + RepairPerSecond * seconds);
@@ -505,9 +562,7 @@ void ConquestWorld::extrapolate(float seconds) {
             const auto delta = chased->second.position - fleet.position;
             if (glm::length(delta) > InteractRange) {
                 const auto aim = steer(fleet.position, chased->second.position, 0);
-                const auto toAim = aim - fleet.position;
-                fleet.heading = toAim / std::max(glm::length(toAim), 1e-4f);
-                fleet.position = outsideBodies(fleet.position + fleet.heading * fleet.speed * seconds);
+                flyToward(fleet, aim, glm::length(delta) - InteractRange * 0.5f, seconds, 1.0f, false);
             }
             continue;
         }
@@ -516,9 +571,7 @@ void ConquestWorld::extrapolate(float seconds) {
         const float distance = glm::length(goal - fleet.position);
         if (distance <= range) continue;
         const auto aim = steer(fleet.position, goal, fleet.follow);
-        const auto toAim = aim - fleet.position;
-        fleet.heading = toAim / std::max(glm::length(toAim), 1e-4f);
-        fleet.position = outsideBodies(fleet.position + fleet.heading * std::min(fleet.speed * seconds, distance - range));
+        flyToward(fleet, aim, distance - range, seconds, 1.0f, true);
     }
 }
 

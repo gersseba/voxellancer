@@ -22,6 +22,9 @@ public:
 
     bool mountable(const std::string& name) const;
     void setMountable(const std::string& name, bool mountable);
+    // A slot that lists no mountables takes any equipment; the game mode decides what a ship may carry.
+    bool unrestricted() const;
+    void setUnrestricted(bool unrestricted);
 
     WorldObjectComponents* components();
     const WorldObjectComponents* components() const;
@@ -33,5 +36,6 @@ protected:
     WorldObjectComponents* m_components;
     std::map<std::string, bool> m_mountables;
     int m_group;
+    bool m_unrestricted = false;
 };
 

@@ -502,14 +502,15 @@ void GamePlayRunning::update(float deltaSec) {
                     m_remoteInputHandling = ShipHandling::fromProperties(
                         actorContent->definitionKey);
                 }
-                const float directionalDampening = Property<float>(
-                    "physics.globalDirectionalDampening").get();
+                const float directionalDampening = m_remoteInputHandling.defined()
+                    ? m_remoteInputHandling.directionalDampening()
+                    : Property<float>("physics.globalDirectionalDampening").get();
                 const float angularDampening = Property<float>(
                     "physics.globalAngularDampening").get();
                 const EnginePower inputPower = m_remoteInputHandling.defined()
                     ? m_remoteInputHandling.power(m_remoteInputThrust,
                         m_remoteInputEngineSlots, authoritativeActor->maxMass,
-                        directionalDampening, angularDampening)
+                        angularDampening)
                     : m_remoteInputEnginePower;
 
                 std::vector<voxellancer::protocol::InputCommand> commands;

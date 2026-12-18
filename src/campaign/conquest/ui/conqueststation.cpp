@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <optional>
 
 #include <GL/glew.h>
@@ -62,7 +63,7 @@ namespace {
     std::string weaponName(std::uint8_t id) { return id ? catalogWeapon(id).name : "EMPTY"; }
 
     std::string mk(unsigned value) {
-        static const char* numerals[]{"I", "II", "III", "IV", "V"};
+        static const char* numerals[]{"I", "II", "III", "IV", "V", "VI"};
         return std::string("MK ") + numerals[gear::clampMk(value) - 1];
     }
     std::string modName(std::uint8_t mod) { return gear::modInfo(static_cast<gear::Mod>(mod)).name; }
@@ -73,6 +74,7 @@ namespace {
         case Item::Weapon: return weaponName(item.id) + " " + mk(item.mk);
         case Item::Shield: return std::string(catalogShield(item.id).name) + " " + mk(item.mk);
         case Item::Reactor: return std::string(energyTier(item.id).name) + " REACTOR " + mk(item.mk);
+        case Item::Thruster: return std::string(thrusterTier(item.id).name) + " THRUSTERS " + mk(item.mk);
         case Item::Launcher: return "ROCKET LAUNCHER " + mk(item.mk);
         default: return "MOD: " + modName(item.id);
         }
@@ -254,7 +256,7 @@ bool ConquestStation::filterIncludes(Filter filter, const Item& item) {
     case Filter::Guns: return item.kind == Item::Weapon || item.kind == Item::Launcher;
     case Filter::Rockets: return false;
     case Filter::Shields: return item.kind == Item::Shield;
-    case Filter::Energy: return item.kind == Item::Reactor;
+    case Filter::Energy: return item.kind == Item::Reactor || item.kind == Item::Thruster;
     case Filter::Mods: return item.kind == Item::Mod;
     }
     return true;
@@ -269,11 +271,13 @@ bool ConquestStation::fitsItem(const ConquestSession& session, const OwnedShip& 
             gear::modInfo(static_cast<gear::Mod>(item.id)).slot == gear::ModSlot::Weapon;
     }
     if (slot == ConquestSession::ShieldSlot)
-        return item.kind == Item::Shield ? whyNotShield(ship, item.mk, 0).empty() :
+        return item.kind == Item::Shield ? whyNotShield(ship, item.mk, 0).empty() && item.voxels >= hullInfo(ship.hull).shieldVoxels :
             item.kind == Item::Mod && gear::modInfo(static_cast<gear::Mod>(item.id)).slot == gear::ModSlot::Shield;
     if (slot == ConquestSession::ReactorSlot)
-        return item.kind == Item::Reactor ? whyNotReactor(ship, item.mk, 0).empty() :
+        return item.kind == Item::Reactor ? whyNotReactor(ship, item.mk, 0).empty() && item.voxels >= hullInfo(ship.hull).energyVoxels :
             item.kind == Item::Mod && gear::modInfo(static_cast<gear::Mod>(item.id)).slot == gear::ModSlot::Reactor;
+    if (slot == ConquestSession::ThrusterSlot)
+        return item.kind == Item::Thruster && whyNotThruster(ship, item.mk).empty() && item.voxels >= hullInfo(ship.hull).engineVoxels;
     if (slot == ConquestSession::LauncherSlot)
         return item.kind == Item::Launcher && whyNotLauncher(ship, item.mk).empty();
     return false;
@@ -303,13 +307,27 @@ void ConquestStation::drawItemStats(const ConquestSession& session, const OwnedS
             line("ENERGY", std::to_string(static_cast<int>(weapon.energyCost)));
         } else if (value.kind == Item::Shield) {
             const auto shield = catalogShield(value.id);
-            line("CAPACITY", std::to_string(static_cast<int>(shield.capacity)));
-            line("REGEN", std::to_string(static_cast<int>(shield.regeneration)) + "/S");
+            const auto& hull = hullInfo(ship.hull);
+            const auto& curves = gear::curves();
+            const float power = gear::shieldPower(value.mk) * static_cast<float>(hull.shieldVoxels);
+            line("CAPACITY", std::to_string(static_cast<int>(std::lround(shield.capacity * 100))) + "%");
+            line("REGEN", std::to_string(static_cast<int>(std::lround(shield.regeneration * 100))) + "%");
             line("DELAY", std::to_string(static_cast<int>(shield.rechargeDelay)) + " S");
+            line("ON SHIP", std::to_string(static_cast<int>(power * curves.shieldPerVoxel * shield.capacity)) + " + " +
+                std::to_string(static_cast<int>(power * curves.shieldRegenPerVoxel * shield.regeneration)) + "/S (" +
+                std::to_string(hull.shieldVoxels) + " VOXELS)");
         } else if (value.kind == Item::Reactor) {
             const auto energy = energyTier(value.id);
             line("CAPACITY", std::to_string(static_cast<int>(energy.capacity * 100)) + "%");
             line("REGEN", std::to_string(static_cast<int>(energy.regeneration * 100)) + "%");
+            const auto& hull = hullInfo(ship.hull);
+            line("ON SHIP", std::to_string(static_cast<int>(hull.energy * energy.capacity * gear::reactorPower(value.mk))) +
+                " (" + std::to_string(hull.energyVoxels) + " VOXELS)");
+        } else if (value.kind == Item::Thruster) {
+            const auto& variant = thrusterTier(value.id);
+            line("SPEED", std::to_string(static_cast<int>(std::lround(gear::thrusterPower(value.mk) * variant.speed * 100))) + "%");
+            line("ACCEL", std::to_string(static_cast<int>(std::lround(gear::thrusterPower(value.mk) * variant.acceleration * 100))) + "%");
+            line("TURNING", std::to_string(static_cast<int>(std::lround(gear::thrusterPower(value.mk) * variant.turn * 100))) + "%");
         } else if (value.kind == Item::Launcher) {
             line("TIER", mk(value.mk));
             line("CAPACITY", std::to_string(rocketCapacity(ship)));
@@ -318,6 +336,14 @@ void ConquestStation::drawItemStats(const ConquestSession& session, const OwnedS
             text(gear::modInfo(static_cast<gear::Mod>(value.id)).effect,
                 {0.055f, y}, 0.013f, Positive, 0.21f);
             y += 0.06f;
+        }
+        if (value.kind == Item::Shield || value.kind == Item::Reactor || value.kind == Item::Thruster) {
+            // Priced per voxel: the base price of one voxel's worth, times the voxels the kit is made for.
+            auto unit = value;
+            unit.voxels = ReferenceVoxels;
+            char perVoxel[32];
+            std::snprintf(perVoxel, sizeof perVoxel, "%.1f", session.sellPriceOf(unit) / static_cast<float>(ReferenceVoxels));
+            line("VOXELS", std::to_string(value.voxels) + " x " + perVoxel + " CR");
         }
         line("PRICE", credits(session.sellPriceOf(value)));
         line("FIT", fitsItem(session, ship, m_slot, value) ? "COMPATIBLE" : "INCOMPATIBLE",
@@ -343,14 +369,23 @@ void ConquestStation::drawItemStats(const ConquestSession& session, const OwnedS
         const auto shield = catalogShield(ship.shield);
         text(shield.name + " " + mk(ship.shieldGear.mk), {0.055f, y}, 0.018f, White, 0.22f);
         y += 0.045f;
-        line("CAPACITY", std::to_string(static_cast<int>(shield.capacity)));
-        line("REGEN", std::to_string(static_cast<int>(shield.regeneration)) + "/S");
+        line("CAPACITY", std::to_string(static_cast<int>(std::lround(shield.capacity * 100))) + "%");
+        line("REGEN", std::to_string(static_cast<int>(std::lround(shield.regeneration * 100))) + "%");
     } else if (m_slot == ConquestSession::ReactorSlot) {
         const auto energy = energyTier(ship.energy);
         text(std::string(energy.name) + " " + mk(ship.energyGear.mk), {0.055f, y}, 0.018f, White, 0.22f);
         y += 0.045f;
         line("CAPACITY", std::to_string(static_cast<int>(energy.capacity * 100)) + "%");
         line("REGEN", std::to_string(static_cast<int>(energy.regeneration * 100)) + "%");
+    } else if (m_slot == ConquestSession::ThrusterSlot) {
+        const auto& variant = thrusterTier(ship.thruster);
+        text(std::string(variant.name) + " THRUSTERS " + mk(ship.thrusterGear.mk), {0.055f, y}, 0.018f, White, 0.22f);
+        y += 0.045f;
+        const float thrust = gear::thrusterPower(ship.thrusterGear.mk);
+        line("SPEED", std::to_string(static_cast<int>(std::lround(thrust * variant.speed * 100))) + "%");
+        line("ACCEL", std::to_string(static_cast<int>(std::lround(thrust * variant.acceleration * 100))) + "%");
+        line("TURNING", std::to_string(static_cast<int>(std::lround(thrust * variant.turn * 100))) + "%");
+        line("VOXELS", std::to_string(hullInfo(ship.hull).engineVoxels));
     } else {
         text(ship.launcher ? "ROCKET LAUNCHER " + mk(ship.launcher) : "NO LAUNCHER",
             {0.055f, y}, 0.018f, ship.launcher ? White : Warn, 0.22f);
@@ -404,7 +439,7 @@ void ConquestStation::drawMarket(ConquestSession& session) {
         text((i == 0 ? "* " : "") + std::string(info.name), {0.398f, y + 0.008f}, 0.014f,
             i == 0 ? Accent : White, 0.15f);
         text("CARGO " + std::to_string(info.cargo), {0.398f, y + 0.029f}, 0.011f, Muted, 0.12f);
-        text("GRADE " + std::to_string(ships[i].grade), {0.52f, y + 0.029f}, 0.011f, Muted, 0.11f);
+        text("MOUNTS " + std::to_string(info.hardpoints), {0.52f, y + 0.029f}, 0.011f, Muted, 0.11f);
         y += 0.06f;
     }
     if (session.captives().empty()) {
@@ -482,7 +517,7 @@ void ConquestStation::drawShipyard(ConquestSession& session) {
         const auto& ship = session.ships()[i];
         rectangle({0.52f, y, 0.44f, RowHeight - 0.006f}, Panel, 0.6f);
         text((i == 0 ? "FLAGSHIP  " : "") + shipName(ship), {0.535f, y + 0.006f}, 0.017f, i == 0 ? Accent : White, 0.3f);
-        text("VALUE " + credits(shipValue(ship)) + "  GRADE " + std::to_string(ship.grade),
+        text("VALUE " + credits(shipValue(ship)) + "  MOUNTS " + std::to_string(ship.weapons.size()),
             {0.535f, y + 0.031f}, 0.013f, Muted, 0.3f);
         button({0.80f, y + 0.010f, 0.14f, RowHeight - 0.02f}, "SELL " + credits(shipValue(ship) / 2),
             session.ships().size() > 1, [i](ConquestSession& s) { s.sellShip(i); });
@@ -501,29 +536,30 @@ void ConquestStation::drawHangar(ConquestSession& session) {
         [this, fleet](ConquestSession&) { m_ship = (m_ship + 1) % fleet; m_slot = 0; });
     const auto ship = ships[m_ship];
     text((m_ship == 0 ? "FLAGSHIP  " : "") + shipName(ship), {0.365f, 0.20f}, 0.018f, Accent, 0.21f);
-    text("GRADE " + std::to_string(ship.grade) + "  POWER " +
+    text("POWER " +
         std::to_string(static_cast<int>(powerRatio(ship) * 100)) + "%",
         {0.365f, 0.225f}, 0.012f, powerRatio(ship) < 1 ? Warn : Muted, 0.21f);
 
     rectangle({0.31f, 0.25f, 0.37f, 0.53f}, Panel, 0.62f);
     drawShip(ship, {0.325f, 0.27f, 0.34f, 0.43f});
-    button({0.325f, 0.705f, 0.10f, 0.045f}, "SHIELD", true,
+    button({0.325f, 0.705f, 0.08f, 0.045f}, "SHIELD", true,
         [this](ConquestSession&) { m_slot = ConquestSession::ShieldSlot; });
-    button({0.435f, 0.705f, 0.10f, 0.045f}, "ENERGY", true,
+    button({0.41f, 0.705f, 0.08f, 0.045f}, "ENERGY", true,
         [this](ConquestSession&) { m_slot = ConquestSession::ReactorSlot; });
-    button({0.545f, 0.705f, 0.10f, 0.045f}, "ROCKETS", true,
+    button({0.495f, 0.705f, 0.08f, 0.045f}, "THRUST", true,
+        [this](ConquestSession&) { m_slot = ConquestSession::ThrusterSlot; });
+    button({0.58f, 0.705f, 0.08f, 0.045f}, "ROCKETS", true,
         [this](ConquestSession&) { m_slot = ConquestSession::LauncherSlot; });
-    button({0.325f, 0.795f, 0.32f, 0.038f},
-        ship.grade >= MaxGrade ? "HULL AT HIGHEST GRADE" : "REFIT TO GRADE " + std::to_string(ship.grade + 1) + "  " +
-            credits(refitPrice(ship.hull, ship.grade)), ship.grade < MaxGrade,
-        [this](ConquestSession& s) { s.refit(m_ship); });
+    const auto& hull = hullInfo(ship.hull);
+    text("TIER CAPS  GUNS " + mk(hull.weapon.high) + "  SHIELD " + mk(hull.shieldTier.high) + "  REACTOR " + mk(hull.reactor.high) +
+        "  THRUSTER " + mk(hull.thruster.high), {0.325f, 0.80f}, 0.011f, Muted, 0.32f);
     if (m_slot == ConquestSession::ShieldSlot ||
         (m_slot >= 0 && m_slot < static_cast<int>(ship.weapons.size())) || m_slot == ConquestSession::LauncherSlot) {
         button({0.325f, 0.75f, 0.15f, 0.038f}, "REMOVE FIT", true,
             [this](ConquestSession& s) { s.unfitGear(m_ship, m_slot, 0); });
     }
 
-    const char* names[]{"GUNS", "SHIELDS", "ENERGY", "MODS"};
+    const char* names[]{"GUNS", "SHIELDS", "POWER", "MODS"};
     const Filter filters[]{Filter::Guns, Filter::Shields, Filter::Energy, Filter::Mods};
     for (std::size_t i = 0; i < 4; ++i) {
         const auto filter = filters[i];
@@ -554,7 +590,7 @@ void ConquestStation::drawHangar(ConquestSession& session) {
     drawItemStats(session, ship, m_hoverItem);
 }
 void ConquestStation::drawArmoury(ConquestSession& session) {
-    const char* filterNames[]{"GUNS", "ROCKETS", "SHIELDS", "ENERGY", "MODS"};
+    const char* filterNames[]{"GUNS", "ROCKETS", "SHIELDS", "POWER", "MODS"};
     for (std::size_t i = 0; i < 5; ++i) {
         const auto filter = static_cast<Filter>(i);
         button({0.04f + i * 0.105f, 0.188f, 0.097f, 0.033f}, filterNames[i], true,
@@ -609,10 +645,14 @@ void ConquestStation::drawArmoury(ConquestSession& session) {
             row({0.04f, y, 0.31f, RowHeight - 0.006f}, selected == n,
                 [n, this](ConquestSession&) { m_row = n; });
             text(itemName(stock[i]), {0.055f, y + 0.008f}, 0.015f, White, 0.2f);
-            text(credits(session.buyPriceOf(stock[i])), {0.055f, y + 0.031f}, 0.011f, Accent, 0.1f);
+            // Shields, reactors and thrusters are sized to the ship they are bought for.
+            const auto offered = ConquestSession::sizedFor(stock[i], session.ships()[m_ship].hull);
+            std::string priceText = credits(session.buyPriceOf(offered));
+            if (offered.voxels != stock[i].voxels) priceText += "  (" + std::to_string(offered.voxels) + " VOXELS)";
+            text(priceText, {0.055f, y + 0.031f}, 0.011f, Accent, 0.1f);
             button({0.25f, y + 0.008f, 0.09f, RowHeight - 0.018f}, "BUY",
-                session.canAfford(session.buyPriceOf(stock[i])),
-                [i](ConquestSession& s) { s.buyGear(i); });
+                session.canAfford(session.buyPriceOf(offered)),
+                [i, ship = m_ship](ConquestSession& s) { s.buyGear(i, ship); });
         }
         for (std::size_t n = 0; n < owned.size() && n < VisibleRows; ++n) {
             const auto i = owned[n];
@@ -639,13 +679,13 @@ void ConquestStation::drawArmoury(ConquestSession& session) {
         rectangle({0.385f, y, 0.26f, 0.055f}, m_ship == i ? glm::vec3(0.12f, 0.30f, 0.40f) :
             glm::vec3(0.055f, 0.105f, 0.15f), 0.75f);
         text((i == 0 ? "* " : "") + std::string(info.name), {0.398f, y + 0.008f}, 0.014f, White, 0.15f);
-        text("MOUNTS " + std::to_string(ship.weapons.size()) + "  MAX " + mk(maxMk(ship.grade)) +
-            "  GRADE " + std::to_string(ship.grade), {0.398f, y + 0.029f}, 0.011f, Muted, 0.22f);
+        text("MOUNTS " + std::to_string(ship.weapons.size()) + "  GUNS TO " + mk(info.weapon.high) +
+            "  VARIANT " + std::to_string(info.variant), {0.398f, y + 0.029f}, 0.011f, Muted, 0.22f);
         m_hits.push_back({{0.385f, y, 0.26f, 0.055f}, [i, this](ConquestSession&) { m_ship = i; }, {}});
         y += 0.062f;
     }
 }
-// Hulls, guns and refits cost more at a strained base, and a starved workshop cannot make the best of them.
+// Hulls and guns cost more at a strained base, and a starved workshop cannot make the best of them.
 void ConquestStation::drawStrainBanner(ConquestSession& session) {
     const auto* market = session.market();
     const auto causes = session.world().strainCauses(session.dockedAt());
@@ -720,8 +760,24 @@ void ConquestStation::drawHeatMap(ConquestSession& session) {
 }
 
 void ConquestStation::drawBar(ConquestSession& session) {
-    button({0.72f, 0.848f, 0.22f, 0.028f}, std::string("N  VIEW: ") + (m_barView == 0 ? "CREW" : m_barView == 1 ? "NEWS" : "PRESSURE MAP"), true,
-        [this](ConquestSession&) { m_barView = (m_barView + 1) % 3; });
+    button({0.72f, 0.848f, 0.22f, 0.028f}, std::string("N  VIEW: ") + (m_barView == 0 ? "CREW" : m_barView == 1 ? "NEWS" : m_barView == 2 ? "PRESSURE MAP" : "FACTION"), true,
+        [this](ConquestSession&) { m_barView = (m_barView + 1) % 4; });
+    if (m_barView == 3) {
+        const auto member = session.membership();
+        const auto recruiter = session.barFaction();
+        text(member ? std::string("MEMBER OF THE ") + factionName(member) : std::string("YOU SERVE NO FACTION"), {0.06f, 0.20f}, 0.018f, White, 0.3f);
+        text("MEMBERS ARE WELCOME AT THEIR FACTION'S BASES AND REFUSED BY ITS ENEMIES. LEAVING IS FREE.", {0.06f, 0.236f}, 0.012f, Muted, 0.45f);
+        if (recruiter) {
+            const bool open = session.canJoinFaction();
+            text(std::string("RECRUITER OF THE ") + factionName(recruiter) + (open ? "" : "   NEEDS STANDING +20 AND NO OTHER MEMBERSHIP"),
+                {0.06f, 0.28f}, 0.014f, open ? Positive : Warn, 0.45f);
+            button({0.06f, 0.32f, 0.30f, 0.04f}, std::string("JOIN THE ") + factionName(recruiter), open, [](ConquestSession& s) { s.joinFaction(); });
+        } else {
+            text("NO RECRUITER HERE. HUBS, YARDS, MILITARY BASES AND PLANETS TAKE MEMBERS.", {0.06f, 0.28f}, 0.014f, Muted, 0.45f);
+        }
+        button({0.06f, 0.40f, 0.30f, 0.04f}, "LEAVE FACTION", member != 0, [](ConquestSession& s) { s.leaveFaction(); });
+        return;
+    }
     if (m_barView == 1) { drawNews(session); return; }
     if (m_barView == 2) { drawHeatMap(session); return; }
     const auto& offers = session.barOffers();
@@ -875,9 +931,6 @@ bool ConquestStation::key(int key, ConquestSession& session) {
         else scroll += step;
         return true;
     }
-    case GLFW_KEY_R:
-        if (session.tab() == Tab::Hangar) session.refit(m_ship);
-        return true;
     case GLFW_KEY_UP: if (selected > 0) --selected; return true;
     case GLFW_KEY_DOWN: if (selected + 1 < count) ++selected; return true;
     case GLFW_KEY_N:
@@ -906,7 +959,7 @@ bool ConquestStation::key(int key, ConquestSession& session) {
             std::vector<std::size_t> filtered;
             for (std::size_t i = 0; i < stock.size(); ++i)
                 if (filterIncludes(m_filter, stock[i])) filtered.push_back(i);
-            if (m_row < filtered.size()) session.buyGear(filtered[m_row]);
+            if (m_row < filtered.size()) session.buyGear(filtered[m_row], m_ship);
         }
         else if (session.tab() == Tab::Bar) session.hire(m_row);
         else if (session.tab() == Tab::Jobs) {

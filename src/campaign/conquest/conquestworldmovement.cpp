@@ -53,8 +53,41 @@ glm::vec2 ConquestWorld::steer(glm::vec2 from, glm::vec2 goal, NodeId target) co
     return aim;
 }
 
+float ConquestWorld::flyToward(Fleet& fleet, glm::vec2 aim, float runway, float seconds, float boost, bool brake) const {
+    const float top = std::max(fleet.speed * boost, 1e-5f);
+    const float handling = std::max(fleetHandling(fleet.ships), 0.05f);
+    const float acceleration = fleet.speed / (AccelerationSeconds / handling);
+    const float radius = TurnRadius / handling;
+
+    const auto toAim = aim - fleet.position;
+    const float aimLength = glm::length(toAim);
+    float error = 0;
+    if (aimLength > 1e-4f) {
+        const auto wanted = toAim / aimLength;
+        error = std::atan2(fleet.heading.x * wanted.y - fleet.heading.y * wanted.x, glm::dot(fleet.heading, wanted));
+        const float turn = std::clamp(error, -std::max(fleet.current, 0.3f * top) / radius * seconds,
+            std::max(fleet.current, 0.3f * top) / radius * seconds);
+        const float c = std::cos(turn), s = std::sin(turn);
+        fleet.heading = glm::normalize(glm::vec2(fleet.heading.x * c - fleet.heading.y * s, fleet.heading.x * s + fleet.heading.y * c));
+        error -= turn;
+    }
+
+    // Slow down for sharp turns and, when asked, to stop right at the end of the runway.
+    float target = top * std::max(0.3f, std::cos(std::min(std::abs(error), 1.5f)));
+    if (brake) target = std::min(target, std::max(CrawlShare * top, std::sqrt(2 * acceleration * BrakeFactor * std::max(runway, 0.0f))));
+    if (fleet.current < target) fleet.current = std::min(target, fleet.current + acceleration * seconds);
+    else fleet.current = std::max(target, fleet.current - acceleration * BrakeFactor * seconds);
+    fleet.current = std::min(fleet.current, top);
+
+    float step = fleet.current * seconds;
+    if (brake) step = std::min(step, std::max(runway, 0.0f));
+    fleet.position = outsideBodies(fleet.position + fleet.heading * step);
+    return step;
+}
+
 void ConquestWorld::arrive(Fleet& fleet) {
     fleet.moving = false;
+    fleet.current = 0;
     NodeId node = fleet.follow;
     if (!node) {
         float best = 1e9f;
@@ -80,7 +113,7 @@ void ConquestWorld::startDocking(Fleet& fleet) {
 }
 
 void ConquestWorld::advanceFleet(Fleet& fleet, float seconds) {
-    if (fleet.state == FleetState::InCombat) return;
+    if (fleet.state == FleetState::InCombat) { fleet.current = 0; return; }
     fleet.grace = std::max(0.0f, fleet.grace - seconds);
     if (fleet.joining) {
         // Heading for a fight to take part in it.
@@ -93,9 +126,7 @@ void ConquestWorld::advanceFleet(Fleet& fleet, float seconds) {
             const auto delta = where - fleet.position;
             const float distance = glm::length(delta);
             if (distance > JoinRange * 0.5f) {
-                fleet.heading = delta / std::max(distance, 1e-4f);
-                fleet.position += fleet.heading * std::min(fleet.speed * 1.3f * seconds, distance);
-                fleet.position = outsideBodies(fleet.position);
+                flyToward(fleet, where, distance - JoinRange * 0.5f, seconds, 1.3f, true);
             }
             return;
         }
@@ -109,9 +140,7 @@ void ConquestWorld::advanceFleet(Fleet& fleet, float seconds) {
             const auto delta = ward->second.position + fleet.guardSlot - fleet.position;
             const float distance = glm::length(delta);
             if (distance > 0.005f) {
-                fleet.heading = delta / distance;
-                fleet.position += fleet.heading * std::min(fleet.speed * 1.3f * seconds, distance);
-                fleet.position = outsideBodies(fleet.position);
+                flyToward(fleet, ward->second.position + fleet.guardSlot, distance, seconds, 1.3f, true);
             }
             fleet.at = 0;
             return;
@@ -133,10 +162,7 @@ void ConquestWorld::advanceFleet(Fleet& fleet, float seconds) {
                 return;
             }
             const auto aim = steer(fleet.position, target->second.position, 0);
-            const auto toAim = aim - fleet.position;
-            fleet.heading = toAim / std::max(glm::length(toAim), 1e-4f);
-            fleet.position += fleet.heading * std::min(fleet.speed * seconds, distance - InteractRange * 0.5f);
-            fleet.position = outsideBodies(fleet.position);
+            flyToward(fleet, aim, distance - InteractRange * 0.5f, seconds, 1.0f, false);
             return;
         }
     }
@@ -147,14 +173,12 @@ void ConquestWorld::advanceFleet(Fleet& fleet, float seconds) {
         const float distance = glm::length(delta);
         if (distance > range) {
             const auto aim = steer(fleet.position, goal, fleet.follow);
-            const auto toAim = aim - fleet.position;
-            fleet.heading = toAim / std::max(glm::length(toAim), 1e-4f);
-            fleet.position += fleet.heading * std::min(fleet.speed * seconds, distance - range);
-            fleet.position = outsideBodies(fleet.position);
-        }
-        if (distance - fleet.speed * seconds <= range) arrive(fleet);
+            const float step = flyToward(fleet, aim, distance - range, seconds, 1.0f, true);
+            if (distance - step <= range + 1e-4f) arrive(fleet);
+        } else arrive(fleet);
         return;
     }
+    fleet.current = 0;
     if (fleet.at) fleet.position = m_nodes.at(fleet.at).position + fleet.offset;
     if (fleet.dockProgress > 0 && !fleet.docked) {
         fleet.dockProgress = std::min(1.0f, fleet.dockProgress + seconds / DockSeconds);
@@ -184,7 +208,7 @@ NodeId ConquestWorld::groupOf(NodeId id) const {
 bool ConquestWorld::welcome(const Fleet& fleet, const Node& node) const {
     if (node.hidden && !node.revealed && majorFaction(node.owner) != majorFaction(fleet.faction)) return false;
     if (node.owner == 0 || !factionInfo(node.owner)) return true;
-    if (factionRole(fleet.faction) == Role::Smuggler) return factionInfo(node.owner)->alignment != Alignment::Lawful || majorFaction(node.owner) == majorFaction(fleet.faction);
+    if (factionRole(fleet.faction) == Role::Smuggler) return factionInfo(node.owner)->alignment == Alignment::Evil || majorFaction(node.owner) == majorFaction(fleet.faction);
     return !atWar(fleet.faction, node.owner);
 }
 

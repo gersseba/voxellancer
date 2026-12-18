@@ -71,8 +71,7 @@ namespace {
         equipment.reserve(
             components.engineSlots().size() +
             components.hardpoints().size() +
-            components.shieldSlots().size() +
-            components.shieldGenerators().size() + components.energyGenerators().size());
+            components.shieldSlots().size());
         for (const auto& slot : components.engineSlots()) {
             if (!slot || slot->voxel() == nullptr) {
                 throw std::runtime_error("World object has an invalid engine slot.");
@@ -108,20 +107,6 @@ namespace {
                 glm::ivec3(0),
                 shield ? shield->equipmentKey() : std::string()
             });
-        }
-        for (const auto* generator : components.shieldGenerators()) {
-            if (!generator) throw std::runtime_error("World object has an invalid shield generator.");
-            equipment.push_back({
-                voxellancer::protocol::EquipmentSlotKind::ShieldGenerator,
-                0,
-                generator->cell(),
-                {}
-            });
-        }
-        for (const auto* generator : components.energyGenerators()) {
-            if (!generator) throw std::runtime_error("World object has an invalid energy generator.");
-            equipment.push_back({voxellancer::protocol::EquipmentSlotKind::EnergyGenerator,
-                0, generator->cell(), {}});
         }
         std::sort(
             equipment.begin(),

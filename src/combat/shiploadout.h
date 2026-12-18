@@ -26,11 +26,15 @@ struct ShipLoadout {
     float spacing = 60.0f;
     // In hardpoint order (sorted by voxel cell); mounts beyond the list keep the hull's own weapon.
     std::vector<WeaponFit> weapons;
-    // Shield catalog key; empty keeps the hull's own shield. The factors scale the catalog values.
+    // Shield item key (data/equipment/shields); empty keeps the hull's own shield. Capacity, regeneration per
+    // second and recharge delay in seconds replace the item's own values when the capacity is above 0.
     std::string shield;
-    float shieldCapacity = 1, shieldRegeneration = 1, shieldDelay = 1;
-    // Weapon energy as factors of the hull's authored reserve.
-    float energyCapacity = 1, energyRegeneration = 1;
+    float shieldCapacity = 0, shieldRegeneration = 0, shieldDelay = 0;
+    // The weapon energy reserve and its regeneration per second; 0 keeps the hull's own (weaponEnergyCapacity
+    // and weaponEnergyRegeneration of its INI, which only legacy hulls have).
+    float energyCapacity = 0, energyRegeneration = 0;
+    // Thrust of the hull's engines as factors on its authored top speed and acceleration, and on its turning.
+    float thrusterSpeed = 1, thrusterAcceleration = 1, thrusterTurn = 1;
     gear::Mod reactorMod = gear::Mod::None;
     // Varies the reactor mod's random behaviour per ship.
     std::uint32_t reactorSeed = 0;

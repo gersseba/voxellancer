@@ -19,8 +19,8 @@ namespace {
     // The Mk of the gear a ship of this hull drops; the military carries better gear than raiders.
     unsigned lootTier(std::uint8_t hull, FactionId faction) {
         const std::string archetype = hullInfo(hull).archetype;
-        unsigned tier = archetype == "Cruiser" ? 4 : archetype == "Frigate" ? 3 :
-            archetype == "Gunship" || archetype == "Corvette" || archetype == "Freighter" ? 2 : 1;
+        unsigned tier = archetype == "Battleship" ? 4 : archetype == "Corvette" ? 3 :
+            archetype == "Gunship" || archetype == "HeavyFighter" || archetype == "Bomber" || archetype == "Freighter" ? 2 : 1;
         switch (factionRole(faction)) {
         case Role::Military: case Role::Police: return std::min(tier + 1, 4u);
         case Role::Trader: case Role::Miner: case Role::None: return std::max(tier - 1, 1u);
@@ -229,12 +229,12 @@ void ConquestSession::rollLoot(const FleetShips& destroyed, FactionId faction) {
         // Only what the ship carried can drop, and only if its parts survived the fight.
         const unsigned loss = 50 + m_random() % 51;
         const auto survives = [&] { return m_random() % 100 >= loss * 80 / 100; };
-        const bool cruiser = hullInfo(ship.hull).archetype == std::string("Cruiser") && factionRole(faction) == Role::Military;
+        const bool cruiser = hullInfo(ship.hull).archetype == std::string("Battleship") && factionRole(faction) == Role::Military;
         const auto drop = [&](Item item, unsigned chance) {
             if (m_random() % 100 >= chance || !survives()) return;
             item.mk = static_cast<std::uint8_t>(std::max(1u, tier - m_random() % 2));
             if (cruiser && m_random() % 100 < 15) item.mk = gear::MaxMk;
-            m_items.push_back(item);
+            m_items.push_back(sizedFor(item, fit.hull));
             found.push_back(itemLabel(item.kind, item.id, item.mk));
         };
         for (const auto weapon : fit.weapons) if (weapon) drop({Item::Weapon, weapon, 1}, 20);

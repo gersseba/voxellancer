@@ -93,8 +93,8 @@ bool ConquestReplica::moveRocket(std::size_t ship, std::size_t stack, int direct
     return send(cmd::MoveRocket{ship, stack, direction});
 }
 
-bool ConquestReplica::buyGear(std::size_t stockIndex) {
-    return send(cmd::BuyGear{stockIndex});
+bool ConquestReplica::buyGear(std::size_t stockIndex, std::size_t forShip) {
+    return send(cmd::BuyGear{stockIndex, forShip});
 }
 
 bool ConquestReplica::sellGear(std::size_t inventoryIndex) {
@@ -107,10 +107,6 @@ bool ConquestReplica::fitGear(std::size_t ship, int slot, std::size_t inventoryI
 
 bool ConquestReplica::unfitGear(std::size_t ship, int slot, int what) {
     return send(cmd::UnfitGear{ship, slot, what});
-}
-
-bool ConquestReplica::refit(std::size_t ship) {
-    return send(cmd::Refit{ship});
 }
 
 bool ConquestReplica::acceptJob(std::uint32_t id) {
@@ -155,6 +151,9 @@ void ConquestReplica::acknowledge() {
     send(cmd::Acknowledge{});
     if (m_mode == Mode::Report) m_mode = Mode::Map;
 }
+
+bool ConquestReplica::joinFaction() { return send(cmd::JoinFaction{}); }
+bool ConquestReplica::leaveFaction() { return send(cmd::LeaveFaction{}); }
 
 bool ConquestReplica::hire(std::size_t offerIndex) {
     return send(cmd::Hire{offerIndex});

@@ -185,4 +185,35 @@ void ConquestSession::chargeYear() {
     m_message = name + " QUIT: " + std::to_string(m_debt) + " CR OF WAGES ARE OWED.";
 }
 
+// The faction whose recruiter sits in the bar here: the ruler of a docked hub, yard, military base or planet.
+FactionId ConquestSession::barFaction() const {
+    const auto* node = m_dock ? m_world.node(m_dock) : nullptr;
+    if (!node) return 0;
+    const bool major = node->kind == NodeKind::Planet || node->base == BaseType::Hub || node->base == BaseType::Yard ||
+        node->base == BaseType::Military;
+    const auto owner = majorFaction(ruler(*node));
+    return major && owner && owner != PlayerFaction && owner != faction::Ashen ? owner : 0;
+}
+
+bool ConquestSession::canJoinFaction() const {
+    const auto owner = barFaction();
+    return owner && !membership() && m_world.standing(m_player, owner) >= JoinStanding;
+}
+
+bool ConquestSession::joinFaction() {
+    if (!canJoinFaction()) return false;
+    const auto owner = barFaction();
+    m_world.joinFaction(m_player, owner);
+    m_message = "YOU JOINED THE " + std::string(factionName(owner)) + ".";
+    return true;
+}
+
+bool ConquestSession::leaveFaction() {
+    const auto side = membership();
+    if (!side) return false;
+    m_message = "YOU LEFT THE " + std::string(factionName(side)) + ".";
+    m_world.leaveFaction(m_player);
+    return true;
+}
+
 }

@@ -77,7 +77,6 @@ std::map<std::string, std::string> UiScript::state(Game& game) const {
     result["offers"] = std::to_string(session->barOffers().size());
     result["fielded"] = std::to_string(session->fieldedShips().size());
     result["items"] = std::to_string(session->inventory().size());
-    if (!session->ships().empty()) result["grade0"] = std::to_string(session->ships()[0].grade);
     if (!session->ships().empty() && !session->ships()[0].weapons.empty())
         result["weapon0"] = std::to_string(session->ships()[0].weapons[0]);
     if (const auto fleet = session->playerFleet()) {

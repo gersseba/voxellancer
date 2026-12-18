@@ -44,12 +44,20 @@ void ConquestSession::resetView() {
 }
 
 bool ConquestSession::nodeShown(const Node& node) const {
-    const auto* parent = m_world.node(node.orbit.parent);
-    return m_detailed || !parent || parent->kind != NodeKind::Planet;
+    if (m_detailed) return true;
+    // Everything that orbits a planet, or a moon of one, only shows once the map zooms in on it.
+    for (const auto* parent = m_world.node(node.orbit.parent); parent; parent = m_world.node(parent->orbit.parent))
+        if (parent->kind == NodeKind::Planet) return false;
+    return true;
 }
 
 float ConquestSession::sightRange(const Fleet& fleet) {
     return SightBase + SightPerRating * std::sqrt(fleetRating(fleet.ships));
+}
+
+// Nebulas and other biomes shorten the distance a fleet inside can be seen from.
+float ConquestSession::sightOf(const Fleet& fleet) const {
+    return sightRange(fleet) * m_world.concealmentAt(fleet.position);
 }
 
 float ConquestSession::revealOf(float distance, float range) {
@@ -67,7 +75,7 @@ float ConquestSession::fleetReveal(FleetId id) const {
         for (const auto& side : engagement.sides)
             for (const auto& member : side)
                 if (member.fleet == id) return 1.0f;
-    return revealOf(glm::length(fleet->position - m_world.fleet(*own)->position), sightRange(*fleet));
+    return revealOf(glm::length(fleet->position - m_world.fleet(*own)->position), sightOf(*fleet));
 }
 
 bool ConquestSession::fleetKnown(FleetId id) const {
@@ -80,7 +88,7 @@ bool ConquestSession::fleetKnown(FleetId id) const {
         for (const auto& side : engagement.sides)
             for (const auto& member : side)
                 if (member.fleet == id) return true;
-    return glm::length(fleet->position - m_world.fleet(*own)->position) <= sightRange(*fleet) * KnownAt;
+    return glm::length(fleet->position - m_world.fleet(*own)->position) <= sightOf(*fleet) * KnownAt;
 }
 
 // Zoomed out the camera rests on the sun; zoomed in it follows the player's fleet.

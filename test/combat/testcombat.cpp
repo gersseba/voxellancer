@@ -367,5 +367,17 @@ go_bandit([]() {
                     EqualsWithDelta(turn, 0.01f * turn));
             }
         });
+
+        it("keeps the top speed but spools up faster with an authored acceleration", [&] {
+            ShipHandling handling;
+            handling.maxSpeed = 100;
+            handling.turnRate = 1;
+            handling.acceleration = 500;
+            AssertThat(handling.directionalDampening(), EqualsWithDelta(5.0f, 0.0001f));
+            const auto power = handling.power(1.0f, 1, 2.0f, 1.0f);
+            AssertThat(power.directional().z, EqualsWithDelta(1000.0f, 0.01f));
+            // Terminal speed of the linear drag: thrust / (mass * dampening).
+            AssertThat(power.directional().z / (2.0f * handling.directionalDampening()), EqualsWithDelta(100.0f, 0.01f));
+        });
     });
 });

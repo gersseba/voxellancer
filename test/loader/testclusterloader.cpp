@@ -4,6 +4,7 @@
 #include <set>
 #include <tuple>
 
+#include "campaign/conquest/conquesteconomy.h"
 #include "resource/clusterloader.h"
 #include "resource/colorcoder.h"
 #include "voxel/specialvoxels/hardpointvoxel.h"
@@ -95,7 +96,7 @@ go_bandit([]() {
             for (Voxel* voxel : packed) delete voxel;
         });
 
-        it("builds every Confederation, Alliance and Outlaws ship with a full default loadout", []() {
+        it("builds every Federation, Alliance and Outlaws ship with a full default loadout", []() {
             PropertyManager::instance()->reset();
             PropertyManager::instance()->load("data/config.ini");
             PropertyManager::instance()->load("data/voxels.ini", "voxels");
@@ -105,11 +106,8 @@ go_bandit([]() {
             PropertyDirectory("data/equipment/weapons").read();
             PropertyDirectory("data/equipment/projectiles").read();
 
-            for (const char* name : {"swift", "lance", "guardian", "shuttle", "warden",
-                    "atlas", "helio", "sentinel", "rampart", "capital",
-                    "bolt", "talon", "hammer", "crate", "bulwark", "hauler", "borer", "ironclad", "anvil",
-                    "dreadnought", "scrapper", "needle", "cutlass", "dray", "marauder", "barge", "rigger",
-                    "reaver", "liberator", "warlord"}) {
+            for (std::size_t hull = 0; hull < conquest::hullCount(); ++hull) {
+                const std::string name = conquest::hullInfo(static_cast<std::uint8_t>(hull)).key;
                 World world(World::Mode::Server);
                 std::unique_ptr<Ship> ship(WorldObjectBuilder(name, world).buildShip());
                 AssertThat(ship->cockpitVoxels().empty(), IsFalse());

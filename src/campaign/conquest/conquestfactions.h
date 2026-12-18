@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include <glm/vec3.hpp>
@@ -15,14 +16,23 @@ constexpr FactionId PlayerFaction = 1;
 // fleet, its corporations ...) that belong to it for good: they share its relations and the
 // player's standing with it.
 namespace faction {
-    constexpr FactionId Confederation = 10, ConfedPolice = 11, ConfedNavy = 12, ConfedEnergy = 13, ConfedShipyards = 14;
+    // Good: nation-like, can trade, make peace and wage war on each other.
+    constexpr FactionId Federation = 10, FederationPolice = 11, FederationNavy = 12, FederationEnergy = 13, FederationShipyards = 14;
     constexpr FactionId Alliance = 20, AlliancePolice = 21, AllianceNavy = 22, AllianceMining = 23, AllianceTrade = 24;
-    constexpr FactionId Outlaws = 30, Raiders = 31, Pirates = 32, Rebels = 33, Smugglers = 34;
+    constexpr FactionId Union = 60, UnionWardens = 61, UnionFleet = 62, UnionInstitute = 63;
+    constexpr FactionId Kingdom = 70, KingdomGuard = 71, KingdomFleet = 72, KingdomFoundries = 73;
+    // Neutral: never at war with a good faction, always hostile to the evil ones.
+    constexpr FactionId TradeFederation = 40, TradeGuard = 41, TradeFleet = 42;
+    constexpr FactionId BountyHunters = 50, HunterFleet = 51;
+    // Evil: Rogues (bandits, raiders and smugglers), the Syndicate and the alien Ashen.
+    constexpr FactionId Rogues = 30, Raiders = 31, Pirates = 32, Smugglers = 34;
+    constexpr FactionId Syndicate = 80, Rebels = 33, SyndicateCouriers = 81;
+    constexpr FactionId Ashen = 90, AshenSwarm = 91;
+    constexpr FactionId Outlaws = Rogues;
 }
 
-enum class Alignment { Player, Lawful, Neutral, Criminal };
+enum class Alignment { Player, Good, Neutral, Evil };
 
-// What a sub faction's fleets do on the map.
 enum class Role {
     None,
     Police,     // guards the bases of its faction
@@ -53,14 +63,26 @@ FactionId majorFaction(FactionId id);
 std::vector<FactionId> majorFactions();
 std::vector<FactionId> subFactions(FactionId major);
 const char* factionName(FactionId id);
+// The faction whose lower-case name with underscores for spaces is `key` ("federation"); 0 if none.
+FactionId factionByKey(const std::string& key);
+// Good and neutral factions keep law and trade; evil ones live off crime.
+bool lawAbiding(FactionId id);
+bool isGood(FactionId id);
+bool isEvil(FactionId id);
 glm::vec3 factionColor(FactionId id);
 Role factionRole(FactionId id);
 
 // -100..100 between two major factions (sub factions resolve to their major faction unless
-// a pair of sub factions has a relation of its own, like the pirates and the rebels).
+// a pair of sub factions has a relation of its own).
+// Fixed rules: good and evil, and neutral and evil, are always hostile; neutral factions
+// are friendly to everybody lawful and never at war with them; the Ashen are at war with
+// every other faction. Only good pairs and the Rogues and Syndicate have a relation that moves
+// (see ConquestWorld::relation); fixedRelation tells whether a pair's relation is locked.
 // A faction is friends with itself; the player and unowned things are neutral to everybody:
 // the player's standing is tracked separately.
 float factionRelation(FactionId a, FactionId b);
+// True when the pair's relation never changes (neutral, evil-versus-good and Ashen pairs).
+bool fixedRelation(FactionId a, FactionId b);
 
 enum class Stance { Hostile, Unfriendly, Neutral, Friendly, Allied };
 constexpr float HostileBelow = -40.0f;

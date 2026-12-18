@@ -60,7 +60,7 @@ public:
     static constexpr unsigned CaptiveSpace = 3;
     static constexpr std::uint32_t StartCredits = 800;
     // Fitting targets besides the hardpoints 0..n-1.
-    static constexpr int ShieldSlot = 100, ReactorSlot = 101, LauncherSlot = 102;
+    static constexpr int ShieldSlot = 100, ReactorSlot = 101, LauncherSlot = 102, ThrusterSlot = 103;
 
     explicit ConquestSession(std::uint32_t seed = 1);
     virtual ~ConquestSession() = default;
@@ -173,7 +173,7 @@ public:
     virtual bool demandContact(bool ransom);
     // The camera on the map, one continuous zoom: fully out shows the whole system, closer in it follows
     // the player's fleet (plus a pan). The view is local to a client and not part of the game state.
-    static constexpr float MinZoom = 1.0f, MaxZoom = 5.0f;
+    static constexpr float MinZoom = 0.26f, MaxZoom = 5.0f;
     glm::vec2 viewCenter() const { return m_viewCenter; }
     float viewZoom() const { return m_viewZoom; }
     void zoomView(float factor);
@@ -194,6 +194,7 @@ public:
     bool fleetLabelled(FleetId id) const { return fleetReveal(id) >= 1.0f; }
     bool fleetKnown(FleetId id) const;
     static float sightRange(const Fleet& fleet);
+    float sightOf(const Fleet& fleet) const;
     static float revealOf(float distance, float range);
 
     // Docking: only an idle fleet at a trading node that is not held by an enemy.
@@ -236,14 +237,21 @@ public:
     virtual bool buyShip(std::uint8_t hull);
     virtual bool sellShip(std::size_t index);
 
-    // The armoury: gear bought but not fitted. A weapon, shield or reactor of a Mk, or a mod.
+    // The armoury: gear bought but not fitted. A weapon, shield, reactor or thruster of a Mk, or a mod.
     struct Item {
-        enum Kind : std::uint8_t { Weapon, Shield, Reactor, Mod, Launcher };
+        enum Kind : std::uint8_t { Weapon, Shield, Reactor, Mod, Launcher, Thruster };
         std::uint8_t kind = Weapon;
-        std::uint8_t id = 0;    // catalog id, energy tier, or gear::Mod for a mod
+        std::uint8_t id = 0;    // catalog id, energy or thruster tier, or gear::Mod for a mod
         std::uint8_t mk = 1;
-        bool operator==(const Item& other) const { return kind == other.kind && id == other.id && mk == other.mk; }
+        // Shields, reactors and thrusters are made for a number of voxels and priced by it; they only fit a ship
+        // with no more of them.
+        std::uint16_t voxels = ReferenceVoxels;
+        bool operator==(const Item& other) const {
+            return kind == other.kind && id == other.id && mk == other.mk && voxels == other.voxels;
+        }
     };
+    // Gear sized to a hull: the item for its shield, reactor or thruster voxels (other gear is unchanged).
+    static Item sizedFor(Item item, std::uint8_t hull);
     const std::vector<Item>& inventory() const { return m_items; }
     // The docked station owner's stock (Mk I-IV and the mods of its faction family).
     std::vector<Item> armouryStock() const;
@@ -252,22 +260,21 @@ public:
     // Rockets: the rocket types (catalog ids) the docked base sells, by its type and the year, and the
     // purchase of rockets into a ship's bay (a rocket above the launcher's Mk is bought but not fired).
     std::vector<std::uint8_t> rocketStock() const;
-    std::uint32_t rocketBuyPrice(std::uint8_t type) const;
-    std::uint32_t rocketSellPrice(std::uint8_t type) const;
+    std::uint32_t rocketBuyPrice(std::uint8_t type, unsigned launcherMk) const;
+    std::uint32_t rocketSellPrice(std::uint8_t type, unsigned launcherMk) const;
     virtual bool buyRocket(std::size_t ship, std::uint8_t type, unsigned count);
     virtual bool sellRocket(std::size_t ship, std::size_t stack, unsigned count);
     // Moves a stack one place earlier (-1) or later (+1) in the firing order.
     virtual bool moveRocket(std::size_t ship, std::size_t stack, int direction);
     // After a fight: the rockets each fielded ship (in fieldedShips() order) has left.
     void applyRocketsLeft(const std::vector<std::vector<rockets::Stack>>& left);
-    virtual bool buyGear(std::size_t stockIndex);
+    // Shields, reactors and thrusters are made for the ship they are bought for.
+    virtual bool buyGear(std::size_t stockIndex, std::size_t forShip = 0);
     virtual bool sellGear(std::size_t inventoryIndex);
     // Fits the item to a hardpoint (slot), ShieldSlot or ReactorSlot; the old part returns to the inventory.
     virtual bool fitGear(std::size_t ship, int slot, std::size_t inventoryIndex);
     // Takes gear (what 0) or its mod (what 1) off a slot into the inventory; a reactor cannot be removed.
     virtual bool unfitGear(std::size_t ship, int slot, int what);
-    // Raises the hull grade: carries higher Mk gear and a bigger power budget.
-    virtual bool refit(std::size_t ship);
 
     // The bar: people looking for work. The list rotates every two years and differs by station; it
     // also holds crew rescued from wrecks (they ask for no fee).
@@ -282,6 +289,14 @@ public:
     virtual bool hire(std::size_t offerIndex);
     // Sends a crew member away: from a ship, or (ship == ships().size()) from the reserve.
     virtual bool dismiss(std::size_t ship, std::size_t crewIndex);
+    // Faction membership: one at a time, joined at the bar of a base the faction owns, left for free.
+    // Members are welcome at the faction's bases and refused by its enemies.
+    FactionId membership() const { return m_world.member(m_player); }
+    FactionId barFaction() const;
+    bool canJoinFaction() const;
+    virtual bool joinFaction();
+    virtual bool leaveFaction();
+    static constexpr float JoinStanding = 20.0f;
     const std::vector<CrewMember>& crewReserve() const { return m_reserve; }
     // Ships that can leave the hangar: the flagship and every ship with a captain. These fight and
     // sail with the fleet; the others wait in the hangar.
@@ -379,9 +394,10 @@ protected:
     bool run(const cmd::RansomCaptives&);
     bool run(const cmd::FitGear&);
     bool run(const cmd::UnfitGear&);
-    bool run(const cmd::Refit&);
     bool run(const cmd::Hire&);
     bool run(const cmd::Dismiss&);
+    bool run(const cmd::JoinFaction&);
+    bool run(const cmd::LeaveFaction&);
     bool run(const cmd::BuyRocket&);
     bool run(const cmd::SellRocket&);
     bool run(const cmd::MoveRocket&);

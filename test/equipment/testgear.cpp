@@ -7,13 +7,15 @@
 namespace bandit {
 go_bandit([]() {
     describe("Gear", []() {
-        it("scales power by 25% and price by 3x per Mk", []() {
-            AssertThat(gear::power(1), Equals(1.0f));
-            AssertThat(gear::power(5) > 2.4f && gear::power(5) < 2.5f, IsTrue());
+        it("scales power by 18% and price by 3x per Mk", []() {
+            AssertThat(gear::shieldPower(1), Equals(1.0f));
+            AssertThat(gear::shieldPower(5) > 1.9f && gear::shieldPower(5) < 2.0f, IsTrue());
             AssertThat(gear::price(100, 1), Equals(100u));
             AssertThat(gear::price(100, 2), Equals(300u));
             AssertThat(gear::price(100, 4), Equals(2700u));
-            AssertThat(gear::gunEnergy(5) < 1.0f, IsTrue());
+            AssertThat(gear::gunEnergy(1), Equals(1.0f));
+            AssertThat(gear::gunDamage(6) / gear::gunDamage(1) > gear::gunEnergy(6) / gear::gunEnergy(1), IsTrue());
+            AssertThat(gear::rocketCost(6) / gear::rocketCost(1) > gear::rocketDamage(6) / gear::rocketDamage(1), IsTrue());
         });
 
         it("only lets Overcharge double the damage while the reactor is above half", []() {
@@ -52,6 +54,13 @@ go_bandit([]() {
                 seen.insert(value);
             }
             AssertThat(seen.size() > 90u, IsTrue());
+        });
+
+        it("scales thrusters gently and prices a kit by its voxels", []() {
+            AssertThat(gear::thrusterPower(1), EqualsWithDelta(1.0f, 0.0001f));
+            AssertThat(gear::thrusterPower(6) > 1.2f && gear::thrusterPower(6) < gear::shieldPower(6), IsTrue());
+            AssertThat(gear::priceForVoxels(100, 3, 20), Equals(2 * gear::priceForVoxels(100, 3, 10)));
+            AssertThat(gear::priceForVoxels(100, 3, 10) > gear::priceForVoxels(100, 2, 10), IsTrue());
         });
 
         it("gives every mod a slot, a price and a drawback", []() {

@@ -38,7 +38,7 @@ go_bandit([]() {
         it("rejects malformed commands", []() {
             AssertThat(cmd::decode({CommandKind::Buy, static_cast<int>(GoodCount), 1}).has_value(), IsFalse());
             AssertThat(cmd::decode({CommandKind::Buy, -1, 1}).has_value(), IsFalse());
-            AssertThat(cmd::decode({CommandKind::BuyShip, static_cast<int>(HullCount)}).has_value(), IsFalse());
+            AssertThat(cmd::decode({CommandKind::BuyShip, static_cast<int>(hullCount())}).has_value(), IsFalse());
             AssertThat(cmd::decode({CommandKind::TravelTo, 0, 0, 0, std::numeric_limits<float>::quiet_NaN(), 0}).has_value(), IsFalse());
             AssertThat(cmd::decode({CommandKind::Intercept, 0}).has_value(), IsFalse());
             AssertThat(cmd::decode({CommandKind::SellRocket, 0, 0, 0}).has_value(), IsFalse());

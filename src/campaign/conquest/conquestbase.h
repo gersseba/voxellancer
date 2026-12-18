@@ -8,10 +8,14 @@ namespace conquest {
 enum class BaseType : std::uint8_t {
     Outpost,    // small: a few civil hulls and plain Mk I-II gear
     Hub,        // trading hub: every commodity, most jobs, civil hulls
-    Yard,       // shipyard: the whole roster, hull refits, Mk I-III gear
+    Yard,       // shipyard: the whole roster, Mk I-III gear
     Military,   // military base: warships, guns up to Mk IV, now and then mods
-    Settlement  // planet: a bit of everything, rarely the top tier, good chance of mods
+    Settlement, // planet: a bit of everything, rarely the top tier, good chance of mods
+    Mining,     // mine or refinery: bulk ore, fuel and alloys, miners and cargo hulls
+    Habitat,    // asteroid or ring habitat: light ships, food and ore, cheap repairs
+    Alien       // Ashen colony: no market, only taken by force
 };
+constexpr std::uint8_t BaseTypeCount = 8;
 
 inline const char* baseTypeName(BaseType type) {
     switch (type) {
@@ -19,6 +23,9 @@ inline const char* baseTypeName(BaseType type) {
     case BaseType::Yard: return "SHIPYARD";
     case BaseType::Military: return "MILITARY BASE";
     case BaseType::Settlement: return "SETTLEMENT";
+    case BaseType::Mining: return "MINING BASE";
+    case BaseType::Habitat: return "HABITAT";
+    case BaseType::Alien: return "ALIEN COLONY";
     default: return "OUTPOST";
     }
 }

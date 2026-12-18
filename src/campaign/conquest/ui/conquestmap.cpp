@@ -60,7 +60,7 @@ namespace {
         float bestDistance = 1e9f;
         for (const auto& entry : world.nodes()) {
             const auto& node = entry.second;
-            if (node.kind == NodeKind::Sun || !session.nodeShown(node)) continue;
+            if (node.kind == NodeKind::Sun || node.kind == NodeKind::Biome || !session.nodeShown(node)) continue;
             const float reach = std::max(PickRadius, node.radius * mapspace::Scale * frame.zoom);
             const auto delta = (point(node.position, frame) - pointer) * glm::vec2(aspect(), 1.0f);
             if (const float distance = glm::length(delta); distance < reach && distance < bestDistance) {
@@ -146,7 +146,7 @@ namespace {
         const auto frame = frameOf(session);
         for (const auto& entry : world.nodes()) {
             const auto& orbit = entry.second.orbit;
-            if (orbit.radiusX <= 0 || !session.nodeShown(entry.second)) continue;
+            if (orbit.radiusX <= 0 || orbit.period <= 0 || entry.second.kind == NodeKind::Biome || !session.nodeShown(entry.second)) continue;
             const glm::vec2 center = orbit.parent ? world.node(orbit.parent)->position : glm::vec2(0);
             glm::vec2 previous;
             for (int i = 0; i <= Segments; ++i) {

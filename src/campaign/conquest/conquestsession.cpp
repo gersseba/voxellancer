@@ -10,6 +10,7 @@
 
 #include "conquestbattle.h"
 #include "conquestsessiondetail.h"
+#include "conquestuniverse.h"
 #include "equipment/shieldcatalog.h"
 #include "equipment/weaponcatalog.h"
 
@@ -17,23 +18,6 @@ namespace conquest {
 
 namespace {
     constexpr float CombatTimeoutSeconds = 600.0f;
-
-
-
-
-    // Hubs and settlements stock every commodity (`floor` is the supply of the goods they do not specialise in).
-    Market makeMarket(std::initializer_list<std::pair<Good, int>> produced,
-        std::initializer_list<std::pair<Good, int>> needed, float floor = 45.0f) {
-        Market market;
-        market.target.fill(floor);
-        market.target[static_cast<std::size_t>(Good::Contraband)] = 0;
-        for (const auto& entry : produced)
-            market.target[static_cast<std::size_t>(entry.first)] = static_cast<float>(entry.second);
-        for (const auto& entry : needed)
-            market.target[static_cast<std::size_t>(entry.first)] = static_cast<float>(entry.second);
-        market.stock = market.target;
-        return market;
-    }
 }
 
 ConquestSession::ConquestSession(std::uint32_t seed):
@@ -72,6 +56,7 @@ void ConquestSession::resetPlayer() {
     m_rescued.clear();
     m_captives.clear();
     m_debt = m_hiredEpoch = 0;
+    m_world.leaveFaction(m_player);
     m_lastYear = yearOf(m_world.time());
     m_loot.clear();
     m_jobs.clear();
@@ -108,107 +93,11 @@ void ConquestSession::build() {
     resetPlayer();
     m_lastYear = 0;
     m_wrecks.clear();
-    // Orbits are ellipses wider than tall so the system fills a widescreen map. Periods are in
-    // seconds; the outer bodies need many minutes for a lap.
-    auto orbit = [&](NodeId parent, float radius, float phase, float period, float stretch = 2.0f) {
-        return Orbit{parent, radius * stretch, radius, phase, period};
-    };
-    // Five planets circle the sun. The Confederation holds the inner two, the Alliance the outer
-    // two and the outlaws the frontier planet between them. Stations, yards and moons orbit
-    // their planet and only show once the map zooms in on it. A few bases belong to somebody
-    // else than their planet: the Alliance exchange at Joven, a Confederation listening post at
-    // Crimson Hold, a rebel hideout at Obsidian and a secret smugglers' nest in Cinder's belt.
-    using namespace faction;
-    const auto sun = m_world.addNode("SUN", NodeKind::Sun, 0);
-    // HAVEN is the home of the civilisation: one lap around the sun is the calendar year.
-    const auto haven = m_world.addNode("HAVEN", NodeKind::Planet, Confederation, orbit(sun, 0.32f, 3.2f, YearSeconds));
-    const auto home = m_world.addNode("HAVEN STATION", NodeKind::Station, Confederation, orbit(haven, 0.36f, 0.4f, 240, 1.7f));
-    const auto yard = m_world.addNode("HAVEN SHIPYARD", NodeKind::Station, ConfedShipyards, orbit(haven, 0.30f, 3.9f, 200, 1.6f));
-    const auto arsenal = m_world.addNode("FLEET ARSENAL", NodeKind::Station, ConfedNavy, orbit(haven, 0.42f, 5.4f, 320, 1.6f));
-    m_world.addNode("LUNA", NodeKind::Moon, 0, orbit(haven, 0.23f, 2.2f, 150, 1.5f));
-    const auto joven = m_world.addNode("JOVEN", NodeKind::Planet, Confederation, orbit(sun, 0.52f, 5.2f, 900));
-    const auto exchange = m_world.addNode("ALLIANCE EXCHANGE", NodeKind::Station, AllianceTrade, orbit(joven, 0.36f, 0.3f, 300, 1.7f));
-    const auto refinery = m_world.addNode("HELIOS REFINERY", NodeKind::Station, ConfedEnergy, orbit(joven, 0.29f, 2.0f, 260, 1.6f));
-    m_world.addNode("EUROPA", NodeKind::Moon, 0, orbit(joven, 0.26f, 4.0f, 180, 1.5f));
-    const auto cinder = m_world.addNode("CINDER", NodeKind::Planet, Alliance, orbit(sun, 0.70f, 1.7f, 1100));
-    const auto prime = m_world.addNode("CINDER MINES", NodeKind::Station, AllianceMining, orbit(cinder, 0.34f, 1.1f, 260, 1.7f));
-    const auto belt = m_world.addNode("CINDER BELT", NodeKind::Belt, AllianceMining, orbit(cinder, 0.28f, 3.0f, 400, 1.9f));
-    const auto nest = m_world.addNode("SMUGGLERS' NEST", NodeKind::Station, Smugglers, orbit(cinder, 0.28f, 3.45f, 400, 1.9f));
-    m_world.setHidden(nest, true);
-    const auto hold = m_world.addNode("CRIMSON HOLD", NodeKind::Planet, Outlaws, orbit(sun, 0.86f, 0.3f, 1600));
-    const auto den = m_world.addNode("CRIMSON DEN", NodeKind::Station, Pirates, orbit(hold, 0.34f, 2.4f, 280, 1.7f));
-    const auto raiderYard = m_world.addNode("RAIDER YARDS", NodeKind::Station, Raiders, orbit(hold, 0.28f, 4.6f, 240, 1.6f));
-    const auto post = m_world.addNode("CONFEDERATION LISTENING POST", NodeKind::Moon, ConfedPolice, orbit(hold, 0.23f, 1.0f, 170, 1.5f));
-    const auto obsidian = m_world.addNode("OBSIDIAN", NodeKind::Planet, Alliance, orbit(sun, 0.97f, 2.6f, 2000));
-    const auto onyx = m_world.addNode("ONYX EXCHANGE", NodeKind::Station, AllianceTrade, orbit(obsidian, 0.34f, 5.0f, 300, 1.7f));
-    const auto navyYard = m_world.addNode("OBSIDIAN YARDS", NodeKind::Station, AllianceNavy, orbit(obsidian, 0.27f, 1.8f, 250, 1.6f));
-    const auto watch = m_world.addNode("OBSIDIAN WATCH", NodeKind::Moon, AlliancePolice, orbit(obsidian, 0.22f, 3.6f, 190, 1.5f));
-    const auto hideout = m_world.addNode("REBEL HIDEOUT", NodeKind::Station, Rebels, orbit(obsidian, 0.31f, 0.2f, 330, 1.8f));
-    // Derelict cruisers drift in the dark. Nobody knows where; a fleet has to pass close by.
-    {
-        std::vector<std::uint8_t> cruisers;
-        for (const auto major : {Confederation, Alliance, Rebels})
-            for (const auto hull : hullsOfFaction(major))
-                if (std::string(hullInfo(hull).archetype) == "Cruiser") cruisers.push_back(hull);
-        const struct { const char* name; NodeId parent; float radius, phase, period; } sites[] = {
-            {"WRECK OF THE DAWN VIGIL", sun, 0.62f, 4.4f, 1400}, {"WRECK OF THE IRON TIDE", sun, 1.12f, 1.2f, 2600},
-            {"WRECK OF THE LAST WORD", sun, 0.44f, 0.9f, 1000}};
-        for (std::size_t i = 0; i < 3 && !cruisers.empty(); ++i) {
-            const auto id = m_world.addNode(sites[i].name, NodeKind::Wreck, 0,
-                orbit(sites[i].parent, sites[i].radius, sites[i].phase, sites[i].period));
-            m_world.setHidden(id, true);
-            m_wrecks[id] = cruisers[(i * 2 + m_generation) % cruisers.size()];
-        }
-    }
-    for (const auto id : {home, exchange, onyx}) m_world.setBase(id, BaseType::Hub);
-    for (const auto id : {yard, raiderYard, navyYard}) m_world.setBase(id, BaseType::Yard);
-    for (const auto id : {arsenal, nest, den, hideout, post, watch}) m_world.setBase(id, BaseType::Military);
-    for (const auto id : {haven, joven, cinder, hold, obsidian}) m_world.setBase(id, BaseType::Settlement);
-    m_world.setMarket(home, makeMarket({{Good::Alloys, 60}, {Good::Ore, 85}, {Good::Fuel, 70}}, {{Good::Electronics, 15}, {Good::Medicine, 20}}, 65.0f));
-    m_world.setMarket(haven, makeMarket({{Good::Luxuries, 85}, {Good::Food, 80}}, {{Good::Fuel, 25}, {Good::Ore, 30}}, 65.0f));
-    m_world.setMarket(yard, makeMarket({{Good::Alloys, 75}, {Good::Electronics, 60}}, {{Good::Ore, 40}, {Good::Fuel, 30}}));
-    m_world.setMarket(arsenal, makeMarket({{Good::Munitions, 80}, {Good::Fuel, 55}}, {{Good::Electronics, 25}, {Good::Medicine, 25}}));
-    m_world.setMarket(exchange, makeMarket({{Good::Electronics, 80}, {Good::Medicine, 75}}, {{Good::Ore, 15}, {Good::Food, 20}}, 65.0f));
-    m_world.setMarket(joven, makeMarket({{Good::Luxuries, 70}, {Good::Fuel, 90}, {Good::Food, 60}}, {{Good::Ore, 25}, {Good::Electronics, 20}}, 65.0f));
-    m_world.setMarket(refinery, makeMarket({{Good::Fuel, 95}}, {{Good::Ore, 20}}));
-    m_world.setMarket(prime, makeMarket({{Good::Alloys, 60}, {Good::Ore, 95}}, {{Good::Food, 20}, {Good::Medicine, 25}}));
-    m_world.setMarket(cinder, makeMarket({{Good::Ore, 70}, {Good::Fuel, 40}}, {{Good::Electronics, 25}}, 65.0f));
-    m_world.setMarket(nest, makeMarket({{Good::Munitions, 70}, {Good::Contraband, 80}, {Good::Medicine, 90}, {Good::Electronics, 55}}, {{Good::Food, 10}}));
-    m_world.setMarket(hold, makeMarket({{Good::Alloys, 65}, {Good::Ore, 90}}, {{Good::Medicine, 10}, {Good::Food, 15}}, 65.0f));
-    m_world.setMarket(den, makeMarket({{Good::Munitions, 60}, {Good::Contraband, 90}, {Good::Medicine, 50}}, {{Good::Ore, 20}, {Good::Fuel, 20}}));
-    m_world.setMarket(raiderYard, makeMarket({{Good::Alloys, 65}, {Good::Contraband, 70}, {Good::Fuel, 50}}, {{Good::Electronics, 20}}));
-    m_world.setMarket(obsidian, makeMarket({{Good::Luxuries, 75}, {Good::Electronics, 85}}, {{Good::Fuel, 10}, {Good::Food, 12}}, 65.0f));
-    m_world.setMarket(onyx, makeMarket({{Good::Fuel, 60}}, {{Good::Electronics, 15}}, 65.0f));
-    m_world.setMarket(navyYard, makeMarket({{Good::Alloys, 70}, {Good::Munitions, 55}, {Good::Medicine, 40}}, {{Good::Food, 20}}));
+    const auto home = buildUniverse(m_world, m_generation, m_wrecks);
     m_home = home;
     m_world.addPlayer(m_player, fleetOf(fieldedShips()), home);
     resetView();
     m_message.clear();
-    // Who patrols and trades where; losses are replaced from time to time.
-    // Planets keep fleets of their own: defenders, miners and the odd trader.
-    m_world.addPatrol(ConfedPolice, 2.5, haven, 1);
-    m_world.addPatrol(ConfedEnergy, 2.5, joven, 1);
-    m_world.addPatrol(AllianceMining, 2, cinder, 1);
-    m_world.addPatrol(Raiders, 3.5, hold, 1);
-    m_world.addPatrol(AllianceTrade, 2.5, obsidian, 1);
-    m_world.addPatrol(ConfedPolice, 3, home, 2);
-    m_world.addPatrol(ConfedPolice, 3, refinery, 1);
-    m_world.addPatrol(ConfedPolice, 2, post, 1);
-    m_world.addPatrol(ConfedNavy, 14, arsenal, 2);
-    m_world.addPatrol(ConfedShipyards, 2.5, yard, 1);
-    m_world.addPatrol(ConfedEnergy, 2.5, refinery, 1);
-    m_world.addPatrol(AllianceTrade, 2.5, exchange, 2);
-    m_world.addPatrol(AlliancePolice, 3, watch, 1);
-    m_world.addPatrol(AlliancePolice, 3, exchange, 1);
-    m_world.addPatrol(AllianceNavy, 12, navyYard, 1);
-    m_world.addPatrol(AllianceMining, 2, prime, 1);
-    m_world.addPatrol(AllianceMining, 1.5, belt, 2);
-    m_world.addPatrol(Pirates, 5, den, 2);
-    m_world.addPatrol(Raiders, 4, raiderYard, 1);
-    m_world.addPatrol(Raiders, 4, belt, 1);
-    m_world.addPatrol(Smugglers, 3, nest, 1);
-    m_world.addPatrol(Rebels, 7, hideout, 2);
-    m_world.addPatrol(Smugglers, 3, onyx, 1);
     for (const auto& entry : m_world.nodes())
         if (entry.second.trades) refillOffers(entry.first);
     m_message = "CLICK A PLANET TO SET COURSE. D DOCKS. F SHOWS YOUR STANDING.";
@@ -357,7 +246,8 @@ bool ConquestSession::canDock() const {
     const auto* ours = m_world.fleet(*fleet);
     const auto* node = m_world.node(ours->at);
     return ours->state == FleetState::Idle && !ours->moving && node && node->trades &&
-        !m_world.hostileToPlayer(m_player, node->owner);
+        !m_world.hostileToPlayer(m_player, node->owner) && 
+        !m_world.biomeAt(ours->position, ours->ships).blocksDocking;
 }
 
 // Lawful bases scan a docking fleet at close range: contraband is seized and fined, one time in three.
@@ -608,7 +498,7 @@ bool ConquestSession::closeToFight(const ConquestSession& other) const {
     if (!own || !theirs) return false;
     const auto* mine = m_world.fleet(*own);
     const auto* fleet = m_world.fleet(*theirs);
-    return mine && fleet && glm::length(mine->position - fleet->position) <= sightRange(*fleet) * 0.5f;
+    return mine && fleet && glm::length(mine->position - fleet->position) <= sightOf(*fleet) * 0.5f;
 }
 
 void ConquestSession::beginAssist(Assist kind) {
@@ -782,7 +672,7 @@ bool ConquestSession::salvage() {
     const auto fit = newShip(found->second, 0);
     std::vector<std::string> names;
     const auto give = [&](Item item) {
-        m_items.push_back(item);
+        m_items.push_back(sizedFor(item, fit.hull));
         names.push_back(itemLabel(item.kind, item.id, item.mk));
     };
     // What the hulk carried and the voxels around it never lost: its best gun and shield, and a mod.

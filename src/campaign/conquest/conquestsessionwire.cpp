@@ -39,12 +39,13 @@ namespace {
             out.put(ship.hull);
             out.put(ship.shield);
             out.put(ship.energy);
-            out.put(ship.grade);
+            out.put(ship.thruster);
             out.put(ship.condition);
             out.put(ship.shieldGear.mk);
             out.put(ship.shieldGear.mod);
             out.put(ship.energyGear.mk);
             out.put(ship.energyGear.mod);
+            out.put(ship.thrusterGear.mk);
             out.put(static_cast<std::uint8_t>(ship.weapons.size()));
             for (std::size_t i = 0; i < ship.weapons.size(); ++i) {
                 out.put(ship.weapons[i]);
@@ -67,6 +68,7 @@ namespace {
             out.put(item.kind);
             out.put(item.id);
             out.put(item.mk);
+            out.put(item.voxels);
         }
     }
 
@@ -78,20 +80,22 @@ namespace {
             item.kind = in.get<std::uint8_t>();
             item.id = in.get<std::uint8_t>();
             item.mk = in.get<std::uint8_t>();
+            item.voxels = in.get<std::uint16_t>();
         }
     }
 
     // Rejects ids that a hand-edited save or a bad message could smuggle in.
     void validate(const OwnedShip& ship) {
-        if (ship.hull >= HullCount || ship.shield > ShieldCatalogSize || ship.energy >= EnergyTierCount ||
-            ship.grade < 1 || ship.grade > MaxGrade || ship.shieldGear.mk < 1 || ship.shieldGear.mk > gear::MaxMk ||
-            ship.energyGear.mk < 1 || ship.energyGear.mk > gear::MaxMk ||
+        if (ship.hull >= hullCount() || ship.shield > ShieldCatalogSize || ship.energy >= energyTierCount() || ship.thruster >= thrusterTierCount() ||
+            ship.thrusterGear.mk < 1 || ship.thrusterGear.mk > maxMk(ship.hull, gear::ModSlot::Thruster) ||
+            ship.shieldGear.mk < 1 || ship.shieldGear.mk > maxMk(ship.hull, gear::ModSlot::Shield) ||
+            ship.energyGear.mk < 1 || ship.energyGear.mk > maxMk(ship.hull, gear::ModSlot::Reactor) ||
             !gear::validMod(ship.shieldGear.mod) || !gear::validMod(ship.energyGear.mod))
             throw std::runtime_error("bad ship");
         for (std::size_t i = 0; i < ship.weapons.size(); ++i)
-            if (ship.weapons[i] > WeaponCatalogSize || ship.weaponGear[i].mk < 1 || ship.weaponGear[i].mk > gear::MaxMk ||
+            if (ship.weapons[i] > WeaponCatalogSize || ship.weaponGear[i].mk < 1 || ship.weaponGear[i].mk > maxMk(ship.hull, gear::ModSlot::Weapon) ||
                 !gear::validMod(ship.weaponGear[i].mod)) throw std::runtime_error("bad ship");
-        if (ship.launcher > gear::MaxMk) throw std::runtime_error("bad ship");
+        if (ship.launcher > maxMk(ship.hull, gear::ModSlot::Weapon)) throw std::runtime_error("bad ship");
         for (const auto& stack : ship.rocketStock)
             if (stack.type >= rockets::TypeCount || stack.count == 0) throw std::runtime_error("bad ship");
         if (rocketsUsed(ship) > rocketCapacity(ship)) throw std::runtime_error("bad ship");
@@ -103,12 +107,13 @@ namespace {
             ship.hull = in.get<std::uint8_t>();
             ship.shield = in.get<std::uint8_t>();
             ship.energy = in.get<std::uint8_t>();
-            ship.grade = in.get<std::uint8_t>();
+            ship.thruster = in.get<std::uint8_t>();
             ship.condition = std::clamp(in.get<float>(), 0.05f, 1.0f);
             ship.shieldGear.mk = in.get<std::uint8_t>();
             ship.shieldGear.mod = in.get<std::uint8_t>();
             ship.energyGear.mk = in.get<std::uint8_t>();
             ship.energyGear.mod = in.get<std::uint8_t>();
+            ship.thrusterGear.mk = in.get<std::uint8_t>();
             ship.weapons.assign(in.get<std::uint8_t>(), 0);
             ship.weaponGear.assign(ship.weapons.size(), Gear());
             for (std::size_t i = 0; i < ship.weapons.size(); ++i) {
@@ -195,7 +200,7 @@ bool ConquestSession::run(const cmd::Buy& c) { return buy(c.good, c.amount); }
 bool ConquestSession::run(const cmd::Sell& c) { return sell(c.good, c.amount); }
 bool ConquestSession::run(const cmd::BuyShip& c) { return buyShip(c.hull); }
 bool ConquestSession::run(const cmd::SellShip& c) { return sellShip(c.ship); }
-bool ConquestSession::run(const cmd::BuyGear& c) { return buyGear(c.stockIndex); }
+bool ConquestSession::run(const cmd::BuyGear& c) { return buyGear(c.stockIndex, c.forShip); }
 bool ConquestSession::run(const cmd::SellGear& c) { return sellGear(c.inventoryIndex); }
 bool ConquestSession::run(const cmd::AcceptJob& c) { return acceptJob(c.job); }
 bool ConquestSession::run(const cmd::BeginCombat&) { beginCombat(); return true; }
@@ -212,7 +217,8 @@ bool ConquestSession::run(const cmd::Demand& c) {
 bool ConquestSession::run(const cmd::RansomCaptives& c) { return ransomCaptives(c.captive, c.count); }
 bool ConquestSession::run(const cmd::FitGear& c) { return fitGear(c.ship, c.slot, c.inventoryIndex); }
 bool ConquestSession::run(const cmd::UnfitGear& c) { return unfitGear(c.ship, c.slot, c.what); }
-bool ConquestSession::run(const cmd::Refit& c) { return refit(c.ship); }
+bool ConquestSession::run(const cmd::JoinFaction&) { return joinFaction(); }
+bool ConquestSession::run(const cmd::LeaveFaction&) { return leaveFaction(); }
 bool ConquestSession::run(const cmd::Hire& c) { return hire(c.offerIndex); }
 bool ConquestSession::run(const cmd::Dismiss& c) { return dismiss(c.ship, c.crewIndex); }
 bool ConquestSession::run(const cmd::BuyRocket& c) { return buyRocket(c.ship, c.type, c.count); }
@@ -394,7 +400,7 @@ bool ConquestSession::loadPlayer(wire::Reader& in) {
         getJobs(in, m_jobs);
         getCrew(in, m_reserve);
         m_debt = in.get<std::uint32_t>();
-        m_hiredEpoch = in.get<std::uint32_t>();
+            m_hiredEpoch = in.get<std::uint32_t>();
         const auto hired = in.get<std::uint32_t>();
         if (hired > 100000) throw std::runtime_error("bad save");
         m_hired.clear();

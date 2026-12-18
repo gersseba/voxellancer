@@ -113,7 +113,7 @@ setFightTaskShootingSkill(task, 0.7, 0.4, 0.6)
 addFightTaskTarget(task, opponent)
 ```
 
-`createFightTask(ship)` still selects fighter/cruiser from `ship_type`.
+`createFightTask(ship)` still selects fighter/cruiser from the ship's `archetype`.
 
 ## Sixteen controlled duels
 

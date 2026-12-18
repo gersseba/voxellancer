@@ -20,7 +20,7 @@ namespace {
     constexpr float MaxCatchUpSeconds = 0.25f;
     constexpr float AutosaveSeconds = 30.0f;
     constexpr std::uint32_t SaveMagic = 0x51434c56;   // "VLCQ"
-    constexpr std::uint8_t SaveVersion = 7;
+    constexpr std::uint8_t SaveVersion = 10;
 
     std::int64_t unixNow() {
         return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();

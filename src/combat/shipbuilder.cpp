@@ -66,18 +66,26 @@ std::unique_ptr<Ship> buildShip(World& world, const ShipLoadout& loadout, const 
     }
     if (!loadout.shield.empty() && !components.shieldSlots().empty()) {
         auto shield = std::shared_ptr<Shield>(ShieldBuilder(loadout.shield).build());
-        shield->setMaxHP(shield->maxHP() * loadout.shieldCapacity);
-        shield->setRegeneration(shield->regeneration() * loadout.shieldRegeneration);
-        shield->setRechargeDelay(shield->rechargeDelay() * loadout.shieldDelay);
+        if (loadout.shieldCapacity > 0) {
+            shield->setMaxHP(loadout.shieldCapacity);
+            shield->setRegeneration(loadout.shieldRegeneration);
+            shield->setRechargeDelay(loadout.shieldDelay);
+        }
         components.shieldSlots().front()->setShield(shield);
         shield->refill();   // a built shield starts empty
     }
     // A finite weapon reserve, so the flight HUD shows an energy bar.
     const auto key = ship->info().definitionKey() + ".general.";
-    components.configureWeaponEnergy(
-        Property<float>::get(key + "weaponEnergyCapacity", 100.0f) * loadout.energyCapacity,
-        Property<float>::get(key + "weaponEnergyRegeneration", 40.0f) * loadout.energyRegeneration,
-        Property<float>::get(key + "weaponEnergyDelay", 0.0f));
+    if (loadout.energyCapacity > 0)
+        components.configureWeaponEnergy(loadout.energyCapacity, loadout.energyRegeneration,
+            Property<float>::get(key + "weaponEnergyDelay", 0.0f));
+    if (components.handling().defined()) {
+        ShipHandling handling = components.handling();
+        handling.maxSpeed *= loadout.thrusterSpeed;
+        handling.acceleration *= loadout.thrusterAcceleration;
+        handling.turnRate *= loadout.thrusterTurn;
+        components.setHandling(handling, components.handlingEngineSlots());
+    }
     if (loadout.rocketBay) components.rocketBay() = *loadout.rocketBay;
     components.setReactorMod(loadout.reactorMod,
         loadout.reactorSeed + static_cast<std::uint32_t>(position.x * 31.0f));

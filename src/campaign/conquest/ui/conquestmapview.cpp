@@ -53,8 +53,7 @@ namespace {
     constexpr float ShipDiameter = 26.0f;
 
     float sizeFactor(const std::string& archetype) {
-        if (archetype == "Cruiser") return 1.5f;
-        if (archetype == "Frigate") return 1.35f;
+        if (archetype == "Battleship") return 1.5f;
         if (archetype == "Corvette" || archetype == "Freighter") return 1.2f;
         if (archetype == "Gunship" || archetype == "Miner") return 1.1f;
         return 1.0f;
@@ -73,11 +72,36 @@ namespace {
         return result;
     }
 
-    // Banded sphere; the stripes run across the disc seen from above.
-    Cells planet(NodeId id, int radius) {
-        static const std::uint32_t palettes[3][3] = {
-            {0xd9a066, 0xb07a4a, 0xe6c28b}, {0x8a5a44, 0x6a3f2f, 0xa6745a}, {0x5f8fbf, 0x4a6f9c, 0x8fb7d9}};
-        const auto& colors = palettes[id % 3];
+    // How a planet is painted: banded gas giants and patchy rocky worlds, each with several colours,
+    // optional polar caps and an optional ring. The first four colours make up the surface.
+    struct Look {
+        std::uint32_t colors[5];
+        bool bands;
+        bool ring;
+        std::uint32_t cap;   // 0 = none
+    };
+    const Look Looks[] = {
+        {{0x2f67b5, 0x3a78c8, 0x4e8f3d, 0x8c7b4b, 0xf2f6fa}, false, false, 0xf2f6fa},   // Earth
+        {{0xd9a066, 0xf1dfb8, 0xa86a3d, 0xe8c48a, 0xc0482e}, true, false, 0},          // Jupiter
+        {{0x7a6f66, 0x5f5750, 0x948a80, 0x4a423c, 0xff7a1a}, false, false, 0},         // Mercury, lava veins
+        {{0xb5502e, 0xd08a4a, 0x6b3a2a, 0x3a2d2a, 0xe8d8c8}, false, false, 0xe8d8c8},   // Mars
+        {{0xf0e2a0, 0xe8d58a, 0x3f9a7a, 0x2f7f5f, 0xfff3c0}, true, false, 0},          // Venus jungle
+        {{0x23378f, 0x3050b8, 0x161f66, 0x7088e0, 0xf0f4ff}, true, false, 0},          // Neptune
+        {{0xe3d6a0, 0xb8dfe8, 0xd9b45a, 0xf4ecc8, 0x9cc8d6}, true, true, 0},          // Saturn
+        {{0x8a6a4f, 0xb89b78, 0x5e4630, 0xe8dcc0, 0xf3ece0}, false, false, 0}};        // Pluto
+    constexpr int LookCount = 8;
+    constexpr float NominalPerMapUnit = 71.6f;   // voxels of the map's 358 world units per map unit at VoxelScale 5
+
+    // Voxel radius a body is built with and the scale that keeps its size on the map the same.
+    int bodyRadius(const Node& node, bool fine) {
+        const float nominal = std::max(node.radius, 0.04f) * NominalPerMapUnit;
+        return std::clamp(int(std::lround(nominal * (fine ? 2.0f : 1.0f))), 4, fine ? 26 : 14);
+    }
+    float bodyScale(const Node& node, bool fine) {
+        return std::max(node.radius, 0.04f) * NominalPerMapUnit / float(bodyRadius(node, fine));
+    }
+
+    Cells planet(NodeId id, const Look& look, int radius) {
         Cells cells;
         for (int x = -radius; x <= radius; ++x)
             for (int y = -radius; y <= radius; ++y)
@@ -86,8 +110,58 @@ namespace {
                     if (distance > radius || distance < radius - 2.0f) continue;
                     const auto noise = hash(static_cast<std::uint32_t>(x * 73856093 ^ y * 19349663 ^ z * 83492791 ^ int(id)));
                     const float shade = 0.9f + 0.2f * float(noise & 0xff) / 255.0f;
-                    cells.add({x, y, z}, scale(colors[std::abs(x / 2 + 40) % 3], shade));
+                    std::uint32_t color;
+                    if (look.cap && std::abs(float(y)) > 0.82f * float(radius)) color = look.cap;
+                    else if (look.bands) color = look.colors[std::abs(int(std::floor(float(y) * 0.5f))) % 4];
+                    else {
+                        // Continents and craters: coarse cells pick the colour, a few fine ones add sparkle.
+                        const int cell = std::max(2, radius / 3);
+                        const auto patch = hash(static_cast<std::uint32_t>((x + 64) / cell * 73856093 ^ (y + 64) / cell * 19349663 ^ (z + 64) / cell * 83492791 ^ int(id)));
+                        color = look.colors[patch % 4];
+                        if (noise % 23 == 0) color = look.colors[4];
+                    }
+                    cells.add({x, y, z}, scale(color, shade));
                 }
+        if (look.ring)
+            for (int x = -radius * 2; x <= radius * 2; ++x)
+                for (int z = -radius * 2; z <= radius * 2; ++z) {
+                    const float distance = std::sqrt(float(x * x + z * z));
+                    if (distance < 1.35f * radius || distance > 1.95f * radius) continue;
+                    const int lane = int((distance - 1.35f * radius) / (0.2f * radius));
+                    cells.add({x, 0, z}, scale(look.colors[(lane % 2) ? 1 : 3], 0.9f));
+                }
+        return cells;
+    }
+
+    // A region of space as a sparse cloud of voxels in the colours of its kind.
+    Cells cloud(const Node& node) {
+        static const std::uint32_t nebulas[3][3] = {{0xd8452e, 0xf08a3c, 0x8f2a2a}, {0x7a4bd1, 0xa77be8, 0x4a2d8f}, {0x2fb7a8, 0x6fe0c8, 0x1d7a82}};
+        std::uint32_t palette[3];
+        float density = 0.5f;
+        bool soft = false;
+        switch (node.biome) {
+        case BiomeType::Nebula: std::copy(nebulas[node.look % 3], nebulas[node.look % 3] + 3, palette); density = 0.75f; soft = true; break;
+        case BiomeType::AsteroidField: palette[0] = 0x8a8178; palette[1] = 0x6a645c; palette[2] = 0xa39a8e; density = 0.22f; break;
+        case BiomeType::DebrisField: palette[0] = 0x7a7568; palette[1] = 0x4f4b44; palette[2] = 0xb0a898; density = 0.16f; break;
+        case BiomeType::Trojan: palette[0] = 0x8a8178; palette[1] = 0x6a645c; palette[2] = 0xa39a8e; density = 0.3f; break;
+        case BiomeType::Ring: palette[0] = 0xd8cfae; palette[1] = 0xb8b090; palette[2] = 0xf0e8cc; density = 0.5f; break;
+        case BiomeType::IonStorm: palette[0] = 0x8fc8ff; palette[1] = 0xe8f4ff; palette[2] = 0x4a7cd8; density = 0.6f; soft = true; break;
+        case BiomeType::Corona: palette[0] = 0xffa030; palette[1] = 0xffd060; palette[2] = 0xff6a20; density = 0.7f; soft = true; break;
+        case BiomeType::Anomaly: palette[0] = 0xc080ff; palette[1] = 0x80e0ff; palette[2] = 0xffffff; density = 0.35f; soft = true; break;
+        default: palette[0] = 0x202030; palette[1] = 0x504060; palette[2] = 0x100818; density = 0.6f; soft = true; break;
+        }
+        const int radius = std::clamp(int(node.extent * NominalPerMapUnit / 3.0f), 3, 40);
+        Cells cells;
+        for (int x = -radius; x <= radius; ++x)
+            for (int z = -radius; z <= radius; ++z) {
+                const float distance = std::sqrt(float(x * x + z * z)) / float(radius);
+                if (distance > 1.0f) continue;
+                const auto noise = hash(static_cast<std::uint32_t>(x * 73856093 ^ z * 19349663 ^ int(node.id) * 83492791));
+                const float chance = soft ? density * std::sqrt(1.0f - distance) : density;
+                if (float(noise & 0xff) / 255.0f < chance)
+                    cells.add({x, int((noise >> 12) % 2), z}, scale(palette[(noise >> 16) % 3], 0.8f + 0.4f * float((noise >> 20) & 0xf) / 15.0f));
+            }
+        if (cells.voxels.empty()) cells.add({0, 0, 0}, palette[0]);
         return cells;
     }
 
@@ -239,13 +313,13 @@ namespace {
     mapspace::Frame frameOf(const ConquestSession& session) { return {session.viewCenter(), session.viewZoom()}; }
 
     constexpr float SunBase = 0.5f;
-    constexpr int FineDetail = 2;   // planets are rebuilt with this many times the voxels per axis when zoomed in
 }
 
 void ConquestMapView::syncNode(World& world, const ConquestSession& session, const Node& node) {
     const bool wanted = node.kind == NodeKind::Sun || session.nodeShown(node);
     auto& slot = m_nodes[node.id];
     const bool fine = node.kind == NodeKind::Planet && session.detailed();
+    const bool biome = node.kind == NodeKind::Biome;
     if (slot.object.valid() && (!wanted || slot.tag != std::uint32_t(fine))) remove(world, slot.object);
     if (!wanted) return;
     const auto frame = frameOf(session);
@@ -254,8 +328,12 @@ void ConquestMapView::syncNode(World& world, const ConquestSession& session, con
         float emissive = 0.0f;
         switch (node.kind) {
         case NodeKind::Sun: cells = sun(11); emissive = SunBase; break;
-        case NodeKind::Planet: cells = planet(node.id, (node.id % 3 == 0 ? 9 : 7) * (fine ? FineDetail : 1)); break;
-        case NodeKind::Moon: cells = planet(node.id + 1, 5); break;
+        case NodeKind::Planet: cells = planet(node.id, Looks[node.look % LookCount], bodyRadius(node, fine)); break;
+        case NodeKind::Moon: cells = planet(node.id + 1, Looks[node.id % 2 ? 2 : 7], 5); break;
+        case NodeKind::Biome:
+            cells = cloud(node);
+            emissive = node.biome == BiomeType::Nebula ? 0.3f : node.biome == BiomeType::IonStorm || node.biome == BiomeType::Corona ? 0.6f : 0.0f;
+            break;
         case NodeKind::Station: cells = baseLayout(node.base); break;
         case NodeKind::Belt: cells = belt(node.id); break;
         case NodeKind::JumpPoint: cells = jumpPoint(); emissive = 1.0f; break;
@@ -272,12 +350,15 @@ void ConquestMapView::syncNode(World& world, const ConquestSession& session, con
     if (node.kind == NodeKind::Station) size *= node.base == BaseType::Outpost ? 0.5f : 0.34f;
     if (node.kind == NodeKind::Moon) size *= 0.6f;
     if (node.kind == NodeKind::Wreck) size *= 0.35f;
-    if (fine) size /= FineDetail;
+    if (node.kind == NodeKind::Planet) size *= bodyScale(node, fine);
+    if (biome) size *= 3.0f;
     auto* object = slot.object.get();
     object->transform().setScale(size);
     // The sun pulses slowly; the extra emissiveness on top of its base glows through the bloom.
     if (node.kind == NodeKind::Sun) object->setEmissiveness(0.25f + 0.25f * std::sin(session.world().time() * 1.6f));
-    move(*object, mapspace::toWorld(node.position, frame));
+    auto where = mapspace::toWorld(node.position, frame);
+    if (biome) where.y -= 4.0f;   // clouds lie below everything else
+    move(*object, where);
 }
 
 void ConquestMapView::build(World& world, const ConquestSession& session) {

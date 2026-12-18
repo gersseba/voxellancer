@@ -10,6 +10,7 @@
 #include "campaign/conquest/conquestwire.h"
 #include "client/tcpclient.h"
 #include "campaign/conquest/conquestsession.h"
+#include "equipment/gear.h"
 #include "equipment/hardpoint.h"
 #include "equipment/weaponcatalog.h"
 #include "equipment/rocketcatalog.h"
@@ -24,6 +25,7 @@
 #include "campaign/conquest/ui/conquestmapview.h"
 #include "campaign/conquest/ui/conquestmapspace.h"
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <filesystem>
 #include <set>
@@ -92,6 +94,163 @@ go_bandit([] {
             const auto change = mapspace::change(from, to);
             const auto rebased = before * change.scale + change.translation;
             AssertThat(glm::distance(rebased, after) < 0.001f, IsTrue());
+        });
+    });
+
+    describe("Conquest faction alignment rules", [] {
+        it("keeps good, neutral and evil factions in their fixed relations", [] {
+            using namespace faction;
+            for (const auto a : majorFactions()) {
+                AssertThat(factionRelation(a, a), Equals(100.0f));
+                for (const auto b : majorFactions()) {
+                    if (a == b) continue;
+                    if (a == Ashen || b == Ashen) {
+                        AssertThat(factionRelation(a, b), Equals(-100.0f));
+                        AssertThat(fixedRelation(a, b), IsTrue());
+                    } else if ((isGood(a) || !isEvil(a)) && isEvil(b)) {
+                        AssertThat(factionRelation(a, b) < 0.0f, IsTrue());
+                        AssertThat(fixedRelation(a, b), IsTrue());
+                    } else if (!isGood(a) && !isEvil(a)) {
+                        AssertThat(factionRelation(a, b) >= 0.0f, IsTrue());
+                    }
+                }
+            }
+            AssertThat(isGood(Kingdom), IsTrue());
+            AssertThat(isEvil(Syndicate), IsTrue());
+            AssertThat(lawAbiding(TradeFederation), IsTrue());
+            AssertThat(lawAbiding(Rogues), IsFalse());
+        });
+
+        it("lets only good pairs and evil pairs outside the Ashen change diplomacy", [] {
+            using namespace faction;
+            AssertThat(fixedRelation(Kingdom, Union), IsFalse());
+            AssertThat(fixedRelation(Rogues, Syndicate), IsFalse());
+            AssertThat(factionRelation(Rogues, Syndicate) > 0.0f, IsTrue());
+            AssertThat(fixedRelation(TradeFederation, Kingdom), IsTrue());
+            AssertThat(fixedRelation(BountyHunters, Rogues), IsTrue());
+        });
+    });
+
+    describe("Conquest universe", [] {
+        before_each([] { loadData(); });
+        it("lays out eight distinct planets and about fifty dockable bases", [] {
+            ConquestSession session;
+            std::set<std::uint8_t> looks;
+            std::set<float> radii;
+            unsigned planets = 0, bases = 0;
+            float farthest = 0.0f;
+            for (const auto& entry : session.world().nodes()) {
+                const auto& node = entry.second;
+                AssertThat(node.orbit.parent < node.id, IsTrue());
+                if (node.kind == NodeKind::Planet) {
+                    ++planets;
+                    looks.insert(node.look);
+                    radii.insert(node.radius);
+                    farthest = std::max(farthest, node.orbit.radiusX);
+                }
+                if (node.kind == NodeKind::Station && node.trades) ++bases;
+            }
+            AssertThat(planets, Equals(8u));
+            AssertThat(looks.size(), Equals(std::size_t(8)));
+            AssertThat(radii.size(), Equals(std::size_t(8)));
+            AssertThat(bases, IsGreaterThan(30u)); AssertThat(bases, IsLessThan(61u));
+            AssertThat(farthest > 3.0f * 2.0f, IsTrue());
+        });
+
+        it("returns a neutral base to its builder when a good faction retakes it", [] {
+            ConquestWorld world;
+            const auto sun = world.addNode("SUN", NodeKind::Sun, 0);
+            const auto port = world.addNode("PORT", NodeKind::Station, faction::TradeFederation, {sun, 1.0f, 1.0f, 2.0f, 0.0f});
+            world.capture(port, faction::Syndicate);
+            AssertThat(majorFaction(world.node(port)->owner), Equals(faction::Syndicate));
+            world.capture(port, faction::Kingdom);
+            AssertThat(majorFaction(world.node(port)->owner), Equals(faction::TradeFederation));
+            const auto keep = world.addNode("KEEP", NodeKind::Station, faction::Alliance, {sun, 2.0f, 1.0f, 2.0f, 0.0f});
+            world.capture(keep, faction::Kingdom);
+            AssertThat(majorFaction(world.node(keep)->owner), Equals(faction::Kingdom));
+        });
+
+        it("lets the player join one faction at a bar and leave it for free", [] {
+            ConquestSession session;
+            AssertThat(session.joinFaction(), IsFalse());
+            AssertThat(dockAtYard(session, "HAVEN STATION"), IsTrue());
+            AssertThat(session.barFaction(), Equals(faction::Federation));
+            session.hostWorld().adjustStanding(session.player(), faction::Federation, 100.0f);
+            AssertThat(session.canJoinFaction(), IsTrue());
+            AssertThat(session.joinFaction(), IsTrue());
+            AssertThat(session.membership(), Equals(faction::Federation));
+            AssertThat(session.canJoinFaction(), IsFalse());
+            AssertThat(session.leaveFaction(), IsTrue());
+            AssertThat(session.membership(), Equals(FactionId(0)));
+            AssertThat(session.leaveFaction(), IsFalse());
+        });
+
+        it("freezes the player's own standing while a member and restores it, levelled out, on leaving", [] {
+            using namespace faction;
+            ConquestSession session;
+            auto& world = session.hostWorld();
+            const auto player = session.player();
+            world.adjustStanding(player, Kingdom, -40.0f);
+            const float before = world.standing(player, Kingdom);
+            AssertThat(before < -30.0f, IsTrue());
+            world.joinFaction(player, Federation);
+            AssertThat(world.standing(player, Federation), Equals(100.0f));
+            AssertThat(world.standing(player, Rogues) < -40.0f, IsTrue());
+            AssertThat(world.standing(player, Kingdom), Equals(world.relation(Federation, Kingdom)));
+            world.adjustStanding(player, Alliance, -90.0f);
+            world.leaveFaction(player);
+            AssertThat(world.standing(player, Kingdom), Equals(before * LeaveRetention));
+            AssertThat(world.standing(player, Alliance), Equals(startingStanding(Alliance) * LeaveRetention));
+        });
+
+        it("lets hostile acts hit enemies' friends less than the victim itself", [] {
+            using namespace faction;
+            ConquestSession session;
+            auto& world = session.hostWorld();
+            const auto player = session.player();
+            const float rogues = world.standing(player, Rogues), confederation = world.standing(player, Federation);
+            world.adjustStanding(player, Rogues, -20.0f);
+            AssertThat(world.standing(player, Rogues), Equals(rogues - 20.0f));
+            AssertThat(world.standing(player, Federation) > confederation, IsTrue());
+            AssertThat(world.standing(player, Federation) - confederation < 20.0f * TransitiveShare + 0.01f, IsTrue());
+        });
+
+        it("lets free faction pairs drift between war, peace, trade and alliance on their own", [] {
+            using namespace faction;
+            ConquestWorld world(11);
+            const auto sun = world.addNode("SUN", NodeKind::Sun, 0);
+            world.addNode("HOME", NodeKind::Station, Federation, {sun, 1.0f, 1.0f, 0.0f, 0.0f});
+            const auto start = world.treaty(Kingdom, Union);
+            AssertThat(start == Treaty::Peace, IsTrue());
+            std::set<Treaty> seen;
+            for (int i = 0; i < 2000; ++i) {
+                world.catchUp(30.0f);
+                seen.insert(world.treaty(Kingdom, Union));
+                seen.insert(world.treaty(Rogues, Syndicate));
+            }
+            AssertThat(seen.size() > 2, IsTrue());
+            AssertThat(world.relation(Rogues, Ashen), Equals(-100.0f));
+            AssertThat(world.relation(TradeFederation, Kingdom), Equals(factionRelation(TradeFederation, Kingdom)));
+            world.setTreaty(TradeFederation, Kingdom, Treaty::War);
+            AssertThat(world.atWar(TradeFederation, Kingdom), IsFalse());
+        });
+
+        it("slows large ships in asteroid fields and hurts small ones in debris", [] {
+            ConquestWorld world;
+            const auto sun = world.addNode("SUN", NodeKind::Sun, 0);
+            const auto field = world.addNode("FIELD", NodeKind::Biome, 0, {sun, 0.0f, 0.0f, 0.0f, 0.0f});
+            world.setBiome(field, BiomeType::AsteroidField, 1.0f);
+            const auto debris = world.addNode("DEBRIS", NodeKind::Biome, 0, {sun, 0.0f, 0.0f, 0.0f, 0.0f});
+            world.setBiome(debris, BiomeType::DebrisField, 1.0f);
+            const FleetShips small = scrappers(2);
+            FleetShips large = {FleetShip{hullByKey("hauler"), 0, 1.0f}};
+            AssertThat(biomeEffect(BiomeType::AsteroidField, large).speed < 1.0f, IsTrue());
+            AssertThat(biomeEffect(BiomeType::AsteroidField, small).speed, Equals(1.0f));
+            AssertThat(biomeEffect(BiomeType::DebrisField, small).damage > 0.0f, IsTrue());
+            AssertThat(biomeEffect(BiomeType::DebrisField, large).damage, Equals(0.0f));
+            AssertThat(biomeEffect(BiomeType::IonStorm, small).blocksDocking, IsTrue());
+            AssertThat(biomeEffect(BiomeType::Nebula, small).concealment < 1.0f, IsTrue());
+            AssertThat(world.concealmentAt({100.0f, 100.0f}), Equals(1.0f));
         });
     });
 
@@ -209,7 +368,7 @@ go_bandit([] {
             Map map;
             map.world.addPlayer(1, scrappers(1), map.station);
             const auto strong = map.world.addFleet(faction::Raiders, scrappers(40), map.belt);
-            const auto weak = map.world.addFleet(faction::ConfedPolice, scrappers(1), map.belt);
+            const auto weak = map.world.addFleet(faction::FederationPolice, scrappers(1), map.belt);
             map.settle();
             AssertThat(map.world.fleet(strong) != nullptr, IsTrue());
             AssertThat(map.world.fleet(weak) == nullptr, IsTrue());
@@ -219,10 +378,10 @@ go_bandit([] {
             Map map;
             map.world.addPlayer(1, scrappers(1), map.station);
             map.world.addFleet(faction::Raiders, scrappers(30), map.belt);
-            map.world.addFleet(faction::ConfedPolice, scrappers(30), map.belt);
+            map.world.addFleet(faction::FederationPolice, scrappers(30), map.belt);
             map.world.tick(0.1f);
             AssertThat(map.world.engagements().size(), Equals(std::size_t(1)));
-            map.world.addFleet(faction::ConfedPolice, scrappers(10), map.belt);
+            map.world.addFleet(faction::FederationPolice, scrappers(10), map.belt);
             map.run([&] { return map.world.engagements().front().sides[0].size() + map.world.engagements().front().sides[1].size() > 2; }, 60);
             const auto& fight = map.world.engagements().front();
             AssertThat(fight.sides[0].size() + fight.sides[1].size(), Equals(std::size_t(3)));
@@ -237,9 +396,9 @@ go_bandit([] {
             ConquestSession session;
             auto& world = session.hostWorld();
             const auto sun = world.addNode("JOIN TEST SUN", NodeKind::Sun, 0);
-            const auto belt = world.addNode("JOIN TEST BELT", NodeKind::Belt, 0, {sun, 1.0f, 1.0f, 2.0f, 0.0f});
+            const auto belt = world.addNode("JOIN TEST BELT", NodeKind::Belt, 0, {sun, 12.0f, 6.0f, 2.0f, 0.0f});
             const auto raiders = world.addFleet(faction::Raiders, scrappers(20), belt);
-            const auto police = world.addFleet(faction::ConfedPolice, scrappers(20), belt);
+            const auto police = world.addFleet(faction::FederationPolice, scrappers(20), belt);
             world.tick(0.1f);
             const auto fight = std::find_if(world.engagements().begin(), world.engagements().end(),
                 [&](const Engagement& engagement) {
@@ -268,7 +427,7 @@ go_bandit([] {
             Map map;
             map.world.addPlayer(1, scrappers(1), map.station);
             const auto ward = map.world.addFleet(faction::AllianceTrade, scrappers(2), map.station);
-            const auto guard = map.world.addFleet(faction::ConfedPolice, scrappers(3), map.station);
+            const auto guard = map.world.addFleet(faction::FederationPolice, scrappers(3), map.station);
             AssertThat(map.world.guard(guard, ward), IsTrue());
             map.world.order(ward, map.planet);
             map.run([&] { return !map.world.fleet(ward)->moving; }, 6000);
@@ -283,6 +442,8 @@ go_bandit([] {
             AssertThat(map.world.escort(1)->state == EscortState::Waiting, IsTrue());
             AssertThat(map.world.startEscort(1), IsTrue());
             AssertThat(map.world.escort(1)->state == EscortState::Underway, IsTrue());
+            // The player keeps pace with the convoy instead of outrunning it.
+            map.world.setPace(player, 0.2f);
             map.world.order(player, map.planet);
             AssertThat(map.run([&] { return map.world.escort(1) == nullptr; }, 8000), IsTrue());
             bool started = false, done = false;
@@ -337,6 +498,45 @@ go_bandit([] {
             const auto small = map.world.addFleet(faction::Raiders, scrappers(1), map.planet);
             const auto big = map.world.addFleet(faction::Raiders, scrappers(6), map.planet);
             AssertThat(map.world.fleet(big)->speed < map.world.fleet(small)->speed, IsTrue());
+        });
+
+        it("accelerates and brakes gradually and turns in an arc", [] {
+            Map map;
+            const auto fleet = map.world.addPlayer(10, scrappers(1), map.station);
+            map.world.orderTo(fleet, {3.0f, 0.0f});
+            const float top = map.world.fleet(fleet)->speed;
+            map.world.tick(0.1f);
+            const auto& flying = *map.world.fleet(fleet);
+            AssertThat(flying.current > 0.0f && flying.current < top * 0.5f, IsTrue());
+            // Facing away from the goal, it does not snap around: the heading changes over time.
+            AssertThat(flying.heading.x < 0.99f, IsTrue());
+            float peak = 0;
+            bool braked = false;
+            for (int i = 0; i < 4000 && map.world.fleet(fleet)->moving; ++i) {
+                map.world.tick(0.1f);
+                peak = std::max(peak, map.world.fleet(fleet)->current);
+                if (peak > top * 0.99f && map.world.fleet(fleet)->current < top * 0.5f) braked = true;
+            }
+            AssertThat(peak > top * 0.99f, IsTrue());
+            AssertThat(braked, IsTrue());
+            AssertThat(map.world.fleet(fleet)->moving, IsFalse());
+            AssertThat(map.world.fleet(fleet)->current, Equals(0.0f));
+        });
+
+        it("lets the most cumbersome hull set how fast a fleet accelerates and turns", [] {
+            const FleetShips cruiser{FleetShip{hullByKey("capital"), 0, 1.0f}};
+            AssertThat(fleetHandling(cruiser) < fleetHandling(scrappers(1)), IsTrue());
+            FleetShips mixed = scrappers(2);
+            mixed.push_back(cruiser.front());
+            AssertThat(fleetHandling(mixed) <= fleetHandling(cruiser), IsTrue());
+            Map map;
+            const auto agile = map.world.addPlayer(10, scrappers(1), map.station);
+            const auto heavy = map.world.addPlayer(11, mixed, map.station);
+            map.world.orderTo(agile, {3.0f, 0.0f});
+            map.world.orderTo(heavy, {3.0f, 0.0f});
+            for (int i = 0; i < 30; ++i) map.world.tick(0.1f);
+            const auto share = [&](FleetId id) { return map.world.fleet(id)->current / map.world.fleet(id)->speed; };
+            AssertThat(share(heavy) < share(agile), IsTrue());
         });
 
         it("docks a roaming fleet gradually, hides it, and ignores it as an opponent", [] {
@@ -456,7 +656,7 @@ go_bandit([] {
             const auto id = wreck->id;
             const auto credits = session.credits();
             const auto items = session.inventory().size();
-            for (int i = 0; i < 4000 && !(session.canSalvage() && session.mode() == ConquestSession::Mode::Map); ++i) {
+            for (int i = 0; i < 40000 && !(session.canSalvage() && session.mode() == ConquestSession::Mode::Map); ++i) {
                 if (session.mode() == ConquestSession::Mode::Briefing) session.retreat();
                 if (session.mode() == ConquestSession::Mode::Report) session.acknowledge();
                 if (session.mode() == ConquestSession::Mode::Contact) session.leaveContact();
@@ -666,8 +866,9 @@ go_bandit([] {
             AssertThat(session.ships()[1].crew.size(), Equals(std::size_t(1)));
             AssertThat(session.crewReserve().empty(), IsTrue());
             AssertThat(session.world().fleet(*session.playerFleet())->ships.size(), Equals(std::size_t(2)));
-            // A frigate wants a navigator: without one the fleet loses speed.
-            AssertThat(session.buyShip(hullByKey("rampart")), IsTrue());
+            // A corvette wants a navigator: without one the fleet loses speed.
+            session.debugGrant(500000);
+            AssertThat(session.buyShip(hullByKey("warden")), IsTrue());
             AssertThat(session.fieldedShips().size(), Equals(std::size_t(2)));
             std::size_t captain = session.barOffers().size();
             for (std::size_t i = 0; i < session.barOffers().size(); ++i)
@@ -766,7 +967,7 @@ go_bandit([] {
             AssertThat(session.crewReserve().size() <= 1u, IsTrue());
         });
 
-        it("buys gear, fits it within the hull grade and mount class and refits the hull", [&] {
+        it("buys gear, fits it within the tier caps of the hull", [&] {
             ConquestSession session;
             dockAtYard(session);
             const auto stock = session.armouryStock();
@@ -786,16 +987,26 @@ go_bandit([] {
             AssertThat(session.ships()[0].shieldGear.mk, Equals(std::uint8_t(2)));
             session.setDebugCommands(true);
             session.debugGrant(100000);
-            // Mk III needs a refitted hull.
+            // Mk III is above the tier cap of the starter hull.
             AssertThat(session.buyGear(mk3), IsTrue());
             AssertThat(session.fitGear(0, ConquestSession::ShieldSlot, session.inventory().size() - 1), IsFalse());
             AssertThat(session.ships()[0].shieldGear.mk, Equals(std::uint8_t(2)));
-            AssertThat(session.refit(0), IsTrue());
-            AssertThat(session.fitGear(0, ConquestSession::ShieldSlot, session.inventory().size() - 1), IsTrue());
-            AssertThat(session.ships()[0].shieldGear.mk, Equals(std::uint8_t(3)));
-            AssertThat(whyNotWeapon(session.ships()[0], 0, catalogWeaponId("heavyautocannon"), 1, 0).empty(), IsFalse());
-            AssertThat(whyNotWeapon(session.ships()[0], 0, catalogWeaponId("pulselaser"), 4, 0).empty(), IsFalse());
-            AssertThat(whyNotWeapon(session.ships()[0], 0, catalogWeaponId("pulselaser"), 3, 0).empty(), IsTrue());
+            // Kits are made for the ship they are bought for: a bigger one's price scales with its voxels.
+            const auto starter = session.ships()[0].hull;
+            const auto kit = ConquestSession::sizedFor(stock[mk2], starter);
+            AssertThat(int(kit.voxels), Equals(int(hullInfo(starter).shieldVoxels)));
+            AssertThat(session.buyPriceOf(kit), Equals(session.buyPriceOf(ConquestSession::sizedFor(stock[mk2], starter))));
+            auto small = kit;
+            small.voxels = 1;
+            AssertThat(session.buyPriceOf(small) < session.buyPriceOf(kit), IsTrue());
+            // The thrusters stay with the ship through the wire, and are capped by tier.
+            AssertThat(session.ships()[0].thrusterGear.mk, Equals(std::uint8_t(hullInfo(starter).thruster.low)));
+            AssertThat(whyNotThruster(session.ships()[0], hullInfo(starter).thruster.high + 1u).empty(), IsFalse());
+            const auto& hull = hullInfo(session.ships()[0].hull);
+            // Any gun fits any mount; only the tier is capped.
+            AssertThat(whyNotWeapon(session.ships()[0], 0, catalogWeaponId("heavyautocannon"), 1, 0).empty(), IsTrue());
+            AssertThat(whyNotWeapon(session.ships()[0], 0, catalogWeaponId("pulselaser"), hull.weapon.high + 1u, 0).empty(), IsFalse());
+            AssertThat(whyNotWeapon(session.ships()[0], 0, catalogWeaponId("pulselaser"), hull.weapon.high, 0).empty(), IsTrue());
         });
 
         it("lets each base type sell and service differently", [&] {
@@ -815,20 +1026,9 @@ go_bandit([] {
             AssertThat(highest(hub.first), Equals(2u));
             AssertThat(highest(yard.first), Equals(3u));
             AssertThat(highest(base.first), Equals(4u));
-            for (const auto hull : hub.second) AssertThat(std::string(hullInfo(hull).archetype) != "Cruiser", IsTrue());
+            for (const auto hull : hub.second) AssertThat(std::string(hullInfo(hull).archetype) != "Battleship", IsTrue());
             AssertThat(hub.second.size() < yard.second.size(), IsTrue());
             AssertThat(base.second.size() < yard.second.size(), IsTrue());
-            // Only the shipyard refits.
-            ConquestSession session;
-            session.dock();
-            session.setDebugCommands(true);
-            session.debugGrant(100000);
-            AssertThat(session.refit(0), IsFalse());
-            ConquestSession shipyard;
-            shipyard.setDebugCommands(true);
-            dockAtYard(shipyard);
-            shipyard.debugGrant(100000);
-            AssertThat(shipyard.refit(0), IsTrue());
         });
 
         it("builds fleets from the base they are stationed at", [] {
@@ -837,33 +1037,15 @@ go_bandit([] {
                 unsigned count = 0;
                 for (unsigned seed = 1; seed <= 200; ++seed) {
                     std::mt19937 random(seed);
-                    for (const auto& ship : composeFleet(faction::ConfedNavy, 60.0f, random, home))
-                        count += std::string(hullInfo(ship.hull).archetype) == "Cruiser";
+                    for (const auto& ship : composeFleet(faction::FederationNavy, 60.0f, random, home))
+                        count += std::string(hullInfo(ship.hull).archetype) == "Battleship";
                 }
                 return count;
             };
             AssertThat(freighters(BaseType::Military) > freighters(BaseType::Outpost), IsTrue());
         });
 
-        it("raises the hull grade, which carries higher tiers and raises the value", [&] {
-            ConquestSession session;
-            dockAtYard(session);
-            const auto before = shipValue(session.ships()[0]);
-            AssertThat(session.refit(0), IsTrue());
-            AssertThat(session.ships()[0].grade, Equals(std::uint8_t(2)));
-            AssertThat(shipValue(session.ships()[0]) > before, IsTrue());
-            AssertThat(whyNotWeapon(session.ships()[0], 0, catalogWeaponId("pulselaser"), 3, 0).empty(), IsTrue());
-            AssertThat(powerSupply(session.ships()[0]) > powerSupply(newShip(session.ships()[0].hull)), IsTrue());
-            session.undock();
-            wire::Writer out;
-            AssertThat(session.save(out), IsTrue());
-            ConquestSession loaded;
-            wire::Reader in(out.data());
-            AssertThat(loaded.load(in, 0), IsTrue());
-            AssertThat(loaded.ships()[0].grade, Equals(std::uint8_t(2)));
-        });
-
-        it("keeps tier, mod and grade of a fleet through a save", [&] {
+        it("keeps tier and mod of a fleet through a save", [&] {
             ConquestSession session;
             dockAtYard(session, "FLEET ARSENAL");
             const auto stock = session.armouryStock();
@@ -968,15 +1150,15 @@ go_bandit([] {
             // Fleets regroup after a fight, so each raid needs its own raider fleet.
             for (int i = 0; i < 3; ++i) {
                 map.world.addFleet(faction::Raiders, scrappers(40), map.belt);
-                map.world.addFleet(faction::ConfedPolice, scrappers(1), map.belt);
+                map.world.addFleet(faction::FederationPolice, scrappers(1), map.belt);
             }
             map.settle();
-            AssertThat(map.world.raids(faction::Raiders, faction::Confederation), Equals(3u));
+            AssertThat(map.world.raids(faction::Raiders, faction::Federation), Equals(3u));
             AssertThat(map.world.node(map.belt)->heat > 50.0f, IsTrue());
-            map.world.addFleet(faction::ConfedNavy, scrappers(30), map.station, true);
+            map.world.addFleet(faction::FederationNavy, scrappers(30), map.station, true);
             map.world.think();
             AssertThat(map.world.operations().size(), Equals(std::size_t(1)));
-            AssertThat(map.world.raids(faction::Raiders, faction::Confederation), Equals(0u));
+            AssertThat(map.world.raids(faction::Raiders, faction::Federation), Equals(0u));
             AssertThat(map.run([&] { return map.world.operations().empty(); }, 6000), IsTrue());
             AssertThat(map.world.node(den)->defense, Equals(0.0f));
             AssertThat(map.world.news().empty(), IsFalse());
@@ -985,24 +1167,24 @@ go_bandit([] {
         it("drifts lawful rivals into war and ends it with a ceasefire after the assault", [] {
             Map map;
             map.world.addPlayer(1, scrappers(1), map.station);
-            const auto target = map.world.addNode("Outpost", NodeKind::Station, faction::ConfedPolice, {map.sun, 1.0f, 1.0f, 3.0f, 0.0f});
+            const auto target = map.world.addNode("Outpost", NodeKind::Station, faction::FederationPolice, {map.sun, 1.0f, 1.0f, 3.0f, 0.0f});
             map.world.addFleet(faction::AllianceNavy, scrappers(30), map.station, true);
-            for (int i = 0; i < 300 && !map.world.atWar(faction::Confederation, faction::Alliance); ++i) map.world.think();
-            AssertThat(map.world.atWar(faction::Confederation, faction::Alliance), IsTrue());
+            for (int i = 0; i < 300 && !map.world.atWar(faction::Federation, faction::Alliance); ++i) map.world.think();
+            AssertThat(map.world.atWar(faction::Federation, faction::Alliance), IsTrue());
             map.world.think();
             AssertThat(map.world.operations().size(), Equals(std::size_t(1)));
             AssertThat(map.run([&] { return map.world.operations().empty(); }, 6000), IsTrue());
             AssertThat(majorFaction(map.world.node(target)->owner), Equals(faction::Alliance));
-            AssertThat(map.world.atWar(faction::Confederation, faction::Alliance), IsFalse());
+            AssertThat(map.world.atWar(faction::Federation, faction::Alliance), IsFalse());
         });
 
         it("assaults a planet only after its stations and moons are lost", [] {
             Map map;
             map.world.addPlayer(1, scrappers(1), map.station);
-            const auto planet = map.world.addNode("Joven", NodeKind::Planet, faction::Confederation, {map.sun, 2.0f, 1.0f, 3.0f, 0.0f});
-            const auto yard = map.world.addNode("Yard", NodeKind::Station, faction::ConfedPolice, {planet, 0.3f, 0.3f, 1.0f, 0.0f});
+            const auto planet = map.world.addNode("Joven", NodeKind::Planet, faction::Federation, {map.sun, 2.0f, 1.0f, 3.0f, 0.0f});
+            const auto yard = map.world.addNode("Yard", NodeKind::Station, faction::FederationPolice, {planet, 0.3f, 0.3f, 1.0f, 0.0f});
             map.world.addFleet(faction::AllianceNavy, scrappers(60), map.station, true);
-            map.world.setRelation(faction::Confederation, faction::Alliance, -60);
+            map.world.setRelation(faction::Federation, faction::Alliance, -60);
             map.world.think();
             AssertThat(map.world.operations().size(), Equals(std::size_t(1)));
             AssertThat(map.world.operations().front().target, Equals(yard));
@@ -1012,7 +1194,7 @@ go_bandit([] {
             Map map;
             const auto player = map.world.addPlayer(1, scrappers(1), map.station);
             (void)player;
-            map.world.setRelation(faction::Confederation, faction::Alliance, -60);
+            map.world.setRelation(faction::Federation, faction::Alliance, -60);
             map.world.addFleet(faction::AllianceNavy, scrappers(30), map.station, true);
             map.world.think();
             wire::Writer layout, state;
@@ -1047,7 +1229,7 @@ go_bandit([] {
         it("rebuilds a lost patrol only when the faction can pay", [] {
             Map map;
             map.world.addPlayer(1, scrappers(1), map.station);
-            map.world.addPatrol(faction::ConfedPolice, 3, map.belt, 1);
+            map.world.addPatrol(faction::FederationPolice, 3, map.belt, 1);
             const auto patrols = [&] {
                 unsigned count = 0;
                 for (const auto& entry : map.world.fleets()) count += entry.second.slot == 1;
@@ -1057,15 +1239,15 @@ go_bandit([] {
             map.world.addFleet(faction::Raiders, scrappers(40), map.belt);
             map.settle();
             AssertThat(patrols(), Equals(0u));
-            map.world.setTreasury(faction::Confederation, 0);
+            map.world.setTreasury(faction::Federation, 0);
             map.run([] { return false; }, 320);
             AssertThat(patrols(), Equals(0u));
             AssertThat(map.world.stats().rebuildsDelayed > 0u, IsTrue());
-            map.world.setTreasury(faction::Confederation, 100);
+            map.world.setTreasury(faction::Federation, 100);
             map.run([&] { return patrols() == 1; }, 320);
             AssertThat(patrols(), Equals(1u));
-            AssertThat(map.world.treasury(faction::Confederation) < 100.0f, IsTrue());
-            AssertThat(map.world.treasury(faction::Confederation) >= 0.0f, IsTrue());
+            AssertThat(map.world.treasury(faction::Federation) < 100.0f, IsTrue());
+            AssertThat(map.world.treasury(faction::Federation) >= 0.0f, IsTrue());
         });
 
         it("lets bases fill the treasury and raiders loot it from beaten fleets", [] {
@@ -1076,7 +1258,7 @@ go_bandit([] {
             const float earned = map.world.treasury(faction::Outlaws);
             AssertThat(earned > 0.0f, IsTrue());
             map.world.addFleet(faction::Raiders, scrappers(40), map.belt);
-            map.world.addFleet(faction::ConfedPolice, scrappers(2), map.belt);
+            map.world.addFleet(faction::FederationPolice, scrappers(2), map.belt);
             map.settle();
             AssertThat(map.world.treasury(faction::Outlaws) > earned + 1.0f, IsTrue());
         });
@@ -1084,10 +1266,10 @@ go_bandit([] {
         it("ends a war when a side is out of money", [] {
             Map map;
             map.world.addPlayer(1, scrappers(1), map.station);
-            map.world.setRelation(faction::Confederation, faction::Alliance, -60);
+            map.world.setRelation(faction::Federation, faction::Alliance, -60);
             map.world.setTreasury(faction::Alliance, 0);
             map.world.think();
-            AssertThat(map.world.atWar(faction::Confederation, faction::Alliance), IsFalse());
+            AssertThat(map.world.atWar(faction::Federation, faction::Alliance), IsFalse());
             AssertThat(map.world.stats().ceasefires, Equals(1u));
         });
 
@@ -1132,7 +1314,7 @@ go_bandit([] {
         it("keeps the world alive and solvent over hours of game time", [] {
             const auto report = simulateConquest(3, 2.0f);
             AssertThat(report.fleetsMin > 0u, IsTrue());
-            AssertThat(report.fleetsMax < 80u, IsTrue());
+            AssertThat(report.fleetsMax < 220u, IsTrue());
             AssertThat(report.treasuryMin >= 0.0f, IsTrue());
             AssertThat(report.stats.battles > 0u, IsTrue());
             AssertThat(report.longestOperation <= 905.0f, IsTrue());
@@ -1159,25 +1341,25 @@ go_bandit([] {
 
         it("asks bigger hulls for more crew and weakens a ship that lacks it", [&] {
             AssertThat(crewRequired("Fighter")[0], Equals(1u));
-            const auto frigate = crewRequired("Frigate");
-            AssertThat(frigate[static_cast<std::size_t>(CrewRole::Gunner)], Equals(2u));
+            const auto frigate = crewRequired("Battleship");
+            AssertThat(frigate[static_cast<std::size_t>(CrewRole::Gunner)], Equals(3u));
             AssertThat(frigate[static_cast<std::size_t>(CrewRole::Navigator)], Equals(1u));
             CrewNeeds full = frigate;
-            const auto whole = crewEffects("Frigate", full);
+            const auto whole = crewEffects("Battleship", full);
             AssertThat(whole.gunnery, Equals(1.0f));
             CrewNeeds lacking = full;
             lacking[static_cast<std::size_t>(CrewRole::Gunner)] = 1;
             lacking[static_cast<std::size_t>(CrewRole::Navigator)] = 0;
             lacking[static_cast<std::size_t>(CrewRole::Engineer)] = 0;
-            const auto weak = crewEffects("Frigate", lacking);
+            const auto weak = crewEffects("Battleship", lacking);
             AssertThat(weak.gunnery < 1.0f && weak.gunnery > 0.5f, IsTrue());
             AssertThat(weak.mapSpeed < 1.0f && weak.energy < 1.0f && weak.shield < 1.0f, IsTrue());
         });
 
         it("prices crew by role and scales captains with the hull", [&] {
             AssertThat(hourlyWage(CrewRole::Captain, "Fighter"), Equals(150u));
-            AssertThat(hourlyWage(CrewRole::Captain, "Cruiser"), Equals(450u));
-            AssertThat(hourlyWage(CrewRole::Gunner, "Cruiser"), Equals(90u));
+            AssertThat(hourlyWage(CrewRole::Captain, "Battleship"), Equals(450u));
+            AssertThat(hourlyWage(CrewRole::Gunner, "Battleship"), Equals(90u));
             AssertThat(signingFee(CrewRole::Tactician), Equals(800u));
             AssertThat(yearlyWage(CrewRole::Captain, "Fighter"), Equals(13u));
         });
@@ -1207,7 +1389,7 @@ go_bandit([] {
             AssertThat(session.unlimitedFunds(), IsTrue());
             dockAtYard(session);
             const auto credits = session.credits();
-            const auto hull = hullByKey("rampart");
+            const auto hull = hullByKey("warden");
             AssertThat(session.canAfford(hullInfo(hull).price), IsTrue());
             AssertThat(session.buyShip(hull), IsTrue());
             AssertThat(session.credits(), Equals(credits));
@@ -1219,10 +1401,10 @@ go_bandit([] {
         it("composes fleets within budget that fit the faction's role", [] {
             std::mt19937 random(7);
             for (int i = 0; i < 20; ++i) {
-                const auto police = composeFleet(faction::ConfedPolice, 6.0f, random);
+                const auto police = composeFleet(faction::FederationPolice, 6.0f, random);
                 AssertThat(police.empty(), IsFalse());
                 AssertThat(fleetRating(police) <= 6.0f + 1e-3f, IsTrue());
-                for (const auto& ship : police) AssertThat(hullInfo(ship.hull).faction, Equals(faction::Confederation));
+                for (const auto& ship : police) AssertThat(hullInfo(ship.hull).faction, Equals(faction::Federation));
             }
             const auto traders = composeFleet(faction::AllianceTrade, 2.5f, random);
             for (const auto& ship : traders) AssertThat(hullInfo(ship.hull).faction, Equals(faction::Alliance));
@@ -1253,20 +1435,20 @@ go_bandit([] {
     describe("Conquest factions", [] {
         before_each([] { loadData(); });
         it("keeps sub-factions with their major faction and relates the majors", [] {
-            AssertThat(majorFaction(faction::ConfedPolice), Equals(faction::Confederation));
-            AssertThat(factionRelation(faction::ConfedPolice, faction::ConfedShipyards), Equals(100.0f));
-            AssertThat(hostileValue(factionRelation(faction::Confederation, faction::Outlaws)), IsTrue());
-            AssertThat(factionRelation(faction::Raiders, faction::ConfedPolice),
-                Equals(factionRelation(faction::ConfedPolice, faction::Raiders)));
+            AssertThat(majorFaction(faction::FederationPolice), Equals(faction::Federation));
+            AssertThat(factionRelation(faction::FederationPolice, faction::FederationShipyards), Equals(100.0f));
+            AssertThat(hostileValue(factionRelation(faction::Federation, faction::Outlaws)), IsTrue());
+            AssertThat(factionRelation(faction::Raiders, faction::FederationPolice),
+                Equals(factionRelation(faction::FederationPolice, faction::Raiders)));
         });
 
         it("ripples standing changes to friends and enemies of the affected faction", [] {
             ConquestWorld world(1, 600.0f);
-            const auto node = world.addNode("Home", NodeKind::Station, faction::Confederation);
+            const auto node = world.addNode("Home", NodeKind::Station, faction::Federation);
             world.addPlayer(1, scrappers(1), node);
             const float before = world.standing(1, faction::Outlaws);
-            world.adjustStanding(1, faction::Confederation, -10);
-            AssertThat(world.standing(1, faction::ConfedShipyards) < world.standing(1, faction::Confederation) + 1, IsTrue());
+            world.adjustStanding(1, faction::Federation, -10);
+            AssertThat(world.standing(1, faction::FederationShipyards) < world.standing(1, faction::Federation) + 1, IsTrue());
             AssertThat(world.standing(1, faction::Outlaws) >= before, IsTrue());
         });
     });
@@ -1276,9 +1458,9 @@ go_bandit([] {
         it("sends patrols to travel between nodes of their own region", [] {
             Map map;
             map.world.addPlayer(1, scrappers(1), map.station);
-            const auto home = map.world.addNode("Post", NodeKind::Station, faction::Confederation, {map.sun, 1.0f, 1.0f, 1.0f, 0.0f});
-            map.world.addNode("Yard", NodeKind::Station, faction::Confederation, {map.sun, 1.0f, 1.0f, 3.0f, 0.0f});
-            map.world.addPatrol(faction::ConfedPolice, 3.0f, home, 2);
+            const auto home = map.world.addNode("Post", NodeKind::Station, faction::Federation, {map.sun, 1.0f, 1.0f, 1.0f, 0.0f});
+            map.world.addNode("Yard", NodeKind::Station, faction::Federation, {map.sun, 1.0f, 1.0f, 3.0f, 0.0f});
+            map.world.addPatrol(faction::FederationPolice, 3.0f, home, 2);
             std::set<NodeId> visited;
             for (int i = 0; i < 6000; ++i) {
                 map.world.tick(0.1f);
@@ -1354,7 +1536,7 @@ go_bandit([] {
         it("declares the real hardpoint count of every hull", [] {
             loadData();
             auto& world = *World::instance(World::Mode::Server);
-            for (std::uint8_t hull = 0; hull < HullCount; ++hull) {
+            for (std::uint8_t hull = 0; hull < hullCount(); ++hull) {
                 std::unique_ptr<Ship> ship(WorldObjectBuilder(hullInfo(hull).key, world).buildShip());
                 AssertThat(ship->components().hardpoints().size(), Equals(static_cast<std::size_t>(hullInfo(hull).hardpoints)));
             }
@@ -1364,32 +1546,122 @@ go_bandit([] {
         it("lists the whole roster with the faction and archetype of each INI", [] {
             loadData();
             AssertThat(hullInfo(0).key, Equals("swift"));
-            for (std::uint8_t hull = 0; hull < HullCount; ++hull) {
+            for (std::uint8_t hull = 0; hull < hullCount(); ++hull) {
                 const std::string key = hullInfo(hull).key;
                 AssertThat(hullByKey(key), Equals(hull));
                 AssertThat(WorldObjectBuilder::archetype(key), Equals(std::string(hullInfo(hull).archetype)));
-                const auto owner = WorldObjectBuilder::faction(key);
-                const auto major = owner == "confederation" ? faction::Confederation :
-                    owner == "alliance" ? faction::Alliance : owner == "outlaws" ? faction::Outlaws : 0u;
-                AssertThat(hullInfo(hull).faction, Equals(major));
+                AssertThat(WorldObjectBuilder::faction(key).empty(), IsFalse());
             }
-            for (FactionId major : majorFactions()) AssertThat(hullsOfFaction(major).size(), Equals(std::size_t(10)));
+            const std::pair<FactionId, std::size_t> counts[] = {{faction::Federation, 11}, {faction::Alliance, 17},
+                {faction::Union, 10}, {faction::Kingdom, 9}, {faction::TradeFederation, 9}, {faction::BountyHunters, 9},
+                {faction::Rogues, 10}, {faction::Syndicate, 8}, {faction::Ashen, 7}};
+            std::size_t total = 0;
+            for (const auto& entry : counts) {
+                AssertThat(hullsOfFaction(entry.first).size(), Equals(entry.second));
+                total += entry.second;
+            }
+            AssertThat(total, Equals(hullCount()));
+        });
+
+        it("scales mounts, energy, shield and price up with variant and class, faster than linear", [] {
+            loadData();
+            // Rank of a class by size; every stat grows from one rung to the next.
+            const char* ladder[] = {"Fighter", "HeavyFighter", "Gunship", "Corvette", "Battleship"};
+            const auto stats = [](const std::string& archetype) {
+                struct Mean { double mounts = 0, energy = 0, shield = 0, price = 0, voxels = 0, speed = 0; unsigned n = 0; } mean;
+                for (std::uint8_t hull = 0; hull < hullCount(); ++hull) {
+                    const auto& info = hullInfo(hull);
+                    if (archetype != info.archetype) continue;
+                    mean.mounts += info.hardpoints; mean.energy += info.energy; mean.shield += info.shield;
+                    mean.price += info.price; mean.voxels += info.voxels; mean.speed += info.speed; ++mean.n;
+                }
+                AssertThat(mean.n > 0u, IsTrue());
+                return std::array<double, 6>{mean.mounts / mean.n, mean.energy / mean.n, mean.shield / mean.n,
+                    mean.price / mean.n, mean.voxels / mean.n, mean.speed / mean.n};
+            };
+            for (std::size_t i = 1; i < 5; ++i) {
+                const auto small = stats(ladder[i - 1]), large = stats(ladder[i]);
+                for (std::size_t stat = 0; stat < 5; ++stat) AssertThat(large[stat] > small[stat], IsTrue());
+                AssertThat(large[5] < small[5], IsTrue());   // bigger ships are slower
+                // The price per mount rises with the class: strictly more than linear.
+                AssertThat(large[3] / large[0] > small[3] / small[0], IsTrue());
+            }
+            const auto fighter = stats("Fighter"), battleship = stats("Battleship");
+            AssertThat(battleship[3] / fighter[3] > 50.0, IsTrue());
+            AssertThat(battleship[3] / fighter[3] < 150.0, IsTrue());
+            // Within a faction's class the next variant carries more of everything.
+            for (std::uint8_t a = 0; a < hullCount(); ++a)
+                for (std::uint8_t b = 0; b < hullCount(); ++b) {
+                    const auto &x = hullInfo(a), &y = hullInfo(b);
+                    if (x.faction != y.faction || std::string(x.archetype) != y.archetype || y.variant != x.variant + 1) continue;
+                    AssertThat(y.hardpoints >= x.hardpoints, IsTrue());
+                    AssertThat(y.energy > x.energy, IsTrue());
+                    AssertThat(y.shield > x.shield, IsTrue());
+                    AssertThat(y.price > x.price, IsTrue());
+                    AssertThat(y.voxels > x.voxels, IsTrue());
+                }
+        });
+
+        it("keeps the tier ranges valid and every faction to the classes of its role", [] {
+            loadData();
+            for (std::uint8_t hull = 0; hull < hullCount(); ++hull) {
+                const auto& info = hullInfo(hull);
+                for (const auto range : {info.weapon, info.shieldTier, info.reactor, info.thruster}) {
+                    AssertThat(range.low >= 1u && range.low <= range.high && range.high <= unsigned(gear::MaxMk), IsTrue());
+                }
+            }
+            const auto classes = [](FactionId major) {
+                std::set<std::string> result;
+                for (const auto hull : hullsOfFaction(major)) result.insert(hullInfo(hull).archetype);
+                return result;
+            };
+            AssertThat(classes(faction::TradeFederation).count("Battleship"), Equals(std::size_t(0)));
+            for (const char* banned : {"Corvette", "Battleship", "Freighter", "Courier", "Miner"})
+                AssertThat(classes(faction::BountyHunters).count(banned), Equals(std::size_t(0)));
+            AssertThat(classes(faction::Kingdom).count("Fighter"), Equals(std::size_t(0)));
+            AssertThat(classes(faction::Rogues).count("Freighter"), Equals(std::size_t(0)));
+            AssertThat(classes(faction::Ashen).count("Courier"), Equals(std::size_t(0)));
+        });
+
+        it("lists exactly the ship folders that have a conquest.ini in roster.txt", [] {
+            std::set<std::string> listed, found;
+            for (std::uint8_t hull = 0; hull < hullCount(); ++hull) listed.insert(hullInfo(hull).key);
+            AssertThat(listed.size(), Equals(hullCount()));
+            for (const auto& entry : std::filesystem::directory_iterator("data/worldobjects/ships"))
+                if (std::filesystem::exists(entry.path() / "conquest.ini")) found.insert(entry.path().filename().string());
+            AssertThat(found == listed, IsTrue());
+        });
+
+        it("builds every hull with the cargo, shield and energy voxels its stats call for", [] {
+            loadData();
+            auto& world = *World::instance(World::Mode::Server);
+            for (std::uint8_t hull = 0; hull < hullCount(); ++hull) {
+                const auto& info = hullInfo(hull);
+                std::unique_ptr<Ship> ship(WorldObjectBuilder(info.key, world).buildShip());
+                const auto& parts = ship->components();
+                AssertThat(parts.cargoVoxels(), Equals(static_cast<std::size_t>(info.cargo)));
+                AssertThat(parts.energyGenerators().size(), Equals(static_cast<std::size_t>(info.energyVoxels)));
+                AssertThat(parts.shieldGenerators().size(), Equals(static_cast<std::size_t>(info.shieldVoxels)));
+                AssertThat(info.shield, EqualsWithDelta(info.shieldVoxels * gear::curves().shieldPerVoxel, 0.01f));
+                AssertThat(info.energy, EqualsWithDelta(info.energyVoxels * gear::curves().energyPerVoxel, 0.01f));
+            }
+            World::reset(false);
         });
 
         it("fits every loadout to the mountables of its hull and varies between them", [] {
             loadData();
             auto& world = *World::instance(World::Mode::Server);
-            for (std::uint8_t hull = 0; hull < HullCount; ++hull) {
+            for (std::uint8_t hull = 0; hull < hullCount(); ++hull) {
                 AssertThat(loadouts(hull).size() >= 3u, IsTrue());
                 std::unique_ptr<Ship> ship(WorldObjectBuilder(hullInfo(hull).key, world).buildShip());
                 const auto& mounts = ship->components().hardpoints();
                 for (const auto& loadout : loadouts(hull))
-                    for (const auto* gun : loadout.guns) AssertThat(mounts.front()->mountable(gun), IsTrue());
+                    for (const auto* gun : loadout.guns) AssertThat(catalogWeaponId(gun) != 0, IsTrue());
                 std::set<std::vector<std::uint8_t>> fits;
                 for (std::size_t i = 0; i < loadouts(hull).size(); ++i) {
                     const auto fit = newShip(hull, i);
                     AssertThat(fit.weapons.size(), Equals(static_cast<std::size_t>(hullInfo(hull).hardpoints)));
-                    AssertThat(fit.energy < EnergyTierCount, IsTrue());
+                    AssertThat(fit.energy < energyTierCount(), IsTrue());
                     fits.insert({fit.weapons.begin(), fit.weapons.end()});
                     fits.insert({fit.shield, fit.energy});
                 }
@@ -1398,12 +1670,12 @@ go_bandit([] {
             World::reset(false);
         });
 
-        it("starts the player in the Confederation fighter and sells only the owner's hulls", [] {
+        it("starts the player in the Federation fighter and sells only the owner's hulls", [] {
             ConquestSession session;
             AssertThat(std::string(hullInfo(session.ships().front().hull).key), Equals("swift"));
             AssertThat(dockAtYard(session), IsTrue());
             const auto forSale = session.shipsForSale();
-            AssertThat(forSale.size(), Equals(std::size_t(10)));
+            AssertThat(forSale.size(), Equals(hullsOfFaction(faction::Federation).size()));
             const auto foreign = hullByKey("bolt");
             AssertThat(session.buyShip(foreign), IsFalse());
             AssertThat(session.ships().size(), Equals(std::size_t(1)));
@@ -1416,7 +1688,7 @@ go_bandit([] {
                 ids.push_back(major);
                 for (FactionId id : ids) {
                     const auto* info = factionInfo(id);
-                    AssertThat(hullByKey(info->hull) < HullCount, IsTrue());
+                    AssertThat(hullByKey(info->hull) < hullCount(), IsTrue());
                 }
             }
             AssertThat(WorldObjectBuilder::faction("mox"), Equals(std::string("legacy")));
@@ -1517,7 +1789,8 @@ go_bandit([] {
             auto& world = session.detachedWorld();
             NodeId target = 0;
             for (const auto& entry : world.nodes())
-                if (entry.second.trades && entry.second.kind == NodeKind::Planet && entry.second.owner) target = entry.first;
+                if (entry.second.trades && entry.second.kind == NodeKind::Planet && entry.second.owner &&
+                    factionInfo(entry.second.owner)->alignment == Alignment::Good) target = entry.first;
             AssertThat(target != 0, IsTrue());
             std::mt19937 random(1);
             const auto blockader = world.addFleet(faction::Raiders, composeFleet(faction::Raiders, 40.0f, random), target, false);

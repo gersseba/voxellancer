@@ -24,6 +24,7 @@ class ComponentsInfo;
 class Voxel;
 class ShieldGeneratorVoxel;
 class EnergyGeneratorVoxel;
+class CargoVoxel;
 
 /**
  * Module of the WorldObject that is responsible for managing all
@@ -121,6 +122,8 @@ public:
     void breakEnergyCore(std::uint32_t seed);
     float energyGeneratorFraction() const;
     const std::vector<Voxel*>& energyGenerators() const;
+    // Cargo voxels still alive; a ship's hold is made of them.
+    std::size_t cargoVoxels() const;
 
     /**
      * Add and query shields
@@ -151,8 +154,11 @@ public:
 private:
     friend class ShieldGeneratorVoxel;
     friend class EnergyGeneratorVoxel;
+    friend class CargoVoxel;
     void addShieldGenerator(Voxel* voxel);
     void removeShieldGenerator(Voxel* voxel);
+    void addCargo(Voxel* voxel);
+    void removeCargo(Voxel* voxel);
     void addEnergyGenerator(Voxel* voxel);
     void removeEnergyGenerator(Voxel* voxel);
 
@@ -170,6 +176,7 @@ protected:
     std::size_t m_totalShieldGenerators = 0;
     std::vector<Voxel*> m_energyGenerators;
     std::size_t m_totalEnergyGenerators = 0;
+    std::vector<Voxel*> m_cargo;
 
     std::unique_ptr<ComponentsInfo> m_componentsInfo;
     ShipHandling m_handling;

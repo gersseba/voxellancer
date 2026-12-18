@@ -255,7 +255,8 @@ def connected(voxels):
     return len(seen) == len(voxels)
 
 
-def check_layout(name, voxels, directions):
+def check_layout(name, voxels, directions, central=True):
+    """`central` keeps shield and energy modules near the middle; generated ships instead keep them inside."""
     occupied = set(voxels)
     bounds = [(min(c[i] for c in occupied), max(c[i] for c in occupied))
               for i in range(3)]
@@ -275,7 +276,7 @@ def check_layout(name, voxels, directions):
                for other in weapons[index + 1:]):
             raise ValueError(f"{name}: weapons are less than three voxels apart")
     for cell, color in voxels.items():
-        if color >> 8 in (0x000B, 0x0010):
+        if central and color >> 8 in (0x000B, 0x0010):
             for axis in (0, 2):
                 low, high = bounds[axis]
                 if abs(cell[axis] - (low + high) / 2) > max(2, (high - low) / 4):

@@ -15,9 +15,8 @@ const char* roleName(CrewRole role) {
 CrewNeeds crewRequired(const std::string& archetype) {
     if (archetype == "Gunship") return {1, 1, 0, 0, 0};
     if (archetype == "Freighter") return {1, 0, 1, 0, 0};
-    if (archetype == "Corvette") return {1, 1, 1, 0, 0};
-    if (archetype == "Frigate") return {1, 2, 1, 1, 0};
-    if (archetype == "Cruiser") return {1, 3, 2, 1, 1};
+    if (archetype == "Corvette") return {1, 1, 1, 1, 0};
+    if (archetype == "Battleship") return {1, 3, 2, 1, 1};
     return {1, 0, 0, 0, 0};
 }
 
@@ -26,8 +25,7 @@ namespace {
 
     float captainFactor(const std::string& archetype) {
         if (archetype == "Gunship" || archetype == "Corvette") return 1.5f;
-        if (archetype == "Frigate") return 2.0f;
-        if (archetype == "Cruiser") return 3.0f;
+        if (archetype == "Battleship") return 3.0f;
         return 1.0f;
     }
 }

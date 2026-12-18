@@ -41,11 +41,10 @@ public:
     bool buyRocket(std::size_t ship, std::uint8_t type, unsigned count) override;
     bool sellRocket(std::size_t ship, std::size_t stack, unsigned count) override;
     bool moveRocket(std::size_t ship, std::size_t stack, int direction) override;
-    bool buyGear(std::size_t stockIndex) override;
+    bool buyGear(std::size_t stockIndex, std::size_t forShip = 0) override;
     bool sellGear(std::size_t inventoryIndex) override;
     bool fitGear(std::size_t ship, int slot, std::size_t inventoryIndex) override;
     bool unfitGear(std::size_t ship, int slot, int what) override;
-    bool refit(std::size_t ship) override;
     bool acceptJob(std::uint32_t id) override;
     bool escortContact() override;
     void beginCombat() override;
@@ -57,6 +56,8 @@ public:
     void autoResolve() override;
     void acknowledge() override;
     bool hire(std::size_t offerIndex) override;
+    bool joinFaction() override;
+    bool leaveFaction() override;
     bool dismiss(std::size_t ship, std::size_t crewIndex) override;
     bool salvage() override;
     bool claim() override;

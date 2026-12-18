@@ -1,114 +1,106 @@
 ---
 name: ship-creation
-description: Create an original Voxellancer ship from a visual style and a ship description, using a PixelLab reference, an iterated voxel CSV, comparison renders, and a playable ship INI. Use when asked to design or author a new ship from a visual reference.
+description: Create a new Voxellancer ship, or change the layout of an existing one, with the required special voxels (energy, shield, cargo, fuel) calculated and placed, a screenshot saved next to the model, and the ship configuration written. Optionally registers the ship for Conquest. Use when asked to design, author, reshape or refit a ship.
 ---
 
 # Ship creation
 
-Produce an original ship matching the supplied visual style and description.
-Deliver a PixelLab reference, a matching 3D voxel layout, side-by-side visual
-and functional renders, and a ship definition. Do not copy existing IP designs
-or use an existing ship's geometry as the new design.
+A ship is a folder `data/worldobjects/ships/<key>/` holding:
 
-## 1. Establish the brief
+| File | Content |
+|---|---|
+| `<key>.vxl` | the model: hull, cockpit, hardpoints, engines, special voxels |
+| `<key>.ini` | general data only: `[general]` (name, faction, archetype, speed, turn, energy), `[hardpointGroupN]` (direction, fieldOfAim), `[engineslotGroup0]` |
+| `<key>.png` | screenshot of the model, always present |
+| `conquest.ini` | Conquest only: `[conquest]` (price, tier ranges incl. `thrusterTier=low-high`, ...) and `[loadout]` (default guns, shield, energy, `thruster=BALANCED|DRIVE|AGILE`) |
 
-- Obtain the visual style from the user's supplied definition or reference; it
-  is defined outside this skill. Ask for it if it cannot be found. Resolve the
-  ship's role, approximate size, intended loadout and any constraints from the
-  request or existing comparable ships; ask only when a missing decision
-  materially affects the result.
-- Pick a unique ship name and check that `data/worldobjects/ships/<name>/` does
-  not already exist. Each ship lives in its own folder holding `<name>.vxl`,
-  `<name>.ini`, and, for generated ships, `reference.png` and `generation.json`. Do not overwrite or replace existing ships or change scenarios unless
-  requested.
-- Review `README.md`'s voxel CSV section, `data/voxels.ini`,
-  `tools/ship-designs.py`, comparable `data/worldobjects/ships/*/*.ini` files, and
-  `src/resource/worldobjectbuilder.cpp`. The current source and data are
-  authoritative if conventions change.
+Development-only data (`mounts`, `targetVoxels`, and `shield`/`cargo` for ships
+without a `conquest.ini`) lives in `tools/ship-targets.ini`, never in the ship
+folder. There is no `[design]` section, `equipped` or `mountable`: any gear can be
+mounted, limited by cost and energy only. Do not edit legacy ships (eagle, mox,
+basicship, ...) unless asked; tests depend on some of them.
 
-## 2. Create and review the reference
+## Inputs
 
-- Discover the available PixelLab image-generation tools and current costs.
-  Before a non-trivial generation, tell the user the intended output and known
-  cost, including the potential cost of one regeneration, and obtain approval.
-  Never send source code, credentials or unrelated project data to PixelLab.
-- Generate one original 2D reference from the style and ship brief. Request a
-  single isolated ship, a clear consistent camera angle, a visible silhouette
-  and enough detail to model its major shapes. Use a supplied style reference
-  only if appropriate and authorized.
-- Inspect the resulting image. If it does not satisfy the brief, regenerate at
-  most once without another approval, provided that regeneration was within the
-  approved cost. Ask before any further regeneration or additional spend.
-  If PixelLab is unavailable or generation fails, report the blocker; do not
-  pass off another image as a PixelLab result.
-- Save the chosen image as `reference.png` in the ship's folder, and record the
-  generation in `generation.json` next to it: the PixelLab tool, job id, download
-  URL and request parameters, plus the design values used to build the ship.
+Ask only if a decision materially changes the result:
 
-## 3. Build and iterate the voxel ship
+- **Mode:** new ship, or change of an existing one.
+- **Used in Conquest?** (extra input) If yes, also write `conquest.ini` and append the
+  key to `data/campaign/roster.txt` (the order is part of saves and the protocol, so
+  append only). If no, create neither.
+- For a new ship: key (must not exist), faction, class, speed, turn rate, energy,
+  mounts, voxel budget, shield, cargo. For Conquest also the price and loadout; copy
+  the shape of a comparable ship's `conquest.ini`.
 
-- Author an original 3D model in `data/worldobjects/ships/<name>/<name>.vxl`, following the
-  current typed format documented in `README.md` (author as CSV or via `write_cluster`, stored as `.vxl`; `ship-designs.py pack` converts). `#TGRRGGBB` stores one
-  type, group and independent visual RGB per cell; `#00000000` is empty.
-  Avoid black hull cells that encode as empty. Maintain separate functional
-  and visual colors; consult `data/voxels.ini` for the functional mapping.
-- Reconstruct the reference's silhouette, proportions, depth, major structures,
-  color placement and distinctive features, rather than only its top outline.
-  Use the reference camera angle for comparison and inspect another angle to
-  catch flat or disconnected shapes. The model's nose points toward negative Z,
-  Y is up, and CSV layers are written top first.
-- Each voxel has exactly one role. Place shield and energy generators near the
-  middle, usually with multiple shield generators in a cluster; place cockpit,
-  crucial, fuel and engines sensibly. Keep generic weapon mounts at exposed
-  edges with room around them, raised one voxel when needed, and clear paths
-  toward the nose and their configured firing directions. Weapons are defined
-  by the INI, never by the layout. Ensure the hull is connected.
-- Render the model and inspect it against the reference. Show the visual and
-  functional renders adjacent at the same angle and scale, with the reference
-  alongside; also inspect a top or other useful view. Iterate the geometry and
-  visual colors, rerendering and actually reviewing each iteration, until the
-  important visual features match. If a feature cannot be matched, report the
-  discrepancy rather than claiming success. Functional colors identify roles,
-  not visual paint; use slices or an explicit role inventory to inspect modules
-  hidden inside the hull.
-- `tools/ship-designs.py` provides reusable `read_cluster`, `write_cluster`,
-  `functional_colors`, `render`, `compose`, `write_png`, `connected` and
-  `check_layout` functions. Import it from a small task-specific script and
-  render the actual new CSV after saving it, not just an in-memory model. Its
-  CLI only offers `convert`, `pack` and `unpack`; use the functions for checks and renders.
-  Offline renders are not in-game screenshots. If actual game frames are needed,
-  use the `ui-screenshot-testing` skill and obey its window-approval rules.
+## Special voxels
 
-## 4. Create the ship INI
+Stats come from voxels, so the required count follows from the configuration:
 
-- Write `data/worldobjects/ships/<name>/<name>.ini`, referencing `<name>.vxl` in
-  `[general] voxelcluster`. Follow current comparable definitions and builder
-  requirements for `type`, `ship_type`, `shield_type`, scale and other settings.
-  Equip a shield and include shield-generator voxels; choose appropriate energy
-  settings where needed.
-- Define every used `[hardpointGroupN]` and `[engineslotGroupN]` with valid
-  mountables and directions, and a field of aim for each hardpoint. Specify the
-  default weapon and shield separately from the CSV using the builder's INI
-  conventions; verify that equipped items are compatible and exist under
-  `data/equipment/`. Do not assume INI ordering determines default equipment.
-  Check existing engine defaults in the builder. Keep the ship additive:
-  placing the INI and CSV does not itself put it in a scenario.
+- energy voxels = `ceil(energy / 20)` (`energy` in `tools/ship-targets.ini`) (Mk I base 20 per voxel)
+- shield voxels = `ceil(shield / 20)`
+- cargo voxels = `cargo` (1 each)
+- fuel voxels = `1 + mounts // 4`, plus one crucial voxel at the core
 
-## 5. Validate and deliver
+They are placed inside the hull in clusters (energy aft, shield forward, cargo
+in the middle); if the interior is full, cargo goes on the outside and a note is
+printed. If the hull cannot hold them, raise `targetVoxels` or lower the stats and
+report it. Constants are `VOXEL_ENERGY` and `VOXEL_SHIELD` in `tools/generate-ships.py`.
 
-- Reload the saved CSV and verify dimensions, occupied cells, one role per cell,
-  connectedness, shield generators, and used hardpoint/engine groups against
-  the INI. Run `check_layout` with directions from the new INI
-  (`weapon_directions(<name>)`), plus `connected`; inspect generator placement,
-  mount clearance and interior modules independently. The helper has
-  proposal-specific checks and is not a substitute for validating the complete
-  new ship or its INI.
-- Verify the INI and referenced equipment can be loaded by the current game
-  builder, using a focused existing test or adding focused coverage when
-  practical. Run the repository validation harness from the root:
-  `cmake -P tools/agent-check.cmake`. Report exact blockers or failures; do not
-  present unrun checks as passing.
-- Provide the saved reference and comparison images directly in the response
-  using accessible artifact paths, labeling reference, visual and functional
-  views. Identify the CSV and INI, summarize any mismatch or unverified
-  behavior, and distinguish offline previews from in-game screenshots.
+## Create a new ship
+
+```sh
+python3 tools/generate-ships.py --create <key> --faction <f> --class <Fighter|...> \
+  --speed N --turn N --energy N --mounts N --voxels N --shield N --cargo N
+```
+
+This writes the INI and the `tools/ship-targets.ini` entry, then generates the model, places and
+counts the special voxels, checks layout and connectedness, and saves `<key>.png`.
+
+### Design blueprints
+
+Shapes are not free-form: `tools/ship-kit.py` holds the part-kit recipes (`lf_crescent`, `lf_gull`,
+`lf_x`, `hf_pod`, `hf_double`, `bomber`, `bomber_2`, `courier`..`courier_3`, `freighter`, `freighter_2`,
+`miner`, `gunship`, `gunship_2`, `corvette_pod`, `battleship_pod`, and the bounty hunter `bh_*` recipes), and `tools/ship-blueprints.ini`
+assigns one per faction, class and variant (`Fighter.2 = lf_gull`) plus the faction's look
+(`length`, `aspect`, `boxy`, `span`). The design rules are in `doc/12_ship_design_patterns.md`.
+
+1. Before `--create`, make sure the faction's section has an entry for the ship's class and
+   `variant` (the `variant=` of its `conquest.ini`; a missing variant uses `Class.1`). Pick the
+   recipe that fits the role and mount count, or add a recipe to the kit.
+2. A weapon mount is one voxel: guns sit at the tip of 1-voxel barrels under the wing front
+   edges, or on the diagonal voxels of a 2x2 pod; never put mounts on voxels that only look like a
+   gun. Thrusters sit on the rear face of the hull, not on pods.
+3. If a recipe cannot carry the mounts or fails a check, the generator prints a `note:` and falls
+   back to the generic extruded hull. Prefer another recipe or look value over the fallback.
+4. Preview without writing to `data/`: `python3 prototypes/ship-prototypes.py --faction <f> [--only key]`
+   writes renders (normal and `_functional`, one color per special voxel), a sheet and a result table
+   to `prototypes/factions/<f>/`.
+5. Generate with `--only <key> --write-config`; look at the saved `<key>.png`.
+
+For a hand-authored model, build the `.vxl` with `tools/ship-designs.py` `write_cluster`, then
+run `--refit <key>` so the special voxels are computed and placed and the screenshot is created.
+
+## Change an existing ship
+
+1. Read the INI, `conquest.ini`, the entry in `tools/ship-targets.ini` and the model
+   (`designs.read_cluster(path, True)`, then render it) to understand the configuration
+   and the current layout.
+2. Change the layout only: edit cells with `read_cluster`/`write_cluster` (keep
+   hardpoint and engine voxels in line with the INI groups). Leave every config file
+   unchanged unless the user asks for a config change; if asked, edit the config and
+   keep the targets in `ship-targets.ini` consistent.
+3. `python3 tools/generate-ships.py --refit <key>` recomputes and re-places the special
+   voxels for the current configuration, leaves hull, cockpit, engines and weapons as
+   edited, re-checks everything and refreshes `<key>.png`. The INI is only rewritten
+   with `--write-config`.
+
+## Validate and deliver
+
+- The generator asserts layout (`check_layout`), connectedness, hardpoint count and
+  the exact special voxel counts on every run. Run `python3 test/loader/test_ship_designs.py`.
+- For a Conquest ship, run `cmake -P tools/agent-check.cmake`; the roster tests check
+  `roster.txt` against the folders with a `conquest.ini` and the voxel counts. Report
+  failures and blockers exactly; never present unrun checks as passing.
+- Show the saved `<key>.png` (offline render, not an in-game frame; for real frames use
+  the `ui-screenshot-testing` skill). List the files changed and any note, such as
+  cargo kept outside the hull.

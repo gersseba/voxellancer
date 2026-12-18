@@ -18,10 +18,10 @@ namespace conquest {
 enum class CommandKind : std::uint8_t {
     Travel, TravelTo, Dock, Undock, Buy, Sell, BuyShip, SellShip, BuyGear, SellGear,
     AcceptJob, BeginCombat, Retreat, AutoResolve, Acknowledge, DebugEndCombat, Intercept, Attack, LeaveContact,
-    FitGear, UnfitGear, Refit, Hire, Dismiss, DebugGrant, Options, Salvage, Claim,
+    FitGear, UnfitGear, Hire, Dismiss, DebugGrant, Options, Salvage, Claim,
     BuyRocket, SellRocket, MoveRocket, Demand, RansomCaptives, JoinFight,
     Escort, JoinEngagement,
-    EndCombat
+    EndCombat, JoinFaction, LeaveFaction
 };
 
 struct Command {
@@ -42,7 +42,7 @@ namespace cmd {
     struct Sell { Good good; unsigned amount; };
     struct BuyShip { std::uint8_t hull; };
     struct SellShip { std::size_t ship; };
-    struct BuyGear { std::size_t stockIndex; };
+    struct BuyGear { std::size_t stockIndex; std::size_t forShip; };
     struct SellGear { std::size_t inventoryIndex; };
     struct AcceptJob { std::uint32_t job; };
     struct BeginCombat {};
@@ -55,7 +55,6 @@ namespace cmd {
     struct LeaveContact {};
     struct FitGear { std::size_t ship; int slot; std::size_t inventoryIndex; };
     struct UnfitGear { std::size_t ship; int slot; int what; };
-    struct Refit { std::size_t ship; };
     struct Hire { std::size_t offerIndex; };
     struct Dismiss { std::size_t ship; std::size_t crewIndex; };
     struct DebugGrant { std::uint32_t credits; };
@@ -73,11 +72,13 @@ namespace cmd {
     struct Escort {};
     struct JoinEngagement { std::uint32_t engagement; bool firstSide; };
     struct EndCombat {};
+    struct JoinFaction {};
+    struct LeaveFaction {};
 
     using Typed = std::variant<Travel, TravelTo, Dock, Undock, Buy, Sell, BuyShip, SellShip, BuyGear, SellGear,
         AcceptJob, BeginCombat, Retreat, AutoResolve, Acknowledge, DebugEndCombat, Intercept, Attack, LeaveContact,
-        FitGear, UnfitGear, Refit, Hire, Dismiss, DebugGrant, Options, Salvage, Claim, BuyRocket, SellRocket,
-        MoveRocket, Demand, RansomCaptives, JoinFight, Escort, JoinEngagement, EndCombat>;
+        FitGear, UnfitGear, Hire, Dismiss, DebugGrant, Options, Salvage, Claim, BuyRocket, SellRocket,
+        MoveRocket, Demand, RansomCaptives, JoinFight, Escort, JoinEngagement, EndCombat, JoinFaction, LeaveFaction>;
 
     Command encode(const Typed& command);
     // Null for a command that is malformed (unknown kind, a value out of range, a non-finite point).

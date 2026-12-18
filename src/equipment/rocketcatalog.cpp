@@ -39,7 +39,7 @@ std::uint8_t idOf(const std::string& key) {
 }
 
 float cooldownScale(unsigned launcherMk) {
-    static const float scale[]{1.0f, 0.92f, 0.85f, 0.78f, 0.70f};
+    static const float scale[]{1.0f, 0.92f, 0.85f, 0.78f, 0.70f, 0.64f};
     return scale[gear::clampMk(launcherMk) - 1];
 }
 
@@ -49,10 +49,12 @@ std::uint32_t launcherPrice(unsigned mk) { return gear::price(LauncherBasePrice,
 
 unsigned capacity(const std::string& archetype, unsigned launcherMk) {
     unsigned base = 4;
-    if (archetype == "Fighter" || archetype == "Interceptor") base = 8;
-    else if (archetype == "Gunship" || archetype == "Corvette") base = 16;
-    else if (archetype == "Frigate") base = 30;
-    else if (archetype == "Cruiser") base = 60;
+    if (archetype == "Fighter") base = 8;
+    else if (archetype == "HeavyFighter") base = 12;
+    else if (archetype == "Bomber") base = 30;
+    else if (archetype == "Gunship") base = 16;
+    else if (archetype == "Corvette") base = 24;
+    else if (archetype == "Battleship") base = 60;
     return static_cast<unsigned>(base * (1.0f + capacityBonus(launcherMk)) + 0.5f);
 }
 

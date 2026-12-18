@@ -31,6 +31,9 @@ void ConquestWorld::writeLayout(wire::Writer& out) const {
         out.put(node.orbit.phase);
         out.put(node.orbit.period);
         out.put(node.radius);
+        out.put(static_cast<std::uint8_t>(node.biome));
+        out.put(node.extent);
+        out.put(node.look);
         out.put(node.trades);
         out.put(node.hidden);
         out.put(static_cast<std::uint8_t>(node.base));
@@ -54,9 +57,12 @@ void ConquestWorld::readLayout(wire::Reader& in) {
         node.orbit.phase = in.get<float>();
         node.orbit.period = in.get<float>();
         node.radius = in.get<float>();
+        node.biome = static_cast<BiomeType>(std::min<std::uint8_t>(in.get<std::uint8_t>(), BiomeTypeCount - 1));
+        node.extent = in.get<float>();
+        node.look = in.get<std::uint8_t>();
         node.trades = in.getBool();
         node.hidden = in.getBool();
-        node.base = static_cast<BaseType>(std::min<std::uint8_t>(in.get<std::uint8_t>(), 4));
+        node.base = static_cast<BaseType>(std::min<std::uint8_t>(in.get<std::uint8_t>(), BaseTypeCount - 1));
         node.revealed = node.hidden;
         m_nextNode = std::max(m_nextNode, node.id + 1);
         m_nodes[node.id] = std::move(node);
@@ -88,6 +94,7 @@ void ConquestWorld::writeState(wire::Writer& out, PlayerKey player) const {
         out.put(fleet.position);
         out.put(fleet.heading);
         out.put(fleet.speed);
+        out.put(fleet.current);
         out.put(fleet.at);
         out.put(fleet.offset);
         out.put(fleet.moving);
@@ -147,6 +154,13 @@ void ConquestWorld::writeState(wire::Writer& out, PlayerKey player) const {
         out.put(major);
         out.put(standing(player, major));
     }
+    out.put(member(player));
+    out.put(static_cast<std::uint8_t>(m_treaties.size()));
+    for (const auto& entry : m_treaties) {
+        out.put(entry.first.first);
+        out.put(entry.first.second);
+        out.put(static_cast<std::uint8_t>(entry.second));
+    }
 }
 
 void ConquestWorld::readState(wire::Reader& in, PlayerKey player) {
@@ -168,6 +182,7 @@ void ConquestWorld::readState(wire::Reader& in, PlayerKey player) {
         fleet.position = in.getVec2();
         fleet.heading = in.getVec2();
         fleet.speed = in.get<float>();
+        fleet.current = in.get<float>();
         fleet.at = in.get<NodeId>();
         fleet.offset = in.getVec2();
         fleet.moving = in.getBool();
@@ -240,6 +255,12 @@ void ConquestWorld::readState(wire::Reader& in, PlayerKey player) {
     for (unsigned i = 0; i < standings; ++i) {
         const auto faction = in.get<FactionId>();
         m_standing[player][faction] = in.get<float>();
+    }
+    if (const auto side = in.get<FactionId>()) m_member[player] = side; else m_member.erase(player);
+    m_treaties.clear();
+    for (auto count = in.get<std::uint8_t>(); count > 0; --count) {
+        const auto a = in.get<FactionId>(), b = in.get<FactionId>();
+        m_treaties[{a, b}] = static_cast<Treaty>(std::min<unsigned>(in.get<std::uint8_t>(), 3));
     }
     updateNodes();
 }

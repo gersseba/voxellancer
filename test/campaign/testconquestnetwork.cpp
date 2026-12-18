@@ -377,7 +377,7 @@ go_bandit([] {
         });
 
         it("spawns every roster hull as a hostile and streams the world to a joining player", [&] {
-            for (std::uint8_t hull = 0; hull < HullCount; ++hull) {
+            for (std::uint8_t hull = 0; hull < hullCount(); ++hull) {
                 ConquestArena arena({1, {newShip(0)}, {newShip(hull)}}, 5.0f);
                 auto player = std::make_unique<TcpClient>();
                 AssertThat(player->connectLocal(arena.port()), IsTrue());
@@ -392,9 +392,9 @@ go_bandit([] {
 
         it("spawns a large mixed hostile wave and an uneven fleet", [&] {
             std::vector<OwnedShip> hostiles, fleet{newShip(0)};
-            for (const char* key : {"capital", "dreadnought", "warden", "atlas", "bolt", "warlord", "rampart", "scrapper"})
+            for (const char* key : {"capital", "dreadnought", "warden", "atlas", "bolt", "warlord", "citadel", "scrapper"})
                 hostiles.push_back(newShip(hullByKey(key)));
-            for (const char* key : {"capital", "sentinel", "lance"}) fleet.push_back(newShip(hullByKey(key)));
+            for (const char* key : {"capital", "sentry", "lance"}) fleet.push_back(newShip(hullByKey(key)));
             ConquestArena arena({unsigned(hostiles.size()), fleet, hostiles}, 5.0f);
             AssertThat(arena.hostilesRemaining(), Equals(unsigned(hostiles.size())));
             auto player = std::make_unique<TcpClient>();

@@ -46,19 +46,25 @@ protected:
 
 /**
  * Base handling of a ship hull, authored as general.maxSpeed (units per second
- * straight ahead) and general.turnRate (degrees per second) in its ini. Engines
- * only scale it through their general.thrust rating (default 1), so a better
- * engine makes the same hull faster and the numbers stay meaningful per hull.
- * Hulls without both values keep the raw engine accelerations.
+ * straight ahead), general.acceleration (units per second squared, optional) and
+ * general.turnRate (degrees per second) in its ini. Without an acceleration the
+ * hull reaches its top speed as fast as the global dampening allows; with one,
+ * the hull's own dampening acceleration/maxSpeed makes it spool up slower or
+ * faster at the same top speed. Engines only scale all of it through their
+ * general.thrust rating (default 1), so a better engine makes the same hull
+ * faster and the numbers stay meaningful per hull.
+ * Hulls without both maxSpeed and turnRate keep the raw engine accelerations.
  */
 struct ShipHandling {
     float maxSpeed = 0.0f;
+    float acceleration = 0.0f; // units/s^2 straight ahead
     float turnRate = 0.0f; // rad/s
 
     bool defined() const;
-    // Mean thrust of the engine slots times mass and damping gives the terminal speeds.
-    EnginePower power(float thrustSum, std::size_t engineSlots, float mass,
-        float directionalDampening, float angularDampening) const;
+    // The linear dampening that gives maxSpeed as the terminal speed of the acceleration.
+    float directionalDampening() const;
+    // Mean thrust of the engine slots times mass gives the acceleration; the dampening gives the terminal speeds.
+    EnginePower power(float thrustSum, std::size_t engineSlots, float mass, float angularDampening) const;
 
     static ShipHandling fromProperties(const std::string& shipKey);
     static float engineThrust(const std::string& engineKey);

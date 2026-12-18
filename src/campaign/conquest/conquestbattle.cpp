@@ -30,13 +30,6 @@ namespace {
         return 1.0f;
     }
 
-    float shieldPoints(const std::string& key) {
-        if (key == "thinshieldmk2") return 300;
-        if (key == "bulwarkshield") return 450;
-        if (key == "fluxshield") return 150;
-        return 200;
-    }
-
     // What a mod is worth to a gun over a whole fight, roughly.
     float modAttack(std::uint8_t mod) {
         switch (static_cast<gear::Mod>(mod)) {
@@ -51,8 +44,8 @@ namespace {
 
     float hullPoints(const std::string& archetype) {
         static const std::pair<const char*, float> table[]{
-            {"Fighter", 100.0f}, {"Interceptor", 80.0f}, {"Gunship", 250.0f}, {"Corvette", 450.0f}, {"Frigate", 600.0f},
-            {"Cruiser", 1400.0f}, {"Courier", 120.0f}, {"Freighter", 400.0f}, {"Miner", 300.0f}};
+            {"Fighter", 100.0f}, {"HeavyFighter", 250.0f}, {"Bomber", 220.0f}, {"Gunship", 450.0f}, {"Corvette", 900.0f},
+            {"Battleship", 2800.0f}, {"Courier", 120.0f}, {"Freighter", 400.0f}, {"Miner", 300.0f}};
         for (const auto& entry : table)
             if (archetype == entry.first) return entry.second;
         return 100;
@@ -74,18 +67,18 @@ namespace {
             for (std::size_t w = 0; w < fit.weapons.size(); ++w)
                 if (fit.weapons[w]) {
                     const Gear g = fit.weaponGearAt(w);
-                    guns += gunPower(catalogWeaponKey(fit.weapons[w])) * gear::power(g.mk) * modAttack(g.mod);
+                    guns += gunPower(catalogWeaponKey(fit.weapons[w])) * gear::gunDamage(g.mk) * modAttack(g.mod);
                 }
             const auto& tier = energyTier(fit.energy);
-            const float reactor = gear::power(fit.energyGear.mk);
+            const float reactor = gear::reactorPower(fit.energyGear.mk);
             // A weak reactor limits the guns.
             const auto crew = crewOf(fit);
             const float supply = powerRatio(fit) * (tier.capacity + tier.regeneration) * 0.5f * (0.5f + 0.5f * reactor) *
                 crew.energy;
             Combatant c{i, shipPower(fit.hull), guns * RoundDamage * supply * crew.gunnery * tactics,
                 transport(info.archetype) ? TransportDraw : 1.0f, 0,
-                hullPoints(info.archetype) * (1.0f + 0.1f * (fit.grade - 1)), 0,
-                shieldPoints(catalogShieldKey(fit.shield)) * gear::power(fit.shieldGear.mk) *
+                hullPoints(info.archetype) * (1.0f + 0.15f * static_cast<float>(info.variant - 1)), 0,
+                hullInfo(fit.hull).shield * catalogShield(fit.shield).capacity * gear::shieldPower(fit.shieldGear.mk) *
                     gear::shieldModifier(static_cast<gear::Mod>(fit.shieldGear.mod)).capacity};
             c.hull = c.maxHull * std::max(side[i].health, 0.01f);
             c.shield = c.maxShield;

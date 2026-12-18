@@ -1,0 +1,114 @@
+# Conquest ship roster: the ships a campaign knows, in roster order (the order is part of saves and the network
+# protocol: append new hulls at the end). Everything else about a ship (name, class, faction, stats, tier ranges,
+# price) is read from data/worldobjects/ships/<key>/<key>.ini: [general] and the [conquest] section; the mounts and
+# the voxel count come from the model. tools/generate-ships.py builds the models from the [design] section.
+
+# ---- federation
+swift
+sparrow
+merlin
+lance
+pike
+guardian
+sentry
+warden
+shuttle
+atlas
+capital
+
+# ---- alliance
+bolt
+rivet
+breaker
+ram
+charge
+payload
+hammer
+mauler
+bulwark
+borer
+dreadnought
+
+# ---- union
+glint
+spark
+arc
+prism
+beacon
+vigil
+ferry
+packet
+carrier
+archive
+
+# ---- kingdom
+knight
+paladin
+mace
+flail
+rook
+bishop
+citadel
+quarry
+monarch
+
+# ---- trade_federation
+runner
+parcel
+crate
+van
+hauler
+barge
+rigger
+escort
+marshal
+
+# ---- bounty_hunters
+piranha
+stalker
+viper
+barracuda
+harpoon
+hammerhead
+trap
+manhunter
+tracker
+
+# ---- rogues
+scrapper
+needle
+cutthroat
+raider
+pillager
+ransacker
+dray
+cutlass
+marauder
+warlord
+
+# ---- syndicate
+enforcer
+collector
+fixer
+syndic
+boss
+racketeer
+smuggler
+consigliere
+
+# ---- ashen
+drone
+swarmer
+spiker
+spore
+brood
+hive
+leviathan
+
+# ---- alliance (appended: the order is part of saves)
+spike
+porter
+mule
+ox
+bison
+behemoth

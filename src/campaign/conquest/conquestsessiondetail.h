@@ -26,7 +26,7 @@ inline bool convoyRole(FactionId faction) {
 
 inline bool criminal(FactionId faction) {
     const auto* info = factionInfo(majorFaction(faction));
-    return info && info->alignment == Alignment::Criminal;
+    return info && info->alignment == Alignment::Evil;
 }
 
 // Survivors of a lost fight who can wait at a bar to be hired.
@@ -34,7 +34,7 @@ constexpr unsigned MaxRescued = 8;
 
 // The name of a piece of gear as the loot and shop lists show it.
 inline std::string itemLabel(std::uint8_t kind, std::uint8_t id, unsigned mk) {
-    static const char* numerals[]{"I", "II", "III", "IV", "V"};
+    static const char* numerals[]{"I", "II", "III", "IV", "V", "VI"};
     const std::string grade = std::string(" MK ") + numerals[gear::clampMk(mk) - 1];
     switch (kind) {
     case 0: return std::string(catalogWeapon(id).name) + grade;

@@ -105,7 +105,7 @@ go_bandit([]() {
 
         it("scales the capacity with the hull and the launcher Mk", []() {
             AssertThat(rockets::capacity("Fighter", 1), Equals(8u));
-            AssertThat(rockets::capacity("Cruiser", 5), Equals(84u));
+            AssertThat(rockets::capacity("Battleship", 5), Equals(84u));
             AssertThat(rockets::capacity("Freighter", 1), Equals(4u));
         });
 
