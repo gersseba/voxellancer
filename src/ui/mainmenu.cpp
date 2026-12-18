@@ -238,8 +238,13 @@ void MainMenu::onKeyEvent(int key, int scancode, int action, int mods) {
         else if (shortcut && (key == GLFW_KEY_C || key == GLFW_KEY_X)) {
             if (!editor->selectedText().empty()) {
                 glfwSetClipboardString(glfwGetCurrentContext(), editor->selectedText().c_str());
+#ifdef __EMSCRIPTEN__
+                const bool copied = true; // the browser GLFW has no glfwGetError
+#else
                 const char* description = nullptr;
-                if (glfwGetError(&description) != GLFW_NO_ERROR)
+                const bool copied = glfwGetError(&description) == GLFW_NO_ERROR;
+#endif
+                if (!copied)
                     m_inputError = "Clipboard copy failed.";
                 else if (key == GLFW_KEY_X) editor->eraseSelection();
             }

@@ -273,6 +273,11 @@ if(CMAKE_HOST_APPLE AND NOT EXISTS "${cache_file}")
             list(APPEND configure_args
                 "-DCMAKE_C_COMPILER=${prefix}/opt/llvm/bin/clang"
                 "-DCMAKE_CXX_COMPILER=${prefix}/opt/llvm/bin/clang++")
+            # Homebrew LLVM headers need its own libc++ at link time (e.g. std::__hash_memory).
+            if(EXISTS "${prefix}/opt/llvm/lib/c++")
+                list(APPEND configure_args
+                    "-DCMAKE_EXE_LINKER_FLAGS=-L${prefix}/opt/llvm/lib/c++ -Wl,-rpath,${prefix}/opt/llvm/lib/c++")
+            endif()
             if(EXISTS "${prefix}/opt/libomp")
                 list(APPEND configure_args "-DCMAKE_PREFIX_PATH=${prefix}/opt/libomp")
             endif()

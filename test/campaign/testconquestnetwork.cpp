@@ -204,7 +204,7 @@ go_bandit([] {
             const auto ships = session->ships().size();
             for (const auto& entry : session->world().nodes())
                 if (entry.second.name == "CRIMSON HOLD") session->travel(entry.first);
-            for (int i = 0; i < 1500 && session->mode() == ConquestSession::Mode::Map; ++i) session->update(0.1f);
+            for (int i = 0; i < 20000 && session->mode() == ConquestSession::Mode::Map; ++i) session->update(0.05f);
             session->beginCombat();
             session->endCombat(false, 0, ships);
             AssertThat(session->mode() == ConquestSession::Mode::Report, IsTrue());
@@ -220,6 +220,11 @@ go_bandit([] {
             readyUp(host, {hostClient.get(), guest.get()});
             const std::vector<ConquestClient*> both{hostClient.get(), guest.get()};
             auto& fighter = host.session();
+            // Traffic in the long wait can start a fight with the idle guest; the offers only reach a guest on the map.
+            const auto keepGuestOnMap = [&] {
+                auto* idle = host.sessionOf(22);
+                if (idle->mode() == ConquestSession::Mode::Briefing) idle->retreat();
+            };
             for (const auto& entry : fighter.world().nodes())
                 if (entry.second.name == "CRIMSON HOLD") fighter.travel(entry.first);
             for (int i = 0; i < 20000 && fighter.mode() == ConquestSession::Mode::Map; ++i) fighter.update(0.05f);
@@ -227,10 +232,10 @@ go_bandit([] {
             pump(host, both, [&] { return hostClient->session().mode() == ConquestSession::Mode::Briefing; });
             AssertThat(guest->joinOffers(), Equals(0));
             hostClient->session().beginCombat();
-            pump(host, both, [&] { return hostClient->combatPort() != 0; });
+            pump(host, both, [&] { keepGuestOnMap(); return hostClient->combatPort() != 0; });
             TcpClient pilot;   // the fighter flies in the arena; the offers start once it has
             AssertThat(pilot.connectLocal(hostClient->combatPort()), IsTrue());
-            pump(host, both, [&] { pilot.poll(); return guest->joinOffers() != 0; });
+            pump(host, both, [&] { pilot.poll(); keepGuestOnMap(); return guest->joinOffers() != 0; });
             AssertThat((guest->joinOffers() & 2) != 0, IsTrue());
             guest->joinFight(ConquestSession::Assist::Spectator);
             pump(host, both, [&] { return guest->session().mode() == ConquestSession::Mode::Combat; });
