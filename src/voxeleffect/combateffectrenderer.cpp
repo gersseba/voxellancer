@@ -77,8 +77,13 @@ void CombatEffectRenderer::draw(const std::vector<CombatEffectBox>& boxes,
     m_program->setUniform("viewProjection",viewProjection);
     m_buffer->setData(m_vertices.size()*sizeof(Vertex),m_vertices.data(),GL_STREAM_DRAW);
     m_array->bind();
+#ifdef __EMSCRIPTEN__
+    // WebGL 2 has no glMultiDrawArrays.
+    for (size_t i=0;i<m_counts.size();++i) glDrawArrays(GL_TRIANGLE_STRIP,m_firsts[i],m_counts[i]);
+#else
     glMultiDrawArrays(GL_TRIANGLE_STRIP,m_firsts.data(),m_counts.data(),
         static_cast<GLsizei>(m_counts.size()));
+#endif
     glDepthMask(depthMask);
     if (!depth) glDisable(GL_DEPTH_TEST);
     if (!blend) glDisable(GL_BLEND);
