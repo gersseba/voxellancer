@@ -36,6 +36,7 @@ private:
     };
 
     std::map<NodeId, Entry> m_nodes;
+    std::map<NodeId, Entry> m_docks;   // the landing dock on each planet's sunward side
     std::map<FleetId, Entry> m_fleets;
     unsigned m_generation = 0;
 
@@ -57,6 +58,7 @@ private:
 
     void placeCamera(World& world);
     void syncNode(World& world, const ConquestSession& session, const Node& node);
+    void syncDock(World& world, const ConquestSession& session, const Node& node);
     void syncFleet(World& world, const ConquestSession& session, FleetId id, const Fleet& fleet);
     void clear();
 };

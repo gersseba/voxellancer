@@ -116,6 +116,9 @@ struct OwnedShip {
     std::uint8_t thruster = 0;  // index of a ThrusterTier
     std::vector<Gear> weaponGear;   // parallel to `weapons`; a missing entry is Mk I
     Gear shieldGear, energyGear, thrusterGear;
+    // Shield, reactor and thruster voxels can carry parts of different Mk: voxels per Mk (index mk-1). Empty means
+    // every voxel carries the part of the gear's Mk; the gear's Mk is the best Mk present.
+    std::vector<std::uint16_t> shieldMix, energyMix, thrusterMix;
     float condition = 1.0f;     // 1 = repaired; a routed fleet comes home badly damaged, docking repairs it
     // The player's ships carry hired crew; the ships of other fleets are taken as fully crewed.
     bool playerOwned = false;
@@ -134,6 +137,11 @@ CrewNeeds crewCount(const OwnedShip& ship);
 CrewEffects crewOf(const OwnedShip& ship);
 // The flagship is flown by the player; every other player ship needs a hired captain.
 bool hasCaptain(const OwnedShip& ship);
+// Whether the player serves on this ship, and whether every role the hull needs is filled.
+bool hasPlayer(const OwnedShip& ship);
+bool fullyCrewed(const OwnedShip& ship);
+// The roles still missing, e.g. "1 CAPTAIN, 2 GUNNERS"; empty when fully crewed.
+std::string missingCrew(const OwnedShip& ship);
 // Wages of the ship's crew per year.
 std::uint32_t wageBill(const OwnedShip& ship);
 
@@ -159,6 +167,13 @@ void armEnemy(OwnedShip& ship);
 float powerSupply(const OwnedShip& ship);
 float powerLoad(const OwnedShip& ship);
 float powerRatio(const OwnedShip& ship);
+// The voxels of a shield, reactor or thruster slot at each Mk (index mk-1), the average power one of them
+// supplies, and the price of the fitted parts.
+using PartMix = std::array<unsigned, gear::MaxMk>;
+PartMix partMix(const OwnedShip& ship, gear::ModSlot slot);
+void setPartMix(OwnedShip& ship, gear::ModSlot slot, const PartMix& mix);
+float partPower(const OwnedShip& ship, gear::ModSlot slot);
+std::uint32_t partsValue(const OwnedShip& ship, gear::ModSlot slot);
 // Why gear cannot be fitted, or an empty string.
 std::string whyNotWeapon(const OwnedShip& ship, std::size_t slot, std::uint8_t weapon, unsigned mk, unsigned mod);
 std::string whyNotShield(const OwnedShip& ship, unsigned mk, unsigned mod);

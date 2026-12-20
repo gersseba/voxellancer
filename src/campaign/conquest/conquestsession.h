@@ -56,11 +56,12 @@ public:
     // Longest simulated step per update call; a slow frame is not allowed to skip through the map.
     static constexpr float MaxStepSeconds = 0.1f;
     static constexpr unsigned MaxWave = 8, MaxActiveJobs = 3, OffersPerStation = 3;
-    // A captive takes this much room in the hold (a unit of cargo takes one).
-    static constexpr unsigned CaptiveSpace = 3;
+    // The hold is counted in fiftieths of a space: a unit of cargo or a captive takes one space (CargoScale), a
+    // weapon a tenth, and a rocket, shield, reactor or thruster part, or a mod, a fiftieth.
+    static constexpr unsigned CargoScale = 50, CaptiveSpace = 1;
     static constexpr std::uint32_t StartCredits = 800;
     // Fitting targets besides the hardpoints 0..n-1.
-    static constexpr int ShieldSlot = 100, ReactorSlot = 101, LauncherSlot = 102, ThrusterSlot = 103;
+    static constexpr int ShieldSlot = 100, ReactorSlot = 101, LauncherSlot = 102, ThrusterSlot = 103, CrewSlot = 104;
 
     explicit ConquestSession(std::uint32_t seed = 1);
     virtual ~ConquestSession() = default;
@@ -173,7 +174,7 @@ public:
     virtual bool demandContact(bool ransom);
     // The camera on the map, one continuous zoom: fully out shows the whole system, closer in it follows
     // the player's fleet (plus a pan). The view is local to a client and not part of the game state.
-    static constexpr float MinZoom = 0.26f, MaxZoom = 5.0f;
+    static constexpr float MinZoom = 0.09f, MaxZoom = 5.0f;
     glm::vec2 viewCenter() const { return m_viewCenter; }
     float viewZoom() const { return m_viewZoom; }
     void zoomView(float factor);
@@ -200,6 +201,10 @@ public:
     // Docking: only an idle fleet at a trading node that is not held by an enemy.
     bool canDock() const;
     virtual bool dock();
+    // A base outside the map for trying gear: one ship of the hull, unlimited funds and every item of every tier on
+    // the shelf. Undocking leaves it like any other base.
+    void enterVirtualBase(std::uint8_t hull);
+    bool virtualBase() const { return m_virtualBase; }
     virtual void undock();
     // A hidden wreck, once found, can be salvaged once for rare gear; a base of someone else can
     // be stormed with the whole fleet and then pays its yearly tax to the player.
@@ -226,8 +231,12 @@ public:
     // pays a ransom, a lawful base a bounty for criminals, and a freeport of the outlaws takes anybody cheaply.
     std::uint32_t ransomPrice(FactionId captive) const;
     virtual bool ransomCaptives(FactionId captive, unsigned count);
+    // Whole spaces in use (rounded up) and in total; cargoLoad() counts fiftieths of a space.
     unsigned cargoUsed() const;
     unsigned cargoCapacity() const;
+    unsigned cargoLoad() const;
+    // Fiftieths of a space still free; a virtual base has no limit.
+    unsigned cargoFree() const;
     virtual bool buy(Good good, unsigned amount);
     virtual bool sell(Good good, unsigned amount);
 
@@ -239,19 +248,22 @@ public:
 
     // The armoury: gear bought but not fitted. A weapon, shield, reactor or thruster of a Mk, or a mod.
     struct Item {
-        enum Kind : std::uint8_t { Weapon, Shield, Reactor, Mod, Launcher, Thruster };
+        enum Kind : std::uint8_t { Weapon, Shield, Reactor, Mod, Launcher, Thruster, Rocket };
         std::uint8_t kind = Weapon;
-        std::uint8_t id = 0;    // catalog id, energy or thruster tier, or gear::Mod for a mod
+        std::uint8_t id = 0;    // catalog id, energy or thruster tier, rocket type, or gear::Mod for a mod
         std::uint8_t mk = 1;
-        // Shields, reactors and thrusters are made for a number of voxels and priced by it; they only fit a ship
-        // with no more of them.
+        // Shields, reactors and thrusters come as parts for one voxel each, and rockets one by one: a stack of
+        // `voxels` of them. Stacks of the same kind, id and Mk merge.
         std::uint16_t voxels = ReferenceVoxels;
+        bool stacks() const { return kind == Shield || kind == Reactor || kind == Thruster || kind == Rocket; }
         bool operator==(const Item& other) const {
             return kind == other.kind && id == other.id && mk == other.mk && voxels == other.voxels;
         }
     };
     // Gear sized to a hull: the item for its shield, reactor or thruster voxels (other gear is unchanged).
     static Item sizedFor(Item item, std::uint8_t hull);
+    // Fiftieths of a space the whole item (a stack counts all its parts) takes in the hold.
+    static unsigned spaceOf(const Item& item);
     const std::vector<Item>& inventory() const { return m_items; }
     // The docked station owner's stock (Mk I-IV and the mods of its faction family).
     std::vector<Item> armouryStock() const;
@@ -271,6 +283,16 @@ public:
     // Shields, reactors and thrusters are made for the ship they are bought for.
     virtual bool buyGear(std::size_t stockIndex, std::size_t forShip = 0);
     virtual bool sellGear(std::size_t inventoryIndex);
+    // The trade screen's transfers: `count` units of a stock item bought, or of an inventory item sold. A unit is
+    // one weapon, mod or launcher, or one part or rocket of a stack.
+    virtual bool buyItems(std::size_t stockIndex, unsigned count);
+    virtual bool sellItems(std::size_t inventoryIndex, unsigned count);
+    // Puts `count` parts of an inventory stack into the voxels of the shield, reactor or thruster slot. The voxels
+    // that give way go back to the inventory: the weakest ones when upgrading, the strongest when downgrading.
+    virtual bool assignParts(std::size_t ship, int slot, std::size_t inventoryIndex, unsigned count);
+    // Moves rockets between the inventory and the ship's launcher (the bay holds LauncherCapacity spaces).
+    virtual bool loadRockets(std::size_t ship, std::size_t inventoryIndex, unsigned count);
+    virtual bool unloadRockets(std::size_t ship, std::size_t stack, unsigned count);
     // Fits the item to a hardpoint (slot), ShieldSlot or ReactorSlot; the old part returns to the inventory.
     virtual bool fitGear(std::size_t ship, int slot, std::size_t inventoryIndex);
     // Takes gear (what 0) or its mod (what 1) off a slot into the inventory; a reactor cannot be removed.
@@ -289,6 +311,15 @@ public:
     virtual bool hire(std::size_t offerIndex);
     // Sends a crew member away: from a ship, or (ship == ships().size()) from the reserve.
     virtual bool dismiss(std::size_t ship, std::size_t crewIndex);
+    // Moves somebody from the reserve (crew in the hold) to a place on the ship that is still open for their
+    // role. The player is a captain: the ship the player joins becomes the flagship that the player flies.
+    virtual bool assignCrew(std::size_t ship, std::size_t reserveIndex);
+    // Moves a crew member of the ship into the hold; they take a cargo space (the player does not).
+    virtual bool unassignCrew(std::size_t ship, std::size_t crewIndex);
+    // Why the fleet cannot leave the station (the player has no ship, or a ship lacks crew); empty if it can.
+    std::string undockProblem() const;
+    // Crew in the hold take one cargo space each; the player does not.
+    unsigned crewInHold() const;
     // Faction membership: one at a time, joined at the bar of a base the faction owns, left for free.
     // Members are welcome at the faction's bases and refused by its enemies.
     FactionId membership() const { return m_world.member(m_player); }
@@ -394,8 +425,15 @@ protected:
     bool run(const cmd::RansomCaptives&);
     bool run(const cmd::FitGear&);
     bool run(const cmd::UnfitGear&);
+    bool run(const cmd::BuyItems&);
+    bool run(const cmd::SellItems&);
+    bool run(const cmd::AssignParts&);
+    bool run(const cmd::LoadRockets&);
+    bool run(const cmd::UnloadRockets&);
     bool run(const cmd::Hire&);
     bool run(const cmd::Dismiss&);
+    bool run(const cmd::AssignCrew&);
+    bool run(const cmd::UnassignCrew&);
     bool run(const cmd::JoinFaction&);
     bool run(const cmd::LeaveFaction&);
     bool run(const cmd::BuyRocket&);
@@ -420,6 +458,10 @@ protected:
     std::uint32_t scaleReward(std::uint32_t reward) const;
     std::vector<std::size_t> fieldedIndices() const;
     void autoCrew();
+    // The first ship with an open place for the role, or ships().size().
+    std::size_t openPlace(std::uint8_t role) const;
+    // Makes sure the player serves somewhere: old data and a lost flagship leave the player in the hold.
+    void ensurePlayer();
     void refreshOffers();
     void payWages();
     void chargeYear();
@@ -460,6 +502,7 @@ protected:
     unsigned m_layoutRevision = 0;
     bool m_debugCommands = false;
     bool m_invulnerable = false, m_unlimitedFunds = false;
+    bool m_virtualBase = false;
     std::optional<bool> m_forcedResult;
     bool m_endRequested = false;
 

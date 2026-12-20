@@ -1,0 +1,43 @@
+# Conquest fleet: buy a crewless ship, fail to undock, crew it in the armoury and the bar, then fly it.
+conquest
+wait 6
+expect mode Map
+key D
+wait 1
+expect mode Docked
+credits 20000
+key 3
+wait 0.5
+key ENTER
+wait 0.5
+expect ships 2
+shot 01_shipyard_crewless
+key U
+wait 0.5
+expect mode Docked
+shot 02_undock_blocked
+key 4
+wait 0.5
+click 0.475 0.69
+wait 0.5
+shot 03_armoury_crew
+key 5
+wait 0.5
+click 0.2 0.28
+wait 1
+shot 03b_bar_table
+key ENTER
+wait 0.5
+shot 04_bar_hired
+key 4
+wait 0.5
+click 0.475 0.69
+wait 0.3
+shot 05_armoury_hired
+key 3
+wait 0.5
+shot 06_shipyard_crewed
+key U
+wait 1
+expect mode Map
+dump

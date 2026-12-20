@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 
 #include <glm/gtc/constants.hpp>
@@ -32,7 +33,7 @@
 #endif
 
 namespace {
-    CombatSetup rangeSetup() {
+    CombatSetup rangeSetup(std::optional<ShipLoadout> fighter = {}) {
         CombatSetup setup;
         CombatShipSetup target;
         target.loadout = conquest::stockLoadout("capital");
@@ -46,12 +47,12 @@ namespace {
         setup.ships.push_back(target);
 
         CombatShipSetup player;
-        player.loadout = conquest::stockLoadout("bolt");
+        player.loadout = fighter ? *fighter : conquest::stockLoadout("bolt");
         player.name = "Weapon range fighter";
         player.side = CombatSide::Player;
         player.invulnerable = true;
-        // selectGun mounts the one gun being tested.
-        player.unarmed = true;
+        // Without a fit, selectGun mounts the one gun being tested.
+        player.unarmed = !fighter;
         player.unlimitedEnergy = true;
         setup.ships.push_back(player);
         return setup;
@@ -61,9 +62,13 @@ namespace {
 WeaponRangeScenario::WeaponRangeScenario(World& world) : CombatScenario(world, rangeSetup()) {
 }
 
+WeaponRangeScenario::WeaponRangeScenario(World& world, ShipLoadout fighter):
+    CombatScenario(world, rangeSetup(std::move(fighter))), m_fitted(true) {
+}
+
 void WeaponRangeScenario::populateWorld() {
     CombatScenario::populateWorld();
-    selectGun(0);
+    if (!m_fitted) selectGun(0);
 }
 
 void WeaponRangeScenario::selectGun(std::size_t index) {

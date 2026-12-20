@@ -28,6 +28,7 @@
 #include <array>
 #include <chrono>
 #include <filesystem>
+#include <numeric>
 #include <set>
 #include <thread>
 
@@ -44,7 +45,7 @@ namespace {
         session.undock();
         for (const auto& entry : session.world().nodes())
             if (entry.second.name == name) session.travel(entry.first);
-        for (int i = 0; i < 1500 && session.mode() == ConquestSession::Mode::Map; ++i) session.update(0.1f);
+        for (int i = 0; i < 9000 && session.mode() == ConquestSession::Mode::Map; ++i) session.update(0.1f);
         session.dock();
         return session.mode() == ConquestSession::Mode::Docked;
     }
@@ -75,7 +76,7 @@ namespace {
             world.tick(0.1f);
             for (int i = 0; i < 4000 && !world.engagements().empty(); ++i) world.tick(0.1f);
         }
-        template <class Condition> bool run(Condition done, int steps = 1500) {
+        template <class Condition> bool run(Condition done, int steps = 9000) {
             for (int i = 0; i < steps && !done(); ++i) world.tick(0.1f);
             return done();
         }
@@ -621,7 +622,7 @@ go_bandit([] {
         auto sail = [](ConquestSession& session, const char* name) {
             for (const auto& entry : session.world().nodes())
                 if (entry.second.name == name) session.travel(entry.first);
-            for (int i = 0; i < 1500 && session.mode() == ConquestSession::Mode::Map; ++i)
+            for (int i = 0; i < 9000 && session.mode() == ConquestSession::Mode::Map; ++i)
                 session.update(0.1f);
         };
 
@@ -698,9 +699,9 @@ go_bandit([] {
             AssertThat(session.detailed(), IsTrue());
             const auto ours = session.world().fleet(*session.playerFleet())->position;
             AssertThat(glm::length(session.viewCenter() - ours) < 0.01f, IsTrue());
-            session.setZoom(1.0f);
+            session.setZoom(ConquestSession::MinZoom);
             for (int i = 0; i < 80; ++i) session.update(0.1f);
-            AssertThat(session.viewZoom() < 1.1f, IsTrue());
+            AssertThat(session.viewZoom() < 0.2f, IsTrue());
             AssertThat(session.detailed(), IsFalse());
             AssertThat(glm::length(session.viewCenter()) < 0.1f, IsTrue());
             session.zoomView(100.0f);
@@ -1084,7 +1085,7 @@ go_bandit([] {
             const auto credits = session.credits();
             session.undock();
             session.travel(destination);
-            for (int i = 0; i < 1500 && session.mode() == ConquestSession::Mode::Map; ++i)
+            for (int i = 0; i < 9000 && session.mode() == ConquestSession::Mode::Map; ++i)
                 session.update(0.1f);
             if (session.mode() == ConquestSession::Mode::Docked)
                 AssertThat(session.credits(), Equals(credits + reward));
@@ -1818,6 +1819,129 @@ go_bandit([] {
             AssertThat(report.fleetsMin > 0u, IsTrue());
             AssertThat(report.longestEngagement <= MaxEngagementSeconds + 1.0f, IsTrue());
             AssertThat(report.mostEngagements < 40u, IsTrue());
+        });
+    });
+
+    describe("the virtual base", [] {
+        it("sells every item of every tier for free and keeps the fit between visits", [] {
+            loadData();
+            ConquestSession session;
+            session.enterVirtualBase(hullByKey("bolt"));
+            AssertThat(session.virtualBase(), IsTrue());
+            AssertThat(session.mode() == ConquestSession::Mode::Docked, IsTrue());
+            const auto stock = session.armouryStock();
+            const auto count = [&](ConquestSession::Item::Kind kind, std::uint8_t mk) {
+                return std::count_if(stock.begin(), stock.end(),
+                    [&](const auto& item) { return item.kind == kind && item.mk == mk; });
+            };
+            AssertThat(count(ConquestSession::Item::Weapon, gear::MaxMk), Equals<long>(WeaponCatalogSize));
+            AssertThat(count(ConquestSession::Item::Launcher, gear::MaxMk), Equals<long>(1));
+            AssertThat(session.rocketStock().size(), Equals<std::size_t>(rockets::TypeCount));
+            const auto credits = session.credits();
+            const auto gun = std::find_if(stock.begin(), stock.end(), [](const auto& item) {
+                return item.kind == ConquestSession::Item::Weapon && item.mk == 1; });
+            AssertThat(session.buyGear(static_cast<std::size_t>(gun - stock.begin())), IsTrue());
+            AssertThat(session.credits(), Equals(credits));
+            AssertThat(session.fitGear(0, 0, session.inventory().size() - 1), IsTrue());
+            const auto fitted = session.ships().front().weapons.front();
+            session.undock();
+            AssertThat(session.mode() == ConquestSession::Mode::Docked, IsFalse());
+            session.enterVirtualBase(hullByKey("bolt"));
+            AssertThat(session.mode() == ConquestSession::Mode::Docked, IsTrue());
+            AssertThat(session.ships().front().weapons.front(), Equals(fitted));
+        });
+    });
+
+    describe("the fleet crew", [] {
+        it("keeps a bought ship crewless, blocks undocking, and moves the player's ship to the front", [&] {
+            loadData();
+            ConquestSession session;
+            session.dock();
+            AssertThat(session.undockProblem().empty(), IsTrue());
+            AssertThat(session.buyShip(hullByKey("shuttle")), IsTrue());
+            AssertThat(session.ships().back().crew.empty(), IsTrue());
+            AssertThat(session.undockProblem().empty(), IsFalse());
+
+            const auto shuttle = session.ships().back().hull;
+            AssertThat(session.unassignCrew(0, 0), IsTrue());
+            AssertThat(session.undockProblem().empty(), IsFalse());
+            AssertThat(session.assignCrew(1, 0), IsTrue());
+            AssertThat(session.ships().front().hull, Equals(shuttle));
+            AssertThat(hasPlayer(session.ships().front()), IsTrue());
+            AssertThat(session.dismiss(0, 0), IsFalse());
+        });
+
+        it("puts the crew of a sold ship into the hold", [&] {
+            loadData();
+            ConquestSession session;
+            session.dock();
+            AssertThat(session.buyShip(hullByKey("shuttle")), IsTrue());
+            AssertThat(session.unassignCrew(0, 0), IsTrue());
+            AssertThat(session.assignCrew(1, 0), IsTrue());
+            const auto load = session.cargoLoad();
+            AssertThat(session.sellShip(0), IsTrue());
+            AssertThat(session.ships().size(), Equals(1u));
+            AssertThat(session.undockProblem().empty(), IsFalse());
+            AssertThat(session.cargoLoad(), Equals(load));  // the player takes no cargo space
+            AssertThat(session.assignCrew(0, 0), IsTrue());
+            AssertThat(session.undockProblem().empty(), IsTrue());
+        });
+    });
+
+    describe("the inventory", [] {
+        using Item = ConquestSession::Item;
+        const auto stockIndex = [](const ConquestSession& session, std::uint8_t kind, std::uint8_t mk) {
+            const auto stock = session.armouryStock();
+            for (std::size_t i = 0; i < stock.size(); ++i)
+                if (stock[i].kind == kind && (kind == Item::Rocket ? stock[i].id == mk : stock[i].mk == mk)) return i;
+            return stock.size();
+        };
+
+        it("counts weapons as a tenth and parts as a fiftieth of a cargo space", [&] {
+            loadData();
+            ConquestSession session;
+            session.enterVirtualBase(hullByKey("bolt"));
+            const auto before = session.cargoLoad();
+            AssertThat(session.buyItems(stockIndex(session, Item::Weapon, 1), 10), IsTrue());
+            AssertThat(session.cargoLoad() - before, Equals(ConquestSession::CargoScale));
+            AssertThat(session.buyItems(stockIndex(session, Item::Shield, 2), 25), IsTrue());
+            AssertThat(session.cargoLoad() - before, Equals(ConquestSession::CargoScale + 25u));
+            AssertThat(ConquestSession::CaptiveSpace, Equals(1u));
+        });
+
+        it("mixes part tiers on a ship and returns the replaced parts to the hold", [&] {
+            loadData();
+            ConquestSession session;
+            session.enterVirtualBase(hullByKey("dreadnought"));
+            const auto voxels = conquest::voxelsFor(session.ships().front().hull, gear::ModSlot::Reactor);
+            AssertThat(session.buyItems(stockIndex(session, Item::Reactor, 1), voxels), IsTrue());
+            const auto sum = [](const conquest::PartMix& mix) { return std::accumulate(mix.begin(), mix.end(), 0u); };
+            const auto total = sum(conquest::partMix(session.ships().front(), gear::ModSlot::Reactor));
+            AssertThat(session.assignParts(0, ConquestSession::ReactorSlot, session.inventory().size() - 1, 4), IsTrue());
+            const auto mix = conquest::partMix(session.ships().front(), gear::ModSlot::Reactor);
+            AssertThat(mix[0], Equals(4u));
+            AssertThat(sum(mix), Equals(total));
+            const auto& held = session.inventory();
+            AssertThat(std::any_of(held.begin(), held.end(), [](const Item& item) {
+                return item.kind == Item::Reactor && item.mk > 1 && item.voxels == 4; }), IsTrue());
+        });
+
+        it("fills a launcher bay with 50 spaces of rockets, one for barrages and up to five for the strongest", [&] {
+            loadData();
+            ConquestSession session;
+            session.enterVirtualBase(hullByKey("bolt"));
+            AssertThat(session.buyItems(stockIndex(session, Item::Launcher, 1), 1), IsTrue());
+            AssertThat(session.fitGear(0, ConquestSession::LauncherSlot, session.inventory().size() - 1), IsTrue());
+            AssertThat(conquest::rocketCapacity(session.ships().front()), Equals(rockets::LauncherCapacity));
+            std::uint8_t big = 0;
+            for (std::uint8_t id = 0; id < rockets::TypeCount; ++id)
+                if (rockets::type(id).size > rockets::type(big).size) big = id;
+            AssertThat(static_cast<unsigned>(rockets::type(big).size), Equals(5u));
+            AssertThat(session.buyItems(stockIndex(session, Item::Rocket, big), 20), IsTrue());
+            AssertThat(session.loadRockets(0, session.inventory().size() - 1, 20), IsTrue());
+            AssertThat(conquest::rocketsUsed(session.ships().front()), Equals(rockets::LauncherCapacity));
+            AssertThat(session.unloadRockets(0, 0, 4), IsTrue());
+            AssertThat(conquest::rocketsUsed(session.ships().front()), Equals(rockets::LauncherCapacity - 4 * 5));
         });
     });
 

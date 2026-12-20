@@ -127,9 +127,9 @@ freighters, miner and gunships). The designs are code (`tools/ship-kit.py` recip
   `Class.variant` key (missing variant: `Class.1`);
 - `tools/generate-ships.py` builds a ship from its blueprint and falls back to the generic extruded hull
   (printing a note) when the faction has no entry or the recipe fails a check or cannot carry the mounts;
-- `python3 prototypes/ship-prototypes.py --faction <key>` previews a faction's roster (renders, functional renders
-  with one color per special voxel, sheet, result table) in `prototypes/factions/<key>/` without touching `data/`.
-  The approved prototype renders are kept in `prototypes/ships/`.
+- `python3 tmp/ship-prototypes.py --faction <key>` previews a faction's roster (renders, functional renders
+  with one color per special voxel, sheet, result table) in `tmp/factions/<key>/` without touching `data/`.
+  The approved prototype renders are kept in `tmp/ships/`.
 
 Gun rule: a mount is a single voxel, so it must sit where a gun visibly is: at the tip of a 1-voxel barrel under a
 wing's front edge (inner barrels longer than outer so each tip stays the widest voxel of its row), or on the
@@ -143,7 +143,7 @@ reviewing the renders. Ashen still lacks its own organic part kit.
 ## Bounty Hunters
 
 The vertical design with more variety. The recipes for the archetypes the faction fields (fighters 1-3, heavy fighters 1-3,
-bomber 1, gunships 1-2) are generated from `tools/ship-blueprints.ini`; the other recipes stay prototype-only. Prototyped in `prototypes/bounty-hunters.py` (renders in `prototypes/bounty_hunters/`).
+bomber 1, gunships 1-2) are generated from `tools/ship-blueprints.ini`; the other recipes stay prototype-only. Prototyped in `tmp/bounty-hunters.py` (renders in `tmp/bounty_hunters/`).
 Derived from the reference images: a narrow, tall spine, a swept dorsal blade, a ventral blade or keel, a dark tail barrel
 around the engines, forward gun lances or a flat delta wing carrying the guns, and a gondola slung under the hull.
 
@@ -185,8 +185,8 @@ Per archetype (only the ones the faction fields):
 | hive | Corvette 1 | an octopus: a broad mantle, 8 arms trailing back, guns on the flanks | colony guard |
 | leviathan | Battleship 1 | an octopus with a ridged mantle crown, 8 thick arms with secondary branches, guns along the flanks | boss |
 
-Prototype: `python3 prototypes/ashen.py` renders the seven hulls (iso, top and functional views, sheet, result table) into
-`prototypes/ashen/`; every hull passes the layout checks and hits its voxel target. Differences from the concept above:
+Prototype: `python3 tmp/ashen.py` renders the seven hulls (iso, top and functional views, sheet, result table) into
+`tmp/ashen/`; every hull passes the layout checks and hits its voxel target. Differences from the concept above:
 - No prongs ahead of the hull: the guns are flush with the dome (surface voxels on its widest edge, three voxels apart,
   front to back) and the nose gun is the nose voxel itself. The spiker's crown became dorsal spines.
 - Each hull has its own mix of alien details: pits carved into the dome, thin side fins, a dorsal fin, short side arms

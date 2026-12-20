@@ -46,6 +46,10 @@ namespace {
             out.put(ship.energyGear.mk);
             out.put(ship.energyGear.mod);
             out.put(ship.thrusterGear.mk);
+            for (const auto* mix : {&ship.shieldMix, &ship.energyMix, &ship.thrusterMix}) {
+                out.put(static_cast<std::uint8_t>(mix->size()));
+                for (const auto voxels : *mix) out.put(voxels);
+            }
             out.put(static_cast<std::uint8_t>(ship.weapons.size()));
             for (std::size_t i = 0; i < ship.weapons.size(); ++i) {
                 out.put(ship.weapons[i]);
@@ -81,7 +85,20 @@ namespace {
             item.id = in.get<std::uint8_t>();
             item.mk = in.get<std::uint8_t>();
             item.voxels = in.get<std::uint16_t>();
+            if (item.kind > ConquestSession::Item::Rocket || (item.kind == ConquestSession::Item::Rocket && item.id >= rockets::TypeCount))
+                throw std::runtime_error("bad item");
         }
+    }
+
+    // A mix must add up to the slot's voxels and stay within the hull's tier cap.
+    bool validMix(const OwnedShip& ship, const std::vector<std::uint16_t>& mix, gear::ModSlot slot) {
+        if (mix.empty()) return true;
+        unsigned total = 0;
+        for (std::size_t i = 0; i < mix.size(); ++i) {
+            if (mix[i] && i + 1 > maxMk(ship.hull, slot)) return false;
+            total += mix[i];
+        }
+        return total == voxelsFor(ship.hull, slot);
     }
 
     // Rejects ids that a hand-edited save or a bad message could smuggle in.
@@ -90,6 +107,8 @@ namespace {
             ship.thrusterGear.mk < 1 || ship.thrusterGear.mk > maxMk(ship.hull, gear::ModSlot::Thruster) ||
             ship.shieldGear.mk < 1 || ship.shieldGear.mk > maxMk(ship.hull, gear::ModSlot::Shield) ||
             ship.energyGear.mk < 1 || ship.energyGear.mk > maxMk(ship.hull, gear::ModSlot::Reactor) ||
+            !validMix(ship, ship.shieldMix, gear::ModSlot::Shield) || !validMix(ship, ship.energyMix, gear::ModSlot::Reactor) ||
+            !validMix(ship, ship.thrusterMix, gear::ModSlot::Thruster) ||
             !gear::validMod(ship.shieldGear.mod) || !gear::validMod(ship.energyGear.mod))
             throw std::runtime_error("bad ship");
         for (std::size_t i = 0; i < ship.weapons.size(); ++i)
@@ -114,6 +133,12 @@ namespace {
             ship.energyGear.mk = in.get<std::uint8_t>();
             ship.energyGear.mod = in.get<std::uint8_t>();
             ship.thrusterGear.mk = in.get<std::uint8_t>();
+            for (auto* mix : {&ship.shieldMix, &ship.energyMix, &ship.thrusterMix}) {
+                const auto size = in.get<std::uint8_t>();
+                if (size != 0 && size != gear::MaxMk) throw std::runtime_error("bad ship");
+                mix->assign(size, 0);
+                for (auto& voxels : *mix) voxels = in.get<std::uint16_t>();
+            }
             ship.weapons.assign(in.get<std::uint8_t>(), 0);
             ship.weaponGear.assign(ship.weapons.size(), Gear());
             for (std::size_t i = 0; i < ship.weapons.size(); ++i) {
@@ -217,10 +242,17 @@ bool ConquestSession::run(const cmd::Demand& c) {
 bool ConquestSession::run(const cmd::RansomCaptives& c) { return ransomCaptives(c.captive, c.count); }
 bool ConquestSession::run(const cmd::FitGear& c) { return fitGear(c.ship, c.slot, c.inventoryIndex); }
 bool ConquestSession::run(const cmd::UnfitGear& c) { return unfitGear(c.ship, c.slot, c.what); }
+bool ConquestSession::run(const cmd::BuyItems& c) { return buyItems(c.stockIndex, c.count); }
+bool ConquestSession::run(const cmd::SellItems& c) { return sellItems(c.inventoryIndex, c.count); }
+bool ConquestSession::run(const cmd::AssignParts& c) { return assignParts(c.ship, c.slot, c.inventoryIndex, c.count); }
+bool ConquestSession::run(const cmd::LoadRockets& c) { return loadRockets(c.ship, c.inventoryIndex, c.count); }
+bool ConquestSession::run(const cmd::UnloadRockets& c) { return unloadRockets(c.ship, c.stack, c.count); }
 bool ConquestSession::run(const cmd::JoinFaction&) { return joinFaction(); }
 bool ConquestSession::run(const cmd::LeaveFaction&) { return leaveFaction(); }
 bool ConquestSession::run(const cmd::Hire& c) { return hire(c.offerIndex); }
 bool ConquestSession::run(const cmd::Dismiss& c) { return dismiss(c.ship, c.crewIndex); }
+bool ConquestSession::run(const cmd::AssignCrew& c) { return assignCrew(c.ship, c.reserveIndex); }
+bool ConquestSession::run(const cmd::UnassignCrew& c) { return unassignCrew(c.ship, c.crewIndex); }
 bool ConquestSession::run(const cmd::BuyRocket& c) { return buyRocket(c.ship, c.type, c.count); }
 bool ConquestSession::run(const cmd::SellRocket& c) { return sellRocket(c.ship, c.stack, c.count); }
 bool ConquestSession::run(const cmd::MoveRocket& c) { return moveRocket(c.ship, c.stack, c.direction); }

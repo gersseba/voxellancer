@@ -52,8 +52,8 @@ FleetId ConquestWorld::addFleet(FactionId faction, FleetShips ships, NodeId at, 
     fleet.strength = fleetRating(ships);
     fleet.ships = std::move(ships);
     fleet.at = at;
-    fleet.offset = {0, -arriveRange(m_nodes.at(at).kind)};
-    fleet.position = m_nodes.at(at).position + fleet.offset;
+    fleet.offset = m_nodes.at(at).kind == NodeKind::Planet ? glm::vec2(0) : glm::vec2(0, -arriveRange(m_nodes.at(at).kind));
+    fleet.position = m_nodes.at(at).dockPoint() + fleet.offset;
     fleet.roaming = roaming;
     fleet.home = at;
     updateSpeed(fleet);
@@ -281,8 +281,7 @@ void ConquestWorld::setPace(FleetId id, float pace) {
 }
 
 void ConquestWorld::updateSpeed(Fleet& fleet) const {
-    const float base = fleet.player ? PlayerSpeed : speedOf(factionRole(fleet.faction));
-    fleet.speed = base * fleetSpeedFactor(fleet.ships) * fleet.pace * biomeAt(fleet.position, fleet.ships).speed;
+    fleet.speed = TopMapSpeed * fleetSpeedFactor(fleet.ships) * fleet.pace * biomeAt(fleet.position, fleet.ships).speed;
 }
 
 bool ConquestWorld::order(FleetId id, NodeId destination) {
@@ -553,7 +552,7 @@ void ConquestWorld::extrapolate(float seconds) {
         auto& fleet = entry.second;
         if (fleet.state == FleetState::InCombat) continue;
         if (!fleet.moving) {
-            if (fleet.at && m_nodes.count(fleet.at)) fleet.position = m_nodes.at(fleet.at).position + fleet.offset;
+            if (fleet.at && m_nodes.count(fleet.at)) fleet.position = m_nodes.at(fleet.at).dockPoint() + fleet.offset;
             continue;
         }
         const auto found = m_nodes.find(fleet.follow);
@@ -566,7 +565,7 @@ void ConquestWorld::extrapolate(float seconds) {
             }
             continue;
         }
-        const auto goal = fleet.follow && found != m_nodes.end() ? found->second.position : fleet.destination;
+        const auto goal = fleet.follow && found != m_nodes.end() ? found->second.dockPoint() : fleet.destination;
         const float range = fleet.follow && found != m_nodes.end() ? arriveRange(found->second.kind) : StopRange;
         const float distance = glm::length(goal - fleet.position);
         if (distance <= range) continue;

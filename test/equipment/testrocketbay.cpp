@@ -86,7 +86,7 @@ go_bandit([]() {
         it("respects capacity by rocket size and the reorder", []() {
             rockets::Bay bay(4, 6);
             AssertThat(bay.add(rockets::idOf("torpedo"), 3), Equals(1u));
-            AssertThat(bay.add(rockets::idOf("dart"), 5), Equals(2u));
+            AssertThat(bay.add(rockets::idOf("dart"), 5), Equals(1u));
             AssertThat(bay.used(), Equals(6u));
             AssertThat(bay.move(0, 1), IsTrue());
             AssertThat(bay.launch(), Equals(rockets::idOf("dart")));
@@ -103,10 +103,10 @@ go_bandit([]() {
             AssertThat(bay.launch(), Equals(rockets::idOf("barrage")));
         });
 
-        it("scales the capacity with the hull and the launcher Mk", []() {
-            AssertThat(rockets::capacity("Fighter", 1), Equals(8u));
-            AssertThat(rockets::capacity("Battleship", 5), Equals(84u));
-            AssertThat(rockets::capacity("Freighter", 1), Equals(4u));
+        it("gives every launcher the same capacity", []() {
+            AssertThat(rockets::capacity("Fighter", 1), Equals(50u));
+            AssertThat(rockets::capacity("Battleship", 5), Equals(50u));
+            AssertThat(rockets::capacity("Freighter", 1), Equals(50u));
         });
 
         it("lets the AI judge homing range, cone and accuracy", []() {

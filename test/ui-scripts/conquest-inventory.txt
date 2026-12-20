@@ -1,0 +1,51 @@
+# Conquest inventory: trade screen filters and a pending trade, then the armoury.
+conquest
+wait 6
+expect mode Map
+key D
+wait 1
+expect mode Docked
+credits 50000
+wait 0.5
+shot 01_trade_commodities
+click 0.2 0.29 right
+click 0.2 0.338
+wait 0.5
+shot 02_trade_pending
+key RIGHT
+wait 0.3
+shot 03_trade_weapons
+key RIGHT
+wait 0.3
+shot 04_trade_equipment
+click 0.2 0.29 right
+click 0.2 0.29 right
+click 0.2 0.338 right
+wait 0.3
+shot 05_trade_equipment_pending
+key BACKSPACE
+click 0.2 0.434 right
+click 0.2 0.482 right
+click 0.2 0.29
+wait 0.3
+key ENTER
+wait 0.5
+key PAGE_DOWN
+click 0.2 0.29 right
+wait 0.3
+shot 05b_trade_rockets
+key ENTER
+wait 0.5
+key 4
+wait 0.5
+click 0.108 0.69
+wait 0.5
+shot 06_armoury_shield_parts
+click 0.2 0.69
+wait 0.5
+shot 07_armoury_energy_parts
+click 0.47 0.69
+wait 0.5
+click 0.8 0.34
+wait 0.5
+shot 08_armoury_launcher_fitted

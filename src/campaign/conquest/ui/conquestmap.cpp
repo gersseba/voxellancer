@@ -311,9 +311,16 @@ bool ConquestMap::mouse(int button, int action, glm::vec2 pointer, ConquestSessi
     return true;
 }
 
+ConquestStation& ConquestMap::station() {
+    if (!m_station) m_station = std::make_unique<ConquestStation>();
+    return *m_station;
+}
+
 void ConquestMap::scroll(double offset, ConquestSession& session) {
     if (session.mode() != ConquestSession::Mode::Docked)
         session.zoomView(std::pow(ZoomStep, static_cast<float>(offset)));
+    else if (m_station)
+        m_station->scroll(offset);
 }
 
 // Your standing with every major faction (and which sub factions belong to it), -100..100.
@@ -378,8 +385,7 @@ void ConquestMap::drawStanding(const ConquestSession& session) {
 void ConquestMap::draw(ConquestSession& session) {
     if (session.mode() != ConquestSession::Mode::Map) m_selectedEngagement.reset();
     if (session.mode() == ConquestSession::Mode::Docked) {
-        if (!m_station) m_station = std::make_unique<ConquestStation>();
-        m_station->draw(session);
+        station().draw(session);
         return;
     }
     GLint program, array, buffer, sourceRgb, destinationRgb, sourceAlpha, destinationAlpha;

@@ -50,6 +50,7 @@ void ConquestSession::resetPlayer() {
     m_cargo.fill(0);
     m_ships = {newShip(0)};
     m_ships.front().playerOwned = true;
+    m_ships.front().crew = {playerMember()};
     m_reserve.clear();
     m_offers.clear();
     m_hired.clear();
@@ -204,7 +205,7 @@ bool ConquestSession::demandContact(bool ransom) {
     if (m_mode != Mode::Contact || !target) return false;
     const auto demand = demandOf(m_contact);
     if (!demand.possible) return fail("THIS FLEET CARRIES NOTHING WORTH TAKING OR WAS ROBBED RECENTLY");
-    const unsigned room = cargoCapacity() > cargoUsed() ? cargoCapacity() - cargoUsed() : 0;
+    const unsigned room = cargoFree() / CargoScale;
     if (!ransom && demand.cargo == 0) return fail("THIS FLEET CARRIES NO CARGO");
     if (!ransom && room == 0) return fail("NO ROOM IN THE HOLD");
     const auto faction = target->faction;
@@ -284,9 +285,30 @@ bool ConquestSession::dock() {
     return true;
 }
 
+void ConquestSession::enterVirtualBase(std::uint8_t hull) {
+    // Entering again keeps the ship and its fit.
+    if (!m_virtualBase) {
+        m_ships = {newShip(hull)};
+        m_ships.front().playerOwned = true;
+        m_ships.front().crew = {playerMember()};
+        m_reserve.clear();
+    }
+    m_virtualBase = m_unlimitedFunds = true;
+    m_mode = Mode::Docked;
+    m_tab = Tab::Hangar;
+    m_dock = 0;
+    m_message = "VIRTUAL BASE: EVERYTHING IS FREE AND AVAILABLE IN ALL TIERS";
+}
+
 void ConquestSession::undock() {
     if (m_mode != Mode::Docked) return;
+    const auto problem = undockProblem();
+    if (!problem.empty()) {
+        m_message = "CANNOT UNDOCK: " + problem;
+        return;
+    }
     m_mode = Mode::Map;
+    if (m_virtualBase) return;
     const auto grounded = m_ships.size() - fieldedIndices().size();
     m_message = grounded ? std::to_string(grounded) + " SHIP(S) STAY IN THE HANGAR: NO CAPTAIN. CLICK A SYSTEM TO SET COURSE."
                          : "UNDOCKED. CLICK A SYSTEM TO SET COURSE.";
@@ -594,7 +616,7 @@ void ConquestSession::concludeCombat(const CombatBriefing& brief, const FleetShi
     std::string bounty = advanceJobs(JobKind::Bounty, majorFaction(brief.faction), destroyed);
     if (destroyed) bounty += advanceJobs(JobKind::Blockade, majorFaction(brief.faction), destroyed);
     if (destroyed && enemyLeft == 0 && convoyLoad) {
-        const unsigned room = cargoCapacity() > cargoUsed() ? cargoCapacity() - cargoUsed() : 0;
+        const unsigned room = cargoFree() / CargoScale;
         const unsigned taken = std::min(room, convoyLoad);
         if (taken) {
             m_cargo[static_cast<std::size_t>(convoyGood)] += taken;
@@ -611,10 +633,11 @@ void ConquestSession::concludeCombat(const CombatBriefing& brief, const FleetShi
     if (destroyed && convoyRole(brief.faction)) bounty += advanceJobs(JobKind::Raid, majorFaction(brief.faction), 1);
 
     // The cargo hold shrinks with the fleet; what no longer fits is lost.
-    for (auto good = static_cast<std::size_t>(GoodCount); cargoUsed() > cargoCapacity() && good-- > 0;)
-        m_cargo[good] -= std::min(m_cargo[good], cargoUsed() - cargoCapacity());
+    const auto overflow = [this] { return cargoUsed() > cargoCapacity() ? cargoUsed() - cargoCapacity() : 0u; };
+    for (auto good = static_cast<std::size_t>(GoodCount); overflow() && good-- > 0;)
+        m_cargo[good] -= std::min(m_cargo[good], overflow());
     // Captives are the first to be lost when the fleet cannot hold them.
-    while (cargoUsed() > cargoCapacity() && !m_captives.empty()) {
+    while (overflow() && !m_captives.empty()) {
         if (!--m_captives.begin()->second) m_captives.erase(m_captives.begin());
     }
 

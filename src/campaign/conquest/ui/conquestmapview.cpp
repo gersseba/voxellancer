@@ -200,6 +200,16 @@ namespace {
     }
 
     // The typed voxel layouts of data/voxelcluster/bases; a missing file leaves the plain station.
+    // A landing pad on a short arm; its lit end (local -z) points at the sun.
+    Cells dock() {
+        Cells cells;
+        const std::uint32_t hull = 0xaab4c0, pad = 0x3d5f8f, light = 0xffd86b, stripe = 0xe8ecf2;
+        for (int z = 0; z <= 4; ++z) cells.add({0, 0, z}, hull);
+        for (int x = -2; x <= 2; ++x) for (int z = -5; z <= -1; ++z) cells.add({x, 0, z}, (x == 0 || z == -3) ? stripe : pad);
+        for (const int x : {-2, 2}) for (const int z : {-5, -1}) cells.add({x, 1, z}, light);
+        return cells;
+    }
+
     Cells baseLayout(BaseType type) {
         static std::map<BaseType, Cells> cache;
         const auto found = cache.find(type);
@@ -304,6 +314,7 @@ namespace {
 // The objects belong to the World scenario that was just loaded, which owns and clears them.
 void ConquestMapView::clear() {
     m_nodes.clear();
+    m_docks.clear();
     m_fleets.clear();
     m_hits.clear();
     m_effectFrameSet = false;
@@ -354,11 +365,35 @@ void ConquestMapView::syncNode(World& world, const ConquestSession& session, con
     if (biome) size *= 3.0f;
     auto* object = slot.object.get();
     object->transform().setScale(size);
+    if (node.kind == NodeKind::Planet) {
+        // Planets spin; their pace differs a little from one to the next.
+        const float turn = session.world().time() * (0.12f + 0.04f * float(node.id % 4));
+        object->transform().setOrientation(glm::angleAxis(turn, glm::vec3(0, 1, 0)));
+        syncDock(world, session, node);
+    }
     // The sun pulses slowly; the extra emissiveness on top of its base glows through the bloom.
     if (node.kind == NodeKind::Sun) object->setEmissiveness(0.25f + 0.25f * std::sin(session.world().time() * 1.6f));
     auto where = mapspace::toWorld(node.position, frame);
     if (biome) where.y -= 4.0f;   // clouds lie below everything else
     move(*object, where);
+}
+
+void ConquestMapView::syncDock(World& world, const ConquestSession& session, const Node& node) {
+    auto& slot = m_docks[node.id];
+    if (!slot.object.valid()) {
+        auto* object = makeObject(world, dock(), VoxelScale, glm::vec3(0), (node.name + " DOCK").c_str(), 0.0f);
+        spawn(world, object);
+        slot.object = makeHandle(object);
+    }
+    const auto frame = frameOf(session);
+    const float distance = glm::length(node.position);
+    const glm::vec2 sunward = distance > 1e-4f ? -node.position / distance : glm::vec2(0, -1);
+    // The pad rests on the surface; small worlds get a smaller one.
+    const float size = VoxelScale * frame.zoom * std::clamp(node.radius * NominalPerMapUnit / 14.0f, 0.2f, 0.5f);
+    auto* object = slot.object.get();
+    object->transform().setScale(size);
+    object->transform().setOrientation(glm::angleAxis(std::atan2(-sunward.x, -sunward.y), glm::vec3(0, 1, 0)));
+    move(*object, mapspace::toWorld(node.position + sunward * node.radius, frame));
 }
 
 void ConquestMapView::build(World& world, const ConquestSession& session) {
@@ -545,6 +580,11 @@ void ConquestMapView::update(World& world, const ConquestSession& session) {
         if (!restarted && session.world().node(it->first)) { ++it; continue; }
         remove(world, it->second.object);
         it = m_nodes.erase(it);
+    }
+    for (auto it = m_docks.begin(); it != m_docks.end();) {
+        if (!restarted && session.world().node(it->first) && session.nodeShown(*session.world().node(it->first))) { ++it; continue; }
+        remove(world, it->second.object);
+        it = m_docks.erase(it);
     }
     if (restarted) {
         for (auto& entry : m_fleets) remove(world, entry.second.object);

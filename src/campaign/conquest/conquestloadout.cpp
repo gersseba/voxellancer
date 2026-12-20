@@ -38,7 +38,7 @@ ShipLoadout toLoadout(const OwnedShip& owned) {
     const auto& curves = gear::curves();
     const auto& hull = hullInfo(owned.hull);
     const auto variant = catalogShield(owned.shield);
-    const float shieldPower = gear::shieldPower(owned.shieldGear.mk) * static_cast<float>(hull.shieldVoxels);
+    const float shieldPower = partPower(owned, gear::ModSlot::Shield) * static_cast<float>(hull.shieldVoxels);
     loadout.shieldCapacity = shieldPower * curves.shieldPerVoxel * variant.capacity * shieldMod.capacity;
     loadout.shieldRegeneration = shieldPower * curves.shieldRegenPerVoxel * variant.regeneration * shieldMod.regeneration *
         crew.shield;
@@ -46,13 +46,13 @@ ShipLoadout toLoadout(const OwnedShip& owned) {
 
     const auto& tier = energyTier(owned.energy);
     const auto reactorMod = gear::reactorModifier(static_cast<gear::Mod>(owned.energyGear.mod));
-    const float reactor = gear::reactorPower(owned.energyGear.mk);
+    const float reactor = partPower(owned, gear::ModSlot::Reactor);
     // The reserve is the hull's energy generator voxels times what one supplies, with the reactor on top.
     loadout.energyCapacity = hull.energyVoxels * curves.energyPerVoxel * tier.capacity * reactor * reactorMod.capacity;
     loadout.energyRegeneration = hull.energyVoxels * curves.energyRegenPerVoxel * tier.regeneration * reactor *
         reactorMod.regeneration * powerRatio(owned) * crew.energy;
     const auto& thruster = thrusterTier(owned.thruster);
-    const float thrust = gear::thrusterPower(owned.thrusterGear.mk);
+    const float thrust = partPower(owned, gear::ModSlot::Thruster);
     loadout.thrusterSpeed = thrust * thruster.speed;
     loadout.thrusterAcceleration = thrust * thruster.acceleration;
     loadout.thrusterTurn = thrust * thruster.turn;

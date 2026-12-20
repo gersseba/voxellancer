@@ -273,5 +273,5 @@ build `all_tests` manually and run it from the repository root.
 `test/ui-scripts/` (default `conquest-smoke.txt`), saves frames as PNG in `/tmp/vlshots`
 and prints a PASS/FAIL log. It is driven by `VL_SCRIPT` and `VL_SHOT_DIR` (see
 `src/ui/uiscript.h` for the commands: `conquest`, `wait`, `key`, `click`, `expect`, `shot`,
-`dump`, `quit`) and does nothing when `VL_SCRIPT` is unset. Add a `wait 0.5` before a `shot`
+`dump`, `quit`; `test/ui-scripts/conquest-inventory.txt` captures the trade and armoury screens) and does nothing when `VL_SCRIPT` is unset. Add a `wait 0.5` before a `shot`
 so a frame is drawn after the previous command. It needs a display and takes a window focus.

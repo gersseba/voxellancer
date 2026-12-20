@@ -72,9 +72,9 @@ assigns one per faction, class and variant (`Fighter.2 = lf_gull`) plus the fact
    gun. Thrusters sit on the rear face of the hull, not on pods.
 3. If a recipe cannot carry the mounts or fails a check, the generator prints a `note:` and falls
    back to the generic extruded hull. Prefer another recipe or look value over the fallback.
-4. Preview without writing to `data/`: `python3 prototypes/ship-prototypes.py --faction <f> [--only key]`
+4. Preview without writing to `data/`: `python3 tmp/ship-prototypes.py --faction <f> [--only key]`
    writes renders (normal and `_functional`, one color per special voxel), a sheet and a result table
-   to `prototypes/factions/<f>/`.
+   to `tmp/factions/<f>/`.
 5. Generate with `--only <key> --write-config`; look at the saved `<key>.png`.
 
 For a hand-authored model, build the `.vxl` with `tools/ship-designs.py` `write_cluster`, then

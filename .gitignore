@@ -35,3 +35,4 @@ doxygen/
 doc/*.html
 /conquest.sav
 /conquest.sav.tmp
+/tmp/

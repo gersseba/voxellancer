@@ -136,13 +136,15 @@ NodeId buildUniverse(ConquestWorld& world, std::uint32_t generation, std::map<No
         if (!named.emplace(line.at(1), id).second) line.fail("duplicate name '" + line.at(1) + "'");
     };
 
+    float haven = 0;   // the first planet's distance: its lap is the year
     for (const auto& line : readDataFile("universe.txt")) {
         const auto& kind = line.at(0);
         if (kind == "planet") {
             const float x = line.number_at(2);
             const auto faction = owner(line, 4);
             // Haven's lap is the calendar year, the rest follow Kepler.
-            const float period = YearSeconds * std::pow(x / 0.7f, 1.5f);
+            if (haven <= 0) haven = x;
+            const float period = YearSeconds * std::pow(x / haven, 1.5f);
             const auto id = world.addNode(line.at(1), NodeKind::Planet, faction, Orbit{sun, x, x / 2, line.number_at(3), period});
             world.setPlanet(id, line.number_at(5), static_cast<std::uint8_t>(line.count_at(6)));
             world.setBase(id, BaseType::Settlement);

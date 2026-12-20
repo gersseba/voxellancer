@@ -20,7 +20,7 @@ namespace {
         {"stinger",    "STINGER",        2,  730.0f,  450, 200, 3.0f, 60, 1, 0.6f,    5, "rocket_stinger", false, 1.0f},
         {"seeker",     "SEEKER",         3,  6200.0f, 1400, 220, 0.5f, 15, 2, 3.0f,   30, "rocket_seeker", false, 2.0f},
         {"hydra",      "HYDRA",          3,  10700.0f,  900, 160, 0.8f, 25, 2, 2.5f,   50, "hydra",      false, 3.0f},
-        {"torpedo",    "TORPEDO",        4, 65000.0f, 1000, 140, 0.7f, 10, 4, 5.0f,  250, "moxtar",     false, 4.0f},
+        {"torpedo",    "TORPEDO",        4, 65000.0f, 1000, 140, 0.7f, 10, 5, 5.0f,  250, "moxtar",     false, 4.0f},
     };
     Type Types[TypeCount]{Defaults[0], Defaults[1], Defaults[2], Defaults[3], Defaults[4], Defaults[5]};
 }
@@ -47,15 +47,6 @@ float capacityBonus(unsigned launcherMk) { return 0.1f * (gear::clampMk(launcher
 
 std::uint32_t launcherPrice(unsigned mk) { return gear::price(LauncherBasePrice, mk); }
 
-unsigned capacity(const std::string& archetype, unsigned launcherMk) {
-    unsigned base = 4;
-    if (archetype == "Fighter") base = 8;
-    else if (archetype == "HeavyFighter") base = 12;
-    else if (archetype == "Bomber") base = 30;
-    else if (archetype == "Gunship") base = 16;
-    else if (archetype == "Corvette") base = 24;
-    else if (archetype == "Battleship") base = 60;
-    return static_cast<unsigned>(base * (1.0f + capacityBonus(launcherMk)) + 0.5f);
-}
+unsigned capacity(const std::string&, unsigned) { return LauncherCapacity; }
 
 }

@@ -41,7 +41,7 @@ bool ConquestSession::acceptJob(std::uint32_t id) {
         return false;
     if (activeJobs() >= MaxActiveJobs) return fail("TOO MANY ACTIVE JOBS");
     if (found->kind == JobKind::Deliver) {
-        if (cargoUsed() + found->amount > cargoCapacity()) return fail("NOT ENOUGH CARGO SPACE FOR THE SHIPMENT");
+        if (found->amount * CargoScale > cargoFree()) return fail("NOT ENOUGH CARGO SPACE FOR THE SHIPMENT");
         m_cargo[static_cast<std::size_t>(found->good)] += found->amount;
     }
     if (found->kind == JobKind::Escort) {
@@ -263,7 +263,7 @@ void ConquestSession::rollLoot(const FleetShips& destroyed, FactionId faction) {
         for (const auto& ship : destroyed) {
             if (m_random() % 100 >= 75) continue;
             const auto good = static_cast<Good>(m_random() % LegalGoodCount);
-            const unsigned room = cargoCapacity() > cargoUsed() ? cargoCapacity() - cargoUsed() : 0;
+            const unsigned room = cargoFree() / CargoScale;
             const unsigned units = std::min(room, std::max(1u, hullInfo(ship.hull).cargo * (30 + m_random() % 31) / 100));
             if (!units) continue;
             m_cargo[static_cast<std::size_t>(good)] += units;
@@ -277,7 +277,7 @@ void ConquestSession::rollLoot(const FleetShips& destroyed, FactionId faction) {
             if (m_random() % 100 >= 40) continue;
             const unsigned crew = hullInfo(ship.hull).cargo >= 30 ? 2u : 1u;
             for (unsigned i = 0; i < crew; ++i) {
-                if (cargoCapacity() < cargoUsed() + CaptiveSpace) { ++escaped; continue; }
+                if (cargoFree() < CaptiveSpace * CargoScale) { ++escaped; continue; }
                 ++m_captives[majorFaction(faction)];
                 ++captured;
             }

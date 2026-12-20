@@ -216,7 +216,7 @@ void GamePlay::loadScenario(int i) {
         m_scenario.reset(new AiDuelScenario(world, m_aiDuel));
         break;
     case WeaponRangeScenario::ScenarioId:
-        m_scenario.reset(new WeaponRangeScenario(world));
+        m_scenario.reset(m_rangeLoadout ? new WeaponRangeScenario(world, *m_rangeLoadout) : new WeaponRangeScenario(world));
         break;
     case ConquestCombatScenario::ScenarioId:
         m_scenario.reset(new ConquestCombatScenario(world, {m_conquestPlan.hostiles, m_conquestPlan.fleet, m_conquestPlan.hostileShips}));
@@ -399,7 +399,7 @@ void GamePlay::createPresentationShip() {
 }
 
 void GamePlay::update(float deltaSec) {
-    if (!m_scene->developerConsoleVisible() && !m_game->mainMenuVisible())
+    if (!m_scene->virtualBaseVisible() && !m_game->mainMenuVisible())
         world().combatEffects().advance(deltaSec);
     if (!m_game->mainMenuVisible()) {
         if (auto* range = weaponRange()) range->update(deltaSec);

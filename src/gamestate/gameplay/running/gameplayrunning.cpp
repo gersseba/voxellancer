@@ -336,7 +336,7 @@ void GamePlayRunning::update(float deltaSec) {
     }
 
     if ((m_localScenarioActive && !m_gamePlay->game()->mainMenuVisible() &&
-            !m_gamePlay->scene().developerConsoleVisible()) ||
+            !m_gamePlay->scene().virtualBaseVisible()) ||
         (!m_remotePreview && !m_gamePlay->game()->mainMenuEnabled())) {
         m_simulationSession.advance(deltaSec);
     }

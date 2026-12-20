@@ -1,8 +1,10 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 
 #include "campaign/conquest/conquesteconomy.h"
+#include "combat/shiploadout.h"
 #include "gamestate/gamestate.h"
 #include "input/inputhandler.h"
 
@@ -76,6 +78,8 @@ public:
     // Which of the sixteen AI duels the AI lab loads; loadAiDuel switches to another one.
     void loadAiDuel(std::size_t index);
     WeaponRangeScenario* weaponRange() const;
+    // The fit the practice fighter flies with, chosen in the virtual base.
+    void setRangeLoadout(ShipLoadout loadout) { m_rangeLoadout = std::move(loadout); }
 
     virtual void update(float deltaSec) override;
 
@@ -102,6 +106,7 @@ protected:
     bool m_mouseCursorFree;
     int m_initialScenario;
     std::size_t m_aiDuel = 0;
+    std::optional<ShipLoadout> m_rangeLoadout;
     std::unique_ptr<conquest::ConquestSession> m_conquest;
     std::unique_ptr<conquest::ConquestClient> m_conquestClient;
     // The voxel scene of the conquest map; exists only while the map is shown.

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <glm/geometric.hpp>
 #include <deque>
 #include <map>
 #include <optional>
@@ -40,11 +41,11 @@ struct Orbit {
 constexpr float ArriveRange = 0.33f;     // default stopping distance from a node a fleet sails to
 // Small bodies are approached closely; planets must be left room for their solid surface.
 inline float arriveRange(NodeKind kind) {
-    return kind == NodeKind::Station || kind == NodeKind::Moon || kind == NodeKind::Wreck ? 0.1f : kind == NodeKind::Planet ? 0.2f : ArriveRange;
+    return kind == NodeKind::Station || kind == NodeKind::Moon || kind == NodeKind::Wreck ? 0.1f : kind == NodeKind::Planet ? 0.05f : ArriveRange;
 }
 constexpr float EncounterRange = 0.2f;   // loose fleets this close fight each other
 constexpr float BodyClearance = 0.05f;   // fleets keep this far off a solid body's surface
-constexpr float MapHalfWidth = 9.0f, MapHalfHeight = 4.4f;
+constexpr float MapHalfWidth = 19.0f, MapHalfHeight = 10.0f;
 constexpr float DiscoverRange = 0.25f;   // a player fleet this close finds a secret base
 constexpr float PursuitRange = 0.4f;     // armed fleets chase hostile fleets this close
 constexpr float MaxStanding = 100.0f;
@@ -63,6 +64,13 @@ struct Node {
     Orbit orbit;
     glm::vec2 position{0};
     float radius = 0;   // solid bodies (sun, planets) that fleets sail around
+    // Where fleets dock: a planet's landing dock sits on the side facing the sun (the origin), so it
+    // swings around the planet as it orbits; every other node is docked at its centre.
+    glm::vec2 dockPoint() const {
+        const float distance = glm::length(position);
+        if (kind != NodeKind::Planet || distance < 1e-4f) return position;
+        return position - position / distance * (radius + BodyClearance + 0.01f);
+    }
     // A biome covers the circle of `extent` around its position; a planet's `look` picks its palette on the map.
     BiomeType biome = BiomeType::None;
     float extent = 0;

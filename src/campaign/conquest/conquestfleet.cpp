@@ -58,14 +58,10 @@ float fleetRating(const FleetShips& ships) {
 
 float fleetSpeedFactor(const FleetShips& ships) {
     if (ships.empty()) return 1.0f;
-    float slowest = 2.0f;
-    for (const auto& ship : ships) {
-        const std::string archetype = hullInfo(ship.hull).archetype;
-        const float pace = archetype == "HeavyFighter" ? 0.95f : archetype == "Bomber" || archetype == "Gunship" ? 0.9f
-            : archetype == "Corvette" ? 0.8f : archetype == "Miner" ? 0.75f : archetype == "Freighter" ? 0.7f
-            : archetype == "Battleship" ? 0.5f : 1.0f;
-        slowest = std::min(slowest, pace);
-    }
+    // The starting ship's maxSpeed is the reference; nothing is faster than map speed 10.
+    static const float reference = hullInfo(hullByKey("swift")).speed;
+    float slowest = 1.0f;
+    for (const auto& ship : ships) slowest = std::min(slowest, hullInfo(ship.hull).speed / reference);
     return slowest / (1.0f + 0.05f * static_cast<float>(ships.size() - 1));
 }
 

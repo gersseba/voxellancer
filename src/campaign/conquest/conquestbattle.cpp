@@ -70,7 +70,7 @@ namespace {
                     guns += gunPower(catalogWeaponKey(fit.weapons[w])) * gear::gunDamage(g.mk) * modAttack(g.mod);
                 }
             const auto& tier = energyTier(fit.energy);
-            const float reactor = gear::reactorPower(fit.energyGear.mk);
+            const float reactor = partPower(fit, gear::ModSlot::Reactor);
             // A weak reactor limits the guns.
             const auto crew = crewOf(fit);
             const float supply = powerRatio(fit) * (tier.capacity + tier.regeneration) * 0.5f * (0.5f + 0.5f * reactor) *
@@ -78,7 +78,7 @@ namespace {
             Combatant c{i, shipPower(fit.hull), guns * RoundDamage * supply * crew.gunnery * tactics,
                 transport(info.archetype) ? TransportDraw : 1.0f, 0,
                 hullPoints(info.archetype) * (1.0f + 0.15f * static_cast<float>(info.variant - 1)), 0,
-                hullInfo(fit.hull).shield * catalogShield(fit.shield).capacity * gear::shieldPower(fit.shieldGear.mk) *
+                hullInfo(fit.hull).shield * catalogShield(fit.shield).capacity * partPower(fit, gear::ModSlot::Shield) *
                     gear::shieldModifier(static_cast<gear::Mod>(fit.shieldGear.mod)).capacity};
             c.hull = c.maxHull * std::max(side[i].health, 0.01f);
             c.shield = c.maxShield;

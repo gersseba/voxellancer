@@ -21,7 +21,9 @@ enum class CommandKind : std::uint8_t {
     FitGear, UnfitGear, Hire, Dismiss, DebugGrant, Options, Salvage, Claim,
     BuyRocket, SellRocket, MoveRocket, Demand, RansomCaptives, JoinFight,
     Escort, JoinEngagement,
-    EndCombat, JoinFaction, LeaveFaction
+    EndCombat, JoinFaction, LeaveFaction,
+    BuyItems, SellItems, AssignParts, LoadRockets, UnloadRockets,
+    AssignCrew, UnassignCrew
 };
 
 struct Command {
@@ -72,13 +74,21 @@ namespace cmd {
     struct Escort {};
     struct JoinEngagement { std::uint32_t engagement; bool firstSide; };
     struct EndCombat {};
+    struct BuyItems { std::size_t stockIndex; unsigned count; };
+    struct SellItems { std::size_t inventoryIndex; unsigned count; };
+    struct AssignParts { std::size_t ship; int slot; std::size_t inventoryIndex; unsigned count; };
+    struct LoadRockets { std::size_t ship; std::size_t inventoryIndex; unsigned count; };
+    struct UnloadRockets { std::size_t ship; std::size_t stack; unsigned count; };
+    struct AssignCrew { std::size_t ship; std::size_t reserveIndex; };
+    struct UnassignCrew { std::size_t ship; std::size_t crewIndex; };
     struct JoinFaction {};
     struct LeaveFaction {};
 
     using Typed = std::variant<Travel, TravelTo, Dock, Undock, Buy, Sell, BuyShip, SellShip, BuyGear, SellGear,
         AcceptJob, BeginCombat, Retreat, AutoResolve, Acknowledge, DebugEndCombat, Intercept, Attack, LeaveContact,
         FitGear, UnfitGear, Hire, Dismiss, DebugGrant, Options, Salvage, Claim, BuyRocket, SellRocket,
-        MoveRocket, Demand, RansomCaptives, JoinFight, Escort, JoinEngagement, EndCombat, JoinFaction, LeaveFaction>;
+        MoveRocket, Demand, RansomCaptives, JoinFight, Escort, JoinEngagement, EndCombat, JoinFaction, LeaveFaction,
+        BuyItems, SellItems, AssignParts, LoadRockets, UnloadRockets, AssignCrew, UnassignCrew>;
 
     Command encode(const Typed& command);
     // Null for a command that is malformed (unknown kind, a value out of range, a non-finite point).

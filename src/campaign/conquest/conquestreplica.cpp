@@ -109,6 +109,30 @@ bool ConquestReplica::unfitGear(std::size_t ship, int slot, int what) {
     return send(cmd::UnfitGear{ship, slot, what});
 }
 
+bool ConquestReplica::buyItems(std::size_t stockIndex, unsigned count) { return send(cmd::BuyItems{stockIndex, count}); }
+
+bool ConquestReplica::sellItems(std::size_t inventoryIndex, unsigned count) { return send(cmd::SellItems{inventoryIndex, count}); }
+
+bool ConquestReplica::assignParts(std::size_t ship, int slot, std::size_t inventoryIndex, unsigned count) {
+    return send(cmd::AssignParts{ship, slot, inventoryIndex, count});
+}
+
+bool ConquestReplica::loadRockets(std::size_t ship, std::size_t inventoryIndex, unsigned count) {
+    return send(cmd::LoadRockets{ship, inventoryIndex, count});
+}
+
+bool ConquestReplica::assignCrew(std::size_t ship, std::size_t reserveIndex) {
+    return send(cmd::AssignCrew{ship, reserveIndex});
+}
+
+bool ConquestReplica::unassignCrew(std::size_t ship, std::size_t crewIndex) {
+    return send(cmd::UnassignCrew{ship, crewIndex});
+}
+
+bool ConquestReplica::unloadRockets(std::size_t ship, std::size_t stack, unsigned count) {
+    return send(cmd::UnloadRockets{ship, stack, count});
+}
+
 bool ConquestReplica::acceptJob(std::uint32_t id) {
     return send(cmd::AcceptJob{id});
 }

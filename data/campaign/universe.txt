@@ -24,101 +24,101 @@
 # home   | NAME                              (where a new campaign starts)
 
 # ---- Haven: the Federation's capital, a blue-green world with a moon and a trojan cluster
-planet | HAVEN | 0.7 | 3.2 | federation | 0.13 | 0 | luxuries:85 food:80 | fuel:25 ore:30
-base | HAVEN STATION | station | federation | hub | ring:HAVEN:0.34:0.4:240 | alloys:60 ore:85 fuel:70 | electronics:15 medicine:20
-base | HAVEN SHIPYARD | station | federation_shipyards | yard | ring:HAVEN:0.3:lagrange:0 | alloys:75 electronics:60 | ore:40 fuel:30
-base | FLEET ARSENAL | station | federation_navy | military | ring:HAVEN:0.42:5.4:320 | munitions:80 fuel:55 | electronics:25 medicine:25
-moon | LUNA | ring:HAVEN:0.23:2.2:150:1.5
-base | LUNA QUARRY | station | federation | mining | ring:LUNA:0.1:0.5:90 | ore:95 alloys:50 | food:20 medicine:20
-base | LUNA OBSERVATORY | station | federation_police | outpost | ring:LUNA:0.1:3.6:90 | electronics:55 | fuel:20
-biome | HAVEN TROJANS | trojan | 0.16 | 0 | ring:HAVEN:0.3:-lagrange:0:1.6
+planet | HAVEN | 1.5 | 3.2 | federation | 0.13 | 0 | luxuries:85 food:80 | fuel:25 ore:30
+base | HAVEN STATION | station | federation | hub | ring:HAVEN:0.54:0.4:240 | alloys:60 ore:85 fuel:70 | electronics:15 medicine:20
+base | HAVEN SHIPYARD | station | federation_shipyards | yard | ring:HAVEN:0.48:lagrange:0 | alloys:75 electronics:60 | ore:40 fuel:30
+base | FLEET ARSENAL | station | federation_navy | military | ring:HAVEN:0.67:5.4:320 | munitions:80 fuel:55 | electronics:25 medicine:25
+moon | LUNA | ring:HAVEN:0.37:2.2:150:1.5
+base | LUNA QUARRY | station | federation | mining | ring:LUNA:0.16:0.5:90 | ore:95 alloys:50 | food:20 medicine:20
+base | LUNA OBSERVATORY | station | federation_police | outpost | ring:LUNA:0.16:3.6:90 | electronics:55 | fuel:20
+biome | HAVEN TROJANS | trojan | 0.26 | 0 | ring:HAVEN:0.48:-lagrange:0:1.6
 
 # ---- Joven: a banded gas giant with floating Federation platforms
-planet | JOVEN | 1.3 | 5.2 | trade_federation | 0.3 | 1 | luxuries:70 fuel:90 food:60 | ore:25 electronics:20
-base | EXCHANGE PRIME | station | trade_fleet | hub | ring:JOVEN:0.5:0.3:300 | electronics:85 medicine:80 luxuries:70 | ore:15 food:20
-base | HELIOS REFINERY | station | trade_fleet | mining | ring:JOVEN:0.43:2.0:260 | fuel:95 | ore:20
-moon | EUROPA | ring:JOVEN:0.62:4.0:180:1.5
-base | EUROPA FREE PORT | station | trade_federation | hub | ring:EUROPA:0.1:1.0:80 | luxuries:75 electronics:70 food:70 | alloys:15 munitions:20
-base | LEDGER WORKS | station | trade_fleet | yard | ring:JOVEN:0.45:4.9:0 | alloys:65 electronics:60 | ore:35 fuel:25
-base | RING HAB | station | trade_fleet | habitat | ring:JOVEN:0.56:2.9:330 | food:80 luxuries:40 | fuel:20
-biome | JOVEN RING | ring | 0.16 | 0 | ring:JOVEN:0.56:2.9:330
-biome | JOVEN TROJANS | trojan | 0.2 | 0 | ring:JOVEN:0.55:lagrange:0:1.6
+planet | JOVEN | 2.8 | 5.2 | trade_federation | 0.3 | 1 | luxuries:70 fuel:90 food:60 | ore:25 electronics:20
+base | EXCHANGE PRIME | station | trade_fleet | hub | ring:JOVEN:0.8:0.3:300 | electronics:85 medicine:80 luxuries:70 | ore:15 food:20
+base | HELIOS REFINERY | station | trade_fleet | mining | ring:JOVEN:0.69:2.0:260 | fuel:95 | ore:20
+moon | EUROPA | ring:JOVEN:0.99:4.0:180:1.5
+base | EUROPA FREE PORT | station | trade_federation | hub | ring:EUROPA:0.16:1.0:80 | luxuries:75 electronics:70 food:70 | alloys:15 munitions:20
+base | LEDGER WORKS | station | trade_fleet | yard | ring:JOVEN:0.72:4.9:0 | alloys:65 electronics:60 | ore:35 fuel:25
+base | RING HAB | station | trade_fleet | habitat | ring:JOVEN:0.9:2.9:330 | food:80 luxuries:40 | fuel:20
+biome | JOVEN RING | ring | 0.26 | 0 | ring:JOVEN:0.9:2.9:330
+biome | JOVEN TROJANS | trojan | 0.32 | 0 | ring:JOVEN:0.88:lagrange:0:1.6
 
 # ---- Cinder: a small cratered rock with lava veins, mined out of a belt
-planet | CINDER | 2.0 | 1.7 | alliance | 0.07 | 2 | ore:70 fuel:40 | electronics:25
-base | CINDER MINES | station | alliance_mining | mining | ring:CINDER:0.3:1.1:260 | alloys:60 ore:95 | food:20 medicine:25
-belt | CINDER BELT | alliance_mining | asteroid_field | 0.3 | ring:CINDER:0.28:3.0:400:1.9
-base | PROSPECT | station | alliance_mining | habitat | ring:CINDER BELT:0.07:0.4:120 | ore:70 food:60 | medicine:20
-base | CINDER YARDS | station | alliance_navy | yard | ring:CINDER:0.26:-lagrange:0 | alloys:70 munitions:55 medicine:40 | food:20
-base | MUSTER HALL | station | alliance_navy | military | ring:CINDER:0.35:4.4:320 | munitions:75 fuel:50 | electronics:25 food:20
-base | GUTTER DOCK | station | rogue_smugglers | habitat | ring:CINDER BELT:0.09:3.6:140 | munitions:70 contraband:80 medicine:90 | food:10 | hidden
+planet | CINDER | 4.3 | 1.7 | alliance | 0.07 | 2 | ore:70 fuel:40 | electronics:25
+base | CINDER MINES | station | alliance_mining | mining | ring:CINDER:0.48:1.1:260 | alloys:60 ore:95 | food:20 medicine:25
+belt | CINDER BELT | alliance_mining | asteroid_field | 0.48 | ring:CINDER:0.45:3.0:400:1.9
+base | PROSPECT | station | alliance_mining | habitat | ring:CINDER BELT:0.11:0.4:120 | ore:70 food:60 | medicine:20
+base | CINDER YARDS | station | alliance_navy | yard | ring:CINDER:0.42:-lagrange:0 | alloys:70 munitions:55 medicine:40 | food:20
+base | MUSTER HALL | station | alliance_navy | military | ring:CINDER:0.56:4.4:320 | munitions:75 fuel:50 | electronics:25 food:20
+base | GUTTER DOCK | station | rogue_smugglers | habitat | ring:CINDER BELT:0.14:3.6:140 | munitions:70 contraband:80 medicine:90 | food:10 | hidden
 
 # ---- Crimson Hold: a rust-red desert world, the Syndicate's cartel capital
-planet | CRIMSON HOLD | 2.8 | 0.3 | syndicate | 0.1 | 3 | alloys:65 ore:90 | medicine:10 food:15
-base | SLAG MARKET | station | syndicate_cells | hub | ring:CRIMSON HOLD:0.34:2.4:280 | munitions:60 contraband:90 medicine:50 | ore:20 fuel:20
-base | CARTEL YARDS | station | syndicate_cells | yard | ring:CRIMSON HOLD:0.28:lagrange:0 | alloys:65 contraband:70 fuel:50 | electronics:20
-base | VERMILION CITADEL | station | syndicate_cells | military | ring:CRIMSON HOLD:0.4:5.2:330 | munitions:85 contraband:40 | medicine:20 food:20
-base | EMBER ROCK | station | syndicate_couriers | habitat | ring:CRIMSON HOLD:0.3:3.9:200 | food:60 contraband:50 | fuel:25
-moon | PHOBOS | ring:CRIMSON HOLD:0.21:1.0:170:1.5
-base | FEDERATION LISTENING POST | station | federation_police | outpost | ring:PHOBOS:0.09:2.0:90 | electronics:45 | fuel:25
+planet | CRIMSON HOLD | 6.0 | 0.3 | syndicate | 0.1 | 3 | alloys:65 ore:90 | medicine:10 food:15
+base | SLAG MARKET | station | syndicate_cells | hub | ring:CRIMSON HOLD:0.54:2.4:280 | munitions:60 contraband:90 medicine:50 | ore:20 fuel:20
+base | CARTEL YARDS | station | syndicate_cells | yard | ring:CRIMSON HOLD:0.45:lagrange:0 | alloys:65 contraband:70 fuel:50 | electronics:20
+base | VERMILION CITADEL | station | syndicate_cells | military | ring:CRIMSON HOLD:0.64:5.2:330 | munitions:85 contraband:40 | medicine:20 food:20
+base | EMBER ROCK | station | syndicate_couriers | habitat | ring:CRIMSON HOLD:0.48:3.9:200 | food:60 contraband:50 | fuel:25
+moon | PHOBOS | ring:CRIMSON HOLD:0.34:1.0:170:1.5
+base | FEDERATION LISTENING POST | station | federation_police | outpost | ring:PHOBOS:0.14:2.0:90 | electronics:45 | fuel:25
 
 # ---- Verdance: a jungle world under a cream-coloured cloud deck, the Union's research home
-planet | VERDANCE | 3.7 | 4.1 | union | 0.15 | 4 | medicine:90 food:85 | fuel:25 alloys:25
-base | SEEDLING ORBITAL | station | union_institute | yard | ring:VERDANCE:0.3:lagrange:0 | electronics:75 alloys:55 | ore:35 fuel:30
-base | HELIX INSTITUTE | station | union_fleet | military | ring:VERDANCE:0.38:5.0:330 | electronics:85 munitions:55 | alloys:25 food:20
-base | GREENHOUSE EXCHANGE | station | union_institute | hub | ring:VERDANCE:0.46:2.2:300 | food:90 medicine:85 electronics:70 | ore:20 fuel:20
-base | CANOPY HABITAT | station | union_institute | habitat | ring:VERDANCE:0.34:3.7:260 | food:85 medicine:55 | ore:20
-moon | SPRIG | ring:VERDANCE:0.24:0.7:160:1.5
-base | THICKET ROOST | station | rogue_bandits | outpost | ring:SPRIG:0.09:4.0:90 | contraband:70 munitions:50 | food:15 | hidden
+planet | VERDANCE | 8.0 | 4.1 | union | 0.15 | 4 | medicine:90 food:85 | fuel:25 alloys:25
+base | SEEDLING ORBITAL | station | union_institute | yard | ring:VERDANCE:0.48:lagrange:0 | electronics:75 alloys:55 | ore:35 fuel:30
+base | HELIX INSTITUTE | station | union_fleet | military | ring:VERDANCE:0.61:5.0:330 | electronics:85 munitions:55 | alloys:25 food:20
+base | GREENHOUSE EXCHANGE | station | union_institute | hub | ring:VERDANCE:0.74:2.2:300 | food:90 medicine:85 electronics:70 | ore:20 fuel:20
+base | CANOPY HABITAT | station | union_institute | habitat | ring:VERDANCE:0.54:3.7:260 | food:85 medicine:55 | ore:20
+moon | SPRIG | ring:VERDANCE:0.38:0.7:160:1.5
+base | THICKET ROOST | station | rogue_bandits | outpost | ring:SPRIG:0.14:4.0:90 | contraband:70 munitions:50 | food:15 | hidden
 
 # ---- Obsidian: a deep-blue ice giant, city lights on its night side, the Syndicate's second world
-planet | OBSIDIAN | 4.7 | 2.6 | syndicate | 0.19 | 5 | luxuries:75 electronics:85 | fuel:10 food:12
-base | ONYX EXCHANGE | station | syndicate_couriers | hub | ring:OBSIDIAN:0.42:5.0:300 | luxuries:80 contraband:85 electronics:70 | fuel:15 food:20
-base | GLASS FOUNDRY | station | syndicate_cells | yard | ring:OBSIDIAN:0.34:-lagrange:0 | alloys:70 electronics:60 | ore:30 fuel:20
-base | SYNDICATE VAULT | station | syndicate_cells | military | ring:OBSIDIAN:0.5:1.8:350 | munitions:80 electronics:60 | food:15 medicine:20
-base | VEIL ROCK | station | syndicate_couriers | habitat | ring:OBSIDIAN:0.4:3.4:230 | contraband:80 luxuries:55 | food:15 | hidden
-moon | NIGHTFALL | ring:OBSIDIAN:0.3:3.6:190:1.5
-base | OBSIDIAN WATCH | station | alliance_police | outpost | ring:NIGHTFALL:0.09:1.0:90 | electronics:40 | fuel:20
+planet | OBSIDIAN | 10.1 | 2.6 | syndicate | 0.19 | 5 | luxuries:75 electronics:85 | fuel:10 food:12
+base | ONYX EXCHANGE | station | syndicate_couriers | hub | ring:OBSIDIAN:0.67:5.0:300 | luxuries:80 contraband:85 electronics:70 | fuel:15 food:20
+base | GLASS FOUNDRY | station | syndicate_cells | yard | ring:OBSIDIAN:0.54:-lagrange:0 | alloys:70 electronics:60 | ore:30 fuel:20
+base | SYNDICATE VAULT | station | syndicate_cells | military | ring:OBSIDIAN:0.8:1.8:350 | munitions:80 electronics:60 | food:15 medicine:20
+base | VEIL ROCK | station | syndicate_couriers | habitat | ring:OBSIDIAN:0.64:3.4:230 | contraband:80 luxuries:55 | food:15 | hidden
+moon | NIGHTFALL | ring:OBSIDIAN:0.48:3.6:190:1.5
+base | OBSIDIAN WATCH | station | alliance_police | outpost | ring:NIGHTFALL:0.14:1.0:90 | electronics:40 | fuel:20
 
 # ---- Argent: a ringed gas giant fortress, the Kingdom's seat
-planet | ARGENT | 5.8 | 0.9 | kingdom | 0.24 | 6 | alloys:80 munitions:70 | food:25 luxuries:20
-base | CITADEL ARGENT | station | kingdom_fleet | military | ring:ARGENT:0.5:4.2:350 | munitions:90 alloys:70 | food:20 medicine:25
-base | ARGENT DOCKYARDS | station | kingdom_fleet | yard | ring:ARGENT:0.45:lagrange:0 | alloys:85 electronics:55 | ore:40 fuel:30
-base | RING QUARRY | station | kingdom_foundries | mining | ring:ARGENT:0.6:2.4:380 | ore:95 alloys:60 | food:20 medicine:20
-base | IRON COURT PORT | station | kingdom_guard | hub | ring:ARGENT:0.56:5.5:340 | alloys:75 luxuries:70 munitions:65 | food:25 medicine:20
-base | HUNTERS' TRIBUNAL | station | hunter_fleet | outpost | ring:ARGENT:0.68:0.5:400 | munitions:45 | fuel:20
-biome | ARGENT RING | ring | 0.2 | 0 | ring:ARGENT:0.6:2.4:380
-biome | ARGENT ANOMALY | anomaly | 0.4 | 0 | ring:ARGENT:0.95:-2.2:0:1.0
+planet | ARGENT | 12.5 | 0.9 | kingdom | 0.24 | 6 | alloys:80 munitions:70 | food:25 luxuries:20
+base | CITADEL ARGENT | station | kingdom_fleet | military | ring:ARGENT:0.8:4.2:350 | munitions:90 alloys:70 | food:20 medicine:25
+base | ARGENT DOCKYARDS | station | kingdom_fleet | yard | ring:ARGENT:0.72:lagrange:0 | alloys:85 electronics:55 | ore:40 fuel:30
+base | RING QUARRY | station | kingdom_foundries | mining | ring:ARGENT:0.96:2.4:380 | ore:95 alloys:60 | food:20 medicine:20
+base | IRON COURT PORT | station | kingdom_guard | hub | ring:ARGENT:0.9:5.5:340 | alloys:75 luxuries:70 munitions:65 | food:25 medicine:20
+base | HUNTERS' TRIBUNAL | station | hunter_fleet | outpost | ring:ARGENT:1.09:0.5:400 | munitions:45 | fuel:20
+biome | ARGENT RING | ring | 0.32 | 0 | ring:ARGENT:0.96:2.4:380
+biome | ARGENT ANOMALY | anomaly | 0.64 | 0 | ring:ARGENT:1.52:-2.2:0:1.0
 
 # ---- Nadir: a dwarf world on the rim, lawless
-planet | NADIR | 7.0 | 5.8 | rogues | 0.05 | 7 | ore:80 contraband:60 | food:20 medicine:15
-base | ROGUE HAVEN | station | rogue_bandits | yard | ring:NADIR:0.2:lagrange:0 | alloys:60 contraband:65 fuel:50 | electronics:20
-base | DEAD MAN'S WHARF | station | rogue_smugglers | hub | ring:NADIR:0.28:2.6:260 | contraband:95 munitions:70 medicine:60 | food:15 luxuries:20
-base | NADIR MINE | station | rogue_raiders | mining | ring:NADIR:0.24:4.7:220 | ore:90 | food:15
-base | HUNTERS' LODGE | station | hunter_fleet | outpost | ring:NADIR:0.34:0.2:300 | munitions:40 | fuel:20
+planet | NADIR | 15.0 | 5.8 | rogues | 0.05 | 7 | ore:80 contraband:60 | food:20 medicine:15
+base | ROGUE HAVEN | station | rogue_bandits | yard | ring:NADIR:0.32:lagrange:0 | alloys:60 contraband:65 fuel:50 | electronics:20
+base | DEAD MAN'S WHARF | station | rogue_smugglers | hub | ring:NADIR:0.45:2.6:260 | contraband:95 munitions:70 medicine:60 | food:15 luxuries:20
+base | NADIR MINE | station | rogue_raiders | mining | ring:NADIR:0.38:4.7:220 | ore:90 | food:15
+base | HUNTERS' LODGE | station | hunter_fleet | outpost | ring:NADIR:0.54:0.2:300 | munitions:40 | fuel:20
 
 # ---- Open space: freeports on the trade lanes and the Ashen colonies in nebulas and fields
-base | CROSSROADS FREE PORT | station | trade_federation | hub | fixed:2.4:-1.35 | luxuries:75 electronics:75 fuel:75 | alloys:20
-base | DRIFT FREE PORT | station | trade_federation | hub | sun:6.2:3.1:2.0:9000 | food:75 medicine:75 munitions:60 | ore:20
-biome | EMBER NEBULA | nebula | 0.9 | 0 | fixed:3.4:1.6
-biome | VEIL NEBULA | nebula | 0.8 | 1 | fixed:4.8:-2.2
-biome | RIM NEBULA | nebula | 0.9 | 2 | fixed:8.0:-0.3
-biome | VORN FIELD | asteroid_field | 0.7 | 0 | sun:4.2:2.1:5.0:4300
-biome | SALVAGE DEBRIS | debris_field | 0.6 | 0 | sun:6.4:3.2:3.9:8000
-base | HIVE SPIRE | station | ashen_swarm | alien | ring:EMBER NEBULA:0.2:1.0:0 | | 
-base | CRADLE | station | ashen_swarm | alien | ring:VORN FIELD:0.2:2.0:0 | |
-base | SPORE REACH | station | ashen_swarm | alien | ring:RIM NEBULA:0.2:0.5:0 | |
-base | SALVAGE FIELD | station | rogue_raiders | mining | ring:SALVAGE DEBRIS:0.12:0.5:600 | alloys:70 ore:70 contraband:40 | food:15 | hidden
-biome | STATIC STORM | ion_storm | 0.6 | 0 | sun:3.2:1.0:0.5:5000
-biome | SOLAR CORONA | corona | 0.3 | 0 | origin
+base | CROSSROADS FREE PORT | station | trade_federation | hub | fixed:5.16:-2.9 | luxuries:75 electronics:75 fuel:75 | alloys:20
+base | DRIFT FREE PORT | station | trade_federation | hub | sun:13.33:6.67:2.0:9000 | food:75 medicine:75 munitions:60 | ore:20
+biome | EMBER NEBULA | nebula | 1.44 | 0 | fixed:7.31:3.44
+biome | VEIL NEBULA | nebula | 1.28 | 1 | fixed:10.32:-4.73
+biome | RIM NEBULA | nebula | 1.44 | 2 | fixed:17.2:-0.64
+biome | VORN FIELD | asteroid_field | 1.12 | 0 | sun:9.03:4.51:5.0:4300
+biome | SALVAGE DEBRIS | debris_field | 0.96 | 0 | sun:13.76:6.88:3.9:8000
+base | HIVE SPIRE | station | ashen_swarm | alien | ring:EMBER NEBULA:0.32:1.0:0 |  | 
+base | CRADLE | station | ashen_swarm | alien | ring:VORN FIELD:0.32:2.0:0 |  | 
+base | SPORE REACH | station | ashen_swarm | alien | ring:RIM NEBULA:0.32:0.5:0 |  | 
+base | SALVAGE FIELD | station | rogue_raiders | mining | ring:SALVAGE DEBRIS:0.19:0.5:600 | alloys:70 ore:70 contraband:40 | food:15 | hidden
+biome | STATIC STORM | ion_storm | 0.96 | 0 | sun:6.88:2.15:0.5:5000
+biome | SOLAR CORONA | corona | 0.48 | 0 | origin
 
 # ---- Derelict cruisers drift in the dark; a fleet has to pass close by to find one.
 wreckhulls | federation alliance rogues
-wreck | WRECK OF THE DAWN VIGIL | -1.2 | 0.7
-wreck | WRECK OF THE IRON TIDE | 2.1 | 0.7
-wreck | WRECK OF THE LAST WORD | -0.8 | -0.5
-wreck | WRECK OF THE PALE KING | -4.0 | 1.6
-wreck | WRECK OF THE HOLLOW CROWN | 3.1 | -2.0
-wreck | WRECK OF THE SILENT CHOIR | -6.4 | -1.3
+wreck | WRECK OF THE DAWN VIGIL | -2.58 | 1.5
+wreck | WRECK OF THE IRON TIDE | 4.51 | 1.5
+wreck | WRECK OF THE LAST WORD | -1.72 | -1.07
+wreck | WRECK OF THE PALE KING | -8.6 | 3.44
+wreck | WRECK OF THE HOLLOW CROWN | 6.67 | -4.3
+wreck | WRECK OF THE SILENT CHOIR | -13.76 | -2.79
 
 home | HAVEN STATION

@@ -4,6 +4,7 @@
 #include <string>
 
 #include "combat/combatscenario.h"
+#include "combat/shiploadout.h"
 
 // A single-gun fighter with unlimited energy against a passive, unarmed cruiser: one combat setup.
 class WeaponRangeScenario : public CombatScenario {
@@ -14,6 +15,8 @@ public:
     static std::string gunName(std::size_t index);
 
     explicit WeaponRangeScenario(World& world);
+    // The fighter flies with the fit chosen in the virtual base instead of one test gun.
+    WeaponRangeScenario(World& world, ShipLoadout fighter);
     void selectGun(std::size_t index);
     void selectNumber(unsigned number);
     void update(float deltaSec);
@@ -29,4 +32,5 @@ private:
     std::size_t m_selectedGun = 0;
     std::string m_selectedName;
     float m_noticeRemaining = 0;
+    bool m_fitted = false;
 };

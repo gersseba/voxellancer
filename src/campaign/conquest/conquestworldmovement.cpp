@@ -93,13 +93,13 @@ void ConquestWorld::arrive(Fleet& fleet) {
         float best = 1e9f;
         for (const auto& entry : m_nodes) {
             if (entry.second.kind == NodeKind::Sun) continue;
-            const float distance = glm::length(entry.second.position - fleet.position);
+            const float distance = glm::length(entry.second.dockPoint() - fleet.position);
             if (distance <= arriveRange(entry.second.kind) + 0.03f && distance < best) { best = distance; node = entry.first; }
         }
     }
     fleet.follow = 0;
     fleet.at = node;
-    if (node) fleet.offset = fleet.position - m_nodes.at(node).position;
+    if (node) fleet.offset = fleet.position - m_nodes.at(node).dockPoint();
     if (node && !fleet.player) unloadConvoy(fleet, node);
     if (node && !fleet.player && !fleet.ward && fleet.mission == Mission::None && dockable(m_nodes.at(node).kind)) startDocking(fleet);
     emit(EventKind::Arrived, fleet.id, node);
@@ -167,7 +167,7 @@ void ConquestWorld::advanceFleet(Fleet& fleet, float seconds) {
         }
     }
     if (fleet.moving) {
-        const auto goal = fleet.follow ? m_nodes.at(fleet.follow).position : fleet.destination;
+        const auto goal = fleet.follow ? m_nodes.at(fleet.follow).dockPoint() : fleet.destination;
         const float range = fleet.follow ? arriveRange(m_nodes.at(fleet.follow).kind) : StopRange;
         const auto delta = goal - fleet.position;
         const float distance = glm::length(delta);
@@ -179,7 +179,7 @@ void ConquestWorld::advanceFleet(Fleet& fleet, float seconds) {
         return;
     }
     fleet.current = 0;
-    if (fleet.at) fleet.position = m_nodes.at(fleet.at).position + fleet.offset;
+    if (fleet.at) fleet.position = m_nodes.at(fleet.at).dockPoint() + fleet.offset;
     if (fleet.dockProgress > 0 && !fleet.docked) {
         fleet.dockProgress = std::min(1.0f, fleet.dockProgress + seconds / DockSeconds);
         fleet.docked = fleet.dockProgress >= 1.0f;

@@ -59,6 +59,7 @@ const char* termsName(Terms terms) {
 }
 
 std::uint32_t signingFee(const CrewMember& member) {
+    if (isPlayer(member)) return 0;
     return static_cast<std::uint32_t>(std::lround(signingFee(static_cast<CrewRole>(member.role)) * feeFactor(termsOf(member.seed))));
 }
 
@@ -67,11 +68,13 @@ std::uint32_t hourlyWage(const CrewMember& member, const std::string& archetype)
 }
 
 std::uint32_t yearlyWage(const CrewMember& member, const std::string& archetype) {
+    if (isPlayer(member)) return 0;
     return std::max<std::uint32_t>(1, static_cast<std::uint32_t>(std::lround(
         hourlyWage(static_cast<CrewRole>(member.role), archetype) * wageFactor(termsOf(member.seed)) / YearsPerHour)));
 }
 
 std::string crewName(std::uint32_t seed) {
+    if (seed == PlayerSeed) return "YOU";
     static const char* first[]{"ARIN", "BEX", "CASS", "DORIAN", "ELIN", "FARO", "GRETA", "HALE", "IVO", "JUNO", "KADE", "LYRA",
         "MARO", "NELL", "ORSON", "PIKE", "QUINN", "RIVA", "SOREN", "TESS", "ULRIK", "VESNA", "WREN", "YARA"};
     static const char* last[]{"ASHFORD", "BRANT", "COLE", "DAHL", "EMBER", "FROST", "GRAY", "HOLT", "IRONS", "KESTREL", "LARK",

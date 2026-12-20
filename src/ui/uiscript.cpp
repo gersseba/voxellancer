@@ -18,7 +18,8 @@ namespace {
         if (name.size() == 1 && name[0] >= '0' && name[0] <= '9') return GLFW_KEY_0 + (name[0] - '0');
         static const std::map<std::string, int> named{{"ENTER", GLFW_KEY_ENTER}, {"SPACE", GLFW_KEY_SPACE},
             {"TAB", GLFW_KEY_TAB}, {"UP", GLFW_KEY_UP}, {"DOWN", GLFW_KEY_DOWN}, {"ESC", GLFW_KEY_ESCAPE},
-            {"F2", GLFW_KEY_F2}};
+            {"F2", GLFW_KEY_F2}, {"LEFT", GLFW_KEY_LEFT}, {"RIGHT", GLFW_KEY_RIGHT},
+            {"BACKSPACE", GLFW_KEY_BACKSPACE}, {"PAGE_DOWN", GLFW_KEY_PAGE_DOWN}};
         const auto found = named.find(name);
         return found == named.end() ? -1 : found->second;
     }

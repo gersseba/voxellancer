@@ -18,7 +18,7 @@ namespace conquest {
 namespace {
     // The map opens close on the home planet. Stations and moons show above StationZoom (hysteresis keeps
     // the voxel models from being rebuilt while the zoom hovers around it).
-    constexpr float StartZoom = 3.5f, StationZoom = 2.4f, ZoomHysteresis = 0.15f;
+    constexpr float StartZoom = 2.2f, StationZoom = 1.2f, ZoomHysteresis = 0.15f;
     // A fleet is seen from SightBase plus SightPerRating times the square root of its rating (map units;
     // the whole system is about one unit wide).
     // Fractions of the sight range: fully seen at RevealFull, details known at KnownAt.

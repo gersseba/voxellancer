@@ -383,6 +383,24 @@ CrewEffects crewOf(const OwnedShip& ship) {
 
 bool hasCaptain(const OwnedShip& ship) { return crewCount(ship)[static_cast<std::size_t>(CrewRole::Captain)] > 0; }
 
+bool hasPlayer(const OwnedShip& ship) {
+    return std::any_of(ship.crew.begin(), ship.crew.end(), [](const CrewMember& member) { return isPlayer(member); });
+}
+
+bool fullyCrewed(const OwnedShip& ship) { return missingCrew(ship).empty(); }
+
+std::string missingCrew(const OwnedShip& ship) {
+    const auto need = crewRequired(hullInfo(ship.hull).archetype);
+    const auto have = crewCount(ship);
+    std::string text;
+    for (std::size_t role = 0; role < CrewRoleCount; ++role) {
+        if (have[role] >= need[role]) continue;
+        const auto missing = need[role] - have[role];
+        text += (text.empty() ? "" : ", ") + std::to_string(missing) + " " + roleName(static_cast<CrewRole>(role)) + (missing > 1 ? "S" : "");
+    }
+    return text;
+}
+
 std::uint32_t wageBill(const OwnedShip& ship) {
     std::uint32_t total = 0;
     for (const auto& member : ship.crew)
@@ -424,7 +442,64 @@ std::uint32_t thrusterPriceOf(std::uint8_t tier, unsigned mk, unsigned voxels) {
 // A reactor reserve is meant to cover this many volleys of the guns at once; fewer slow the regeneration.
 constexpr float VolleysInReserve = 10.0f;
 
-float powerSupply(const OwnedShip& ship) { return hullInfo(ship.hull).energy * gear::reactorPower(ship.energyGear.mk); }
+namespace {
+    Gear& gearOf(OwnedShip& ship, gear::ModSlot slot) {
+        return slot == gear::ModSlot::Shield ? ship.shieldGear : slot == gear::ModSlot::Reactor ? ship.energyGear : ship.thrusterGear;
+    }
+    std::vector<std::uint16_t>& mixOf(OwnedShip& ship, gear::ModSlot slot) {
+        return slot == gear::ModSlot::Shield ? ship.shieldMix : slot == gear::ModSlot::Reactor ? ship.energyMix : ship.thrusterMix;
+    }
+    float powerOf(gear::ModSlot slot, unsigned mk) {
+        return slot == gear::ModSlot::Shield ? gear::shieldPower(mk) : slot == gear::ModSlot::Reactor ? gear::reactorPower(mk) :
+            gear::thrusterPower(mk);
+    }
+}
+
+PartMix partMix(const OwnedShip& ship, gear::ModSlot slot) {
+    PartMix mix{};
+    const auto& stored = slot == gear::ModSlot::Shield ? ship.shieldMix : slot == gear::ModSlot::Reactor ? ship.energyMix : ship.thrusterMix;
+    const Gear& fitted = slot == gear::ModSlot::Shield ? ship.shieldGear : slot == gear::ModSlot::Reactor ? ship.energyGear : ship.thrusterGear;
+    unsigned total = 0;
+    for (std::size_t i = 0; i < stored.size() && i < mix.size(); ++i) total += mix[i] = stored[i];
+    const unsigned voxels = voxelsFor(ship.hull, slot);
+    if (total != voxels) {
+        mix = {};
+        mix[gear::clampMk(fitted.mk) - 1] = voxels;
+    }
+    return mix;
+}
+
+void setPartMix(OwnedShip& ship, gear::ModSlot slot, const PartMix& mix) {
+    unsigned used = 0, best = 1;
+    for (std::size_t i = 0; i < mix.size(); ++i)
+        if (mix[i]) { ++used; best = static_cast<unsigned>(i + 1); }
+    auto& stored = mixOf(ship, slot);
+    gearOf(ship, slot).mk = static_cast<std::uint8_t>(best);
+    if (used <= 1) stored.clear();
+    else stored.assign(mix.begin(), mix.end());
+}
+
+float partPower(const OwnedShip& ship, gear::ModSlot slot) {
+    const auto mix = partMix(ship, slot);
+    float sum = 0;
+    unsigned total = 0;
+    for (std::size_t i = 0; i < mix.size(); ++i) { sum += mix[i] * powerOf(slot, static_cast<unsigned>(i + 1)); total += mix[i]; }
+    return total ? sum / static_cast<float>(total) : 1.0f;
+}
+
+std::uint32_t partsValue(const OwnedShip& ship, gear::ModSlot slot) {
+    const auto mix = partMix(ship, slot);
+    std::uint32_t value = 0;
+    for (std::size_t i = 0; i < mix.size(); ++i) {
+        if (!mix[i]) continue;
+        const auto mk = static_cast<unsigned>(i + 1);
+        value += slot == gear::ModSlot::Shield ? shieldPriceOf(ship.shield, mk, mix[i]) :
+            slot == gear::ModSlot::Reactor ? reactorPriceOf(ship.energy, mk, mix[i]) : thrusterPriceOf(ship.thruster, mk, mix[i]);
+    }
+    return value;
+}
+
+float powerSupply(const OwnedShip& ship) { return hullInfo(ship.hull).energy * partPower(ship, gear::ModSlot::Reactor); }
 
 float powerLoad(const OwnedShip& ship) {
     float load = 0;
@@ -508,17 +583,17 @@ void armEnemy(OwnedShip& ship) {
 
 std::uint32_t shipValue(const OwnedShip& ship) {
     const auto& hull = hullInfo(ship.hull);
-    std::uint32_t value = hull.price + shieldPriceOf(ship.shield, ship.shieldGear.mk, hull.shieldVoxels);
+    std::uint32_t value = hull.price + partsValue(ship, gear::ModSlot::Shield);
     for (std::size_t i = 0; i < ship.weapons.size(); ++i) {
         const Gear g = ship.weaponGearAt(i);
         if (ship.weapons[i]) value += weaponPriceOf(ship.weapons[i], g.mk) + gear::modInfo(static_cast<gear::Mod>(g.mod)).price;
     }
     // The starter reactor is part of the hull price.
     const auto starterReactor = reactorPriceOf(0, 1, hull.energyVoxels);
-    value += std::max(starterReactor, reactorPriceOf(ship.energy, ship.energyGear.mk, hull.energyVoxels)) - starterReactor;
+    value += std::max(starterReactor, partsValue(ship, gear::ModSlot::Reactor)) - starterReactor;
     // Likewise the balanced Mk I thrusters.
     const auto starterThruster = thrusterPriceOf(0, 1, hull.engineVoxels);
-    value += std::max(starterThruster, thrusterPriceOf(ship.thruster, ship.thrusterGear.mk, hull.engineVoxels)) - starterThruster;
+    value += std::max(starterThruster, partsValue(ship, gear::ModSlot::Thruster)) - starterThruster;
     value += gear::modInfo(static_cast<gear::Mod>(ship.shieldGear.mod)).price +
         gear::modInfo(static_cast<gear::Mod>(ship.energyGear.mod)).price;
     if (ship.launcher) value += rockets::launcherPrice(ship.launcher);

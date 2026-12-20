@@ -53,11 +53,13 @@
 #include "campaign/conquest/conquestclient.h"
 #include "campaign/conquest/conquestsession.h"
 #include "campaign/conquest/ui/conquestmap.h"
+#include "campaign/conquest/ui/conqueststation.h"
 #include "ui/hud/combathud.h"
 #include "ui/hud/combattargets.h"
 #include "ui/hud/hudoverlay.h"
 #include "ui/contactmarker.h"
-#include "ui/developerconsole.h"
+#include "ui/tuningmodel.h"
+#include "campaign/conquest/conquestloadout.h"
 #include "voxeleffect/combateffects.h"
 #include "voxeleffect/combateffectrenderer.h"
 #include "equipment/weapons/bullet.h"
@@ -120,7 +122,9 @@ GamePlayScene::GamePlayScene(GamePlay& gamePlay):
         [this]() { m_gamePlay.refreshMouseCursorMode(); });
     m_effectRenderer = std::make_unique<CombatEffectRenderer>();
     m_conquestMap = std::make_unique<conquest::ConquestMap>([this] { m_gamePlay.launchConquestCombat(); });
-    m_developerConsole = std::make_unique<DeveloperConsole>(m_gamePlay.game()->settings(), m_gamePlay.world().combatEffects(), [this]() -> World& { return m_gamePlay.world(); });
+    m_tuning = std::make_unique<TuningModel>(m_gamePlay.game()->settings(), m_gamePlay.world().combatEffects(), [this]() -> World& { return m_gamePlay.world(); });
+    m_virtualMap = std::make_unique<conquest::ConquestMap>([] {});
+    m_virtualMap->station().setTuning(m_tuning.get());
     addRenderPass(m_starField, 0);
 }
 
@@ -131,13 +135,9 @@ void GamePlayScene::update(float deltaSec) {
     m_effectPreviewTime += deltaSec;
     updateRemoteVoxelProxies();
     updateRemoteInfoOverlay();
-    const bool servicesWereVisible = m_developerConsole->developerVisible();
-    if (m_gamePlay.running().localScenarioActive() && m_developerConsole->developerVisible()) {
-        m_developerConsole->updateDeveloper(m_gamePlay.world().player().ship());
-    } else if (m_developerConsole->developerVisible()) {
-        m_developerConsole->setDeveloper(false);
-    }
-    if (m_developerConsole->developerVisible()) {
+    const bool servicesWereVisible = m_virtualOpen;
+    if (m_virtualOpen && !m_gamePlay.running().localScenarioActive()) closeVirtualBase(false);
+    if (m_virtualOpen) {
         m_hudOverlay->setVisible(false);
         m_gamePlay.setMouseCursorFree(true);
     } else if (servicesWereVisible) {
@@ -154,7 +154,7 @@ void GamePlayScene::update(float deltaSec) {
 
 void GamePlayScene::applyDeveloperConfiguration() {
     if (!m_gamePlay.running().remotePreviewActive())
-        m_developerConsole->refreshDeveloper(m_gamePlay.world());
+        m_tuning->refresh(m_gamePlay.world());
 }
 
 bool GamePlayScene::stationKey(int key) {
@@ -176,42 +176,80 @@ bool GamePlayScene::stationKey(int key) {
 #endif
     if (m_gamePlay.conquestMapVisible()) return m_conquestMap->key(key, *m_gamePlay.conquest());
     if (key == GLFW_KEY_F2) {
-        const bool opening = !m_developerConsole->developerVisible();
-        if (opening && !m_gamePlay.running().localScenarioActive())
-            m_gamePlay.startLocalScenario(WeaponRangeScenario::ScenarioId);
-        if (opening && m_gamePlay.freecamActive()) m_gamePlay.setFreecamActive(false);
-        m_developerConsole->setDeveloper(opening);
-        if (opening) m_developerConsole->updateDeveloper(m_gamePlay.world().player().ship());
-        m_gamePlay.setMouseCursorFree(opening);
+        if (m_virtualOpen) closeVirtualBase(true);
+        else openVirtualBase();
         return true;
     }
-    if (m_gamePlay.running().localScenarioActive() && !m_developerConsole->developerVisible()) return false;
-    const bool captured = m_developerConsole->key(key);
-    if (captured) m_gamePlay.setMouseCursorFree(m_developerConsole->developerVisible());
-    return captured;
+    if (!m_virtualOpen) return false;
+    m_virtualMap->key(key, *m_virtualBase);
+    if (m_virtualBase->mode() != conquest::ConquestSession::Mode::Docked) closeVirtualBase(true);
+    return true;
+}
+
+namespace {
+    // What the practice fighter is fitted with, to see whether the base changed it.
+    std::string fitOf(const conquest::OwnedShip& ship) {
+        std::string fit = std::to_string(ship.hull) + ":" + std::to_string(ship.shield) + std::to_string(ship.energy) +
+            std::to_string(ship.thruster) + std::to_string(ship.launcher);
+        for (const auto* gear : {&ship.shieldGear, &ship.energyGear, &ship.thrusterGear})
+            fit += "/" + std::to_string(gear->mk) + "." + std::to_string(gear->mod);
+        for (std::size_t i = 0; i < ship.weapons.size(); ++i)
+            fit += "|" + std::to_string(ship.weapons[i]) + "." + std::to_string(ship.weaponGearAt(i).mk) + "." +
+                std::to_string(ship.weaponGearAt(i).mod);
+        for (const auto& stack : ship.rocketStock) fit += "#" + std::to_string(stack.type) + "x" + std::to_string(stack.count);
+        return fit;
+    }
+}
+
+void GamePlayScene::openVirtualBase() {
+    if (!m_virtualBase) m_virtualBase = std::make_unique<conquest::ConquestSession>(1);
+    m_virtualBase->enterVirtualBase(conquest::hullByKey("bolt"));
+    if (!m_gamePlay.running().localScenarioActive()) {
+        m_rangeFit = fitOf(m_virtualBase->ships().front());
+        m_gamePlay.setRangeLoadout(conquest::toLoadout(m_virtualBase->ships().front()));
+        m_gamePlay.startLocalScenario(WeaponRangeScenario::ScenarioId);
+    }
+    if (m_rangeFit.empty()) m_rangeFit = fitOf(m_virtualBase->ships().front());
+    if (m_gamePlay.freecamActive()) m_gamePlay.setFreecamActive(false);
+    m_tuning->setActive(true);
+    m_virtualOpen = true;
+    m_gamePlay.setMouseCursorFree(true);
+}
+
+void GamePlayScene::closeVirtualBase(bool apply) {
+    m_virtualOpen = false;
+    m_tuning->setActive(false);
+    m_gamePlay.setMouseCursorFree(false);
+    if (!apply || !m_virtualBase) return;
+    const auto& ship = m_virtualBase->ships().front();
+    if (fitOf(ship) == m_rangeFit) return;
+    m_rangeFit = fitOf(ship);
+    m_gamePlay.setRangeLoadout(conquest::toLoadout(ship));
+    m_gamePlay.startLocalScenario(WeaponRangeScenario::ScenarioId);
 }
 
 void GamePlayScene::stationScroll(double offset) {
     if (m_gamePlay.conquestMapVisible()) m_conquestMap->scroll(offset, *m_gamePlay.conquest());
+    else if (m_virtualOpen) m_virtualMap->scroll(offset, *m_virtualBase);
 }
 
 bool GamePlayScene::stationMouse(int button, int action, glm::vec2 pointer) {
     if (m_gamePlay.conquestMapVisible())
         return m_conquestMap->mouse(button, action, pointer, *m_gamePlay.conquest());
-    if (m_gamePlay.running().localScenarioActive() && !m_developerConsole->developerVisible()) return false;
-    const bool captured = m_developerConsole->mouse(button, action, pointer);
-    if (captured) m_gamePlay.setMouseCursorFree(m_developerConsole->developerVisible());
-    return captured;
+    if (!m_virtualOpen) return false;
+    m_virtualMap->mouse(button, action, pointer, *m_virtualBase);
+    if (m_virtualBase->mode() != conquest::ConquestSession::Mode::Docked) closeVirtualBase(true);
+    return true;
 }
 
 bool GamePlayScene::closeEquipment() {
-    const bool closed = m_developerConsole->closeEquipment();
-    if (closed) m_gamePlay.setMouseCursorFree(m_developerConsole->developerVisible());
-    return closed;
+    if (!m_virtualOpen) return false;
+    closeVirtualBase(true);
+    return true;
 }
 
-bool GamePlayScene::developerConsoleVisible() const {
-    return m_developerConsole->developerVisible();
+bool GamePlayScene::virtualBaseVisible() const {
+    return m_virtualOpen;
 }
 
 void GamePlayScene::updateRemoteVoxelProxies() {
@@ -597,7 +635,7 @@ void GamePlayScene::updateCombatEffects() {
 }
 
 void GamePlayScene::drawEffectPreview() const {
-    if (!m_developerConsole->effectsVisible()) return;
+    if (!(m_virtualOpen && m_tuning->effectsVisible())) return;
     GLint viewport[4], scissor[4];
     glGetIntegerv(GL_VIEWPORT,viewport);
     glGetIntegerv(GL_SCISSOR_BOX,scissor);
@@ -618,7 +656,7 @@ void GamePlayScene::drawEffectPreview() const {
     const auto view = glm::lookAt(glm::vec3(10,8,18),glm::vec3(0),glm::vec3(0,1,0));
     const auto projection = glm::perspective(glm::radians(45.0f),static_cast<float>(w)/h,0.1f,100.0f);
     m_effectRenderer->draw(m_gamePlay.world().combatEffects().preview(
-        m_developerConsole->effectGroup(),m_effectPreviewTime),projection*view);
+        m_tuning->effectGroup(),m_effectPreviewTime),projection*view);
     glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
     glScissor(scissor[0],scissor[1],scissor[2],scissor[3]);
     if (!scissorEnabled) glDisable(GL_SCISSOR_TEST);
@@ -1166,7 +1204,7 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
     visualCamera.setZFar(camera.zFar());
     visualCamera.setProjectionOffset(camera.projectionOffset());
     float kick = 0;
-    if (!m_gamePlay.freecamActive() && !m_developerConsole->developerVisible())
+    if (!m_gamePlay.freecamActive() && !m_virtualOpen)
         kick = m_gamePlay.world().combatEffects().cameraKick();
     visualCamera.setEye(camera.eye()+camera.orientation()*glm::vec3(0,0.06f,0.18f)*kick);
     visualCamera.setOrientation(camera.orientation());
@@ -1213,7 +1251,7 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
         const GLboolean depthTestEnabled = glIsEnabled(GL_DEPTH_TEST);
         glDisable(GL_DEPTH_TEST);
         if (!waitingForRemoteWorld) {
-            if (!m_gamePlay.aiDuel() && !m_developerConsole->developerVisible() &&
+            if (!m_gamePlay.aiDuel() && !m_virtualOpen &&
                 !m_gamePlay.conquestMapVisible())
             {
                 // Mirrors drawRemoteContacts, which hands contacts to the combat HUD under the same conditions.
@@ -1236,8 +1274,8 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
         }
         m_hudOverlay->drawBackground();
         m_hudOverlay->drawText(camera);
-        m_developerConsole->draw();
         if (m_gamePlay.conquestMapVisible()) m_conquestMap->draw(*m_gamePlay.conquest());
+        else if (m_virtualOpen) m_virtualMap->draw(*m_virtualBase);
 #ifndef __EMSCRIPTEN__
         if (const auto* client = m_gamePlay.conquestClient()) {
             const glm::vec4 gold(1.0f, 0.85f, 0.4f, 1.0f);
@@ -1278,9 +1316,9 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
             }
         }
 #endif
-        if (const auto* range = m_gamePlay.weaponRange(); range && !m_developerConsole->developerVisible()) {
+        if (const auto* range = m_gamePlay.weaponRange(); range && !m_virtualOpen) {
             UiFont::instance()->drawScreen(
-                "WEAPON RANGE / 1-9 SELECT / 9 TOGGLE / 0 RESET / F2 ARMORY",
+                "WEAPON RANGE / 0 RESET / F2 VIRTUAL BASE",
                 {0.5f, 0.08f}, 0.017f, glm::vec4(1), FontAlign::CENTER, 0.9f);
             if (range->showSelection()) {
                 UiFont::instance()->drawScreen(

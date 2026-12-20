@@ -162,7 +162,7 @@ void GamePlayNormalInput::onMouseButtonEvent(int button, int action, int mods) {
 }
 
 void GamePlayNormalInput::update(float deltaSec) {
-    if (m_gamePlay.scene().developerConsoleVisible()) {
+    if (m_gamePlay.scene().virtualBaseVisible()) {
         m_fireUpdate = false;
         m_rocketUpdate = false;
         m_gamePlay.world().player().move(glm::vec3(0));

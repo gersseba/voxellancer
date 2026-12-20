@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <optional>
 #include <unordered_map>
 #include <unordered_set>
@@ -32,8 +33,8 @@ class WorldTreeRenderer;
 class HudOverlay;
 #include "ui/hud/combathud.h"
 #include "ui/hud/combattargets.h"
-class DeveloperConsole;
-namespace conquest { class ConquestMap; }
+class TuningModel;
+namespace conquest { class ConquestMap; class ConquestSession; }
 #include "voxeleffect/combateffects.h"
 class CombatEffectRenderer;
 
@@ -54,8 +55,11 @@ public:
     bool stationMouse(int button, int action, glm::vec2 pointer);
     void stationScroll(double offset);
     bool closeEquipment();
-    bool developerConsoleVisible() const;
+    bool virtualBaseVisible() const;
     void applyDeveloperConfiguration();
+    void openVirtualBase();
+    // Applies a changed fit by restarting the practice range with it.
+    void closeVirtualBase(bool apply);
     std::optional<voxellancer::protocol::EntityId> remoteLeadTarget() const;
     std::optional<CrosshairAim> remoteAimPoint(
         const glm::vec3& origin, const glm::vec3& direction) const;
@@ -73,7 +77,12 @@ protected:
     Property<glm::vec3> m_defaultLightDir;
     float m_fps;
     mutable std::unique_ptr<HudOverlay> m_hudOverlay;
-    mutable std::unique_ptr<DeveloperConsole> m_developerConsole;
+    // F2: the practice range's virtual base, the same station screen as the campaign's bases.
+    mutable std::unique_ptr<TuningModel> m_tuning;
+    std::unique_ptr<conquest::ConquestSession> m_virtualBase;
+    std::unique_ptr<conquest::ConquestMap> m_virtualMap;
+    bool m_virtualOpen = false;
+    std::string m_rangeFit;
     mutable bool m_worldPaused = false;
     mutable std::chrono::steady_clock::time_point m_worldChanged{};
     std::unique_ptr<CombatHud> m_combatHud;

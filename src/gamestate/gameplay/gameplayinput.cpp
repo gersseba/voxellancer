@@ -26,7 +26,7 @@ void GamePlayInput::onResizeEvent(const unsigned int width, const unsigned int h
 
 void GamePlayInput::onKeyEvent(int key, int scancode, int action, int mods) {
     if (action == GLFW_PRESS) {
-        if (key == GLFW_KEY_F2 || m_gamePlay.scene().developerConsoleVisible()) {
+        if (key == GLFW_KEY_F2 || m_gamePlay.scene().virtualBaseVisible()) {
             m_gamePlay.scene().stationKey(key);
             return;
         }
@@ -39,10 +39,6 @@ void GamePlayInput::onKeyEvent(int key, int scancode, int action, int mods) {
                 if (key == GLFW_KEY_0) {
                     if (m_gamePlay.freecamActive()) m_gamePlay.setFreecamActive(false);
                     range->reset();
-                    return;
-                }
-                if (key >= GLFW_KEY_1 && key <= GLFW_KEY_9) {
-                    range->selectNumber(static_cast<unsigned>(key - GLFW_KEY_0));
                     return;
                 }
             }

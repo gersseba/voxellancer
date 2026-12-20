@@ -41,6 +41,13 @@ Command encode(const Typed& command) {
         else if constexpr (std::is_same_v<T, LeaveContact>) return {CommandKind::LeaveContact};
         else if constexpr (std::is_same_v<T, FitGear>) return {CommandKind::FitGear, wire(c.ship), c.slot, wire(c.inventoryIndex)};
         else if constexpr (std::is_same_v<T, UnfitGear>) return {CommandKind::UnfitGear, wire(c.ship), c.slot, c.what};
+        else if constexpr (std::is_same_v<T, BuyItems>) return {CommandKind::BuyItems, wire(c.stockIndex), wire(c.count)};
+        else if constexpr (std::is_same_v<T, SellItems>) return {CommandKind::SellItems, wire(c.inventoryIndex), wire(c.count)};
+        else if constexpr (std::is_same_v<T, AssignParts>) return {CommandKind::AssignParts, wire(c.ship), wire(c.inventoryIndex), c.slot * 4096 + std::min<std::int32_t>(wire(c.count), 4095)};
+        else if constexpr (std::is_same_v<T, LoadRockets>) return {CommandKind::LoadRockets, wire(c.ship), wire(c.inventoryIndex), wire(c.count)};
+        else if constexpr (std::is_same_v<T, UnloadRockets>) return {CommandKind::UnloadRockets, wire(c.ship), wire(c.stack), wire(c.count)};
+        else if constexpr (std::is_same_v<T, AssignCrew>) return {CommandKind::AssignCrew, wire(c.ship), wire(c.reserveIndex)};
+        else if constexpr (std::is_same_v<T, UnassignCrew>) return {CommandKind::UnassignCrew, wire(c.ship), wire(c.crewIndex)};
         else if constexpr (std::is_same_v<T, JoinFaction>) return {CommandKind::JoinFaction};
         else if constexpr (std::is_same_v<T, LeaveFaction>) return {CommandKind::LeaveFaction};
         else if constexpr (std::is_same_v<T, Hire>) return {CommandKind::Hire, wire(c.offerIndex)};
@@ -93,6 +100,15 @@ std::optional<Typed> decode(const Command& command) {
     case CommandKind::LeaveContact: return LeaveContact{};
     case CommandKind::FitGear: return FitGear{index(command.a), command.b, index(command.c)};
     case CommandKind::UnfitGear: return UnfitGear{index(command.a), command.b, command.c};
+    case CommandKind::BuyItems: return command.b > 0 ? std::optional<Typed>(BuyItems{index(command.a), count(command.b)}) : std::nullopt;
+    case CommandKind::SellItems: return command.b > 0 ? std::optional<Typed>(SellItems{index(command.a), count(command.b)}) : std::nullopt;
+    case CommandKind::AssignParts:
+        if (command.c < 0 || command.c % 4096 == 0) return std::nullopt;
+        return AssignParts{index(command.a), command.c / 4096, index(command.b), static_cast<unsigned>(command.c % 4096)};
+    case CommandKind::LoadRockets: return command.c > 0 ? std::optional<Typed>(LoadRockets{index(command.a), index(command.b), count(command.c)}) : std::nullopt;
+    case CommandKind::UnloadRockets: return command.c > 0 ? std::optional<Typed>(UnloadRockets{index(command.a), index(command.b), count(command.c)}) : std::nullopt;
+    case CommandKind::AssignCrew: return AssignCrew{index(command.a), index(command.b)};
+    case CommandKind::UnassignCrew: return UnassignCrew{index(command.a), index(command.b)};
     case CommandKind::JoinFaction: return JoinFaction{};
     case CommandKind::LeaveFaction: return LeaveFaction{};
     case CommandKind::Hire: return Hire{index(command.a)};

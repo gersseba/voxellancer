@@ -440,7 +440,7 @@ FleetId ConquestWorld::spawnWard(PlayerKey player, NodeId from, NodeId to) {
     ward.ward = true;
     ward.restTimer = 0;
     ward.position += glm::vec2(0.03f, 0.02f);
-    ward.offset = ward.position - base->second.position;
+    ward.offset = ward.position - base->second.dockPoint();
     EscortMission mission;
     mission.player = player;
     mission.ward = id;

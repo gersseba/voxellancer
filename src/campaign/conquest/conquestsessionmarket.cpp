@@ -82,10 +82,27 @@ unsigned ConquestSession::captiveCount() const {
     return count;
 }
 
-unsigned ConquestSession::cargoUsed() const {
-    unsigned used = captiveCount() * CaptiveSpace;
-    for (const auto amount : m_cargo) used += amount;
-    return used;
+unsigned ConquestSession::spaceOf(const Item& item) {
+    switch (item.kind) {
+    case Item::Weapon: case Item::Launcher: return CargoScale / 10;
+    case Item::Mod: return 1;
+    default: return item.voxels;
+    }
+}
+
+unsigned ConquestSession::cargoLoad() const {
+    unsigned load = (captiveCount() * CaptiveSpace + crewInHold()) * CargoScale;
+    for (const auto amount : m_cargo) load += amount * CargoScale;
+    for (const auto& item : m_items) load += spaceOf(item);
+    return load;
+}
+
+unsigned ConquestSession::cargoUsed() const { return (cargoLoad() + CargoScale - 1) / CargoScale; }
+
+unsigned ConquestSession::cargoFree() const {
+    if (m_virtualBase) return 1u << 20;
+    const unsigned capacity = cargoCapacity() * CargoScale, load = cargoLoad();
+    return capacity > load ? capacity - load : 0;
 }
 
 std::uint32_t ConquestSession::ransomPrice(FactionId captive) const {
@@ -123,7 +140,7 @@ bool ConquestSession::buy(Good good, unsigned amount) {
     if (m_mode != Mode::Docked || amount == 0) return false;
     auto* store = m_world.market(m_dock);
     if (store->available(good) < amount) return fail("NOT ENOUGH STOCK");
-    if (cargoUsed() + amount > cargoCapacity()) return fail("CARGO HOLD FULL");
+    if (amount * CargoScale > cargoFree()) return fail("CARGO HOLD FULL");
     const auto cost = quote(*store, good, amount, true, priceFactor(true));
     if (!pay(cost)) return false;
     trade(static_cast<float>(cost));
@@ -205,9 +222,8 @@ bool ConquestSession::buyShip(std::uint8_t hull) {
     if (!pay(hullBuyPrice(hull))) return false;
     m_ships.push_back(newShip(hull));
     m_ships.back().playerOwned = true;
-    autoCrew();
     syncStrength();
-    m_message = std::string("BOUGHT A ") + hullInfo(hull).name;
+    m_message = std::string("BOUGHT A ") + hullInfo(hull).name + ": IT COMES WITHOUT CREW";
     return true;
 }
 
@@ -215,12 +231,13 @@ bool ConquestSession::sellShip(std::size_t index) {
     if (m_mode != Mode::Docked || index >= m_ships.size()) return false;
     if (m_ships.size() == 1) return fail("KEEP AT LEAST ONE SHIP");
     const unsigned capacity = cargoCapacity() - hullInfo(m_ships[index].hull).cargo;
-    if (cargoUsed() > capacity) return fail("SELL CARGO FIRST: THE HOLD WOULD OVERFLOW");
+    // The crew of the ship moves into the hold; only the player rides along for free.
+    const auto crew = static_cast<unsigned>(std::count_if(m_ships[index].crew.begin(), m_ships[index].crew.end(),
+        [](const CrewMember& member) { return !isPlayer(member); }));
+    if (cargoLoad() + crew * CargoScale > capacity * CargoScale) return fail("SELL CARGO FIRST: THE HOLD WOULD OVERFLOW");
     m_credits += shipValue(m_ships[index]) / 2;
-    // The crew stays with you and moves to another ship that needs them.
     m_reserve.insert(m_reserve.end(), m_ships[index].crew.begin(), m_ships[index].crew.end());
     m_ships.erase(m_ships.begin() + static_cast<std::ptrdiff_t>(index));
-    autoCrew();
     syncStrength();
     m_message = "SHIP SOLD";
     return true;
@@ -255,6 +272,7 @@ namespace {
         case Item::Reactor: return reactorPriceOf(item.id, item.mk, item.voxels);
         case Item::Thruster: return thrusterPriceOf(item.id, item.mk, item.voxels);
         case Item::Launcher: return rockets::launcherPrice(item.mk);
+        case Item::Rocket: return rockets::type(item.id).price * item.voxels;
         default: return gear::modInfo(static_cast<gear::Mod>(item.id)).price;
         }
     }
@@ -274,6 +292,10 @@ namespace {
 
 std::vector<std::uint8_t> ConquestSession::rocketStock() const {
     std::vector<std::uint8_t> stock;
+    if (m_virtualBase) {
+        for (std::uint8_t id = 0; id < rockets::TypeCount; ++id) stock.push_back(id);
+        return stock;
+    }
     const auto* node = m_mode == Mode::Docked ? m_world.node(m_dock) : nullptr;
     if (!node) return stock;
     const unsigned maxTier = workshops(*node) < 0.3f ? std::min(2u, launcherMaxMk(node->base)) : launcherMaxMk(node->base);
@@ -343,6 +365,18 @@ void ConquestSession::applyRocketsLeft(const std::vector<std::vector<rockets::St
 
 std::vector<ConquestSession::Item> ConquestSession::armouryStock() const {
     std::vector<Item> stock;
+    if (m_virtualBase) {
+        for (std::uint8_t mk = 1; mk <= gear::MaxMk; ++mk) {
+            stock.push_back({Item::Launcher, 0, mk});
+            for (std::uint8_t id = 1; id <= WeaponCatalogSize; ++id) stock.push_back({Item::Weapon, id, mk});
+            for (std::uint8_t id = 1; id <= ShieldCatalogSize; ++id) stock.push_back({Item::Shield, id, mk});
+            for (std::uint8_t tier = 0; tier < energyTierCount(); ++tier) stock.push_back({Item::Reactor, tier, mk});
+            for (std::uint8_t tier = 0; tier < thrusterTierCount(); ++tier) stock.push_back({Item::Thruster, tier, mk});
+        }
+        for (std::size_t mod = 1; mod < gear::ModCount; ++mod) stock.push_back({Item::Mod, static_cast<std::uint8_t>(mod), 1});
+        for (std::uint8_t type = 0; type < rockets::TypeCount; ++type) stock.push_back({Item::Rocket, type, 1, 1});
+        return stock;
+    }
     const auto* node = m_mode == Mode::Docked ? m_world.node(m_dock) : nullptr;
     if (!node) return stock;
     const auto& family = familyOf(majorFaction(ruler(*node)));
@@ -389,6 +423,7 @@ std::vector<ConquestSession::Item> ConquestSession::armouryStock() const {
         for (std::uint8_t tier = 0; tier < thrusterTierCount(); ++tier)
             if (mk == 1 || tier == 0 || chance(partShare)) stock.push_back({Item::Thruster, tier, mk});
     }
+    for (const auto type : rocketStock()) stock.push_back({Item::Rocket, type, 1, 1});
     return stock;
 }
 
@@ -405,6 +440,19 @@ ConquestSession::Item ConquestSession::sizedFor(Item item, std::uint8_t hull) {
     else if (item.kind == Item::Reactor) item.voxels = static_cast<std::uint16_t>(voxelsFor(hull, gear::ModSlot::Reactor));
     else if (item.kind == Item::Thruster) item.voxels = static_cast<std::uint16_t>(voxelsFor(hull, gear::ModSlot::Thruster));
     return item;
+}
+
+namespace {
+    // Adds an item to the inventory, merging it into a stack of the same part.
+    void addItem(std::vector<ConquestSession::Item>& items, ConquestSession::Item item) {
+        if (item.stacks())
+            for (auto& held : items)
+                if (held.kind == item.kind && held.id == item.id && held.mk == item.mk) {
+                    held.voxels = static_cast<std::uint16_t>(held.voxels + item.voxels);
+                    return;
+                }
+        items.push_back(item);
+    }
 }
 
 bool ConquestSession::buyGear(std::size_t stockIndex, std::size_t forShip) {
@@ -448,6 +496,14 @@ bool ConquestSession::fitGear(std::size_t ship, int slot, std::size_t inventoryI
     const auto giveBack = [&returned, &target](std::uint8_t kind, std::uint8_t id, std::uint8_t mk) {
         if (id || kind == Item::Reactor || kind == Item::Thruster) returned.push_back(sizedFor({kind, id, mk}, target.hull));
     };
+    // A refit of a whole slot returns its parts as they were mixed.
+    const auto giveBackMix = [&returned, &target](std::uint8_t kind, std::uint8_t id, gear::ModSlot slotKind) {
+        const auto mix = partMix(target, slotKind);
+        for (std::size_t i = 0; i < mix.size(); ++i)
+            if (mix[i] && (id || kind != Item::Shield))
+                returned.push_back({kind, id, static_cast<std::uint8_t>(i + 1), static_cast<std::uint16_t>(mix[i])});
+    };
+    unsigned used = 1;
     const auto kitProblem = [&target](const Item& kit, gear::ModSlot slotKind) {
         return kit.voxels < voxelsFor(target.hull, slotKind) ? "THAT KIT IS TOO SMALL FOR THIS SHIP: BUY ONE FOR IT" : "";
     };
@@ -479,31 +535,153 @@ bool ConquestSession::fitGear(std::size_t ship, int slot, std::size_t inventoryI
         why = whyNotShield(target, item.mk, 0);
         if (why.empty()) why = kitProblem(item, gear::ModSlot::Shield);
         if (!why.empty()) return fail(why.c_str());
-        giveBack(Item::Shield, target.shield, target.shieldGear.mk);
+        giveBackMix(Item::Shield, target.shield, gear::ModSlot::Shield);
         giveBackMod(target.shieldGear.mod);
+        used = voxelsFor(target.hull, gear::ModSlot::Shield);
         target.shield = item.id;
         target.shieldGear = Gear{item.mk, 0};
+        target.shieldMix.clear();
     } else if (slot == ThrusterSlot) {
         if (item.kind != Item::Thruster) return fail("THAT IS NOT A THRUSTER");
         why = whyNotThruster(target, item.mk);
         if (why.empty()) why = kitProblem(item, gear::ModSlot::Thruster);
         if (!why.empty()) return fail(why.c_str());
-        giveBack(Item::Thruster, target.thruster, target.thrusterGear.mk);
+        giveBackMix(Item::Thruster, target.thruster, gear::ModSlot::Thruster);
+        used = voxelsFor(target.hull, gear::ModSlot::Thruster);
         target.thruster = item.id;
         target.thrusterGear = Gear{item.mk, 0};
+        target.thrusterMix.clear();
     } else {
         if (item.kind != Item::Reactor) return fail("THAT IS NOT A REACTOR");
         why = whyNotReactor(target, item.mk, 0);
         if (why.empty()) why = kitProblem(item, gear::ModSlot::Reactor);
         if (!why.empty()) return fail(why.c_str());
-        giveBack(Item::Reactor, target.energy, target.energyGear.mk);
+        giveBackMix(Item::Reactor, target.energy, gear::ModSlot::Reactor);
         giveBackMod(target.energyGear.mod);
+        used = voxelsFor(target.hull, gear::ModSlot::Reactor);
         target.energy = item.id;
         target.energyGear = Gear{item.mk, 0};
+        target.energyMix.clear();
     }
-    m_items.erase(m_items.begin() + static_cast<std::ptrdiff_t>(inventoryIndex));
-    m_items.insert(m_items.end(), returned.begin(), returned.end());
+    if (item.stacks() && item.voxels > used) m_items[inventoryIndex].voxels = static_cast<std::uint16_t>(item.voxels - used);
+    else m_items.erase(m_items.begin() + static_cast<std::ptrdiff_t>(inventoryIndex));
+    for (const auto& part : returned) addItem(m_items, part);
     m_message = "FITTED";
+    return true;
+}
+
+bool ConquestSession::buyItems(std::size_t stockIndex, unsigned count) {
+    const auto stock = armouryStock();
+    if (m_mode != Mode::Docked || stockIndex >= stock.size() || count == 0 || count > 10000) return false;
+    Item item = stock[stockIndex];
+    const unsigned units = item.stacks() ? 1 : count;
+    if (item.stacks()) item.voxels = static_cast<std::uint16_t>(count);
+    if (spaceOf(item) * units > cargoFree()) return fail("CARGO HOLD FULL");
+    if (!pay(buyPriceOf(item) * units)) return false;
+    for (unsigned i = 0; i < units; ++i) addItem(m_items, item);
+    m_message = "BOUGHT GEAR";
+    return true;
+}
+
+bool ConquestSession::sellItems(std::size_t inventoryIndex, unsigned count) {
+    if (m_mode != Mode::Docked || inventoryIndex >= m_items.size() || count == 0) return false;
+    Item& held = m_items[inventoryIndex];
+    if (!held.stacks()) {
+        // Individual items of the same kind are sold from the first one on.
+        const Item item = held;
+        unsigned sold = 0;
+        for (std::size_t i = 0; i < m_items.size() && sold < count;) {
+            if (m_items[i] == item) {
+                m_credits += sellPriceOf(item);
+                m_items.erase(m_items.begin() + static_cast<std::ptrdiff_t>(i));
+                ++sold;
+            } else ++i;
+        }
+        m_message = "GEAR SOLD";
+        return sold > 0;
+    }
+    count = std::min<unsigned>(count, held.voxels);
+    Item sold = held;
+    sold.voxels = static_cast<std::uint16_t>(count);
+    m_credits += sellPriceOf(sold);
+    held.voxels = static_cast<std::uint16_t>(held.voxels - count);
+    if (held.voxels == 0) m_items.erase(m_items.begin() + static_cast<std::ptrdiff_t>(inventoryIndex));
+    m_message = "GEAR SOLD";
+    return true;
+}
+
+bool ConquestSession::assignParts(std::size_t ship, int slot, std::size_t inventoryIndex, unsigned count) {
+    if (m_mode != Mode::Docked || ship >= m_ships.size() || inventoryIndex >= m_items.size() || count == 0) return false;
+    auto& target = m_ships[ship];
+    const Item item = m_items[inventoryIndex];
+    const auto slotKind = slot == ShieldSlot ? gear::ModSlot::Shield : slot == ReactorSlot ? gear::ModSlot::Reactor : gear::ModSlot::Thruster;
+    const auto kind = slot == ShieldSlot ? Item::Shield : slot == ReactorSlot ? Item::Reactor : Item::Thruster;
+    if (slot != ShieldSlot && slot != ReactorSlot && slot != ThrusterSlot) return fail("NO SUCH SLOT");
+    if (item.kind != kind) return fail("THOSE PARTS DO NOT FIT THIS SLOT");
+    const std::string why = slot == ShieldSlot ? whyNotShield(target, item.mk, 0) : slot == ReactorSlot ?
+        whyNotReactor(target, item.mk, 0) : whyNotThruster(target, item.mk);
+    if (!why.empty()) return fail(why.c_str());
+    count = std::min<unsigned>(count, item.voxels);
+    auto mix = partMix(target, slotKind);
+    // Upgrading replaces the weakest voxels, downgrading the strongest.
+    bool upgrade = false;
+    for (unsigned mk = 1; mk < item.mk; ++mk) upgrade = upgrade || mix[mk - 1];
+    unsigned given = 0;
+    std::vector<Item> returned;
+    const std::uint8_t oldType = slot == ShieldSlot ? target.shield : slot == ReactorSlot ? target.energy : target.thruster;
+    for (unsigned step = 0; step < mix.size() && given < count; ++step) {
+        const unsigned mk = upgrade ? step + 1 : static_cast<unsigned>(mix.size()) - step;
+        if (mk == item.mk || !mix[mk - 1]) continue;
+        const unsigned taken = std::min(count - given, mix[mk - 1]);
+        mix[mk - 1] -= taken;
+        given += taken;
+        if (oldType || slot != ShieldSlot)
+            returned.push_back({kind, oldType, static_cast<std::uint8_t>(mk), static_cast<std::uint16_t>(taken)});
+    }
+    if (given == 0) return fail("THOSE VOXELS ALREADY CARRY THESE PARTS");
+    mix[item.mk - 1] += given;
+    setPartMix(target, slotKind, mix);
+    if (slot == ShieldSlot) target.shield = item.id;
+    else if (slot == ReactorSlot) target.energy = item.id;
+    else target.thruster = item.id;
+    Item& held = m_items[inventoryIndex];
+    held.voxels = static_cast<std::uint16_t>(held.voxels - given);
+    if (held.voxels == 0) m_items.erase(m_items.begin() + static_cast<std::ptrdiff_t>(inventoryIndex));
+    for (const auto& part : returned) addItem(m_items, part);
+    m_message = "FITTED " + std::to_string(given) + " PARTS";
+    return true;
+}
+
+bool ConquestSession::loadRockets(std::size_t ship, std::size_t inventoryIndex, unsigned count) {
+    if (m_mode != Mode::Docked || ship >= m_ships.size() || inventoryIndex >= m_items.size() || count == 0) return false;
+    auto& target = m_ships[ship];
+    const Item item = m_items[inventoryIndex];
+    if (item.kind != Item::Rocket) return fail("THAT IS NOT A ROCKET");
+    if (!target.launcher) return fail("FIT A ROCKET LAUNCHER FIRST");
+    const unsigned size = rockets::type(item.id).size, free = rocketCapacity(target) - std::min(rocketCapacity(target), rocketsUsed(target));
+    count = std::min({count, static_cast<unsigned>(item.voxels), free / size});
+    if (count == 0) return fail("THE ROCKET BAY IS FULL");
+    bool merged = false;
+    for (auto& stack : target.rocketStock)
+        if (stack.type == item.id) { stack.count = static_cast<std::uint16_t>(stack.count + count); merged = true; }
+    if (!merged) target.rocketStock.push_back({item.id, static_cast<std::uint16_t>(count)});
+    Item& held = m_items[inventoryIndex];
+    held.voxels = static_cast<std::uint16_t>(held.voxels - count);
+    if (held.voxels == 0) m_items.erase(m_items.begin() + static_cast<std::ptrdiff_t>(inventoryIndex));
+    m_message = "LOADED " + std::to_string(count) + " " + rockets::type(item.id).name;
+    if (!rockets::fires(target.launcher, rockets::type(item.id))) m_message += " (LAUNCHER TOO LOW TO FIRE THEM)";
+    return true;
+}
+
+bool ConquestSession::unloadRockets(std::size_t ship, std::size_t stack, unsigned count) {
+    if (m_mode != Mode::Docked || ship >= m_ships.size() || stack >= m_ships[ship].rocketStock.size() || count == 0) return false;
+    auto& entries = m_ships[ship].rocketStock;
+    count = std::min<unsigned>(count, entries[stack].count);
+    if (count > cargoFree()) return fail("NO ROOM IN THE HOLD");
+    addItem(m_items, {Item::Rocket, entries[stack].type, 1, static_cast<std::uint16_t>(count)});
+    entries[stack].count = static_cast<std::uint16_t>(entries[stack].count - count);
+    if (entries[stack].count == 0) entries.erase(entries.begin() + static_cast<std::ptrdiff_t>(stack));
+    m_message = "ROCKETS UNLOADED";
     return true;
 }
 
@@ -537,8 +715,11 @@ bool ConquestSession::unfitGear(std::size_t ship, int slot, int what) {
         target.weapons[slot] = 0;
     } else {
         if (!target.shield) return false;
-        m_items.push_back(sizedFor({Item::Shield, target.shield, g.mk}, target.hull));
+        const auto mix = partMix(target, gear::ModSlot::Shield);
+        for (std::size_t i = 0; i < mix.size(); ++i)
+            if (mix[i]) addItem(m_items, {Item::Shield, target.shield, static_cast<std::uint8_t>(i + 1), static_cast<std::uint16_t>(mix[i])});
         target.shield = 0;
+        target.shieldMix.clear();
     }
     if (g.mod) m_items.push_back({Item::Mod, g.mod, 1});
     g = Gear();
