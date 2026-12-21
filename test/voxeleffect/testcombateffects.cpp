@@ -1,3 +1,4 @@
+#include "physics/impactfeel.h"
 #include <bandit/bandit.h>
 #include <cmath>
 #include <iterator>
@@ -124,6 +125,32 @@ go_bandit([]() {
                 AssertThat(glm::distance(point.position,glm::vec3(0)) <= 4.5f,IsTrue());
             }
             AssertThrows(std::invalid_argument,CombatEffects::sphereSurface({},0));
+        });
+        it("feeds the impact physics group to the hit push and restores it on reset",[]() {
+            CombatEffects effects;
+            effects.settings.set(S::Impact,S::HullPush,9);
+            AssertThat(ImpactFeel::get().hullPush,Equals(9.0f));
+            effects.settings.reset(S::Impact);
+            AssertThat(ImpactFeel::get().hullPush,Equals(3.0f));
+        });
+        it("shakes lit shield cells after a hit and gives heavy guns more fire shake",[]() {
+            CombatEffects effects;
+            AssertThat(effects.fireShake(3) > effects.fireShake(0),IsTrue());
+            effects.settings.set(S::HullShield,S::IdleLight,0);
+            ShieldEffectBody body;
+            body.id = {1,1}; body.type = ShieldType::Hull; body.fraction = 1; body.radius = 3;
+            body.surface = CombatEffects::sphereSurface({},3);
+            effects.shields({body});
+            effects.shieldHit(body.id,body.surface->front().position,40);
+            effects.advance(0.05f);
+            effects.settings.set(S::HullShield,S::HitShake,0);
+            const auto still = effects.build({0,0,10});
+            effects.settings.set(S::HullShield,S::HitShake,1);
+            const auto shaken = effects.build({0,0,10});
+            AssertThat(still.size(),Equals(shaken.size()));
+            bool moved = false;
+            for (std::size_t i = 0; i < still.size(); ++i) moved = moved || still[i].position != shaken[i].position;
+            AssertThat(moved,IsTrue());
         });
         it("renders shield cells at hull-voxel size without oversized sphere cells",[]() {
             CombatEffects effects;

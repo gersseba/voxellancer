@@ -638,7 +638,7 @@ bool ConquestSession::assignParts(std::size_t ship, int slot, std::size_t invent
         if (oldType || slot != ShieldSlot)
             returned.push_back({kind, oldType, static_cast<std::uint8_t>(mk), static_cast<std::uint16_t>(taken)});
     }
-    if (given == 0) return fail("THOSE VOXELS ALREADY CARRY THESE PARTS");
+    if (given == 0) return fail("NOTHING TO REPLACE: PARTS MIX BY MK, PICK ANOTHER MK");
     mix[item.mk - 1] += given;
     setPartMix(target, slotKind, mix);
     if (slot == ShieldSlot) target.shield = item.id;

@@ -5,6 +5,7 @@
 #include "campaign/conquest/conquestbattle.h"
 #include "campaign/conquest/conquestclient.h"
 #include "campaign/conquest/conquestfleet.h"
+#include "campaign/conquest/conquestmaplighting.h"
 #include "campaign/conquest/conquestcombatscenario.h"
 #include "campaign/conquest/conquesthost.h"
 #include "campaign/conquest/conquestwire.h"
@@ -412,8 +413,8 @@ go_bandit([] {
                     return foundRaiders && foundPolice;
                 });
             AssertThat(fight != world.engagements().end(), IsTrue());
-            AssertThat(session.fleetVisible(raiders), IsTrue());
-            AssertThat(session.fleetLabelled(raiders), IsTrue());
+            // A fight outside the detection range stays hidden, with its tracers and bursts.
+            AssertThat(session.fleetVisible(raiders), IsFalse());
             const auto player = *session.playerFleet();
             AssertThat(session.joinEngagement(fight->id, false), IsTrue());
             AssertThat(session.mode() == ConquestSession::Mode::Briefing, IsTrue());
@@ -724,6 +725,58 @@ go_bandit([] {
             for (int i = 0; i < 80; ++i) session.update(0.1f);
             AssertThat(session.nodeShown(*station), IsFalse());
             AssertThat(session.nodeShown(*planet), IsTrue());
+        });
+
+        it("lights the map with the sun and the bases the player can see", [&] {
+            ConquestSession session;
+            const auto lighting = mapLighting(session);
+            for (const auto& entry : session.world().nodes())
+                if (entry.second.kind == NodeKind::Sun) AssertThat(lighting.sun, Equals(entry.second.position));
+            AssertThat(lighting.lamps.size() > 0u, IsTrue());
+            AssertThat(lighting.lamps.size() <= MapLighting::MaxLamps, IsTrue());
+            // Every lamp sits on a base that is drawn.
+            for (const auto& lamp : lighting.lamps) {
+                bool onBase = false;
+                for (const auto& entry : session.world().nodes())
+                    if (entry.second.kind == NodeKind::Station && session.nodeShown(entry.second) && entry.second.position == lamp.position)
+                        onBase = true;
+                AssertThat(onBase, IsTrue());
+                AssertThat(lamp.radius > 0.0f, IsTrue());
+            }
+        });
+
+        it("keeps secret and undrawn bases dark until they are found or zoomed to", [&] {
+            ConquestSession session;
+            const Node* open = nullptr;
+            // Only the bases nearest the view's centre get a lamp.
+            for (const auto& entry : session.world().nodes()) {
+                const auto& node = entry.second;
+                if (node.kind != NodeKind::Station || !session.nodeShown(node) || node.hidden) continue;
+                if (!open || glm::length(node.position - session.viewCenter()) < glm::length(open->position - session.viewCenter())) open = &node;
+            }
+            AssertThat(open != nullptr, IsTrue());
+            const auto id = open->id;
+            const auto shines = [&] {
+                for (const auto& lamp : mapLighting(session).lamps) if (lamp.position == session.world().node(id)->position) return true;
+                return false;
+            };
+            AssertThat(shines(), IsTrue());
+            session.hostWorld().setHidden(id, true);
+            AssertThat(session.world().node(id)->revealed, IsFalse());
+            AssertThat(shines(), IsFalse());
+            session.hostWorld().setHidden(id, false);
+            AssertThat(shines(), IsTrue());
+            // A base orbiting a planet is not drawn until the map zooms in, and gives no light then.
+            const Node* moonBase = nullptr;
+            for (const auto& entry : session.world().nodes()) {
+                const auto* parent = session.world().node(entry.second.orbit.parent);
+                if (entry.second.kind == NodeKind::Station && parent && parent->kind == NodeKind::Planet) moonBase = &entry.second;
+            }
+            if (moonBase) {
+                session.setZoom(1.0f);
+                for (int i = 0; i < 80; ++i) session.update(0.1f);
+                for (const auto& lamp : mapLighting(session).lamps) AssertThat(lamp.position == moonBase->position, IsFalse());
+            }
         });
 
         it("sees a fleet only within a range that grows with its size", [&] {

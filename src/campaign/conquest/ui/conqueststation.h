@@ -57,6 +57,7 @@ private:
 
     std::unique_ptr<ScreenQuad> m_quad;
     glow::ref_ptr<glow::Program> m_panel, m_backgroundProgram;
+    glow::ref_ptr<glow::Texture> m_icons;
     std::array<glow::ref_ptr<glow::Texture>, 4> m_backgrounds;
     std::vector<Hit> m_hits;
     glm::vec2 m_pointer{-1.0f};
@@ -80,6 +81,9 @@ private:
         bool unlimited = false;     // the vendor makes as many as are asked for
     };
     Category m_category = Commodities;
+    // The trade lists show one kind of gear (0: all) in one order (0: by type, 1: best tier first, 2: dearest first).
+    int m_filter = 0, m_sort = 0;
+    void setCategory(Category category);
     // Pending moves of the trade screen by ware: positive units go to the fleet, negative to the vendor.
     std::map<std::string, int> m_pending;
     // The parts or rockets picked with a slider, by inventory entry; unset means as many as possible.
@@ -97,6 +101,8 @@ private:
     void initialize();
     void sidePanel(glm::vec4 bounds, const std::string& title, bool merchant);
     void rectangle(glm::vec4 bounds, glm::vec3 color, float opacity = 1.0f);
+    void loadIcons();
+    void icon(const ConquestSession::Item& item, glm::vec2 at, float height);
     void background(std::size_t index);
     void text(const std::string& value, glm::vec2 position, float height, glm::vec3 color, float width);
     void button(glm::vec4 bounds, const std::string& label, bool enabled, Action action, Action secondary = {});

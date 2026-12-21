@@ -77,7 +77,8 @@ protected:
     Property<glm::vec3> m_defaultLightDir;
     float m_fps;
     mutable std::unique_ptr<HudOverlay> m_hudOverlay;
-    // F2: the practice range's virtual base, the same station screen as the campaign's bases.
+    bool inCampaign() const;
+    // F3: the practice range's virtual base, the same station screen as the campaign's bases.
     mutable std::unique_ptr<TuningModel> m_tuning;
     std::unique_ptr<conquest::ConquestSession> m_virtualBase;
     std::unique_ptr<conquest::ConquestMap> m_virtualMap;

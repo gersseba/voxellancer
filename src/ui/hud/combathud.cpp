@@ -101,11 +101,14 @@ glm::vec2 CombatHud::clearOfOwnShip(glm::vec2 position) {
     return position;
 }
 
+namespace { constexpr float OwnShipOverlapRange = 40.0f; }
+
 void CombatHud::drawMarkers(const CombatHudFrame& frame) {
     for (const auto& contact : frame.contacts) {
         const bool selected = frame.selected && *frame.selected == contact.id;
         const glm::vec3 color = selected ? Selected : Hostile;
-        const glm::vec2 position = clearOfOwnShip(contact.screen);
+        // Only contacts that could be hidden by the chase-camera ship are moved off it.
+        const glm::vec2 position = contact.distance < OwnShipOverlapRange ? clearOfOwnShip(contact.screen) : contact.screen;
         const bool moved = position != contact.screen;
         if (contact.onScreen && !moved) {
             const float size = selected ? 0.05f : 0.022f;

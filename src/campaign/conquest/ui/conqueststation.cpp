@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <optional>
 
 #include <GL/glew.h>
@@ -83,6 +84,22 @@ namespace {
         static const char* numerals[]{"I", "II", "III", "IV", "V", "VI"};
         return std::string("MK ") + numerals[gear::clampMk(value) - 1];
     }
+    std::string roman(unsigned value) {
+        static const char* numerals[]{"I", "II", "III", "IV", "V", "VI"};
+        return numerals[gear::clampMk(value) - 1];
+    }
+    // The tier an icon is badged with: the Mk of gear, the tier of a rocket, 0 for none.
+    unsigned tierOf(const ConquestSession::Item& item) {
+        switch (item.kind) {
+        case ConquestSession::Item::Rocket: return rockets::type(item.id).tier;
+        case ConquestSession::Item::Mod: return 0;
+        default: return item.mk;
+        }
+    }
+    glm::vec3 tierColor(unsigned tier) {
+        static const glm::vec3 colors[]{{0.8f, 0.8f, 0.8f}, {0.25f, 0.85f, 1.0f}, {1.0f, 0.8f, 0.2f}, {1.0f, 0.35f, 0.85f}};
+        return colors[std::clamp(tier, 1u, 4u) - 1];
+    }
     std::string modName(std::uint8_t mod) { return gear::modInfo(static_cast<gear::Mod>(mod)).name; }
 
     using Item = ConquestSession::Item;
@@ -93,6 +110,7 @@ namespace {
         case Item::Reactor: return std::string(energyTier(item.id).name) + " REACTOR " + mk(item.mk);
         case Item::Thruster: return std::string(thrusterTier(item.id).name) + " THRUSTERS " + mk(item.mk);
         case Item::Launcher: return "ROCKET LAUNCHER " + mk(item.mk);
+        case Item::Rocket: return rockets::type(item.id).name;
         default: return "MOD: " + modName(item.id);
         }
     }
@@ -104,6 +122,21 @@ namespace {
         return std::min(offset, count > VisibleRows ? count - VisibleRows : 0);
     }
 
+    // Cell of an item's icon in data/ui/icons/equipment.dds (6 columns of 32 px cells), or -1 for none.
+    constexpr int IconColumns = 6, IconRows = 5;
+    int iconOf(const Item& item) {
+        static const int weapons[]{-1, 0, 1, 4, 5, 7, 3, 6, 2};   // by catalog id
+        switch (item.kind) {
+        case Item::Weapon: return item.id < sizeof weapons / sizeof *weapons ? weapons[item.id] : -1;
+        case Item::Rocket: return item.id < 6 ? 8 + item.id : -1;
+        case Item::Reactor: return item.id < 3 ? 14 + item.id : -1;
+        case Item::Shield: return item.id < 4 ? 17 + item.id : -1;
+        case Item::Thruster: return item.id < 3 ? 21 + item.id : -1;
+        case Item::Launcher: return 24;
+        default: return -1;
+        }
+    }
+
     std::string shipName(const OwnedShip& ship) { return hullInfo(ship.hull).name; }
 }
 
@@ -113,6 +146,7 @@ ConquestStation::~ConquestStation() = default;
 void ConquestStation::beforeContextDestroy() {
     m_panel = nullptr;
     m_backgroundProgram = nullptr;
+    m_icons = nullptr;
     for (auto& texture : m_backgrounds) texture = nullptr;
 }
 
@@ -135,6 +169,16 @@ void ConquestStation::initialize() {
         m_backgrounds[i]->setParameter(GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         m_backgrounds[i]->setParameter(GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     }
+    loadIcons();
+}
+
+void ConquestStation::loadIcons() {
+    m_icons = new glow::Texture(GL_TEXTURE_2D);
+    if (!DdsTexture::loadImage2d(m_icons, "data/ui/icons/equipment.dds")) throw std::runtime_error("Could not load the equipment icons.");
+    m_icons->setParameter(GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    m_icons->setParameter(GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    m_icons->setParameter(GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    m_icons->setParameter(GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 }
 
 void ConquestStation::rectangle(glm::vec4 b, glm::vec3 color, float opacity) {
@@ -143,6 +187,31 @@ void ConquestStation::rectangle(glm::vec4 b, glm::vec3 color, float opacity) {
     m_panel->setUniform("panelColor", color);
     m_panel->setUniform("panelOpacity", opacity);
     m_quad->draw();
+}
+
+// Draws an item's icon with its top-left corner at `at`, `height` tall (normalized screen units).
+void ConquestStation::icon(const Item& item, glm::vec2 at, float height) {
+    const int cell = iconOf(item);
+    if (cell < 0 || !m_icons) return;
+    int w = 0, h = 0;
+    glfwGetWindowSize(glfwGetCurrentContext(), &w, &h);
+    const float aspect = w > 0 && h > 0 ? float(w) / float(h) : 1.6f;
+    m_backgroundProgram->use();
+    m_backgroundProgram->setUniform("panelBounds", glm::vec4(at.x * 2 - 1, 1 - (at.y + height) * 2, height / aspect * 2, height * 2));
+    m_backgroundProgram->setUniform("background", 0);
+    m_backgroundProgram->setUniform("uvScale", glm::vec2(1.0f / IconColumns, 1.0f / IconRows));
+    m_backgroundProgram->setUniform("uvCenter", glm::vec2((cell % IconColumns + 0.5f) / IconColumns, (cell / IconColumns + 0.5f) / IconRows));
+    glActiveTexture(GL_TEXTURE0);
+    m_icons->bind();
+    m_quad->draw();
+    // The tier as a numeral on the icon's lower right corner, so one icon serves every tier.
+    if (const unsigned tier = tierOf(item); tier > 0 && height >= 0.03f) {
+        const std::string numeral = roman(tier);
+        const float size = height * 0.36f, width = (numeral.size() * 0.62f * size + 0.45f * size) / aspect;
+        const glm::vec2 corner{at.x + height / aspect - width, at.y + height - size * 1.18f};
+        rectangle({corner.x, corner.y, width, size * 1.18f}, glm::vec3(0.02f, 0.04f, 0.07f), 0.88f);
+        text(numeral, {corner.x + 0.2f * size / aspect, corner.y + size * 0.14f}, size, tierColor(tier), width);
+    }
 }
 
 void ConquestStation::background(std::size_t index) {
@@ -272,6 +341,17 @@ void ConquestStation::drawArmouryShip(const OwnedShip& ship, glm::vec4 area) {
         const glm::vec2 p = project(cell);
         return middle + glm::vec2(p.x * unit / 1.6f, -p.y * unit);
     };
+    // Which Mk each voxel of a part group carries: the mix fills voxels in order from Mk I up.
+    const auto mkOf = [](const std::vector<std::uint16_t>& mix, std::uint8_t gearMk, std::size_t index) {
+        if (mix.empty()) return static_cast<int>(gearMk);
+        std::size_t seen = 0;
+        for (std::size_t mk = 0; mk < mix.size(); ++mk) if (index < (seen += mix[mk])) return static_cast<int>(mk) + 1;
+        return static_cast<int>(gearMk);
+    };
+    const glm::vec3 mkColors[]{{0.6f, 0.6f, 0.6f}, {0.6f, 0.6f, 0.6f}, {0.25f, 0.85f, 1.0f}, {1.0f, 0.8f, 0.2f}, {1.0f, 0.35f, 0.85f}};
+    std::array<std::size_t, 6> seenOfKind{};
+    // Backdrop so the ghost hull and the parts read against the busy station background.
+    rectangle(area, glm::vec3(0.01f, 0.03f, 0.05f), 0.55f);
     const glm::vec3 colors[]{{}, {0.30f, 0.55f, 1.0f}, {1.0f, 0.88f, 0.25f}, {1.0f, 0.50f, 0.18f}, {}, {0.35f, 1.0f, 0.55f}};
     const int slots[]{0, ConquestSession::ShieldSlot, ConquestSession::ReactorSlot, ConquestSession::ThrusterSlot, 0, ConquestSession::CrewSlot};
     // The hull is a faint ghost; the functional voxels are drawn over it so they always show.
@@ -282,7 +362,8 @@ void ConquestStation::drawArmouryShip(const OwnedShip& ship, glm::vec4 area) {
         const bool plain = voxel.kind == Preview::Hull || voxel.kind == Preview::Mount;
         if (plain != !functional) continue;
         if (plain) {
-            rectangle(bounds, voxel.color * 0.5f + glm::vec3(0.18f), 0.16f);
+            const float depth = 0.65f + 0.35f * (entry.first / shape.radius * 0.5f + 0.5f);
+            rectangle(bounds, (voxel.color * 0.5f + glm::vec3(0.25f)) * depth, 0.42f);
             continue;
         }
         const int slot = slots[voxel.kind];
@@ -290,6 +371,14 @@ void ConquestStation::drawArmouryShip(const OwnedShip& ship, glm::vec4 area) {
         rectangle(bounds, selected ? glm::mix(colors[voxel.kind], glm::vec3(1), 0.45f) : colors[voxel.kind],
             selected ? 1.0f : 0.62f);
         m_shipPoints.push_back({bounds, slot});
+        if (voxel.kind == Preview::Shield || voxel.kind == Preview::Energy || voxel.kind == Preview::Thruster) {
+            const bool shield = voxel.kind == Preview::Shield, energy = voxel.kind == Preview::Energy;
+            const int mk = mkOf(shield ? ship.shieldMix : energy ? ship.energyMix : ship.thrusterMix,
+                shield ? ship.shieldGear.mk : energy ? ship.energyGear.mk : ship.thrusterGear.mk, seenOfKind[voxel.kind]++);
+            const float inset = size * 0.2f;
+            rectangle({bounds.x + inset / 1.6f * 1.4f, bounds.y + inset, bounds.z - inset / 1.6f * 2.8f, bounds.w - inset * 2},
+                mkColors[std::min(mk, 4)], 0.95f);
+        }
         if (voxel.kind == Preview::Crew) {
             std::string names;
             for (const auto& member : ship.crew) names += (names.empty() ? "" : "  ") + crewName(member.seed);
@@ -299,11 +388,38 @@ void ConquestStation::drawArmouryShip(const OwnedShip& ship, glm::vec4 area) {
     for (std::size_t i = 0; i < shape.mounts.size() && i < ship.weapons.size(); ++i) {
         const glm::vec2 point = place(shape.mounts[i]);
         const glm::vec4 bounds{point.x - 0.012f, point.y - 0.018f, 0.024f, 0.036f};
-        rectangle(bounds, m_slot == static_cast<int>(i) ? Warn : Accent, 0.95f);
+        const bool selected = m_slot == static_cast<int>(i);
+        const Item weapon{Item::Weapon, ship.weapons[i], ship.weaponGearAt(i).mk};
+        const glm::vec4 frame{point.x - 0.0165f, point.y - 0.057f, 0.033f, 0.075f};
+        rectangle(frame, selected ? Warn : Accent, 0.9f);
+        rectangle({frame.x + 0.002f, frame.y + 0.002f, frame.z - 0.004f, frame.w - 0.004f}, glm::vec3(0.02f, 0.05f, 0.08f), 0.95f);
+        icon(weapon, {point.x - 0.0105f, point.y - 0.0535f}, 0.034f);
+        rectangle(bounds, selected ? Warn : Accent, 0.95f);
         text(std::to_string(i + 1), {point.x - (i >= 9 ? 0.008f : 0.004f), point.y - 0.008f}, 0.014f, Panel, 0.03f);
-        m_hits.push_back({bounds, [this, i](ConquestSession&) { m_slot = static_cast<int>(i); m_assign.clear(); m_listScroll = 0; }, {}});
+        m_hits.push_back({frame, [this, i](ConquestSession&) { m_slot = static_cast<int>(i); m_assign.clear(); m_listScroll = 0; }, {}});
+    }
+    // Legend of the part mixes: how many voxels carry which Mk, the inner square colors on the ship.
+    float legendY = area.y + area.w - 0.03f;
+    const struct { const char* name; const std::vector<std::uint16_t>* mix; std::uint8_t mk; unsigned voxels; } groups[]{
+        {"SHIELD", &ship.shieldMix, ship.shieldGear.mk, hullInfo(ship.hull).shieldVoxels},
+        {"REACTOR", &ship.energyMix, ship.energyGear.mk, hullInfo(ship.hull).energyVoxels},
+        {"THRUSTER", &ship.thrusterMix, ship.thrusterGear.mk, hullInfo(ship.hull).engineVoxels}};
+    for (auto it = std::rbegin(groups); it != std::rend(groups); ++it) {
+        float x = area.x + 0.008f;
+        text(it->name, {x, legendY}, 0.0105f, White, 0.07f);
+        x += 0.075f;
+        for (std::size_t mk = 1; mk <= 4; ++mk) {
+            const unsigned count = it->mix->empty() ? (mk == it->mk ? it->voxels : 0) : mk <= it->mix->size() ? (*it->mix)[mk - 1] : 0;
+            if (!count) continue;
+            rectangle({x, legendY + 0.002f, 0.009f, 0.014f}, mkColors[mk], 0.95f);
+            text("MK " + std::string(mk == 1 ? "I" : mk == 2 ? "II" : mk == 3 ? "III" : "IV") + " x" + std::to_string(count),
+                {x + 0.013f, legendY}, 0.0105f, Muted, 0.1f);
+            x += 0.105f;
+        }
+        legendY -= 0.022f;
     }
 }
+
 
 bool ConquestStation::fitsItem(const ConquestSession& session, const OwnedShip& ship, int slot,
     const Item& item) const {
@@ -394,7 +510,7 @@ std::vector<ConquestStation::Ware> ConquestStation::wares(const ConquestSession&
         ware.id = key;
         ware.type = Ware::Gear;
         ware.item = item;
-        ware.category = item.kind == Item::Weapon ? Weapons : Equipment;
+        ware.category = item.kind == Item::Weapon || item.kind == Item::Launcher ? Weapons : Equipment;
         auto unit = item;
         unit.voxels = 1;
         ware.space = ConquestSession::spaceOf(unit);
@@ -460,6 +576,36 @@ void ConquestStation::confirmTrade(ConquestSession& session) {
     m_pending.clear();
 }
 
+void ConquestStation::setCategory(Category category) {
+    m_category = category;
+    m_filter = 0;
+    m_tradeScroll = {0, 0};
+}
+
+namespace {
+    struct GearFilter { const char* name; int kind; };   // kind -1: every kind
+    std::vector<GearFilter> gearFilters(int category) {
+        using Item = ConquestSession::Item;
+        if (category == 1) return {{"ALL", -1}, {"GUNS", Item::Weapon}, {"LAUNCHERS", Item::Launcher}};
+        if (category == 2) return {{"ALL", -1}, {"SHIELDS", Item::Shield}, {"REACTORS", Item::Reactor},
+            {"THRUSTERS", Item::Thruster}, {"ROCKETS", Item::Rocket}, {"MODS", Item::Mod}};
+        return {};
+    }
+    // Shields, reactors, thrusters, rockets, mods; guns before launchers.
+    int kindRank(std::uint8_t kind) {
+        using Item = ConquestSession::Item;
+        switch (kind) {
+        case Item::Weapon: return 0;
+        case Item::Launcher: return 1;
+        case Item::Shield: return 2;
+        case Item::Reactor: return 3;
+        case Item::Thruster: return 4;
+        case Item::Rocket: return 5;
+        default: return 6;
+        }
+    }
+}
+
 void ConquestStation::drawMarket(ConquestSession& session) {
     const bool virtualBase = session.virtualBase();
     if (!virtualBase && !session.market()) return;
@@ -475,36 +621,65 @@ void ConquestStation::drawMarket(ConquestSession& session) {
             rectangle(bounds, Accent, 0.95f);
             text(categoryNames[category], {bounds.x + 0.008f, bounds.y + 0.011f}, 0.018f, Panel, bounds.z);
         } else {
-            button(bounds, categoryNames[category], true, [this, category](ConquestSession&) {
-                m_category = category;
-                m_tradeScroll = {0, 0};
-            });
+            button(bounds, categoryNames[category], true, [this, category](ConquestSession&) { setCategory(category); });
         }
         x += bounds.z + 0.008f;
     }
     text("CLICK MOVES 1, RIGHT CLICK 10", {0.74f, 0.206f}, 0.012f, Muted, 0.22f);
+
+    // The filter chips (what kind of gear) apply to both sides, and so does the order.
+    const auto filters = gearFilters(m_category);
+    if (m_filter >= static_cast<int>(filters.size())) m_filter = 0;
+    float chipX = 0.04f;
+    if (!filters.empty()) {
+        text("SHOW", {chipX, 0.2535f}, 0.012f, Muted, 0.05f);
+        chipX += 0.05f;
+        for (std::size_t i = 0; i < filters.size(); ++i) {
+            const glm::vec4 bounds{chipX, 0.243f, 0.012f + 0.0105f * std::strlen(filters[i].name), 0.032f};
+            if (static_cast<int>(i) == m_filter) {
+                rectangle(bounds, Accent, 0.95f);
+                text(filters[i].name, {bounds.x + 0.008f, bounds.y + 0.0085f}, 0.014f, Panel, bounds.z);
+            } else {
+                button(bounds, filters[i].name, true, [this, i](ConquestSession&) { m_filter = static_cast<int>(i); m_tradeScroll = {0, 0}; });
+            }
+            chipX += bounds.z + 0.006f;
+        }
+    }
+    const char* sortNames[]{"ORDER: BY TYPE", "ORDER: BEST TIER FIRST", "ORDER: DEAREST FIRST"};
+    button({0.73f, 0.243f, 0.23f, 0.032f}, sortNames[m_sort], true, [this](ConquestSession&) { m_sort = (m_sort + 1) % 3; m_tradeScroll = {0, 0}; });
 
     const auto all = wares(session);
     const auto pendingOf = [&](const Ware& ware) {
         const auto it = m_pending.find(ware.id);
         return it == m_pending.end() ? 0 : it->second;
     };
-    constexpr float TradeRow = 0.048f, TradeTop = 0.28f;
-    constexpr std::size_t TradeRows = 10;
+    constexpr float TradeRow = 0.048f, TradeTop = 0.32f;
+    constexpr std::size_t TradeRows = 9;
     for (int side = 0; side < 2; ++side) {
         const bool vendor = side == 0;
         const float left = vendor ? 0.04f : 0.51f;
-        sidePanel({left, 0.24f, 0.45f, 0.57f}, vendor ? (virtualBase ? "VIRTUAL OUTFITTER" : "MERCHANT") : "YOUR FLEET HOLD", vendor);
-        text("QTY", {left + 0.30f, 0.248f}, 0.012f, White, 0.06f);
-        text(vendor ? "PRICE" : "VALUE", {left + 0.36f, 0.248f}, 0.012f, White, 0.08f);
+        sidePanel({left, 0.28f, 0.45f, 0.53f}, vendor ? (virtualBase ? "VIRTUAL OUTFITTER" : "MERCHANT") : "YOUR FLEET HOLD", vendor);
+        text("QTY", {left + 0.30f, 0.288f}, 0.012f, White, 0.06f);
+        text(vendor ? "PRICE" : "VALUE", {left + 0.36f, 0.288f}, 0.012f, White, 0.08f);
         std::vector<const Ware*> shown;
         for (const auto& ware : all) {
             if (ware.category != m_category) continue;
+            if (ware.type == Ware::Gear && m_filter > 0 && ware.item.kind != filters[m_filter].kind) continue;
             const int moved = pendingOf(ware);
             const bool offered = vendor ? ware.unlimited || static_cast<int>(ware.vendorQty) - moved > 0 :
                 static_cast<int>(ware.ownQty) + moved > 0;
             if (offered) shown.push_back(&ware);
         }
+        const auto unitPrice = [&](const Ware* ware) { return price(session, *ware, ware->type != Ware::Captive, 1); };
+        const auto rank = [](const Ware* ware) { return ware->type == Ware::Gear ? kindRank(ware->item.kind) : 0; };
+        const auto tier = [](const Ware* ware) { return ware->type == Ware::Gear ? tierOf(ware->item) : 0u; };
+        std::stable_sort(shown.begin(), shown.end(), [&](const Ware* a, const Ware* b) {
+            if (m_sort == 1 && tier(a) != tier(b)) return tier(a) > tier(b);
+            if (m_sort == 2 && unitPrice(a) != unitPrice(b)) return unitPrice(a) > unitPrice(b);
+            if (rank(a) != rank(b)) return rank(a) < rank(b);
+            if (a->type == Ware::Gear && a->item.id != b->item.id) return a->item.id < b->item.id;
+            return a->type == Ware::Gear && a->item.mk < b->item.mk;
+        });
         auto& offset = m_tradeScroll[static_cast<std::size_t>(side)];
         offset = std::min(offset, shown.size() > TradeRows ? shown.size() - TradeRows : 0);
         for (std::size_t n = 0; n < TradeRows && offset + n < shown.size(); ++n) {
@@ -541,8 +716,10 @@ void ConquestStation::drawMarket(ConquestSession& session) {
                 detail = itemDetail(ware.item);
             }
             detail += (detail.empty() ? "" : "  ") + spaces(ware.space) + " SPACE";
-            text(name, {left + 0.016f, y + 0.005f}, 0.015f, color, 0.24f);
-            text(detail, {left + 0.016f, y + 0.026f}, 0.0105f, Muted, 0.28f);
+            const float indent = ware.type == Ware::Gear ? 0.044f : 0.0f;
+            if (ware.type == Ware::Gear) icon(ware.item, {left + 0.012f, y + 0.002f}, 0.038f);
+            text(name, {left + 0.016f + indent, y + 0.005f}, 0.015f, color, 0.24f - indent);
+            text(detail, {left + 0.016f + indent, y + 0.026f}, 0.0105f, Muted, 0.28f - indent);
             text(vendor && ware.unlimited ? "-" : "x" + std::to_string(held), {left + 0.30f, y + 0.005f}, 0.015f,
                 held || vendor ? White : Muted, 0.07f);
             if (moved != 0) {
@@ -731,8 +908,9 @@ void ConquestStation::drawSlotDetail(ConquestSession& session, const OwnedShip& 
         windowed(0.056f, [&](std::size_t i, float rowY) {
             const glm::vec4 bounds{Left + 0.008f, rowY, Width - 0.016f, 0.052f};
             row(bounds, false, [this, shipIndex, slotId = m_slot, i](ConquestSession& s) { s.fitGear(shipIndex, slotId, i); m_assign.clear(); });
-            text(itemName(inventory[i]), {bounds.x + 0.01f, rowY + 0.006f}, 0.015f, White, 0.3f);
-            text(itemDetail(inventory[i]), {bounds.x + 0.01f, rowY + 0.029f}, 0.0105f, Muted, 0.3f);
+            icon(inventory[i], {bounds.x + 0.006f, rowY + 0.004f}, 0.044f);
+            text(itemName(inventory[i]), {bounds.x + 0.056f, rowY + 0.006f}, 0.015f, White, 0.26f);
+            text(itemDetail(inventory[i]), {bounds.x + 0.056f, rowY + 0.029f}, 0.0105f, Muted, 0.26f);
             text("FIT", {bounds.x + bounds.z - 0.045f, rowY + 0.016f}, 0.015f, Accent, 0.04f);
         });
         return;
@@ -786,6 +964,7 @@ void ConquestStation::drawSlotDetail(ConquestSession& session, const OwnedShip& 
             const auto& rocket = rockets::type(inventory[i].id);
             const float rowY = 0.49f + n * 0.075f;
             rectangle({Left + 0.008f, rowY, Width - 0.016f, 0.07f}, glm::vec3(0.055f, 0.105f, 0.15f), 0.7f);
+            icon(inventory[i], {Left + Width - 0.064f, rowY + 0.004f}, 0.036f);
             text(itemName(inventory[i]) + "  x" + std::to_string(inventory[i].voxels), {Left + 0.018f, rowY + 0.005f}, 0.014f, White, 0.3f);
             text(itemDetail(inventory[i]), {Left + 0.018f, rowY + 0.022f}, 0.0105f, rockets::fires(ship.launcher, rocket) ? Muted : Warn, 0.36f);
             const unsigned most = std::min<unsigned>(inventory[i].voxels, free / rocket.size);
@@ -811,12 +990,13 @@ void ConquestStation::drawSlotDetail(ConquestSession& session, const OwnedShip& 
     remove(shield && ship.shield != 0);
     for (std::size_t i = 0; i < inventory.size(); ++i)
         if (inventory[i].kind == kind) shown.push_back(i);
-    text("PARTS IN THE HOLD. ASSIGN ANY MIX, THE REPLACED PARTS GO BACK TO THE HOLD.", {Left + 0.014f, 0.305f}, 0.0105f, Muted, Width - 0.03f);
+    text("PARTS IN THE HOLD. MIX MKS FREELY, THE PART TYPE APPLIES TO ALL VOXELS. REPLACED PARTS GO BACK TO THE HOLD.", {Left + 0.014f, 0.305f}, 0.0105f, Muted, Width - 0.03f);
     if (shown.empty()) text("NO PARTS IN THE HOLD. BUY SOME ON THE TRADE TAB.", {Left + 0.014f, Top + 0.01f}, 0.013f, Warn, Width - 0.03f);
     windowed(0.075f, [&](std::size_t i, float rowY) {
         const auto& item = inventory[i];
         const std::string why = shield ? whyNotShield(ship, item.mk, 0) : reactor ? whyNotReactor(ship, item.mk, 0) : whyNotThruster(ship, item.mk);
         rectangle({Left + 0.008f, rowY, Width - 0.016f, 0.07f}, glm::vec3(0.055f, 0.105f, 0.15f), 0.7f);
+        icon(item, {Left + Width - 0.064f, rowY + 0.004f}, 0.036f);
         text(itemName(item) + "  x" + std::to_string(item.voxels), {Left + 0.018f, rowY + 0.005f}, 0.014f, White, 0.3f);
         text(why.empty() ? itemDetail(item) : why, {Left + 0.018f, rowY + 0.021f}, 0.0095f, why.empty() ? Muted : Warn, 0.36f);
         const unsigned most = why.empty() ? std::min<unsigned>(item.voxels, voxels) : 0;
@@ -1104,9 +1284,11 @@ void ConquestStation::drawTuning(ConquestSession&) {
         return std::string(buffer);
     };
     const auto section = m_tuning->section();
-    const char* sectionNames[]{"GUNS", "ROCKETS", "EFFECTS"};
-    for (int i = 0; i < 3; ++i) {
-        const glm::vec4 bounds{0.04f + i * 0.105f, 0.195f, 0.1f, 0.04f};
+    const char* sectionNames[]{"GUNS", "ROCKETS", "EFFECTS", "MAP"};
+    // The map section is a narrow column with the controls on a second row, so the map shows beside it.
+    const bool compact = section == Section::Map;
+    for (int i = 0; i < 4; ++i) {
+        const glm::vec4 bounds{0.04f + i * 0.078f, 0.195f, 0.075f, 0.04f};
         const auto target = static_cast<Section>(i);
         if (section == target) {
             rectangle(bounds, Accent, 0.95f);
@@ -1115,11 +1297,19 @@ void ConquestStation::drawTuning(ConquestSession&) {
             button(bounds, sectionNames[i], true, [this, target](ConquestSession&) { m_tuning->setSection(target); });
         }
     }
-    button({0.37f, 0.195f, 0.035f, 0.04f}, "<", true, [this](ConquestSession&) { m_tuning->step(-1); });
-    text(m_tuning->itemName(), {0.415f, 0.204f}, 0.018f, Accent, 0.2f);
-    button({0.62f, 0.195f, 0.035f, 0.04f}, ">", true, [this](ConquestSession&) { m_tuning->step(1); });
-    button({0.70f, 0.195f, 0.12f, 0.04f}, "SAVE", true, [this](ConquestSession&) { m_tuning->save(); });
-    button({0.84f, 0.195f, 0.12f, 0.04f}, "RESET", true, [this](ConquestSession&) { m_tuning->reset(); });
+    if (compact) {
+        button({0.04f, 0.245f, 0.07f, 0.04f}, "PREV", true, [this](ConquestSession&) { m_tuning->step(-1); });
+        text(m_tuning->itemName(), {0.12f, 0.254f}, 0.017f, Accent, 0.115f);
+        button({0.24f, 0.245f, 0.07f, 0.04f}, "NEXT", true, [this](ConquestSession&) { m_tuning->step(1); });
+        button({0.32f, 0.245f, 0.06f, 0.04f}, "SAVE", true, [this](ConquestSession&) { m_tuning->save(); });
+        button({0.39f, 0.245f, 0.07f, 0.04f}, "RESET", true, [this](ConquestSession&) { m_tuning->reset(); });
+    } else {
+        button({0.37f, 0.195f, 0.035f, 0.04f}, "<", true, [this](ConquestSession&) { m_tuning->step(-1); });
+        text(m_tuning->itemName(), {0.415f, 0.204f}, 0.018f, Accent, 0.2f);
+        button({0.62f, 0.195f, 0.035f, 0.04f}, ">", true, [this](ConquestSession&) { m_tuning->step(1); });
+        button({0.70f, 0.195f, 0.12f, 0.04f}, "SAVE", true, [this](ConquestSession&) { m_tuning->save(); });
+        button({0.84f, 0.195f, 0.12f, 0.04f}, "RESET", true, [this](ConquestSession&) { m_tuning->reset(); });
+    }
 
     // Dragging a slider follows the pointer until the button is released.
     if (glfwGetMouseButton(glfwGetCurrentContext(), GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS) m_tuning->drag(m_pointer);
@@ -1144,12 +1334,14 @@ void ConquestStation::drawTuning(ConquestSession&) {
         rectangle({0.64f, 0.30f, 0.28f, 0.39f}, Panel, 0.55f);
         text("LIVE PREVIEW", {0.66f, 0.31f}, 0.016f, Accent, 0.24f);
         text("SHIELDS: IDLE / HIT / BREAK / RECHARGE", {0.65f, 0.67f}, 0.009f, Muted, 0.27f);
-        button({0.65f, 0.70f, 0.27f, 0.04f}, "HULL SHIELD", true,
+        button({0.65f, 0.69f, 0.27f, 0.035f}, "HULL SHIELD", true,
             [this](ConquestSession&) { m_tuning->selectEffectGroup(CombatEffectSettings::HullShield); });
-        button({0.65f, 0.75f, 0.27f, 0.04f}, "SPHERICAL SHIELD", true,
+        button({0.65f, 0.73f, 0.27f, 0.035f}, "SPHERICAL SHIELD", true,
             [this](ConquestSession&) { m_tuning->selectEffectGroup(CombatEffectSettings::SphereShield); });
-        button({0.65f, 0.80f, 0.27f, 0.04f}, "GLOBAL / BUDGET", true,
+        button({0.65f, 0.77f, 0.27f, 0.035f}, "GLOBAL / SHAKE / BUDGET", true,
             [this](ConquestSession&) { m_tuning->selectEffectGroup(CombatEffectSettings::Global); });
+        button({0.65f, 0.81f, 0.27f, 0.035f}, "IMPACT PHYSICS (HIT PUSH)", true,
+            [this](ConquestSession&) { m_tuning->selectEffectGroup(CombatEffectSettings::Impact); });
     } else if (m_tuning->splash()) {
         const auto find = [&](const char* label, float fallback) {
             for (std::size_t i = 0; i < menu.fields.size(); ++i)
@@ -1162,6 +1354,12 @@ void ConquestStation::drawTuning(ConquestSession&) {
         const float depth = splash::estimateDepth(total, radius, cone, carry);
         text("TOTAL " + number(total, 0) + " HP OVER THE BLAST / DEPTH " + number(depth, 1) + " VOXELS OF 50 HP",
             {0.06f, 0.78f}, 0.012f, Accent, 0.83f);
+    }
+    if (compact) {
+        text("EFFECTS CHANGE LIVE ON THE MAP BEHIND THIS PANEL", {0.06f, 0.775f}, 0.0105f, Accent, 0.39f);
+        text("Q-R GROUP / ARROWS SELECT AND FINE ADJUST / DRAG SLIDERS", {0.06f, 0.81f}, 0.0105f, Muted, 0.39f);
+        text(m_tuning->status(), {0.06f, 0.845f}, 0.0105f, Muted, 0.39f);
+        return;
     }
     text("Q-R GUN, ROCKET OR GROUP / ARROWS SELECT AND FINE ADJUST / DRAG SLIDERS / LIVE CHANGES, EXPLICIT SAVE",
         {0.06f, 0.81f}, 0.012f, Muted, 0.83f);
@@ -1199,18 +1397,27 @@ void ConquestStation::draw(ConquestSession& session) {
     m_row = std::min(m_row, std::max<std::size_t>(rowCount(session), 1) - 1);
 
     const auto tab = static_cast<std::size_t>(session.tab());
-    background(session.tab() == Tab::Bar ? 1 : std::min(tab, m_backgrounds.size() - 1));
-    // Tinted panels keep the text readable on the busy art.
-    rectangle({0, 0, 1, 1}, {0.01f, 0.025f, 0.05f}, 0.55f);
-    rectangle({0, 0, 1, 0.19f}, {0.01f, 0.025f, 0.05f}, 0.8f);
-    rectangle({0.02f, 0.19f, 0.96f, 0.69f}, {0.01f, 0.025f, 0.05f}, 0.72f);
-    rectangle({0, 0.89f, 1, 0.11f}, {0.01f, 0.025f, 0.05f}, 0.8f);
+    // Tuning the map's effects leaves the map visible: only a narrow panel on the left covers it.
+    const bool seeThrough = session.virtualBase() && session.tab() == Tab::Bar && m_tuning && m_tuning->mapVisible();
+    if (seeThrough) {
+        rectangle({0, 0, 0.47f, 1}, {0.01f, 0.025f, 0.05f}, 0.82f);
+    } else {
+        background(session.tab() == Tab::Bar ? 1 : std::min(tab, m_backgrounds.size() - 1));
+        // Tinted panels keep the text readable on the busy art.
+        rectangle({0, 0, 1, 1}, {0.01f, 0.025f, 0.05f}, 0.55f);
+        rectangle({0, 0, 1, 0.19f}, {0.01f, 0.025f, 0.05f}, 0.8f);
+        rectangle({0.02f, 0.19f, 0.96f, 0.69f}, {0.01f, 0.025f, 0.05f}, 0.72f);
+        rectangle({0, 0.89f, 1, 0.11f}, {0.01f, 0.025f, 0.05f}, 0.8f);
+    }
 
     const bool virtualBase = session.virtualBase();
-    text(virtualBase ? "VIRTUAL BASE" : session.world().node(session.dockedAt())->name, {0.04f, 0.03f}, 0.042f, Accent, 0.5f);
+    text(virtualBase ? "VIRTUAL BASE" : session.world().node(session.dockedAt())->name, {0.04f, 0.03f}, 0.042f, Accent,
+        seeThrough ? 0.3f : 0.5f);
     text(virtualBase ? "PRACTICE RANGE OUTFITTER" : baseTypeName(session.world().node(session.dockedAt())->base),
         {0.04f, 0.082f}, 0.016f, Muted, 0.4f);
-    if (virtualBase) {
+    if (seeThrough) {
+        // Nothing but the controls: the credits and the footer would cover the map.
+    } else if (virtualBase) {
         text("CREDITS UNLIMITED", {0.56f, 0.03f}, 0.022f, White, 0.4f);
         text("EVERYTHING IS FREE IN ALL TIERS", {0.56f, 0.065f}, 0.016f, Muted, 0.4f);
     } else {
@@ -1233,7 +1440,8 @@ void ConquestStation::draw(ConquestSession& session) {
         m_hits.push_back({bounds, [target, this](ConquestSession& s) { s.setTab(target); m_row = 0; m_fleetScroll = 0; }, {}});
     }
     const auto problem = session.undockProblem();
-    button({0.82f, 0.115f, 0.14f, 0.05f}, virtualBase ? "F2 CLOSE" : "U UNDOCK", problem.empty(), [](ConquestSession& s) { s.undock(); });
+    button(seeThrough ? glm::vec4(0.33f, 0.03f, 0.12f, 0.045f) : glm::vec4(0.82f, 0.115f, 0.14f, 0.05f),
+        virtualBase ? "F3 CLOSE" : "U UNDOCK", problem.empty(), [](ConquestSession& s) { s.undock(); });
 
     switch (session.tab()) {
     case Tab::Market: drawMarket(session); break;
@@ -1244,11 +1452,11 @@ void ConquestStation::draw(ConquestSession& session) {
     case Tab::Bar: drawBar(session); break;
     }
 
-    text(session.message(), {0.04f, 0.905f}, 0.018f, White, 0.92f);
-    text(session.tab() == Tab::Market ? std::string(virtualBase ? "1-3 TABS   " : "1-5 TABS   ") +
-            (virtualBase ? "LEFT/RIGHT FILTER   ENTER CONFIRM   BACKSPACE RESET   WHEEL SCROLLS   F2 CLOSE" :
+    if (!seeThrough) text(session.message(), {0.04f, 0.905f}, 0.018f, White, 0.92f);
+    if (!seeThrough) text(session.tab() == Tab::Market ? std::string(virtualBase ? "1-3 TABS   " : "1-5 TABS   ") +
+            (virtualBase ? "LEFT/RIGHT FILTER   ENTER CONFIRM   BACKSPACE RESET   WHEEL SCROLLS   F3 CLOSE" :
                 "LEFT/RIGHT FILTER   ENTER CONFIRM   BACKSPACE RESET   WHEEL SCROLLS   U UNDOCK") :
-        virtualBase ? "1-3 TABS   CLICK MOUNTS AND COLOURED VOXELS   PAGE UP/DOWN OR WHEEL SCROLL LISTS   F2 / U CLOSE" :
+        virtualBase ? "1-3 TABS   CLICK MOUNTS AND COLOURED VOXELS   PAGE UP/DOWN OR WHEEL SCROLL LISTS   F3 / U CLOSE" :
         "1-5 TABS   UP/DOWN SELECT   ENTER ACCEPT / HIRE   S SELL   U UNDOCK   PAGE UP/DOWN SCROLL LISTS",
         {0.04f, 0.945f}, 0.013f, Muted, 0.92f);
 
@@ -1299,8 +1507,7 @@ bool ConquestStation::key(int key, ConquestSession& session) {
         if (session.tab() != Tab::Market) return false;
         {
             const int first = session.virtualBase() ? Weapons : Commodities, last = session.virtualBase() ? Equipment : Pilots;
-            m_category = static_cast<Category>(std::clamp(static_cast<int>(m_category) + (key == GLFW_KEY_LEFT ? -1 : 1), first, last));
-            m_tradeScroll = {0, 0};
+            setCategory(static_cast<Category>(std::clamp(static_cast<int>(m_category) + (key == GLFW_KEY_LEFT ? -1 : 1), first, last)));
         }
         return true;
     case GLFW_KEY_BACKSPACE:

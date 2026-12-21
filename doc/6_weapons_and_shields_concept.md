@@ -9,7 +9,7 @@ include fitted tier and module modifiers.
 
 ## Scope
 
-The F2 virtual base has a tuning tab with separate weapon-balance and
+The F3 virtual base has a tuning tab with separate weapon-balance and
 combat-effects pages. The latter adjusts client-local muzzle flashes,
 projectile shapes/trails, hull sparks, and shield idle/hit/break/recharge
 effects with an animated preview. Art sliders never modify the budgets or

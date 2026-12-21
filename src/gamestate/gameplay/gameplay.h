@@ -4,6 +4,7 @@
 #include <optional>
 
 #include "campaign/conquest/conquesteconomy.h"
+#include "campaign/conquest/ui/conquestmapeffects.h"
 #include "combat/shiploadout.h"
 #include "gamestate/gamestate.h"
 #include "input/inputhandler.h"
@@ -71,6 +72,8 @@ public:
     bool conquestCombatRunning() const;
     void endConquestCombat();
     bool conquestMapVisible() const;
+    // The tunable effects of the campaign map (the developer menu edits them, the map view reads them).
+    conquest::MapEffectSettings& mapEffects() { return m_mapEffects; }
     // The multiplayer client while it waits in the lobby or watches as a guest; null otherwise.
     conquest::ConquestClient* conquestClient() const { return m_conquestActive ? m_conquestClient.get() : nullptr; }
     void createPresentationShip();
@@ -92,6 +95,8 @@ public:
 protected:
     Game* m_game;
 
+    // Before the scene, whose menu edits them.
+    conquest::MapEffectSettings m_mapEffects;
     std::unique_ptr<GamePlayScene> m_scene;
     std::unique_ptr<BaseScenario> m_scenario;
     std::shared_ptr<SoundManager> m_soundManager;

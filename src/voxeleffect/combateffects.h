@@ -19,12 +19,15 @@
 class CombatEffectSettings {
 public:
     static constexpr std::size_t GunCount = 6, HullShield = 6, SphereShield = 7,
-        Global = 8, GroupCount = 9;
+        Global = 8, Impact = 9, GroupCount = 10;
     enum GunField { MuzzleSize, MuzzleTime, MuzzleLight, ProjectileSize, ProjectileLength,
-        TrailLength, TrailTime, TrailSegments, ImpactSize, ImpactTime, SparkCount, Hue, RecoilDistance };
+        TrailLength, TrailTime, TrailSegments, ImpactSize, ImpactTime, SparkCount, Hue, RecoilDistance,
+        FlareLength, FlashTime, MuzzleSparks, FireShake };
     enum ShieldField { IdleLight, CellSize, SweepPeriod, SweepLight, HitLight, HitRadius,
-        HitTime, BreakLight, BreakTime, RechargeLight, RechargeTime, ShieldHue, SweepTime };
-    enum GlobalField { Brightness, ViewDistance, BoxBudget, CameraKick };
+        HitTime, BreakLight, BreakTime, RechargeLight, RechargeTime, ShieldHue, SweepTime, HitShake, ShakeRate };
+    enum GlobalField { Brightness, ViewDistance, BoxBudget, CameraKick, ShieldKick, HullKick };
+    // Physical push of hits on the target, see ImpactFeel.
+    enum ImpactField { HullPush, ShieldPush, Spin, MaxPush, MinDamage };
     using Field = ConfigurationField;
     CombatEffectSettings();
     const std::string& name(std::size_t group) const;
@@ -75,6 +78,8 @@ public:
     void impact(std::size_t gun, glm::vec3 position, glm::vec3 normal, float scale = 1);
     void kick(float strength);
     float cameraKick() const;
+    // Camera shake of the player firing the gun, by the effect settings.
+    float fireShake(std::size_t gun) const;
     glm::vec3 recoil(voxellancer::protocol::EntityId id) const;
     void shieldHit(voxellancer::protocol::EntityId id, glm::vec3 localPosition, float damage);
     void shields(const std::vector<ShieldEffectBody>& bodies);

@@ -69,12 +69,18 @@ float ConquestSession::fleetReveal(FleetId id) const {
     const auto* fleet = m_world.fleet(id);
     if (!fleet) return 0.0f;
     if (!own || id == *own || id == m_contact) return 1.0f;
+    // Fights the player is part of stay in view; other fights are only seen from within detection range.
     for (const auto& combat : m_world.pendingCombats())
-        if (combat.first == id || combat.second == id) return 1.0f;
-    for (const auto& engagement : m_world.engagements())
+        if ((combat.first == id && combat.second == *own) || (combat.second == id && combat.first == *own)) return 1.0f;
+    for (const auto& engagement : m_world.engagements()) {
+        bool involvesPlayer = false, involvesFleet = false;
         for (const auto& side : engagement.sides)
-            for (const auto& member : side)
-                if (member.fleet == id) return 1.0f;
+            for (const auto& member : side) {
+                involvesPlayer |= member.fleet == *own;
+                involvesFleet |= member.fleet == id;
+            }
+        if (involvesPlayer && involvesFleet) return 1.0f;
+    }
     return revealOf(glm::length(fleet->position - m_world.fleet(*own)->position), sightOf(*fleet));
 }
 

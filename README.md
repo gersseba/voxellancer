@@ -160,11 +160,11 @@ Fly a single-gun fighter with unlimited energy against a shielded, stationary
 C306, the largest available ship. **0** resets the fighter and target. This standalone local test does not use a
 server or alter campaign progress.
 
-**F2** opens the virtual base, the campaign's station screen with unlimited funds
+**F3** opens the virtual base, the campaign's station screen with unlimited funds
 and every item of every tier. Buy and fit gear for the practice fighter in its Trade and Armoury
 tabs; the Tuning tab (the bar's place) holds live gun, rocket and effect sliders.
 From another mode it enters the local weapon range. Drag sliders, or use Up/Down
-to select a stat and Left/Right for fine adjustments. F2, U or Esc close the base
+to select a stat and Left/Right for fine adjustments. F3, U or Esc close the base
 and a changed fit restarts the range with it. The local simulation pauses while it is open.
 Changes affect local guns and new projectiles immediately. **SAVE** keeps
 the selected gun's configuration across launches; other drafts remain unsaved.
@@ -175,7 +175,9 @@ propagation radius/angle/fraction controls. A narrow cone drills into the hull;
 a wide cone spreads damage. There is no separate penetration setting.
 The range retains unlimited energy. Remote servers are never tuned here.
 
-**F2, then the Tuning tab's EFFECTS** opens live combat-effects controls with an animated preview.
+**F3, then the Tuning tab's MAP** tunes the campaign map's sun effects (solar flares and sparks) live: F3 also opens over the campaign map, and the map stays visible beside a narrow panel.
+
+**F3, then the Tuning tab's EFFECTS** opens live combat-effects controls with an animated preview.
 Use **Q/R** to cycle all ten guns, hull/spherical shields, and global settings.
 Drag sliders or use the arrow keys to adjust muzzle flashes, projectile shapes,
 trails, impacts, recoil, shield idle/hit/break/recharge effects, camera kick, colors, and rendering

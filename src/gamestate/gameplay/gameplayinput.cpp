@@ -26,7 +26,7 @@ void GamePlayInput::onResizeEvent(const unsigned int width, const unsigned int h
 
 void GamePlayInput::onKeyEvent(int key, int scancode, int action, int mods) {
     if (action == GLFW_PRESS) {
-        if (key == GLFW_KEY_F2 || m_gamePlay.scene().virtualBaseVisible()) {
+        if (key == GLFW_KEY_F3 || m_gamePlay.scene().virtualBaseVisible()) {
             m_gamePlay.scene().stationKey(key);
             return;
         }
@@ -80,10 +80,10 @@ void GamePlayInput::onKeyEvent(int key, int scancode, int action, int mods) {
             m_gamePlay.scene().setWorldTreeRendererEnabled(!m_gamePlay.scene().worldTreeRendererEnabled());
         }
 
-        if ((key == GLFW_KEY_F3 || key == GLFW_KEY_F7) &&
+        if ((key == GLFW_KEY_F6 || key == GLFW_KEY_F7) &&
             (!m_gamePlay.game()->mainMenuEnabled() ||
              m_gamePlay.running().localScenarioActive())) {
-            m_gamePlay.loadScenario(key == GLFW_KEY_F3 ? ConquestCombatScenario::SkirmishId : ConquestCombatScenario::PracticeId);
+            m_gamePlay.loadScenario(key == GLFW_KEY_F6 ? ConquestCombatScenario::SkirmishId : ConquestCombatScenario::PracticeId);
         }
     }
 }

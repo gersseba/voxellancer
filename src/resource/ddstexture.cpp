@@ -2,6 +2,7 @@
 
 #include <fstream>
 #include <string.h>
+#include <vector>
 
 #include <glow/logging.h>
 #include <glow/Texture.h>
@@ -63,6 +64,18 @@ bool DdsTexture::loadImage2d(glow::Texture * texture, std::string path, GLenum t
     unsigned int linearSize = *(unsigned int*)&(header[16]);
     unsigned int mipMapCount = *(unsigned int*)&(header[24]);
     unsigned int fourCC = *(unsigned int*)&(header[80]);
+    const unsigned int bitCount = *(unsigned int*)&(header[84]);
+    if (fourCC == 0 && bitCount == 32 && width && height) {
+        // Uncompressed RGBA with a single level, for pixel art that block compression would smear.
+        std::vector<char> pixels(std::size_t(width) * height * 4);
+        file.read(pixels.data(), static_cast<std::streamsize>(pixels.size()));
+        if (file.gcount() != static_cast<std::streamsize>(pixels.size())) {
+            glow::critical("DdsTexture: truncated image in %;", path);
+            return false;
+        }
+        texture->image2D(target, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+        return true;
+    }
 
     /* how big is it going to be including all mipmaps? */
     unsigned int bufsize = mipMapCount > 1 ? linearSize * 2 : linearSize;

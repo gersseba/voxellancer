@@ -15,6 +15,7 @@
 
 #include <glm/gtc/quaternion.hpp>
 
+#include "campaign/conquest/conquestmaplighting.h"
 #include "campaign/conquest/conquestsession.h"
 #include "collision/collisiondetector.h"
 #include "collision/collisionfilter.h"
@@ -317,6 +318,7 @@ void ConquestMapView::clear() {
     m_docks.clear();
     m_fleets.clear();
     m_hits.clear();
+    m_flares.clear();
     m_effectFrameSet = false;
 }
 
@@ -327,7 +329,9 @@ namespace {
 }
 
 void ConquestMapView::syncNode(World& world, const ConquestSession& session, const Node& node) {
-    const bool wanted = node.kind == NodeKind::Sun || session.nodeShown(node);
+    // The solar corona is drawn as flares by updateEffects instead of as a static cloud.
+    const bool corona = node.kind == NodeKind::Biome && node.biome == BiomeType::Corona;
+    const bool wanted = !corona && (node.kind == NodeKind::Sun || session.nodeShown(node));
     auto& slot = m_nodes[node.id];
     const bool fine = node.kind == NodeKind::Planet && session.detailed();
     const bool biome = node.kind == NodeKind::Biome;
@@ -351,6 +355,8 @@ void ConquestMapView::syncNode(World& world, const ConquestSession& session, con
         case NodeKind::Wreck: cells = belt(node.id); break;
         }
         auto* object = makeObject(world, cells, VoxelScale, mapspace::toWorld(node.position, frame), node.name.c_str(), emissive);
+        // Worlds are lit as spheres: a day side toward the sun and a dark side away from it.
+        if (node.kind == NodeKind::Planet || node.kind == NodeKind::Moon) object->setRoundness(0.9f);
         spawn(world, object);
         slot.object = makeHandle(object);
         slot.tag = fine;
@@ -394,6 +400,28 @@ void ConquestMapView::syncDock(World& world, const ConquestSession& session, con
     object->transform().setScale(size);
     object->transform().setOrientation(glm::angleAxis(std::atan2(-sunward.x, -sunward.y), glm::vec3(0, 1, 0)));
     move(*object, mapspace::toWorld(node.position + sunward * node.radius, frame));
+}
+
+VoxelLighting ConquestMapView::lighting(const ConquestSession& session) {
+    // A lamp hangs a little above the plane, so surfaces seen from above face it.
+    constexpr float LampHeight = 0.12f;
+    const auto frame = frameOf(session);
+    const float scale = frame.zoom * mapspace::unit();
+    const auto map = mapLighting(session);
+    VoxelLighting lighting;
+    lighting.enabled = true;
+    lighting.sunPosition = mapspace::toWorld(map.sun, frame);
+    lighting.sunColor = map.sunColor;
+    lighting.sunElevation = map.sunElevation;
+    lighting.ambient = map.ambient;
+    for (const auto& lamp : map.lamps) {
+        VoxelLighting::Lamp lit;
+        lit.radius = lamp.radius * scale;
+        lit.position = mapspace::toWorld(lamp.position, frame) + glm::vec3(0, lit.radius * LampHeight, 0);
+        lit.color = lamp.color;
+        lighting.lamps.push_back(lit);
+    }
+    return lighting;
 }
 
 void ConquestMapView::build(World& world, const ConquestSession& session) {
@@ -492,17 +520,66 @@ void ConquestMapView::updateEffects(World& world, const ConquestSession& session
     m_effectFrameSet = true;
     if (delta <= 0.0f) return;
 
-    // Corona: embers leave the sun's surface and drift outward.
-    m_sunTimer += delta;
-    if (!session.detailed() && m_sunTimer > 0.06f) {
-        m_sunTimer = 0;
-        for (const auto& entry : session.world().nodes()) {
-            if (entry.second.kind != NodeKind::Sun) continue;
-            const float angle = random(0.0f, 6.2831853f);
-            const glm::vec3 out(std::cos(angle), 0.0f, std::sin(angle));
-            const auto center = mapspace::toWorld(entry.second.position, frame);
-            puff(world, center + out * (11.0f * VoxelScale * frame.zoom), out * random(12.0f, 30.0f),
-                random(0, 1) > 0.5f ? 0xffb347 : 0xffe066, 1.0f, 1, 3.0f * frame.zoom, 0.1f, 1.6f);
+    // The sun: sparks leave its surface, and now and then a flare arches over it and falls back.
+    {
+        constexpr float PI = 3.14159265f;
+        using S = MapEffectSettings;
+        const auto flare = [&](std::size_t field) { return m_effects->value(S::SunFlares, field); };
+        const auto spark = [&](std::size_t field) { return m_effects->value(S::SunSparks, field); };
+        const Node* sun = nullptr;
+        for (const auto& entry : session.world().nodes())
+            if (entry.second.kind == NodeKind::Sun) sun = &entry.second;
+        if (sun) {
+            const auto center = mapspace::toWorld(sun->position, frame);
+            const float radius = 11.0f * VoxelScale * frame.zoom;
+            // Flares reach out as far as the corona does.
+            float reach = radius * 2.2f;
+            for (const auto& entry : session.world().nodes())
+                if (entry.second.kind == NodeKind::Biome && entry.second.biome == BiomeType::Corona)
+                    reach = std::max(reach, entry.second.extent * mapspace::unit() * frame.zoom);
+            const auto onCircle = [&](float angle, float distance) {
+                return center + glm::vec3(std::cos(angle), 0.0f, std::sin(angle)) * distance;
+            };
+
+            const float sparkRate = spark(S::SparkRate);
+            if (sparkRate > 0) {
+                // A long frame spawns a few at most, so a stall does not release a burst.
+                m_sunTimer = std::min(m_sunTimer + delta, 4.0f / sparkRate);
+                for (; m_sunTimer >= 1.0f / sparkRate; m_sunTimer -= 1.0f / sparkRate) {
+                    const float angle = random(0.0f, 2.0f * PI);
+                    const glm::vec3 out(std::cos(angle), 0.0f, std::sin(angle));
+                    puff(world, onCircle(angle, radius * 1.02f), out * spark(S::SparkSpeed) * random(0.67f, 1.33f) * frame.zoom,
+                        random(0, 1) > 0.5f ? 0xffb347 : 0xffe066, 1.0f, 1, spark(S::SparkSize) * frame.zoom, 0.1f,
+                        spark(S::SparkLife));
+                }
+            }
+
+            m_flareTimer -= delta;
+            if (m_flareTimer <= 0 && m_flares.size() < static_cast<std::size_t>(flare(S::FlareCount))) {
+                const float shortest = flare(S::FlareIntervalMin);
+                m_flareTimer = random(shortest, std::max(shortest, flare(S::FlareIntervalMax)));
+                const float span = glm::radians(flare(S::FlareSpan)) * random(0.6f, 1.4f) * (random(0, 1) > 0.5f ? 1.0f : -1.0f);
+                const float height = std::min(1.0f, flare(S::FlareReach) / 100.0f * random(0.55f, 1.45f));
+                m_flares.push_back({random(0.0f, 2.0f * PI), span, height, 0.0f,
+                    flare(S::FlareDuration) * random(0.8f, 1.25f), 0});
+            }
+            const int samples = static_cast<int>(flare(S::FlareDetail));
+            for (auto it = m_flares.begin(); it != m_flares.end();) {
+                it->age += delta;
+                const int upTo = std::min(samples, int(it->age / it->duration * float(samples)));
+                for (; it->emitted < upTo; ++it->emitted) {
+                    const float t = (float(it->emitted) + 0.5f) / float(samples);
+                    const float angle = it->angle + it->span * t;
+                    const float lift = std::sin(PI * t);
+                    const glm::vec3 out(std::cos(angle), 0.0f, std::sin(angle));
+                    // Hot white-yellow at the feet, deeper orange where the loop peaks.
+                    const int color = lift > 0.75f ? 0xff8a2a : lift > 0.35f ? 0xffb347 : 0xfff1a8;
+                    puff(world, onCircle(angle, radius * 1.03f + (reach - radius * 1.03f) * it->height * lift),
+                        out * random(2.0f, 8.0f) * frame.zoom, color, 1.0f, 1, flare(S::FlareSize) * frame.zoom, 0.05f,
+                        flare(S::FlareTrail) / 100.0f * it->duration);
+                }
+                it = it->age >= it->duration ? m_flares.erase(it) : it + 1;
+            }
         }
     }
 
@@ -527,7 +604,8 @@ void ConquestMapView::updateEffects(World& world, const ConquestSession& session
         for (const auto& combat : session.world().pendingCombats()) {
             const auto* first = session.world().fleet(combat.first);
             const auto* second = session.world().fleet(combat.second);
-            if (first && second) duels.emplace_back(first, second);
+            if (first && second && session.fleetVisible(combat.first) && session.fleetVisible(combat.second))
+                duels.emplace_back(first, second);
         }
         // Fights of the world: every fleet in one shoots at one of another faction's.
         for (const auto& entry : session.world().fleets()) {
@@ -538,7 +616,8 @@ void ConquestMapView::updateEffects(World& world, const ConquestSession& session
                 if (other.second.engagement == fleet.engagement && other.first != entry.first &&
                     majorFaction(other.second.faction) != majorFaction(fleet.faction) && (!enemy || (m_shots + other.first) % 3 == 0))
                     enemy = &other.second;
-            if (enemy && !fleet.player) duels.emplace_back(&fleet, enemy);
+            if (enemy && !fleet.player && session.fleetVisible(entry.first) && session.fleetVisible(enemy->id))
+                duels.emplace_back(&fleet, enemy);
         }
         for (const auto& duel : duels) {
             const auto* first = duel.first;

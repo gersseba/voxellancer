@@ -7,6 +7,7 @@
 #include <glm/gtc/constants.hpp>
 #include <glm/gtx/quaternion.hpp>
 
+#include "physics/impactfeel.h"
 #include "utils/safenormalize.h"
 #include "settings/settingsstore.h"
 
@@ -48,7 +49,7 @@ namespace {
 
 CombatEffectSettings::CombatEffectSettings() {
     m_names = {{"Pulse Repeater I", "Pulse Repeater II", "Heavy Autocannon", "Railgun",
-        "Plasma Mortar", "Scatter Cannon", "Hull shield", "Spherical shield", "Global effects"}};
+        "Plasma Mortar", "Scatter Cannon", "Hull shield", "Spherical shield", "Global effects", "Impact physics"}};
     const float hues[]{188,196,32,265,285,42};
     for (std::size_t g = 0; g < GunCount; ++g) {
         m_fields[g] = {
@@ -64,7 +65,11 @@ CombatEffectSettings::CombatEffectSettings() {
             {"IMPACT SECONDS",0.03f,1,plasma(g) ? 0.5f : 0.4f,false,"impactTime"},
             {"IMPACT SPARKS",0,24,plasma(g) ? 16.0f : kinetic(g) ? 12.0f : 7.0f,true,"sparkCount"},
             {"COLOR HUE",0,360,hues[g],false,"hue"},
-            {"RECOIL DISTANCE",0,1,kinetic(g) || rail(g) ? 0.20f : 0.08f,false,"recoilDistance"}
+            {"RECOIL DISTANCE",0,1,kinetic(g) || rail(g) ? 0.20f : 0.08f,false,"recoilDistance"},
+            {"MUZZLE FLARE LENGTH",0,4,kinetic(g) || rail(g) || plasma(g) ? 1.8f : 1.0f,false,"flareLength"},
+            {"FLASH SECONDS",0.01f,0.2f,kinetic(g) || rail(g) || plasma(g) ? 0.08f : 0.05f,false,"flashTime"},
+            {"MUZZLE SPARKS",0,16,kinetic(g) || rail(g) ? 8.0f : plasma(g) ? 6.0f : 2.0f,true,"muzzleSparks"},
+            {"FIRE SHAKE",0,1,kinetic(g) || rail(g) || plasma(g) ? 0.35f : 0.05f,false,"fireShake"}
         };
     }
     for (const auto g : {HullShield, SphereShield}) {
@@ -81,13 +86,22 @@ CombatEffectSettings::CombatEffectSettings() {
             {"RECHARGE BRIGHTNESS",0,1,0.07f,false,"rechargeLight"},
             {"RECHARGE SECONDS",0.1f,3,0.65f,false,"rechargeTime"},
             {"COLOR HUE",0,360,195,false,"hue"},
-            {"SWEEP SECONDS",0.15f,2,0.85f,false,"sweepTime"}
+            {"SWEEP SECONDS",0.15f,2,0.85f,false,"sweepTime"},
+            {"HIT SHAKE BLOCKS",0,1.5f,0.25f,false,"hitShake"},
+            {"HIT SHAKE HZ",2,40,16,false,"shakeRate"}
         };
     }
     m_fields[Global] = {{"MASTER BRIGHTNESS",0,2,1,false,"brightness"},
         {"VIEW DISTANCE U",100,3000,1600,false,"viewDistance"},
         {"BOX BUDGET",256,8192,4096,true,"boxBudget"},
-        {"CAMERA KICK",0,1,0.35f,false,"cameraKick"}};
+        {"CAMERA KICK",0,1,0.35f,false,"cameraKick"},
+        {"SHIELD HIT SHAKE",0,3,1,false,"shieldKick"},
+        {"HULL HIT SHAKE",0,3,1,false,"hullKick"}};
+    m_fields[Impact] = {{"HULL PUSH",0,20,3,false,"hullPush"},
+        {"SHIELD PUSH",0,20,1.5f,false,"shieldPush"},
+        {"SPIN SHARE",0,5,1,false,"spin"},
+        {"MAX SPEED CHANGE",0,100,12,false,"maxPush"},
+        {"MIN DAMAGE",0,200,1,false,"minDamage"}};
     for (std::size_t g = 0; g < GroupCount; ++g)
         for (std::size_t i = 0; i < m_fields[g].size(); ++i) {
             m_values[g].push_back(m_fields[g][i].initial);
@@ -105,6 +119,12 @@ void CombatEffectSettings::set(std::size_t group, std::size_t index, float value
     const auto& field = m_fields.at(group).at(index);
     field.validate(value);
     m_values.at(group).at(index) = value;
+    if (group == Impact) {
+        auto& feel = ImpactFeel::get();
+        const auto& v = m_values[Impact];
+        feel.hullPush = v[HullPush]; feel.shieldPush = v[ShieldPush]; feel.spin = v[Spin];
+        feel.maxPush = v[MaxPush]; feel.minDamage = v[MinDamage];
+    }
 }
 void CombatEffectSettings::reset(std::size_t group) {
     for (std::size_t i = 0; i < fields(group).size(); ++i)
@@ -115,6 +135,7 @@ std::string CombatEffectSettings::key(std::size_t group) {
     if (group == HullShield) return "hullshield";
     if (group == SphereShield) return "sphereshield";
     if (group == Global) return "global";
+    if (group == Impact) return "impactphysics";
     throw std::out_of_range("Unknown combat effect group.");
 }
 void CombatEffectSettings::restore(const SettingsStore& settings) {
@@ -218,6 +239,9 @@ void CombatEffects::kick(float strength) {
     if (!std::isfinite(strength) || strength < 0)
         throw std::invalid_argument("Camera kick strength must be finite and nonnegative.");
     m_kick = std::min(1.0f,m_kick+strength);
+}
+float CombatEffects::fireShake(std::size_t gun) const {
+    return settings.value(gun,CombatEffectSettings::FireShake);
 }
 float CombatEffects::cameraKick() const {
     return m_kick*settings.value(CombatEffectSettings::Global,CombatEffectSettings::CameraKick);
@@ -333,9 +357,20 @@ void CombatEffects::drawBurst(const Burst& b) {
     const auto q = facing(b.direction);
     const float light = (1-t)*(b.impact ? 0.9f : v(S::MuzzleLight));
     if (!b.impact) {
-        const float flash = glm::clamp(1-b.age/0.05f,0.0f,1.0f);
-        box(b.position,{size*0.35f,size*0.35f,size*(0.6f+t)},glm::vec3(1),
+        const float flash = glm::clamp(1-b.age/v(S::FlashTime),0.0f,1.0f);
+        const float flare = v(S::FlareLength);
+        box(b.position+b.direction*size*flare*0.3f*flash,{size*0.35f,size*0.35f,size*(0.6f+t)*flare},glm::vec3(1),
             v(S::MuzzleLight)*flash,q);
+        box(b.position,glm::vec3(size*0.55f*(0.5f+flash)),color,v(S::MuzzleLight)*flash*0.6f,q);
+        // A forward spray of hot fragments gives the shot its weight.
+        const int sparks = static_cast<int>(v(S::MuzzleSparks));
+        for (int i = 0; i < sparks; ++i) {
+            const float angle = glm::two_pi<float>()*i/std::max(sparks,1) + (i%3)*0.4f;
+            const float spread = 0.15f + (i%4)*0.1f;
+            const glm::vec3 local = glm::normalize(glm::vec3(std::cos(angle)*spread,std::sin(angle)*spread,1));
+            const float reach = size*(0.4f+t*(1.5f+(i%3)*0.7f));
+            box(b.position+q*local*reach,glm::vec3(size*0.11f*(1-t)),i%2 ? glm::vec3(1) : color,light,q);
+        }
         if (plasma(b.gun) || b.gun == 9) {
             for (int i = 0; i < 5; ++i) {
                 const float angle = i*glm::two_pi<float>()/5;
@@ -499,6 +534,8 @@ void CombatEffects::drawShield(const ShieldEffectBody& body, glm::vec3 viewer, b
                     if (body.fraction > 0 && body.fraction < 0.25f && i%3 == 0) continue;
                     light += (1-ring/width)*(1-t)*v(S::HitLight) *
                         glm::clamp(pulse.strength,0.5f,2.0f);
+                    expansion += v(S::HitShake)*glm::clamp(pulse.strength,0.5f,2.0f)*(1-ring/width)*(1-t)*(1-t) *
+                        std::sin(pulse.age*v(S::ShakeRate)*glm::two_pi<float>());
                     if (pulse.age < 0.06f) color = glm::mix(baseColor,glm::vec3(1),0.85f);
                 }
             } else if (pulse.kind == ShieldPulse::Break) {
@@ -638,7 +675,7 @@ std::vector<CombatEffectBox> CombatEffects::preview(std::size_t group, float tim
     const float phase = std::fmod(time,2.0f);
     const float flight = 0.9f;
     demo.m_time = time;
-    if (group < S::GunCount || group == S::Global) {
+    if (group != S::HullShield && group != S::SphereShield) {
         demo.m_bursts.push_back({gun,{-5,0,0},{1,0,0},1,phase,false});
         if (phase < flight) {
             Trail trail;

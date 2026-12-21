@@ -335,8 +335,9 @@ void GamePlayRunning::update(float deltaSec) {
         m_pauseTrigger.update(deltaSec);
     }
 
-    if ((m_localScenarioActive && !m_gamePlay->game()->mainMenuVisible() &&
-            !m_gamePlay->scene().virtualBaseVisible()) ||
+    // The menu over a fight pauses it; over the campaign map the scene keeps running, so its effects stay live.
+    const bool menuPauses = m_gamePlay->scene().virtualBaseVisible() && !m_gamePlay->conquestMapVisible();
+    if ((m_localScenarioActive && !m_gamePlay->game()->mainMenuVisible() && !menuPauses) ||
         (!m_remotePreview && !m_gamePlay->game()->mainMenuEnabled())) {
         m_simulationSession.advance(deltaSec);
     }

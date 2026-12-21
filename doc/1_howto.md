@@ -19,12 +19,13 @@ by holding the right mouse button suspend leveling, including when the mouse
 is centered. Your altitude is never automatically corrected.
 
 ## Controls
-**F2** opens the virtual base: the same station screen as a campaign base, with
+**F3** opens the virtual base: the same station screen as a campaign base, with
 unlimited funds and every item of every tier on the shelf. Its **TRADE** and
 **ARMOURY** tabs buy and fit guns, shields, reactors, thrusters, mods and rockets
 for the practice fighter; the **TUNING** tab replaces the bar with live sliders for guns,
-rockets and combat effects. From another mode, F2 enters the local weapon range.
-The local simulation pauses while the base is open. **F2**, **U** or **Esc**
+rockets, combat effects and the campaign map's effects (**MAP**: the sun's flares and sparks, shown live on the map behind
+a narrow panel). F3 also opens it over the campaign map; from another mode it enters the local weapon range.
+The local simulation pauses while the base is open. **F3**, **U** or **Esc**
 close it, and a changed fit restarts the range with it. Tuning edits apply live;
 **SAVE** persists only the selected gun, rocket or effect group across
 restart/reload. Unsaved edits are discarded on restart and do not change a remote
@@ -192,7 +193,7 @@ destroyed target passes the selection to the nearest remaining enemy.
 * Esc - equipment/map back at a base; otherwise main menu / resume
 * Tab - cycle combat targets; Shift+Tab cycles in reverse
 * P - Pause/resume a local scenario via the main menu (standalone shortcuts use the legacy pause)
-* F3 loads the local skirmish scenario; F7 loads the shield range
+* F6 loads the local skirmish scenario; F7 loads the shield range
 
 The legacy mission/developer overlay opens with a usable cursor. For developer
 overlays, press M to free the cursor. Drag the panel header to move it, drag its lower-right

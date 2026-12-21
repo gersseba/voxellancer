@@ -10,6 +10,7 @@
 #include "equipment/weaponcatalog.h"
 #include "equipment/weapons/bullet.h"
 #include "geometry/speed.h"
+#include "physics/impactfeel.h"
 #include "physics/physics.h"
 #include "property/propertydirectory.h"
 #include "property/propertymanager.h"
@@ -34,6 +35,30 @@ namespace {
         float cone;
         float carry;
     };
+
+    // Fires a pulse laser shot at a cube and returns the speed the cube is left with along the shot.
+    float pushedBy(float hullPush) {
+        World::reset(false);
+        auto& world = *World::instance(World::Mode::Server);
+        auto* target = new WorldObject();
+        target->setWorld(world);
+        for (int x = 0; x < 5; ++x) for (int y = 0; y < 5; ++y) for (int z = 0; z < 5; ++z)
+            target->addVoxel(new Voxel(glm::ivec3(x, y, z), 0x778899, 1, Hp));
+        world.god().scheduleSpawn(target);
+        world.god().spawn();
+        target->updateTransformAndGeode(-glm::vec3(2), glm::quat(1, 0, 0, 0));
+        auto* bullet = WorldObjectBuilder("pulselaser_bullet", world).buildBullet();
+        bullet->transform().setPosition(target->voxel(glm::ivec3(2, 2, 4))->position() + glm::vec3(0, 0, 10));
+        bullet->physics().setSpeed(Speed(glm::vec3(0, 0, -bullet->profile.speed), glm::vec3(0)));
+        world.god().scheduleSpawn(bullet);
+        world.god().spawn();
+        ImpactFeel::get().hullPush = hullPush;
+        Mover(world).moveProfiledProjectiles(0.1f);
+        const float speed = -target->physics().speed().directional().z;
+        ImpactFeel::get() = ImpactFeel();
+        World::reset(false);
+        return speed;
+    }
 
     // Fires one shot at a voxel cube and appends the damaged cells to the dump.
     void fire(std::ofstream& out, const Config& config, float damage, float degrees) {
@@ -77,6 +102,19 @@ namespace {
 }
 
 go_bandit([]() {
+    describe("Hit push", []() {
+        it("shoves a hull along the shot, harder the stronger the push, and not at all at zero", []() {
+            PropertyManager::instance()->load("data/config.ini");
+            PropertyManager::instance()->load("data/voxels.ini", "voxels");
+            PropertyDirectory("data/worldobjects").read();
+            PropertyDirectory("data/equipment/engines").read();
+            PropertyDirectory("data/equipment/projectiles").read();
+            const float none = pushedBy(0), some = pushedBy(3), more = pushedBy(6);
+            AssertThat(std::abs(none) < 1e-6f, IsTrue());
+            AssertThat(some > 0, IsTrue());
+            AssertThat(more > some, IsTrue());
+        });
+    });
     describe("Gun impact gallery", []() {
         // Not a check: dumps shots for tools/gun-impact-gallery.py when VL_GUN_GALLERY names an output file.
         it("fires each gun config at a voxel cube", []() {

@@ -8,9 +8,11 @@
 #include "settings/settingsstore.h"
 #include "voxeleffect/combateffects.h"
 
-TuningModel::TuningModel(SettingsStore& settings, CombatEffects& effects, std::function<World&()> world):
-    m_settings(settings), m_effects(effects), m_world(std::move(world)) {
+TuningModel::TuningModel(SettingsStore& settings, CombatEffects& effects, conquest::MapEffectSettings& mapEffects,
+    std::function<World&()> world):
+    m_settings(settings), m_effects(effects), m_mapEffects(mapEffects), m_world(std::move(world)) {
     m_effects.settings.restore(settings);
+    m_mapEffects.restore(settings);
     for (std::size_t i = 0; i < WeaponRangeScenario::GunCount; ++i) {
         const auto key = WeaponRangeScenario::gunKey(i);
         if (!settings.group("weapon_" + key).empty())
@@ -41,12 +43,13 @@ std::size_t TuningModel::itemCount() const {
     case Section::Guns: return WeaponRangeScenario::GunCount;
     case Section::Rockets: return rockets::TypeCount;
     case Section::Effects: return CombatEffectSettings::GroupCount;
+    case Section::Map: return conquest::MapEffectSettings::GroupCount;
     }
     return 1;
 }
 
 void TuningModel::selectItem(std::size_t index) {
-    (m_section == Section::Effects ? m_effectGroup : m_item) = index % itemCount();
+    (m_section == Section::Effects ? m_effectGroup : m_section == Section::Map ? m_mapGroup : m_item) = index % itemCount();
     m_slider = -1;
     m_field = 0;
 }
@@ -59,7 +62,7 @@ void TuningModel::selectEffectGroup(std::size_t group) {
 
 void TuningModel::step(int direction) {
     const auto count = itemCount();
-    const auto current = m_section == Section::Effects ? m_effectGroup : m_item;
+    const auto current = m_section == Section::Effects ? m_effectGroup : m_section == Section::Map ? m_mapGroup : m_item;
     selectItem((current + (direction < 0 ? count - 1 : 1)) % count);
 }
 
@@ -68,6 +71,7 @@ std::string TuningModel::itemName() {
     case Section::Guns: return WeaponRangeScenario::gunName(m_item);
     case Section::Rockets: return rocketTuning().name();
     case Section::Effects: return m_effects.settings.name(m_effectGroup);
+    case Section::Map: return m_mapEffects.name(m_mapGroup);
     }
     return {};
 }
@@ -96,11 +100,21 @@ void TuningModel::changed() {
 }
 
 ConfigurationLayout TuningModel::layout() const {
+    // A narrow column on the left, so the map stays visible beside it.
+    if (m_section == Section::Map) return ConfigurationLayout{0.32f, 0.042f, 0.215f, 0.155f, 0.38f, 0.15f, 0.07f, 0.0125f};
     return m_section == Section::Effects ? ConfigurationLayout{0.28f, 0.04f, 0.34f, 0.15f, 0.515f, 0.24f, 0.09f, 0.013f} :
         ConfigurationLayout{0.28f, 0.042f, 0.46f, 0.29f, 0.78f, 0.35f, 0.13f, 0.014f};
 }
 
 ConfigurationMenu TuningModel::configuration() {
+    if (m_section == Section::Map) {
+        const auto group = m_mapGroup;
+        return {m_mapEffects.fields(group),
+            [this, group](std::size_t field) { return m_mapEffects.value(group, field); },
+            [this, group](std::size_t field, float value) { m_mapEffects.set(group, field, value); changed(); },
+            [this, group]() { m_mapEffects.reset(group); changed(); },
+            [this, group]() { m_mapEffects.persist(m_settings, group); }};
+    }
     if (m_section == Section::Effects) {
         const auto group = m_effectGroup;
         return {m_effects.settings.fields(group),

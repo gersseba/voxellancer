@@ -384,6 +384,7 @@ void GamePlay::updateConquest(float deltaSec) {
 void GamePlay::createConquestPresentation() {
     createPresentationShip();
     m_conquestView = std::make_unique<conquest::ConquestMapView>();
+    m_conquestView->setEffects(&m_mapEffects);
     m_conquestView->build(world(), *conquest());
 }
 

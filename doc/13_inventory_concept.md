@@ -1,6 +1,6 @@
 # Inventory, trade and armoury concept
 
-One station UI serves campaign bases and the F2 virtual base (unlimited funds,
+One station UI serves campaign bases and the F3 virtual base (unlimited funds,
 everything on the shelf; only Weapons and Equipment are listed there).
 
 ## Cargo space
@@ -59,5 +59,5 @@ trade and armoury frames to `/tmp/vlshots`.
 - Crew not on a ship wait in the fleet cargo and take one space each. A hire needs an open place for the role on any ship or a free cargo space; otherwise it fails before paying.
 - Armoury: the green crucial voxel (or CREW button) lists the ship's crew with UNASSIGN and the available crew (including YOU) with ASSIGN, limited by the roles the hull needs. Unassigning needs cargo space (except for the player).
 - Shipyard: ships for sale on the left, the fleet with its crew status on the right. Bought ships come without crew; a sold ship's crew goes to the hold (the sale is refused if the hold would overflow).
-- `undockProblem()` blocks undocking until the player is aboard a ship and every ship is fully crewed; the UI greys out UNDOCK and the message line names the ship and missing roles. The virtual base (F2) is exempt.
+- `undockProblem()` blocks undocking until the player is aboard a ship and every ship is fully crewed; the UI greys out UNDOCK and the message line names the ship and missing roles. The virtual base (F3) is exempt.
 - Commands `AssignCrew` and `UnassignCrew` carry the actions over the wire.
