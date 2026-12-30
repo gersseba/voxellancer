@@ -17,7 +17,6 @@ class CameraDolly;
 class HUD;
 class Mission;
 class MissionSystem;
-class TargetSelector;
 
 class Player {
 public:
@@ -33,13 +32,13 @@ public:
 
     HUD& hud();
 
-    void fire();
+    // Fires at the crosshair, or leads the given target unless the crosshair is on a voxel.
+    void fire(WorldObject* leadTarget = nullptr);
     glm::vec3 aimPoint();
 
     void move(const glm::vec3& vec);
     void rotate(const glm::vec3& euler, bool suspendAutoLevel = false);
 
-    void selectTarget(bool next);
     void setTarget(WorldObject* target);
 
 
@@ -47,7 +46,6 @@ protected:
     Handle<Ship> m_ship;
     std::unique_ptr<CameraDolly> m_cameraDolly;
     std::unique_ptr<HUD> m_hud;
-    std::unique_ptr<TargetSelector> m_targetSelector;
     std::unique_ptr<Aimer> m_aimer;
     EngineState m_engineState;
 };

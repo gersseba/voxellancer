@@ -9,23 +9,17 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
-#include <tuple>
+#include <unordered_map>
 #include <utility>
 
 #include "ai/character.h"
-#include "equipment/engine.h"
-#include "equipment/engineslot.h"
-#include "equipment/hardpoint.h"
-#include "equipment/shield.h"
-#include "equipment/shieldslot.h"
-#include "equipment/weapon.h"
+#include "factions/factionmatrix.h"
+#include "factions/factionrelation.h"
+#include "simulation/entitystate.h"
 #include "simulation/simulationsession.h"
 #ifndef __EMSCRIPTEN__
 #include "protocol/localstream_sfml.h"
 #endif
-#include "voxel/specialvoxels/engineslotvoxel.h"
-#include "voxel/specialvoxels/hardpointvoxel.h"
-#include "voxel/voxel.h"
 #include "world/world.h"
 #include "world/worldlogic.h"
 #include "missions/missionsystem.h"
@@ -56,92 +50,10 @@ namespace {
             (static_cast<std::uint32_t>(data[3]) << 24);
     }
 
-    std::uint16_t equipmentGroup(const EquipmentSlot& slot) {
-        const int group = slot.group();
-        if (group < 0 ||
-            group > std::numeric_limits<std::uint16_t>::max()) {
-            throw std::runtime_error("World object has an unsupported equipment slot group.");
-        }
-        return static_cast<std::uint16_t>(group);
-    }
 
-    std::vector<voxellancer::protocol::EntityEquipmentState>
-    collectEquipmentState(WorldObjectComponents& components) {
-        std::vector<voxellancer::protocol::EntityEquipmentState> equipment;
-        equipment.reserve(
-            components.engineSlots().size() +
-            components.hardpoints().size() +
-            components.shieldSlots().size() +
-            components.shieldGenerators().size() + components.energyGenerators().size());
-        for (const auto& slot : components.engineSlots()) {
-            if (!slot || slot->voxel() == nullptr) {
-                throw std::runtime_error("World object has an invalid engine slot.");
-            }
-            const auto& engine = slot->engine();
-            equipment.push_back({
-                voxellancer::protocol::EquipmentSlotKind::Engine,
-                equipmentGroup(*slot),
-                slot->voxel()->cell(),
-                engine ? engine->equipmentKey() : std::string()
-            });
-        }
-        for (const auto& slot : components.hardpoints()) {
-            if (!slot || !slot->voxel()) {
-                throw std::runtime_error("World object has an invalid hardpoint.");
-            }
-            const auto& weapon = slot->weapon();
-            equipment.push_back({
-                voxellancer::protocol::EquipmentSlotKind::Weapon,
-                equipmentGroup(*slot),
-                slot->voxel()->cell(),
-                weapon ? weapon->equipmentKey() : std::string()
-            });
-        }
-        for (const auto& slot : components.shieldSlots()) {
-            if (!slot) {
-                throw std::runtime_error("World object has an invalid shield slot.");
-            }
-            const auto& shield = slot->shield();
-            equipment.push_back({
-                voxellancer::protocol::EquipmentSlotKind::Shield,
-                equipmentGroup(*slot),
-                glm::ivec3(0),
-                shield ? shield->equipmentKey() : std::string()
-            });
-        }
-        for (const auto* generator : components.shieldGenerators()) {
-            if (!generator) throw std::runtime_error("World object has an invalid shield generator.");
-            equipment.push_back({
-                voxellancer::protocol::EquipmentSlotKind::ShieldGenerator,
-                0,
-                generator->cell(),
-                {}
-            });
-        }
-        for (const auto* generator : components.energyGenerators()) {
-            if (!generator) throw std::runtime_error("World object has an invalid energy generator.");
-            equipment.push_back({voxellancer::protocol::EquipmentSlotKind::EnergyGenerator,
-                0, generator->cell(), {}});
-        }
-        std::sort(
-            equipment.begin(),
-            equipment.end(),
-            [](const auto& left, const auto& right) {
-                return std::tie(
-                    left.kind,
-                    left.group,
-                    left.cell.x,
-                    left.cell.y,
-                    left.cell.z
-                ) < std::tie(
-                    right.kind,
-                    right.group,
-                    right.cell.x,
-                    right.cell.y,
-                    right.cell.z
-                );
-            });
-        return equipment;
+    Faction* shipFaction(WorldObject* object) {
+        return object != nullptr && object->objectType() == WorldObjectType::Ship
+            ? &static_cast<Ship*>(object)->character()->faction() : nullptr;
     }
 }
 
@@ -677,6 +589,18 @@ bool TcpServer::sendSnapshot(
         BenchmarkCounter::SnapshotEntitiesConsidered, worldState.size());
     current.reserve(worldState.size());
     const glm::vec3 center = actor ? actor->position() : glm::vec3(0);
+    // Without a campaign the factions decide; there are few, so each relation is looked up once.
+    Faction* const actorFaction = shipFaction(actor);
+    std::unordered_map<Faction*, bool> hostileFactions;
+    const auto hostileToActor = [&](voxellancer::protocol::EntityId id) {
+        Faction* const faction = shipFaction(m_world.worldObject(id));
+        if (!actorFaction || !faction) return false;
+        const auto known = hostileFactions.find(faction);
+        if (known != hostileFactions.end()) return known->second;
+        const bool hostile = m_world.factionMatrix().getRelation(*actorFaction, *faction).isHostile();
+        hostileFactions.emplace(faction, hostile);
+        return hostile;
+    };
     bool deltaBuilt = false;
     {
         BenchmarkCpuScope scope(BenchmarkMetric::ServerInterestFilter);
@@ -685,8 +609,9 @@ bool TcpServer::sendSnapshot(
             if (snapshot.id == view ||
                 glm::dot(offset, offset) <= m_interestRadiusSquared) {
                 current.push_back(snapshot);
-                if (m_campaign) {
-                    current.back().hostile = m_campaign->isHostile(snapshot.id);
+                if (snapshot.kind == voxellancer::protocol::EntitySnapshot::Kind::Ship) {
+                    current.back().hostile = m_campaign
+                        ? m_campaign->isHostile(snapshot.id) : hostileToActor(snapshot.id);
                 }
             }
         }
@@ -852,26 +777,7 @@ bool TcpServer::sendEntityContent(
         return false;
     }
 
-    voxellancer::protocol::EntityContentSnapshot content;
-    content.id = entity;
-    content.definitionKey = worldObject->info().definitionKey();
-    if (worldObject->objectType() == WorldObjectType::Ship)
-        content.shieldType = static_cast<Ship*>(worldObject)->shieldType();
-    content.voxels.reserve(worldObject->voxelMap().size());
-    for (const auto& entry : worldObject->voxelMap()) {
-        const Voxel* voxel = entry.second;
-        if (voxel == nullptr) {
-            throw std::runtime_error("World object contains a null voxel.");
-        }
-        content.voxels.push_back(voxellancer::protocol::EntityVoxelState{
-            entry.first,
-            voxel->visuals().color(),
-            voxel->density(),
-            voxel->hp(),
-            voxel->maxHP()
-        });
-    }
-    content.equipment = collectEquipmentState(worldObject->components());
+    voxellancer::protocol::EntityContentSnapshot content = entityContent(entity, *worldObject);
     std::sort(
         content.voxels.begin(),
         content.voxels.end(),
@@ -911,7 +817,7 @@ bool TcpServer::sendEquipmentUpdates(
         if (worldObject == nullptr) {
             return false;
         }
-        auto equipment = collectEquipmentState(worldObject->components());
+        auto equipment = equipmentState(worldObject->components());
         if (equipment == baseline->second) {
             continue;
         }

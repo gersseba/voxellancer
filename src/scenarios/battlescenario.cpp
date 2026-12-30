@@ -6,6 +6,8 @@
 #include <glm/glm.hpp>
 
 #include "ai/character.h"
+#include "factions/factionmatrix.h"
+#include "factions/factionrelation.h"
 #include "ai/basictasks/fighttask.h"
 
 #include "resource/worldobjectbuilder.h"
@@ -50,6 +52,13 @@ void BattleScenario::populateWorld() {
     playerShip->info().setShowOnHud(false);
     playerShip->info().setCanLockOn(false);
 
+    // Two forces fight each other and the player.
+    auto& factions = m_world->factionMatrix();
+    factions.getRelationToPlayer(factions.pirateFaction()).setFriendliness(-100);
+    factions.getRelationToPlayer(factions.unknownFaction()).setFriendliness(-100);
+    factions.getRelation(factions.pirateFaction(), factions.unknownFaction()).setFriendliness(-100);
+    playerShip->character()->setFaction(factions.playerFaction());
+
     m_world->god().scheduleSpawn(playerShip);
 #ifndef VOXELLANCER_HEADLESS_SERVER
     if (m_world->hasPresentation()) {
@@ -84,6 +93,7 @@ void BattleScenario::populateBattle(int numberOfEnemies1, int numberOfEnemies2) 
         ship->transform().move(RandVec3::rand(0.0f, r) + glm::vec3(-200, 0, -200));
 
         ship->info().setName("enemy2");
+        ship->character()->setFaction(m_world->factionMatrix().pirateFaction());
         ship->info().setShowOnHud(true);
         ship->info().setCanLockOn(true);
 
@@ -95,6 +105,7 @@ void BattleScenario::populateBattle(int numberOfEnemies1, int numberOfEnemies2) 
         float r = 600;
         ship->transform().move(RandVec3::rand(0.0f, r) + glm::vec3(200, 0, -200));
         ship->info().setName("enemy1");
+        ship->character()->setFaction(m_world->factionMatrix().unknownFaction());
         ship->info().setShowOnHud(true);
 
         m_world->god().scheduleSpawn(ship);
@@ -113,6 +124,7 @@ void BattleScenario::spawnCapital(const std::vector<Ship*>& enemies) {
     ship->info().setCanLockOn(true);
 
     ship->transform().move(glm::vec3(-200, 300, -200));
+    ship->character()->setFaction(m_world->factionMatrix().pirateFaction());
 
     std::vector<Handle<WorldObject>> enemyHandles;
     for (Ship* enemy : enemies) {

@@ -27,7 +27,6 @@
 #include "input/windowfocus.h"
 
 #include "ui/hud/hud.h"
-#include "ui/targetselector.h"
 
 #include "utils/safenormalize.h"
 
@@ -137,7 +136,7 @@ void GamePlayNormalInput::onMouseButtonEvent(int button, int action, int mods) {
 
     if (button == GLFW_MOUSE_BUTTON_RIGHT && action == GLFW_RELEASE) {
         if (m_currentTimePressed > 0 && m_currentTimePressed < m_maxClickTime) {
-            World::instance()->player().hud().selectAtCrosshair();
+            m_gamePlay.scene().targetAtCrosshair();
         } else {
         }
         m_currentTimePressed = 0;
@@ -185,7 +184,9 @@ void GamePlayNormalInput::applyUpdates() {
         m_gamePlay.running().remotePreviewActive();
 
     if (firePrimary && !remotePreviewActive) {
-        World::instance()->player().fire(); // fire checks for existence of ship
+        const auto target = m_gamePlay.scene().leadTarget();
+        // fire checks for existence of ship
+        World::instance()->player().fire(target ? World::instance()->worldObject(*target) : nullptr);
     }
     m_fireUpdate = false;
 
@@ -303,10 +304,10 @@ void GamePlayNormalInput::processFireActions() {
 
 void GamePlayNormalInput::processTargetSelectActions() {
     if (getInputValue(&selectNextAction)) {
-        World::instance()->player().selectTarget(true);
+        m_gamePlay.scene().cycleCombatTarget(1);
     }
     if (getInputValue(&selectPreviousAction)) {
-        World::instance()->player().selectTarget(false);
+        m_gamePlay.scene().cycleCombatTarget(-1);
     }
 }
 

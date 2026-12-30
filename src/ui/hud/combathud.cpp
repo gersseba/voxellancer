@@ -4,11 +4,13 @@
 #include <cmath>
 #include <exception>
 #include <iomanip>
+#include <limits>
 #include <sstream>
 
 #include <GLFW/glfw3.h>
 
 #include "resource/worldobjectbuilder.h"
+#include "ui/contactmarker.h"
 #include "ui/uifont.h"
 #include "utils/vec3hash.h"
 
@@ -25,6 +27,7 @@ namespace {
     constexpr std::size_t MaxRows = 6;
     constexpr float PanelWidth = 0.24f, PanelHeight = 0.33f;
     constexpr float PanelX = 1.0f - 0.02f - PanelWidth;
+    constexpr float MarkerSize = 0.022f;
 
     std::string distanceText(float distance) {
         return std::to_string(static_cast<int>(std::lround(distance))) + " U";
@@ -109,6 +112,24 @@ glm::vec2 CombatHud::clearOfOwnShip(glm::vec2 position) {
     return position;
 }
 
+std::optional<voxellancer::protocol::EntityId> CombatHud::contactAt(
+    const std::vector<CombatHudContact>& contacts, glm::vec2 pointer, float aspect) {
+    std::optional<voxellancer::protocol::EntityId> result;
+    float smallest = std::numeric_limits<float>::infinity();
+    const auto consider = [&](const CombatHudContact& contact, glm::vec2 position, float size) {
+        const ContactMarker marker{position, contact.onScreen, false};
+        if (contactMarkerContains(marker, pointer, size, aspect) && size < smallest) {
+            result = contact.id;
+            smallest = size;
+        }
+    };
+    for (const auto& contact : contacts) {
+        consider(contact, clearOfOwnShip(contact.screen), MarkerSize);
+        if (contact.onScreen) consider(contact, contact.screen, std::max(contact.halfSize, MarkerSize));
+    }
+    return result;
+}
+
 void CombatHud::drawMarkers(const CombatHudFrame& frame) {
     for (const auto& contact : frame.contacts) {
         const bool selected = frame.selected && *frame.selected == contact.id;
@@ -116,7 +137,7 @@ void CombatHud::drawMarkers(const CombatHudFrame& frame) {
         const glm::vec2 position = clearOfOwnShip(contact.screen);
         const bool moved = position != contact.screen;
         if (contact.onScreen && !moved) {
-            const float size = selected ? 0.05f : 0.022f;
+            const float size = selected ? 0.05f : MarkerSize;
             brackets(position, size, color);
             if (selected) {
                 text(contact.name + "  " + distanceText(contact.distance),

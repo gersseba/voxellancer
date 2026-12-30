@@ -18,6 +18,8 @@
 
 #include <glm/glm.hpp>
 
+#include "factions/factionmatrix.h"
+#include "ai/character.h"
 #include "benchmark/benchmarkmode.h"
 #include "benchmark/benchmarkprofiler.h"
 #include "property/propertydirectory.h"
@@ -266,6 +268,7 @@ namespace {
         std::vector<voxellancer::protocol::EntityId> actors;
         actors.reserve(ships.size());
         for (Ship* ship : ships) {
+            ship->character()->setFaction(world.factionMatrix().playerFaction());
             const auto actor = world.entityId(ship);
             if (!actor) {
                 throw std::runtime_error(

@@ -113,7 +113,7 @@ the surrounding GL state, and releases context-bound resources on rebuild.
 The checked atlas is 8x10 cells; retained `FontSize` enums are layout metrics,
 not voxel geometry. No runtime font dependency was added.
 
-`HUD` now keeps local aim/selection and mission-notification state while
+`HUD` now keeps local aim and mission-notification state while
 rendering screen-space controls through `UiPainter`, shared with `CombatHud`.
 The voxel `Hudget` hierarchy and `data/hud/` meshes/fonts have been retired;
 ship-damage previews still visualize actual voxel ship data. Ships shown outside

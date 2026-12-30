@@ -15,6 +15,8 @@
 #include "ai/character.h"
 #include "ai/squad.h"
 #include "ai/squadlogic.h"
+#include "factions/factionmatrix.h"
+#include "factions/factionrelation.h"
 #ifndef VOXELLANCER_HEADLESS_SERVER
 #include "player.h"
 #endif
@@ -105,6 +107,9 @@ void LargeCombatScenario::populateLargeCombat() {
     std::normal_distribution<float> directionComponent(0.0f, 1.0f);
     std::uniform_real_distribution<float> radiusDistribution(0.0f, 1.0f);
     std::vector<Ship*> teams[2];
+    // The player fights on the blue side.
+    auto& factions = m_world->factionMatrix();
+    factions.getRelationToPlayer(factions.pirateFaction()).setFriendliness(-100);
     const float clusterRadius = std::max(LargeCombatClusterRadius,
         LargeCombatMinimumShipSpacing * std::sqrt(static_cast<float>(m_shipsPerTeam)));
 
@@ -121,6 +126,7 @@ void LargeCombatScenario::populateLargeCombat() {
             ship->transform().setPosition(position);
             ship->transform().setOrientation(glm::angleAxis(yaw, glm::vec3(0, 1, 0)));
             ship->info().setName(team == 0 ? "benchmark_blue" : "benchmark_red");
+            ship->character()->setFaction(team == 0 ? factions.playerFaction() : factions.pirateFaction());
             ship->info().setShowOnHud(false);
             ship->info().setCanLockOn(false);
 

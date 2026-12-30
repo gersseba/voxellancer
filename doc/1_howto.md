@@ -172,9 +172,8 @@ destroyed target passes the selection to the nearest remaining enemy.
   voxel under the crosshair takes priority, excluding your own ship. Gun
   limits, obstacles, projectile lifetime, and movement may prevent a hit.
   Otherwise, line up the lead marker before firing and each gun will lead the target
-  independently. Standalone scenarios show the marker for your selected
-  target; networked combat shows a cyan `+` for the enemy lead point
-  nearest the crosshair, changing to `(+)` when lined up. The cue aims near the
+  independently. A cyan `+` marks the lead point of your selected target and
+  changes to `(+)` when you are lined up. The cue aims near the
   center of mass at a surviving hull voxel; sudden movement or rotation can
   still make a shot miss. The first run's
   opening attack also shows a lead-alignment prompt and an energy reminder.

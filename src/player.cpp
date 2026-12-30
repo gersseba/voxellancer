@@ -11,7 +11,6 @@
 #include "gamestate/gameplay/gameplay.h"
 
 #include "ui/hud/hud.h"
-#include "ui/targetselector.h"
 
 #include "utils/aimer.h"
 #include "utils/safenormalize.h"
@@ -32,8 +31,7 @@
 Player::Player():
     m_aimer(new Aimer(nullptr)),
     m_hud(new HUD(this)),
-    m_cameraDolly(new CameraDolly()),
-    m_targetSelector(new TargetSelector(this))
+    m_cameraDolly(new CameraDolly())
 {
 
 }
@@ -71,14 +69,12 @@ HUD& Player::hud() {
     return *m_hud;
 }
 
-void Player::fire() {
+void Player::fire(WorldObject* leadTarget) {
     if (ship()) {
-        auto* target = m_ship->targetObject();
         const Ray crosshair = Ray::fromTo(cameraHead().position(), m_hud->crosshairPosition());
         const auto aim = m_aimer->aim(crosshair);
-        if (!aim.hitVoxel && target && Property<bool>("vfx.drawhud") &&
-            m_hud->leadIsLinedUp(crosshair, *target))
-            m_ship->components().fireGunsWithLead(*target, false);
+        if (!aim.hitVoxel && leadTarget)
+            m_ship->components().fireGunsWithLead(*leadTarget, false);
         else
             m_ship->components().fireGunsAtCrosshair(aim.point, false);
     }
@@ -98,10 +94,6 @@ void Player::move(const glm::vec3& vec) {
 void Player::rotate(const glm::vec3& euler, bool suspendAutoLevel) {
     m_engineState.setAngular(euler);
     if (m_ship.valid()) m_ship->setAutoLevelSuspended(suspendAutoLevel);
-}
-
-void Player::selectTarget(bool next) {
-    m_targetSelector->selectTarget(next);
 }
 
 void Player::setTarget(WorldObject* target) {

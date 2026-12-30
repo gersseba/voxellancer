@@ -10,6 +10,7 @@
 #include "scenarios/shieldshowcasescenario.h"
 #include "player.h"
 #include "physics/physics.h"
+#include "ui/hud/combatcontacts.h"
 #include "voxel/voxel.h"
 #include "voxel/voxelclusterbounds.h"
 #include "world/handler/damager.h"
@@ -544,16 +545,11 @@ go_bandit([]() {
             ShieldShowcaseScenario scenario(world);
             scenario.load();
 
-            Ship* playerShip = world.player().ship();
-            AssertThat(playerShip != nullptr, IsTrue());
-            for (Ship* ship : world.ships()) {
-                if (ship != playerShip) {
-                    ship->info().setCanLockOn(false);
-                }
-            }
-
-            world.player().selectTarget(true);
-            AssertThat(playerShip->targetObject() == nullptr, IsTrue());
+            const auto contacts = localCombatContacts(world);
+            AssertThat(contacts.has_value(), IsTrue());
+            AssertThat(contacts->own.snapshot.id == *world.entityId(world.player().ship()), IsTrue());
+            // Everybody else is friendly here.
+            AssertThat(contacts->hostiles.empty(), IsTrue());
         });
     });
 });

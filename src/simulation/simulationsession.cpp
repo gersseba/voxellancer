@@ -6,11 +6,9 @@
 #include <glm/glm.hpp>
 
 #include "equipment/enginestate.h"
-#include "equipment/shield.h"
-#include "equipment/shieldslot.h"
 #include "physics/physics.h"
+#include "simulation/entitystate.h"
 #include "simulation/shipinput.h"
-#include "voxel/voxel.h"
 #include "world/god.h"
 #include "world/world.h"
 #include "world/worldlogic.h"
@@ -25,75 +23,6 @@ namespace {
         return (static_cast<std::uint64_t>(id.generation) << 32) | id.index;
     }
 
-    voxellancer::protocol::EntitySnapshot::Kind entityKind(
-        const WorldObject& worldObject
-    ) {
-        using Kind = voxellancer::protocol::EntitySnapshot::Kind;
-        switch (worldObject.objectType()) {
-        case WorldObjectType::Ship:
-            return Kind::Ship;
-        case WorldObjectType::Bullet:
-            return Kind::Bullet;
-        case WorldObjectType::Rocket:
-            return Kind::Rocket;
-        default:
-            return Kind::Other;
-        }
-    }
-
-    float shieldFraction(WorldObject& worldObject) {
-        float current = 0.0f;
-        float maximum = 0.0f;
-        for (const std::shared_ptr<ShieldSlot>& slot :
-            worldObject.components().shieldSlots()) {
-            if (slot && slot->shield()) {
-                current += slot->shield()->hp();
-                maximum += slot->shield()->maxHP();
-            }
-        }
-        if (!std::isfinite(current) || !std::isfinite(maximum)) {
-            return std::numeric_limits<float>::quiet_NaN();
-        }
-        return maximum > 0.0f
-            ? glm::clamp(current / maximum, 0.0f, 1.0f)
-            : 0.0f;
-    }
-
-    std::uint8_t rocketRounds(WorldObject& worldObject) {
-        return static_cast<std::uint8_t>(std::min(255u, worldObject.components().rocketBay().total()));
-    }
-
-    float rocketReady(WorldObject& worldObject) {
-        const auto& bay = worldObject.components().rocketBay();
-        if (bay.ready() || bay.cooldownLength() <= 0) return 1.0f;
-        return glm::clamp(1.0f - bay.cooldownLeft() / bay.cooldownLength(), 0.0f, 1.0f);
-    }
-
-    float energyFraction(WorldObject& worldObject) {
-        const auto& components = worldObject.components();
-        const float capacity = components.weaponEnergyCapacity();
-        return capacity > 0.0f && std::isfinite(capacity)
-            ? glm::clamp(components.weaponEnergy() / capacity, 0.0f, 1.0f) : 0.0f;
-    }
-
-    float hullFraction(WorldObject& worldObject) {
-        float current = 0.0f;
-        float maximum = 0.0f;
-        for (const auto& entry : worldObject.voxelMap()) {
-            const Voxel* voxel = entry.second;
-            if (voxel == nullptr) {
-                return std::numeric_limits<float>::quiet_NaN();
-            }
-            current += voxel->hp();
-            maximum += voxel->maxHP();
-        }
-        if (!std::isfinite(current) || !std::isfinite(maximum)) {
-            return std::numeric_limits<float>::quiet_NaN();
-        }
-        return maximum > 0.0f
-            ? glm::clamp(current / maximum, 0.0f, 1.0f)
-            : 0.0f;
-    }
 }
 
 SimulationSession::SimulationSession(World& world, std::uint32_t maxTicksPerAdvance) :
@@ -225,30 +154,7 @@ bool SimulationSession::createSnapshotState(
         if (!id) {
             return false;
         }
-        const Speed& speed = worldObject->physics().speed();
-        const glm::vec3 engineState =
-            worldObject->objectType() == WorldObjectType::Ship
-                ? glm::clamp(
-                    worldObject->components().engineState().directional(),
-                    glm::vec3(-1.0f),
-                    glm::vec3(1.0f))
-                : glm::vec3(0.0f);
-        current.push_back(voxellancer::protocol::EntitySnapshot{
-            *id,
-            worldObject->position(),
-            worldObject->orientation(),
-            speed.directional(),
-            speed.angular(),
-            entityKind(*worldObject),
-            shieldFraction(*worldObject),
-            hullFraction(*worldObject),
-            worldObject->transform().scale(),
-            worldObject->physics().maxMass(),
-            engineState,
-            energyFraction(*worldObject),
-            rocketRounds(*worldObject),
-            rocketReady(*worldObject)
-        });
+        current.push_back(entitySnapshot(*id, *worldObject));
     }
     state.swap(current);
     return true;

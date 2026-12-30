@@ -33,9 +33,6 @@
 #include "equipment/shieldslot.h"
 #include "equipment/shieldtype.h"
 #include "equipment/weaponcatalog.h"
-#include "ai/character.h"
-#include "factions/factionmatrix.h"
-#include "factions/factionrelation.h"
 #include "gamestate/gameplay/gameplay.h"
 #include "gamestate/game.h"
 #include "gamestate/gameplay/input/gameplayfreecaminput.h"
@@ -56,6 +53,7 @@
 #include "campaign/conquest/conquestclient.h"
 #include "campaign/conquest/conquestsession.h"
 #include "campaign/conquest/ui/conquestmap.h"
+#include "ui/hud/combatcontacts.h"
 #include "ui/hud/combathud.h"
 #include "ui/hud/combattargets.h"
 #include "ui/hud/hudoverlay.h"
@@ -75,7 +73,6 @@
 
 #include "voxel/voxelrenderer.h"
 #include "voxel/voxelclusterbounds.h"
-#include "voxel/voxelaimselection.h"
 #include "voxeleffect/voxelparticleengine.h"
 #include "voxeleffect/voxelparticlesetup.h"
 #ifndef VOXELLANCER_HEADLESS_SERVER
@@ -88,7 +85,6 @@
 #include "worldobject/ship.h"
 #include "worldobject/worldobject.h"
 #include "worldobject/worldobjectcomponents.h"
-#include "worldobject/helper/hardpointaimhelper.h"
 
 #include "player.h"
 
@@ -629,22 +625,21 @@ void GamePlayScene::drawEffectPreview() const {
     });
 }
 
-std::optional<voxellancer::protocol::EntityId> GamePlayScene::remoteLeadTarget() const {
-    const auto& actor = m_gamePlay.running().remotePreviewSnapshot();
-    if (!actor || !m_remoteLeadCue || m_remoteLeadCue->actor != actor->id ||
+std::optional<voxellancer::protocol::EntityId> GamePlayScene::leadTarget() const {
+    if (!m_leadCue || !m_combatContacts || m_leadCue->actor != m_combatContacts->own.snapshot.id ||
         m_gamePlay.freecamActive() || !Property<bool>("vfx.drawhud")) {
         return std::nullopt;
     }
     auto& player = World::instance()->player();
     // Both the cue and the crosshair are tested as viewing directions.
     const glm::vec3 origin = player.cameraHead().position();
-    const glm::vec3 cue = m_remoteLeadCue->point - origin;
+    const glm::vec3 cue = m_leadCue->point - origin;
     const glm::vec3 crosshair = player.hud().crosshairPosition() - origin;
     const float alignment = glm::dot(cue, crosshair);
     constexpr float cosTolerance = 0.9997f; // About 1.4 degrees.
     if (alignment > 0 && alignment * alignment >=
         cosTolerance * cosTolerance * glm::dot(cue, cue) * glm::dot(crosshair, crosshair)) {
-        return m_remoteLeadCue->target;
+        return m_leadCue->target;
     }
     return std::nullopt;
 }
@@ -690,271 +685,151 @@ std::optional<CrosshairAim> GamePlayScene::remoteAimPoint(
     return CrosshairAim{origin + direction * aimDistance, nearest < range};
 }
 
-void GamePlayScene::drawRemoteContacts(const Camera& camera) const {
-    m_remoteLeadCue.reset();
-    if (!Property<bool>("vfx.drawhud")) {
-        return;
-    }
-    const auto actor = m_gamePlay.running().remotePreviewSnapshot();
-    if (!actor) {
-        drawLocalCombatContacts(camera);
-        return;
-    }
-    auto* font = UiFont::instance();
-    const glm::vec4 color(1.0f, 0.32f, 0.22f, 1.0f);
-    const bool showLead = !m_gamePlay.freecamActive();
-    struct GunCue {
-        glm::vec3 muzzle;
-        glm::vec3 direction;
-        float fieldOfAim;
-        float speed;
-        float lifetime;
-        float range;
-        float spawnOffset;
+std::optional<CombatContacts> GamePlayScene::combatContacts() const {
+    const auto& running = m_gamePlay.running();
+    if (!running.remotePreviewActive()) return localCombatContacts(*World::instance());
+    const auto& actor = running.remotePreviewSnapshot();
+    if (!actor) return std::nullopt;
+    const auto contact = [this, &running](const voxellancer::protocol::EntitySnapshot& snapshot) {
+        const auto& contents = running.remoteEntityContents();
+        const auto content = std::find_if(contents.begin(), contents.end(),
+            [&snapshot](const auto& entry) { return entry.id == snapshot.id; });
+        const auto proxy = m_remoteVoxelProxyIndex.find(remoteEntityKey(snapshot.id));
+        return CombatContact{snapshot,
+            content != contents.end() ? content->definitionKey : std::string(),
+            proxy != m_remoteVoxelProxyIndex.end() && proxy->second->cluster
+                ? proxy->second->cluster->bounds().sphere().radius() : 0.0f};
     };
-    std::vector<GunCue> guns;
-    if (showLead) {
-        const auto& contents = m_gamePlay.running().remoteEntityContents();
-        const auto content = std::find_if(contents.begin(), contents.end(),
-            [&actor](const auto& entry) { return entry.id == actor->id; });
-        const auto proxy = m_remoteVoxelProxyIndex.find(remoteEntityKey(actor->id));
-        if (content != contents.end() && proxy != m_remoteVoxelProxyIndex.end() &&
-            proxy->second->cluster) {
-            const glm::vec3 center = proxy->second->cluster->transform().center();
-            for (const auto& slot : content->equipment) {
-                if (slot.kind != voxellancer::protocol::EquipmentSlotKind::Weapon) {
-                    continue;
-                }
-                const std::string bullet = Property<std::string>(slot.equipmentKey + ".general.bullet");
-                const float speed = Property<float>(bullet + ".general.speed");
-                const float lifetime = Property<float>(bullet + ".general.lifetime");
-                const auto profile = WeaponProfile::load(bullet);
-                auto& offsets = proxy->second->projectileOffsets;
-                auto offset = offsets.find(bullet);
-                if (offset == offsets.end()) {
-                    VoxelCluster projectile(1.0f);
-                    const std::string file = Property<std::string>(bullet + ".general.voxelcluster");
-                    ClusterCache::instance()->fillCluster(&projectile, "data/voxelcluster/" + file);
-                    const float scale = Property<float>(bullet + ".general.scale", 1.0f);
-                    const float length = projectile.bounds().minimalGridAABB().extent(ZAxis) * scale;
-                    offset = offsets.emplace(bullet, length / 2.0f + glm::root_two<float>() * scale).first;
-                }
-                const std::string group = content->definitionKey + ".hardpointGroup" +
-                    std::to_string(slot.group) + ".";
-                guns.push_back({
-                    actor->position + actor->orientation * ((glm::vec3(slot.cell) - center) * actor->scale),
-                    actor->orientation * glm::normalize(Property<glm::vec3>(group + "direction").get()),
-                    Property<float>(group + "fieldOfAim"),
-                    speed, lifetime, profile.range,
-                    offset->second + actor->scale});
-            }
+    CombatContacts contacts{contact(*actor), {}};
+    for (const auto& snapshot : running.remoteReplicaSnapshots()) {
+        if (snapshot.hostile && snapshot.id != actor->id &&
+            snapshot.kind == voxellancer::protocol::EntitySnapshot::Kind::Ship) {
+            contacts.hostiles.push_back(contact(snapshot));
         }
     }
-    float nearestLead = std::numeric_limits<float>::infinity();
-    glm::vec2 cueScreen(0.0f);
-    auto& player = World::instance()->player();
-    const glm::vec3 origin = player.cameraHead().position();
-    const glm::vec3 crosshairRay = glm::normalize(player.hud().crosshairPosition() - origin);
-    const auto& contents = m_gamePlay.running().remoteEntityContents();
-    using SlotKind = voxellancer::protocol::EquipmentSlotKind;
-    const bool combat = combatHud();
-    CombatHudFrame hudFrame;
-    for (const auto& contact : m_gamePlay.running().remoteReplicaSnapshots()) {
-        if (!contact.hostile || contact.id == actor->id ||
-            contact.kind != voxellancer::protocol::EntitySnapshot::Kind::Ship) {
-            continue;
+    return contacts;
+}
+
+std::optional<CombatShipDetails> GamePlayScene::combatShipDetails(voxellancer::protocol::EntityId id) const {
+    const auto& running = m_gamePlay.running();
+    if (!running.remotePreviewActive()) return localCombatShipDetails(*World::instance(), id);
+    const auto& contents = running.remoteEntityContents();
+    const auto content = std::find_if(contents.begin(), contents.end(),
+        [&id](const auto& entry) { return entry.id == id; });
+    const auto proxy = m_remoteVoxelProxyIndex.find(remoteEntityKey(id));
+    if (content == contents.end() || proxy == m_remoteVoxelProxyIndex.end() ||
+        !proxy->second->cluster) return std::nullopt;
+    // Not owned: the client keeps the content at least until the next update.
+    return CombatShipDetails{{std::shared_ptr<void>(), &*content},
+        proxy->second->cluster->transform().center()};
+}
+
+std::vector<CombatGun> GamePlayScene::combatGuns(const CombatContact& own,
+    const CombatShipDetails& details) const {
+    if (!m_gamePlay.running().remotePreviewActive()) {
+        Ship* ship = World::instance()->player().ship();
+        return ship ? localCombatGuns(*ship) : std::vector<CombatGun>();
+    }
+    std::vector<CombatGun> guns;
+    auto& offsets = m_remoteVoxelProxyIndex.at(remoteEntityKey(own.snapshot.id))->projectileOffsets;
+    for (const auto& slot : details.content->equipment) {
+        if (slot.kind != voxellancer::protocol::EquipmentSlotKind::Weapon ||
+            slot.equipmentKey.empty()) continue;
+        const std::string bullet = Property<std::string>(slot.equipmentKey + ".general.bullet");
+        auto offset = offsets.find(bullet);
+        if (offset == offsets.end()) {
+            VoxelCluster projectile(1.0f);
+            const std::string file = Property<std::string>(bullet + ".general.voxelcluster");
+            ClusterCache::instance()->fillCluster(&projectile, "data/voxelcluster/" + file);
+            const float scale = Property<float>(bullet + ".general.scale", 1.0f);
+            const float length = projectile.bounds().minimalGridAABB().extent(ZAxis) * scale;
+            offset = offsets.emplace(bullet, length / 2.0f + glm::root_two<float>() * scale).first;
         }
+        const std::string group = own.definitionKey + ".hardpointGroup" + std::to_string(slot.group) + ".";
+        guns.push_back({
+            details.cellPosition(own.snapshot, slot.cell),
+            own.snapshot.orientation * glm::normalize(Property<glm::vec3>(group + "direction").get()),
+            Property<float>(group + "fieldOfAim"),
+            Property<float>(bullet + ".general.speed"),
+            Property<float>(bullet + ".general.lifetime"),
+            WeaponProfile::load(bullet).range,
+            offset->second + own.snapshot.scale});
+    }
+    return guns;
+}
+
+void GamePlayScene::drawCombatContacts(const Camera& camera) const {
+    m_leadCue.reset();
+    m_hudContacts.clear();
+    if (!Property<bool>("vfx.drawhud") || !combatHud() || !m_combatContacts ||
+        m_gamePlay.freecamActive()) return;
+    const CombatContact& own = m_combatContacts->own;
+    const auto ownDetails = combatShipDetails(own.snapshot.id);
+    std::optional<CombatShipDetails> targetDetails;
+
+    CombatHudFrame frame;
+    frame.selected = m_selectedTarget;
+    frame.own = combatHudShip(own, ownDetails, true);
+    for (const auto& contact : m_combatContacts->hostiles) {
+        const auto& snapshot = contact.snapshot;
         const auto marker = projectContactMarker(
-            camera.viewProjection() * glm::vec4(contact.position, 1.0f));
-        if (!combat && marker.onScreen) {
-            font->drawScreen("(", marker.position + glm::vec2(-0.02f, -0.014f),
-                0.028f, color, FontAlign::CENTER);
-            font->drawScreen(")", marker.position + glm::vec2(0.02f, -0.014f),
-                0.028f, color, FontAlign::CENTER);
-        } else if (!combat) {
-            font->drawScreen("!", marker.position - glm::vec2(0.0f, 0.018f),
-                0.028f, color, FontAlign::CENTER);
-        }
-        const auto distance = std::lround(glm::distance(actor->position, contact.position));
-        const auto content = std::find_if(contents.begin(), contents.end(),
-            [&contact](const auto& entry) { return entry.id == contact.id; });
-        const auto proxy = m_remoteVoxelProxyIndex.find(remoteEntityKey(contact.id));
-        const auto root = content != contents.end() ? content->definitionKey + ".general." : std::string();
-        const auto name = root.empty() ? std::string("ENEMY") :
-            Property<std::string>::get(root + "contactName", "ENEMY");
-        if (combat) {
-            hudFrame.contacts.push_back({contact.id, name, glm::distance(actor->position, contact.position),
-                marker.position, marker.onScreen, contact.hullFraction, contact.shieldFraction});
-            if (!m_selectedTarget || *m_selectedTarget != contact.id) continue;
-        } else {
-            const std::string label = name + (marker.behind ? " BEHIND - " : " - ") +
-                std::to_string(distance) + " U";
-            font->drawScreen(label,
-                glm::vec2(glm::clamp(marker.position.x, 0.15f, 0.85f),
-                    marker.position.y + 0.02f),
-                0.017f, color, FontAlign::CENTER, 0.28f);
-        }
+            camera.viewProjection() * glm::vec4(snapshot.position, 1.0f));
+        frame.contacts.push_back({snapshot.id, combatContactName(contact.definitionKey),
+            glm::distance(own.snapshot.position, snapshot.position), marker.position, marker.onScreen,
+            snapshot.hullFraction, snapshot.shieldFraction,
+            glm::min(0.25f, contact.radius * camera.projection()[1][1] * 0.5f /
+                std::max(glm::distance(camera.eye(), snapshot.position), 1.0f))});
+        if (m_selectedTarget != snapshot.id) continue;
 
-        // The module legend appears only in fights, not while flying freely.
-        if (showLead && marker.onScreen && distance < 450 && !root.empty() &&
-            proxy != m_remoteVoxelProxyIndex.end() && proxy->second->cluster) {
-            const bool hasGenerators = std::any_of(content->equipment.begin(), content->equipment.end(),
-                [](const auto& slot) { return slot.kind == SlotKind::ShieldGenerator ||
-                    slot.kind == SlotKind::EnergyGenerator; });
-            const bool hasShield = std::any_of(content->equipment.begin(), content->equipment.end(),
-                [](const auto& slot) { return slot.kind == SlotKind::Shield && !slot.equipmentKey.empty(); });
-            if (hasGenerators || hasShield) {
-                const glm::vec4 moduleColor(1.0f,0.82f,0.38f,1.0f);
-                for (const auto& slot : content->equipment) {
-                    const bool generator = slot.kind == SlotKind::ShieldGenerator;
-                    const bool energy = slot.kind == SlotKind::EnergyGenerator;
-                    if (!generator && !energy && (slot.kind != SlotKind::Weapon || slot.equipmentKey.empty())) continue;
-                    const auto point = contact.position + contact.orientation *
-                        ((glm::vec3(slot.cell) - proxy->second->cluster->transform().center()) * contact.scale);
-                    const auto module = projectContactMarker(camera.viewProjection() * glm::vec4(point, 1));
-                    if (!module.onScreen) continue;
-                    font->drawScreen(generator ? "G" : energy ? "E" : "o", module.position - glm::vec2(0,0.009f),
-                        0.018f, moduleColor, FontAlign::CENTER);
-                }
-                font->drawScreen(hasGenerators ? "G: SHIELD / E: ENERGY / o: GUN" : "GENERATORS OFFLINE / o: GUN",
-                    marker.position + glm::vec2(0,0.04f), 0.013f, moduleColor, FontAlign::CENTER);
-            }
+        targetDetails = combatShipDetails(snapshot.id);
+        frame.target = combatHudShip(contact, targetDetails, false);
+        if (!targetDetails) continue;
+        if (marker.onScreen && frame.contacts.back().distance < 450) {
+            drawTargetModules(camera, snapshot, *targetDetails, marker.position);
         }
-
-        if (content == contents.end() || proxy == m_remoteVoxelProxyIndex.end() ||
-            !proxy->second->cluster) continue;
-        VoxelAimSelection selection(proxy->second->cluster->transform().center());
-        for (const auto& voxel : content->voxels) selection.consider(voxel.cell);
-        if (!selection.cell()) continue;
-        const glm::vec3 targetPoint = contact.position + contact.orientation *
-            ((glm::vec3(*selection.cell()) - proxy->second->cluster->transform().center()) * contact.scale);
-        std::optional<glm::vec3> point;
-        for (const auto& gun : guns) {
-            point = HardpointAimHelper::interceptPoint(gun.muzzle,
-                targetPoint, contact.directionalVelocity -
-                    actor->directionalVelocity,
-                gun.speed, gun.lifetime, gun.range, gun.spawnOffset);
-            if (point && glm::dot(glm::normalize(*point - gun.muzzle), gun.direction) >=
-                std::cos(gun.fieldOfAim)) break;
-            point.reset();
-        }
+        if (!ownDetails) continue;
+        const auto point = combatLeadPoint(combatGuns(own, *ownDetails),
+            own.snapshot, snapshot, *targetDetails);
         if (!point) continue;
         const auto lead = projectContactMarker(camera.viewProjection() * glm::vec4(*point, 1.0f));
         if (!lead.onScreen) continue;
-        const glm::vec3 direction = glm::normalize(*point - origin);
-        const float leadDistance = 1.0f - glm::dot(direction, crosshairRay);
-        if (leadDistance < nearestLead) {
-            nearestLead = leadDistance;
-            cueScreen = lead.position;
-            m_remoteLeadCue = RemoteLeadCue{actor->id, contact.id, *point};
-        }
-    }
-    if (m_remoteLeadCue) {
-        const bool linedUp = remoteLeadTarget().has_value();
-        const glm::vec2 safeCue = CombatHud::clearOfOwnShip(cueScreen);
-        font->drawScreen(linedUp ? "(+)" : "+", safeCue - glm::vec2(0.0f, 0.012f),
+        m_leadCue = LeadCue{own.snapshot.id, snapshot.id, *point};
+        UiFont::instance()->drawScreen(leadTarget() ? "(+)" : "+",
+            CombatHud::clearOfOwnShip(lead.position) - glm::vec2(0.0f, 0.012f),
             0.024f, glm::vec4(0.56f, 0.95f, 1.0f, 1.0f), FontAlign::CENTER);
-    }
-    if (combat && !m_gamePlay.freecamActive()) {
-        std::sort(hudFrame.contacts.begin(), hudFrame.contacts.end(),
-            [](const auto& a, const auto& b) { return a.distance < b.distance; });
-        hudFrame.selected = m_selectedTarget;
-        hudFrame.own = combatHudShip(*actor, true);
-        const auto selected = std::find_if(m_gamePlay.running().remoteReplicaSnapshots().begin(),
-            m_gamePlay.running().remoteReplicaSnapshots().end(),
-            [this](const auto& entry) { return m_selectedTarget && entry.id == *m_selectedTarget; });
-        if (selected != m_gamePlay.running().remoteReplicaSnapshots().end()) {
-            hudFrame.target = combatHudShip(*selected, false);
-        }
-        m_combatHud->draw(hudFrame);
-    }
-}
-
-void GamePlayScene::drawLocalCombatContacts(const Camera& camera) const {
-    if (!combatHud() || m_gamePlay.freecamActive()) return;
-    auto* ownShip = World::instance()->player().ship();
-    if (!ownShip) return;
-
-    std::vector<voxellancer::protocol::EntityVoxelState> ownVoxels, targetVoxels;
-    const auto makeShip = [](Ship& ship, bool own,
-        std::vector<voxellancer::protocol::EntityVoxelState>& voxels) {
-        CombatHudShip result;
-        result.definitionKey = ship.info().definitionKey();
-        result.title = own ? "" : ship.info().name();
-        float hull = 0, maximumHull = 0, shield = 0, maximumShield = 0;
-        for (const auto& entry : ship.voxelMap()) {
-            hull += entry.second->hp();
-            maximumHull += entry.second->maxHP();
-            voxels.push_back({entry.first, entry.second->visuals().color(),
-                entry.second->density(), entry.second->hp(), entry.second->maxHP()});
-        }
-        for (const auto& slot : ship.components().shieldSlots()) {
-            if (const auto value = slot->shield()) {
-                shield += value->hp();
-                maximumShield += value->maxHP();
-            }
-        }
-        result.voxels = &voxels;
-        result.hull = maximumHull > 0 ? glm::clamp(hull / maximumHull, 0.0f, 1.0f) : 0;
-        result.shield = maximumShield > 0 ? glm::clamp(shield / maximumShield, 0.0f, 1.0f) : 0;
-        const float capacity = ship.components().weaponEnergyCapacity();
-        result.hasEnergy = own && capacity > 0;
-        result.energy = capacity > 0 ? glm::clamp(ship.components().weaponEnergy() / capacity, 0.0f, 1.0f) : 0;
-        if (own) {
-            result.rocketRounds = static_cast<unsigned>(ship.components().rocketBay().total());
-            const auto& bay = ship.components().rocketBay();
-            result.rocketReady = bay.ready() || bay.cooldownLength() <= 0 ? 1.0f :
-                glm::clamp(1.0f - bay.cooldownLeft() / bay.cooldownLength(), 0.0f, 1.0f);
-        }
-        return result;
-    };
-
-    CombatHudFrame frame;
-    frame.own = makeShip(*ownShip, true, ownVoxels);
-    frame.selected = m_selectedTarget;
-    Ship* selected = nullptr;
-    for (auto* ship : World::instance()->ships()) {
-        if (ship == ownShip) continue;
-        const auto relation = World::instance()->factionMatrix().getRelationToPlayer(
-            ship->character()->faction()).type();
-        if (relation != FactionRelationType::Enemy) continue;
-        const auto id = World::instance()->entityId(ship);
-        if (!id) continue;
-        const auto marker = projectContactMarker(camera.viewProjection() * glm::vec4(ship->position(), 1.0f));
-        frame.contacts.push_back({*id, ship->info().name(),
-            glm::distance(ownShip->position(), ship->position()), marker.position, marker.onScreen,
-            1.0f, 0.0f});
-        if (m_selectedTarget && *m_selectedTarget == *id) selected = ship;
     }
     std::sort(frame.contacts.begin(), frame.contacts.end(),
         [](const auto& a, const auto& b) { return a.distance < b.distance; });
-    if (selected) frame.target = makeShip(*selected, false, targetVoxels);
-    for (auto& contact : frame.contacts) {
-        if (auto* ship = dynamic_cast<Ship*>(World::instance()->worldObject(contact.id))) {
-            float hull = 0, maximumHull = 0, shield = 0, maximumShield = 0;
-            for (const auto& entry : ship->voxelMap()) {
-                hull += entry.second->hp();
-                maximumHull += entry.second->maxHP();
-            }
-            for (const auto& slot : ship->components().shieldSlots()) {
-                if (const auto value = slot->shield()) {
-                    shield += value->hp();
-                    maximumShield += value->maxHP();
-                }
-            }
-            contact.hull = maximumHull > 0 ? hull / maximumHull : 0;
-            contact.shield = maximumShield > 0 ? shield / maximumShield : 0;
-        }
-    }
-    if (const auto& lead = World::instance()->player().hud().leadPoint()) {
-        const auto marker = projectContactMarker(camera.viewProjection() * glm::vec4(*lead, 1.0f));
-        if (marker.onScreen) {
-            const glm::vec2 position = CombatHud::clearOfOwnShip(marker.position);
-            UiFont::instance()->drawScreen("+", position - glm::vec2(0.0f, 0.012f),
-                0.022f, glm::vec4(0.56f, 0.95f, 1.0f, 1.0f), FontAlign::CENTER);
-        }
-    }
     m_combatHud->draw(frame);
+    m_hudContacts = std::move(frame.contacts);
+    m_hudAspect = camera.projection()[1][1] / camera.projection()[0][0];
+}
+
+void GamePlayScene::drawTargetModules(const Camera& camera,
+    const voxellancer::protocol::EntitySnapshot& target, const CombatShipDetails& details,
+    const glm::vec2& legend) const {
+    using SlotKind = voxellancer::protocol::EquipmentSlotKind;
+    const auto& equipment = details.content->equipment;
+    const bool hasGenerators = std::any_of(equipment.begin(), equipment.end(),
+        [](const auto& slot) { return slot.kind == SlotKind::ShieldGenerator ||
+            slot.kind == SlotKind::EnergyGenerator; });
+    const bool hasShield = std::any_of(equipment.begin(), equipment.end(),
+        [](const auto& slot) { return slot.kind == SlotKind::Shield && !slot.equipmentKey.empty(); });
+    if (!hasGenerators && !hasShield) return;
+    auto* font = UiFont::instance();
+    const glm::vec4 color(1.0f, 0.82f, 0.38f, 1.0f);
+    for (const auto& slot : equipment) {
+        const bool generator = slot.kind == SlotKind::ShieldGenerator;
+        const bool energy = slot.kind == SlotKind::EnergyGenerator;
+        if (!generator && !energy && (slot.kind != SlotKind::Weapon || slot.equipmentKey.empty())) continue;
+        const auto module = projectContactMarker(
+            camera.viewProjection() * glm::vec4(details.cellPosition(target, slot.cell), 1.0f));
+        if (!module.onScreen) continue;
+        font->drawScreen(generator ? "G" : energy ? "E" : "o", module.position - glm::vec2(0, 0.009f),
+            0.018f, color, FontAlign::CENTER);
+    }
+    font->drawScreen(hasGenerators ? "G: SHIELD / E: ENERGY / o: GUN" : "GENERATORS OFFLINE / o: GUN",
+        legend + glm::vec2(0, 0.04f), 0.013f, color, FontAlign::CENTER);
 }
 
 bool GamePlayScene::conquestCombat() const {
@@ -968,56 +843,32 @@ bool GamePlayScene::combatHud() const {
     return !m_gamePlay.conquest();
 }
 
-CombatHudShip GamePlayScene::combatHudShip(
-    const voxellancer::protocol::EntitySnapshot& snapshot, bool own) const {
+CombatHudShip GamePlayScene::combatHudShip(const CombatContact& contact,
+    const std::optional<CombatShipDetails>& details, bool own) const {
     CombatHudShip ship;
-    ship.hull = snapshot.hullFraction;
-    ship.shield = snapshot.shieldFraction;
-    ship.energy = snapshot.energyFraction;
-    ship.hasEnergy = own;
-    ship.rocketRounds = own ? snapshot.rocketRounds : 0;
-    ship.rocketReady = snapshot.rocketReady;
-    const auto& contents = m_gamePlay.running().remoteEntityContents();
-    const auto content = std::find_if(contents.begin(), contents.end(),
-        [&snapshot](const auto& entry) { return entry.id == snapshot.id; });
-    if (content != contents.end()) {
-        ship.definitionKey = content->definitionKey;
-        ship.voxels = &content->voxels;
-        if (!own) ship.title = Property<std::string>::get(content->definitionKey + ".general.contactName", "ENEMY");
-    }
+    ship.hull = contact.snapshot.hullFraction;
+    ship.shield = contact.snapshot.shieldFraction;
+    ship.energy = contact.snapshot.energyFraction;
+    ship.hasEnergy = own && (!details || details->hasEnergy);
+    ship.rocketRounds = own ? contact.snapshot.rocketRounds : 0;
+    ship.rocketReady = contact.snapshot.rocketReady;
+    ship.definitionKey = contact.definitionKey;
+    if (details) ship.voxels = &details->content->voxels;
+    if (!own) ship.title = combatContactName(contact.definitionKey);
     return ship;
 }
 
 std::vector<TargetCandidate> GamePlayScene::combatTargetCandidates() const {
     std::vector<TargetCandidate> candidates;
-    const auto actor = m_gamePlay.running().remotePreviewSnapshot();
-    if (!actor) {
-        auto* ownShip = World::instance()->player().ship();
-        if (!ownShip) return candidates;
-        const glm::vec3 origin = World::instance()->player().cameraHead().position();
-        const glm::vec3 crosshair = glm::normalize(World::instance()->player().hud().crosshairPosition() - origin);
-        for (auto* ship : World::instance()->ships()) {
-            if (ship == ownShip) continue;
-            const auto relation = World::instance()->factionMatrix().getRelationToPlayer(
-                ship->character()->faction()).type();
-            const auto id = World::instance()->entityId(ship);
-            if (relation != FactionRelationType::Enemy || !id) continue;
-            const glm::vec3 offset = ship->position() - origin;
-            const float distance = glm::length(offset);
-            candidates.push_back({*id, glm::distance(ownShip->position(), ship->position()),
-                distance > 1e-4f ? glm::dot(offset / distance, crosshair) : 1.0f});
-        }
-        return candidates;
-    }
+    if (!m_combatContacts) return candidates;
     auto& player = World::instance()->player();
     const glm::vec3 origin = player.cameraHead().position();
     const glm::vec3 crosshair = glm::normalize(player.hud().crosshairPosition() - origin);
-    for (const auto& contact : m_gamePlay.running().remoteReplicaSnapshots()) {
-        if (!contact.hostile || contact.id == actor->id ||
-            contact.kind != voxellancer::protocol::EntitySnapshot::Kind::Ship) continue;
-        const glm::vec3 offset = contact.position - origin;
+    for (const auto& contact : m_combatContacts->hostiles) {
+        const glm::vec3 offset = contact.snapshot.position - origin;
         const float distance = glm::length(offset);
-        candidates.push_back({contact.id, glm::distance(actor->position, contact.position),
+        candidates.push_back({contact.snapshot.id,
+            glm::distance(m_combatContacts->own.snapshot.position, contact.snapshot.position),
             distance > 1e-4f ? glm::dot(offset / distance, crosshair) : 1.0f});
     }
     return candidates;
@@ -1025,36 +876,49 @@ std::vector<TargetCandidate> GamePlayScene::combatTargetCandidates() const {
 
 void GamePlayScene::updateCombatTarget() {
     if (!combatHud()) {
+        m_combatContacts.reset();
         m_selectedTarget.reset();
         return;
     }
+    m_combatContacts = combatContacts();
     const auto candidates = combatTargetCandidates();
     const bool present = m_selectedTarget && std::any_of(candidates.begin(), candidates.end(),
         [this](const auto& c) { return c.id == *m_selectedTarget; });
     // A destroyed target hands the selection to the next nearest enemy.
-    if (!present) m_selectedTarget = cycleTarget(candidates, std::nullopt, 1);
-    if (!m_gamePlay.running().remotePreviewSnapshot()) {
-        auto* target = m_selectedTarget ? dynamic_cast<WorldObject*>(
-            World::instance()->worldObject(*m_selectedTarget)) : nullptr;
-        World::instance()->player().setTarget(target);
-    }
+    selectCombatTarget(present ? m_selectedTarget : cycleTarget(candidates, std::nullopt, 1));
+}
+
+void GamePlayScene::selectCombatTarget(std::optional<voxellancer::protocol::EntityId> target) {
+    m_selectedTarget = target;
+    // A locally simulated ship needs the target itself, e.g. for its rockets.
+    auto& world = *World::instance();
+    if (!m_gamePlay.running().remotePreviewActive() && world.player().ship())
+        world.player().setTarget(target ? world.worldObject(*target) : nullptr);
+}
+
+bool GamePlayScene::targetingAvailable() const {
+    return combatHud() && !m_gamePlay.conquestMapVisible() && !m_gamePlay.freecamActive();
+}
+
+void GamePlayScene::cycleCombatTarget(int step) {
+    if (targetingAvailable()) selectCombatTarget(cycleTarget(combatTargetCandidates(), m_selectedTarget, step));
+}
+
+void GamePlayScene::targetAtCrosshair() {
+    if (!targetingAvailable()) return;
+    const auto target = CombatHud::contactAt(m_hudContacts,
+        World::instance()->player().hud().crosshairScreen(), m_hudAspect);
+    if (target) selectCombatTarget(target);
 }
 
 bool GamePlayScene::combatKey(int key, int mods) {
-    if (!combatHud() || m_gamePlay.conquestMapVisible() || m_gamePlay.freecamActive()) return false;
+    if (!targetingAvailable()) return false;
     switch (key) {
     case GLFW_KEY_TAB:
-        m_selectedTarget = cycleTarget(combatTargetCandidates(), m_selectedTarget,
-            mods & GLFW_MOD_SHIFT ? -1 : 1);
-        if (!m_gamePlay.running().remotePreviewSnapshot())
-            World::instance()->player().setTarget(m_selectedTarget
-                ? World::instance()->worldObject(*m_selectedTarget) : nullptr);
+        cycleCombatTarget(mods & GLFW_MOD_SHIFT ? -1 : 1);
         return true;
     case GLFW_KEY_T:
-        m_selectedTarget = targetNearestCrosshair(combatTargetCandidates());
-        if (!m_gamePlay.running().remotePreviewSnapshot())
-            World::instance()->player().setTarget(m_selectedTarget
-                ? World::instance()->worldObject(*m_selectedTarget) : nullptr);
+        selectCombatTarget(targetNearestCrosshair(combatTargetCandidates()));
         return true;
     case GLFW_KEY_L: m_combatHud->toggleList(); return true;
     case GLFW_KEY_V: m_combatHud->togglePanel(); return true;
@@ -1240,10 +1104,6 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
                 !m_gamePlay.conquestMapVisible())
 #endif
             {
-                // Mirrors drawRemoteContacts, which hands contacts to the combat HUD under the same conditions.
-                const bool combatMarkers = combatHud() && Property<bool>("vfx.drawhud") &&
-                    World::instance()->player().ship() != nullptr;
-                World::instance()->player().hud().setCombatMarkers(combatMarkers);
                 World::instance()->player().hud().draw();
             }
             fpsText << "FPS: " << std::fixed << std::setprecision(1) << m_fps;
@@ -1255,9 +1115,9 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
         }
 #ifndef VOXELLANCER_HEADLESS_SERVER
         if (!waitingForRemoteWorld) {
-            drawRemoteContacts(visualCamera);
+            drawCombatContacts(visualCamera);
         } else {
-            m_remoteLeadCue.reset();
+            m_leadCue.reset();
         }
         m_hudOverlay->drawBackground();
         m_hudOverlay->drawText(camera);

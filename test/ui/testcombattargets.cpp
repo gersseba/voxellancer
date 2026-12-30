@@ -36,6 +36,36 @@ go_bandit([]() {
         });
     });
 
+    describe("Combat target picking", []() {
+        const auto contact = [](unsigned id, glm::vec2 screen, bool onScreen, float halfSize) {
+            CombatHudContact result;
+            result.id = EntityId{id, 0};
+            result.screen = screen;
+            result.onScreen = onScreen;
+            result.halfSize = halfSize;
+            return result;
+        };
+
+        it("picks the ship itself, its brackets or its edge arrow", [&]() {
+            const std::vector<CombatHudContact> contacts{
+                contact(1, {0.2f, 0.3f}, true, 0.1f), contact(2, {0.8f, 0.2f}, true, 0.001f),
+                contact(3, {0.92f, 0.5f}, false, 0.2f)};
+            AssertThat(CombatHud::contactAt(contacts, {0.24f, 0.38f}, 1.6f)->index, Equals(1u));
+            AssertThat(CombatHud::contactAt(contacts, {0.81f, 0.21f}, 1.6f)->index, Equals(2u));
+            AssertThat(CombatHud::contactAt(contacts, {0.92f, 0.51f}, 1.6f)->index, Equals(3u));
+            // An off-screen ship is only its arrow, and empty space is nothing.
+            AssertThat(CombatHud::contactAt(contacts, {0.92f, 0.6f}, 1.6f).has_value(), IsFalse());
+            AssertThat(CombatHud::contactAt(contacts, {0.5f, 0.1f}, 1.6f).has_value(), IsFalse());
+        });
+
+        it("prefers the small ship in front of a big one", [&]() {
+            const std::vector<CombatHudContact> contacts{
+                contact(1, {0.2f, 0.2f}, true, 0.2f), contact(2, {0.25f, 0.25f}, true, 0.03f)};
+            AssertThat(CombatHud::contactAt(contacts, {0.25f, 0.25f}, 1.6f)->index, Equals(2u));
+            AssertThat(CombatHud::contactAt(contacts, {0.15f, 0.15f}, 1.6f)->index, Equals(1u));
+        });
+    });
+
     describe("Combat targeting marker clearance", []() {
         it("keeps central markers outside the player ship area", []() {
             const auto moved = CombatHud::clearOfOwnShip({0.5f, 0.62f});

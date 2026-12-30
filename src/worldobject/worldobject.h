@@ -75,6 +75,9 @@ public:
     virtual void addVoxel(Voxel* voxel) override;
     virtual void removeVoxel(Voxel* voxel) override;
 
+    // Hit points, at full health, of the voxels this object has lost.
+    float lostHull() const { return m_lostHull; }
+
     Voxel* crucialVoxel();
     void setCrucialVoxel(const glm::ivec3& cell);
     bool isCrucialVoxelDestroyed();
@@ -115,6 +118,7 @@ protected:
     float m_collisionFieldOfDamage;
     float m_warheadDamage = 0.0f;
     float m_splashRadius = 0.0f;
+    float m_lostHull = 0.0f;
     SpawnState m_spawnState;
     World* m_world = nullptr;
 };

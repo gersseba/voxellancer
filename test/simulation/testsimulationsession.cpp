@@ -208,6 +208,12 @@ go_bandit([]() {
             AssertThat(snapshot.size(), Equals(static_cast<std::size_t>(1)));
             AssertThat(snapshot.front().hullFraction, Equals(0.6f));
 
+            // A lost voxel still counts towards the full hull.
+            object->addVoxel(new Voxel(glm::ivec3(1), 0xffffff, 1.0f, 30.0f));
+            object->removeVoxel(object->voxel(glm::ivec3(1)));
+            AssertThat(session.createSnapshotState(snapshot), IsTrue());
+            AssertThat(snapshot.front().hullFraction, EqualsWithDelta(6.0f / 40.0f, 1e-5f));
+
             world->god().scheduleRemoval(object);
             world->god().remove();
         });

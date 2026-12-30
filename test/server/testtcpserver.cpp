@@ -1145,6 +1145,21 @@ go_bandit([]() {
             AssertThat(
                 client.actor()->generation,
                 Equals(playerEntity->generation));
+
+            // Both forces attack the player, so the client has to see them as hostile.
+            const auto ships = [&]() {
+                std::vector<voxellancer::protocol::EntitySnapshot> result;
+                for (const auto& snapshot : client.replicaState())
+                    if (snapshot.kind == voxellancer::protocol::EntitySnapshot::Kind::Ship) result.push_back(snapshot);
+                return result;
+            };
+            AssertThat(pollUntil([&]() {
+                session.advance(SimulationTickRunner::TickDurationSeconds);
+                server.poll();
+                AssertThat(client.poll(), IsTrue());
+            }, [&]() { return ships().size() > 1; }), IsTrue());
+            for (const auto& snapshot : ships())
+                AssertThat(snapshot.hostile, Equals(snapshot.id != *playerEntity));
         });
         it("waits for the target lobby before assigning player ships", []() {
             loadSimulationData();

@@ -2,20 +2,12 @@
 
 #include "camera/camerahead.h"
 #include "display/view.h"
-#include "equipment/hardpoint.h"
-#include "geometry/ray.h"
 #include "player.h"
 #include "property/propertydirectory.h"
 #include "property/propertymanager.h"
-#include "resource/worldobjectbuilder.h"
 #include "ui/hud/hud.h"
 #include "ui/timednotice.h"
-#include "world/god.h"
 #include "world/world.h"
-#include "worldobject/helper/hardpointaimhelper.h"
-#include "worldobject/ship.h"
-#include "worldobject/worldobjectcomponents.h"
-#include "worldobject/worldobjectinfo.h"
 
 using namespace bandit;
 
@@ -58,41 +50,14 @@ go_bandit([]() {
             AssertThat(glm::distance(hud.crosshairPosition() - origin, forward) < 1e-5f, IsTrue());
         });
 
-        it("selects a local contact and retains lead alignment without voxel HUD objects", []() {
-            auto& world = *World::instance();
-            auto* own = WorldObjectBuilder("bolt", world).buildShip();
-            auto* target = WorldObjectBuilder("bolt", world).buildShip();
-            own->transform().setPosition({0, 0, 30});
-            target->transform().setPosition({0, 0, -100});
-            target->info().setShowOnHud(true);
-            target->info().setCanLockOn(true);
-            world.god().scheduleSpawn(own);
-            world.god().scheduleSpawn(target);
-            world.god().spawn();
-            auto& player = world.player();
-            player.setShip(own);
+        it("reports the crosshair in screen coordinates", []() {
+            Player player;
             HudTestView view;
             auto& hud = player.hud();
             hud.setView(&view);
-            hud.update(1.0f / 30);
-            hud.selectAtCrosshair();
-            AssertThat(player.ship()->targetObject() == target, IsTrue());
-            hud.update(1.0f / 30);
-            const auto& mount = own->components().hardpoints().front();
-            HardpointAimHelper helper(mount.get(), target, true, true);
-            AssertThat(helper.isHittable(), IsTrue());
-            const Ray aligned = Ray::fromTo(player.cameraHead().position(), helper.point());
-            AssertThat(hud.leadIsLinedUp(aligned, *target), IsTrue());
-            const Ray away(player.cameraHead().position(), {1, 0, 0});
-            AssertThat(hud.leadIsLinedUp(away, *target), IsFalse());
-            player.setTarget(nullptr);
-            hud.update(1.0f / 30);
-            AssertThat(hud.leadIsLinedUp(aligned, *target), IsFalse());
-            player.setTarget(target);
-            world.god().scheduleRemoval(target);
-            world.god().remove();
-            hud.selectAtCrosshair();
-            AssertThat(hud.target() == nullptr, IsTrue());
+            AssertThat(glm::distance(hud.crosshairScreen(), glm::vec2(0.5f)) < 1e-4f, IsTrue());
+            hud.setCrossHairOffset({0.5f, -0.5f});
+            AssertThat(glm::distance(hud.crosshairScreen(), glm::vec2(0.75f)) < 1e-4f, IsTrue());
         });
     });
 

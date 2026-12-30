@@ -119,6 +119,7 @@ void WorldObject::addVoxel(Voxel* voxel) {
 void WorldObject::removeVoxel(Voxel* voxel) {
     assert(voxel);
 
+    m_lostHull += voxel->maxHP();
     voxel->onRemoval();
 
     if (voxel == m_crucialVoxel) {

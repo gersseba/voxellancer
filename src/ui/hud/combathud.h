@@ -18,6 +18,7 @@ struct CombatHudContact {
     glm::vec2 screen{0.5f}; // Clamped to the screen edge when off screen.
     bool onScreen = false;
     float hull = 1, shield = 0;
+    float halfSize = 0; // Of the ship itself, as a share of the screen height.
 };
 
 struct CombatHudShip {
@@ -51,6 +52,9 @@ public:
     void togglePanel() { m_panelMinimized = !m_panelMinimized; }
     void toggleOwnShip() { m_showOwn = !m_showOwn; }
     static glm::vec2 clearOfOwnShip(glm::vec2 position);
+    // The contact whose marker or ship is under the pointer; the smallest one if they overlap.
+    static std::optional<voxellancer::protocol::EntityId> contactAt(
+        const std::vector<CombatHudContact>& contacts, glm::vec2 pointer, float aspect);
     // The model in its role colours: damaged voxels are dimmed, missing ones are red ghosts.
     static std::vector<ShipPreview::Cell> damageCells(const ShipModel& model,
         const std::vector<voxellancer::protocol::EntityVoxelState>& voxels);

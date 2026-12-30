@@ -288,7 +288,7 @@ void GamePlayRunning::queueRemoteInput(
         }
         command.buttons |= voxellancer::protocol::FirePrimary;
         if (!aimPoint->hitVoxel) {
-            if (const auto target = m_gamePlay->scene().remoteLeadTarget()) {
+            if (const auto target = m_gamePlay->scene().leadTarget()) {
                 command.buttons |= voxellancer::protocol::FireWithLead;
                 command.target = *target;
             }
@@ -298,7 +298,7 @@ void GamePlayRunning::queueRemoteInput(
         // Rockets can be fired without a target; a locked or leading target lets them home.
         command.buttons |= voxellancer::protocol::FireSecondary;
         if (!command.target.valid()) {
-            if (const auto target = m_gamePlay->scene().remoteLeadTarget()) command.target = *target;
+            if (const auto target = m_gamePlay->scene().leadTarget()) command.target = *target;
         }
     }
     const bool inputChanged = !m_lastRemoteInputCommand ||
