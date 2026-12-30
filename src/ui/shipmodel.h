@@ -1,0 +1,25 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include <glm/glm.hpp>
+
+// The voxels of a model file for presenting it outside of the world: colours, weapon mounts and extent.
+struct ShipModel {
+    struct Voxel {
+        glm::ivec3 cell;
+        uint32_t color;      // Paint, 0xRRGGBB.
+        uint32_t functional; // Colour of the voxel's role, see data/voxels.ini.
+    };
+
+    std::vector<Voxel> voxels;
+    // Cells of the weapon mounts sorted by x, y, z: the order in which the campaign numbers weapon slots.
+    std::vector<glm::ivec3> mounts;
+    glm::vec3 center{0};
+    float radius = 1;
+
+    // Throws when the file cannot be read.
+    static ShipModel load(const std::string& path);
+};

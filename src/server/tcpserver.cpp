@@ -759,190 +759,88 @@ bool TcpServer::sendSnapshot(
     return true;
 }
 
-void TcpServer::sendVoxelRemovalEvents(
-    const std::vector<voxellancer::protocol::VoxelRemovalEvent>& events
-) {
+// Sends each connection the events it is interested in, and drops connections that cannot take them.
+template<typename Packet, typename Event, typename Interested>
+void TcpServer::sendEvents(const std::vector<Event>& events,
+    bool (*encode)(const Event&, Packet&), const std::string& name, Interested interested) {
     for (std::size_t index = 0; index < m_connections.size();) {
         Connection& connection = m_connections[index];
-        bool connectionFailed = false;
+        bool failed = false;
         for (const auto& event : events) {
-            const bool interested = std::any_of(
-                connection.snapshotBaseline.begin(),
-                connection.snapshotBaseline.end(),
-                [&event](const auto& snapshot) {
-                    return snapshot.id == event.entity;
-                });
-            if (!interested) {
-                continue;
-            }
-
-            voxellancer::protocol::VoxelRemovalPacket packet{};
-            if (!voxellancer::protocol::encodeVoxelRemovalEvent(event, packet)) {
-                throw std::runtime_error("Simulation produced an invalid voxel removal event.");
-            }
+            if (!interested(connection, event)) continue;
+            Packet packet{};
+            if (!encode(event, packet))
+                throw std::runtime_error("Simulation produced an invalid " + name + " event.");
             if (!queuePacket(connection, packet.data(), packet.size())) {
-                connectionFailed = true;
+                failed = true;
                 break;
             }
         }
-        if (connectionFailed) {
-            removeConnection(index, "voxel removal event send failed");
-        } else {
-            ++index;
-        }
+        if (failed) removeConnection(index, (name + " event send failed").c_str());
+        else ++index;
     }
+}
+
+bool TcpServer::knows(const Connection& connection, voxellancer::protocol::EntityId entity) {
+    return std::any_of(connection.snapshotBaseline.begin(), connection.snapshotBaseline.end(),
+        [entity](const auto& snapshot) { return snapshot.id == entity; });
+}
+
+void TcpServer::sendVoxelRemovalEvents(
+    const std::vector<voxellancer::protocol::VoxelRemovalEvent>& events
+) {
+    sendEvents<voxellancer::protocol::VoxelRemovalPacket>(events, voxellancer::protocol::encodeVoxelRemovalEvent, "voxel removal",
+        [](const Connection& connection, const auto& event) {
+            return knows(connection, event.entity);
+        });
 }
 
 void TcpServer::sendVoxelDamageEvents(
     const std::vector<voxellancer::protocol::VoxelDamageEvent>& events
 ) {
-    for (std::size_t index = 0; index < m_connections.size();) {
-        Connection& connection = m_connections[index];
-        bool connectionFailed = false;
-        for (const auto& event : events) {
-            const bool interested = std::any_of(
-                connection.snapshotBaseline.begin(),
-                connection.snapshotBaseline.end(),
-                [&event](const auto& snapshot) {
-                    return snapshot.id == event.entity;
-                });
-            if (!interested) {
-                continue;
-            }
-
-            voxellancer::protocol::VoxelDamagePacket packet{};
-            if (!voxellancer::protocol::encodeVoxelDamageEvent(event, packet)) {
-                throw std::runtime_error("Simulation produced an invalid voxel damage event.");
-            }
-            if (!queuePacket(connection, packet.data(), packet.size())) {
-                connectionFailed = true;
-                break;
-            }
-        }
-        if (connectionFailed) {
-            removeConnection(index, "voxel damage event send failed");
-        } else {
-            ++index;
-        }
-    }
+    sendEvents<voxellancer::protocol::VoxelDamagePacket>(events, voxellancer::protocol::encodeVoxelDamageEvent, "voxel damage",
+        [](const Connection& connection, const auto& event) {
+            return knows(connection, event.entity);
+        });
 }
 
 void TcpServer::sendShieldHitEvents(
     const std::vector<voxellancer::protocol::ShieldHitEvent>& events
 ) {
-    for (std::size_t index = 0; index < m_connections.size();) {
-        Connection& connection = m_connections[index];
-        bool connectionFailed = false;
-        for (const auto& event : events) {
-            const bool interested = std::any_of(
-                connection.snapshotBaseline.begin(),
-                connection.snapshotBaseline.end(),
-                [&event](const auto& snapshot) {
-                    return snapshot.id == event.entity;
-                });
-            if (!interested) {
-                continue;
-            }
-
-            voxellancer::protocol::ShieldHitEventPacket packet{};
-            if (!voxellancer::protocol::encodeShieldHitEvent(event, packet)) {
-                throw std::runtime_error(
-                    "Simulation produced an invalid shield-hit event.");
-            }
-            if (!queuePacket(connection, packet.data(), packet.size())) {
-                connectionFailed = true;
-                break;
-            }
-        }
-        if (connectionFailed) {
-            removeConnection(index, "shield-hit event send failed");
-        } else {
-            ++index;
-        }
-    }
+    sendEvents<voxellancer::protocol::ShieldHitEventPacket>(events, voxellancer::protocol::encodeShieldHitEvent, "shield-hit",
+        [](const Connection& connection, const auto& event) {
+            return knows(connection, event.entity);
+        });
 }
 
 void TcpServer::sendProjectileImpactEvents(
-    const std::vector<voxellancer::protocol::ProjectileImpactEvent>& events) {
-    for (std::size_t index = 0; index < m_connections.size();) {
-        auto& connection = m_connections[index];
-        bool failed = false;
-        for (const auto& event : events) {
-            const bool interested = std::any_of(connection.snapshotBaseline.begin(),
-                connection.snapshotBaseline.end(),[&](const auto& body) {
-                    const auto delta = body.position-event.position;
+    const std::vector<voxellancer::protocol::ProjectileImpactEvent>& events
+) {
+    sendEvents<voxellancer::protocol::ProjectileImpactEventPacket>(events, voxellancer::protocol::encodeProjectileImpactEvent, "projectile-impact",
+        [this](const Connection& connection, const auto& event) {
+            return std::any_of(connection.snapshotBaseline.begin(), connection.snapshotBaseline.end(),
+                [&](const auto& body) {
+                    const auto delta = body.position - event.position;
                     return body.kind == voxellancer::protocol::EntitySnapshot::Kind::Ship &&
-                        glm::dot(delta,delta) <= m_interestRadiusSquared;
+                        glm::dot(delta, delta) <= m_interestRadiusSquared;
                 });
-            if (!interested) continue;
-            voxellancer::protocol::ProjectileImpactEventPacket packet{};
-            if (!voxellancer::protocol::encodeProjectileImpactEvent(event,packet))
-                throw std::runtime_error("Simulation produced an invalid projectile-impact event.");
-            if (!queuePacket(connection,packet.data(),packet.size())) { failed = true; break; }
-        }
-        if (failed) removeConnection(index,"projectile-impact event send failed");
-        else ++index;
-    }
+        });
 }
 
 void TcpServer::sendMissionStateEvents(
     const std::vector<voxellancer::protocol::MissionStateEvent>& events
 ) {
-    for (std::size_t index = 0; index < m_connections.size();) {
-        Connection& connection = m_connections[index];
-        bool connectionFailed = false;
-        for (const auto& event : events) {
-            voxellancer::protocol::MissionStateEventPacket packet{};
-            if (!voxellancer::protocol::encodeMissionStateEvent(event, packet)) {
-                throw std::runtime_error(
-                    "Simulation produced an invalid mission-state event.");
-            }
-            if (!queuePacket(connection, packet.data(), packet.size())) {
-                connectionFailed = true;
-                break;
-            }
-        }
-        if (connectionFailed) {
-            removeConnection(index, "mission-state event send failed");
-        } else {
-            ++index;
-        }
-    }
+    sendEvents<voxellancer::protocol::MissionStateEventPacket>(events, voxellancer::protocol::encodeMissionStateEvent, "mission-state",
+        [](const Connection&, const auto&) { return true; });
 }
 
 void TcpServer::sendWeaponFiredEvents(
     const std::vector<voxellancer::protocol::WeaponFiredEvent>& events
 ) {
-    for (std::size_t index = 0; index < m_connections.size();) {
-        Connection& connection = m_connections[index];
-        bool connectionFailed = false;
-        for (const auto& event : events) {
-            const bool interested = std::any_of(
-                connection.snapshotBaseline.begin(),
-                connection.snapshotBaseline.end(),
-                [&event](const auto& snapshot) {
-                    return snapshot.id == event.entity;
-                });
-            if (!interested) {
-                continue;
-            }
-
-            voxellancer::protocol::WeaponFiredEventPacket packet{};
-            if (!voxellancer::protocol::encodeWeaponFiredEvent(event, packet)) {
-                throw std::runtime_error(
-                    "Simulation produced an invalid weapon-fired event.");
-            }
-            if (!queuePacket(connection, packet.data(), packet.size())) {
-                connectionFailed = true;
-                break;
-            }
-        }
-        if (connectionFailed) {
-            removeConnection(index, "weapon-fired event send failed");
-        } else {
-            ++index;
-        }
-    }
+    sendEvents<voxellancer::protocol::WeaponFiredEventPacket>(events, voxellancer::protocol::encodeWeaponFiredEvent, "weapon-fired",
+        [](const Connection& connection, const auto& event) {
+            return knows(connection, event.entity);
+        });
 }
 
 bool TcpServer::sendEntityContent(

@@ -13,10 +13,7 @@
 #include "equipment/rocketcatalog.h"
 #include "equipment/shieldcatalog.h"
 #include "equipment/weaponcatalog.h"
-#include "resource/clusterloader.h"
 #include "resource/worldobjectbuilder.h"
-#include "voxel/voxel.h"
-#include "voxel/specialvoxels/hardpointvoxel.h"
 
 namespace conquest {
 
@@ -145,33 +142,14 @@ std::size_t ConquestStation::rowCount(const ConquestSession& session) const {
     return 0;
 }
 
-const ConquestStation::Preview& ConquestStation::preview(std::uint8_t hull) {
-    const auto found = m_previews.find(hull);
-    if (found != m_previews.end()) return found->second;
-    Preview result;
-    std::vector<Voxel*> voxels;
-    ClusterLoader().load(WorldObjectBuilder::clusterPath(hullInfo(hull).key), &voxels);
-    glm::ivec3 low(0), high(0);
-    for (std::size_t i = 0; i < voxels.size(); ++i) {
-        const auto* voxel = voxels[i];
-        const auto color = voxel->visuals().color();
-        result.voxels.push_back({voxel->cell(), glm::vec3(
-            (color >> 16 & 0xff) / 255.0f, (color >> 8 & 0xff) / 255.0f, (color & 0xff) / 255.0f)});
-        if (dynamic_cast<const HardpointVoxel*>(voxel)) result.mounts.push_back(voxel->cell());
-        low = i == 0 ? voxel->cell() : glm::min(low, voxel->cell());
-        high = i == 0 ? voxel->cell() : glm::max(high, voxel->cell());
-        delete voxels[i];
-    }
-    std::sort(result.mounts.begin(), result.mounts.end(), [](const glm::ivec3& a, const glm::ivec3& b) {
-        return a.x != b.x ? a.x < b.x : a.y != b.y ? a.y < b.y : a.z < b.z;
-    });
-    result.center = glm::vec3(low + high) * 0.5f;
-    result.radius = std::max(glm::length(glm::vec3(high - low) + 1.0f) * 0.5f, 1.0f);
-    return m_previews.emplace(hull, std::move(result)).first->second;
+const ShipModel& ConquestStation::model(std::uint8_t hull) {
+    const auto found = m_models.find(hull);
+    if (found != m_models.end()) return found->second;
+    return m_models.emplace(hull, ShipModel::load(WorldObjectBuilder::clusterPath(hullInfo(hull).key))).first->second;
 }
 
 void ConquestStation::drawShip(const OwnedShip& ship, glm::vec4 area) {
-    const Preview& shape = preview(ship.hull);
+    const ShipModel& shape = model(ship.hull);
     const float yaw = 0.7f, tilt = 0.55f;
     const float c = std::cos(yaw), s = std::sin(yaw);
     const auto project = [&](glm::ivec3 cell) {
@@ -182,7 +160,8 @@ void ConquestStation::drawShip(const OwnedShip& ship, glm::vec4 area) {
     std::vector<std::pair<float, std::pair<glm::vec2, glm::vec3>>> voxels;
     for (const auto& voxel : shape.voxels) {
         const glm::vec3 p = glm::vec3(voxel.cell) - shape.center;
-        voxels.push_back({-p.x * s + p.z * c, {project(voxel.cell), voxel.color}});
+        voxels.push_back({-p.x * s + p.z * c, {project(voxel.cell),
+            glm::vec3(voxel.color >> 16 & 0xff, voxel.color >> 8 & 0xff, voxel.color & 0xff) / 255.0f}});
     }
     std::sort(voxels.begin(), voxels.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
     const float unit = std::min(area.w, area.z * 1.6f) / (2.0f * shape.radius);

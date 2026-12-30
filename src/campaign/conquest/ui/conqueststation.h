@@ -13,6 +13,7 @@
 
 #include "campaign/conquest/conquestsession.h"
 #include "etc/contextdependant.h"
+#include "ui/shipmodel.h"
 #include "ui/uipainter.h"
 
 namespace glow { class Texture; }
@@ -40,13 +41,6 @@ private:
         glm::vec4 bounds;
         Action primary, secondary;
     };
-    struct Preview {
-        struct Voxel { glm::ivec3 cell; glm::vec3 color; };
-        std::vector<Voxel> voxels;
-        std::vector<glm::ivec3> mounts;
-        glm::vec3 center{0};
-        float radius = 1;
-    };
 
     UiPainter m_painter;
     std::array<glow::ref_ptr<glow::Texture>, 4> m_backgrounds;
@@ -57,7 +51,7 @@ private:
     std::optional<std::size_t> m_hoverItem;
     enum class Filter : std::uint8_t { Guns, Rockets, Shields, Energy, Mods };
     Filter m_filter = Filter::Guns;
-    std::unordered_map<std::uint8_t, Preview> m_previews;
+    std::unordered_map<std::uint8_t, ShipModel> m_models;
     // The bar shows the crew market, the news of the base and the surroundings, or the pressure heat map.
     int m_barView = 0;
 
@@ -76,7 +70,7 @@ private:
     void drawNews(ConquestSession& session);
     void drawHeatMap(ConquestSession& session);
     void drawStrainBanner(ConquestSession& session);
-    const Preview& preview(std::uint8_t hull);
+    const ShipModel& model(std::uint8_t hull);
     void drawShip(const OwnedShip& ship, glm::vec4 area);
     void drawItemStats(const ConquestSession& session, const OwnedShip& ship, std::optional<std::size_t> item);
     bool fitsItem(const ConquestSession& session, const OwnedShip& ship, int slot,

@@ -137,6 +137,11 @@ private:
         Connection& connection,
         const std::vector<voxellancer::protocol::EntitySnapshot>& entities
     );
+    template<typename Packet, typename Event, typename Interested>
+    void sendEvents(const std::vector<Event>& events,
+        bool (*encode)(const Event&, Packet&), const std::string& name, Interested interested);
+    // Whether the connection has been told about the entity.
+    static bool knows(const Connection& connection, voxellancer::protocol::EntityId entity);
     void sendVoxelRemovalEvents(
         const std::vector<voxellancer::protocol::VoxelRemovalEvent>& events
     );
