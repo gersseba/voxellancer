@@ -13,7 +13,6 @@
 #include "display/rendering/skybox.h"
 #include "property/property.h"
 #include "resource/clusterloader.h"
-#include "resource/colorcoder.h"
 #include "ui/functionalcolor.h"
 #include "voxel/voxel.h"
 #include "voxel/voxelcluster.h"
@@ -53,11 +52,8 @@ bool ShipViewerScene::load(const std::string& path) {
     glm::ivec3 low(source.front()->cell());
     glm::ivec3 high(low);
     for (Voxel* voxel : source) {
-        const uint32_t roleColor = functionalVoxelColor(*voxel);
-        const uint32_t visualColor = dynamic_cast<TypedVoxel*>(voxel)
-            ? voxel->visuals().color() : roleColor;
-        visual->addVoxel(new Voxel(voxel->cell(), visualColor));
-        functional->addVoxel(new Voxel(voxel->cell(), roleColor));
+        visual->addVoxel(new Voxel(voxel->cell(), voxel->visuals().color()));
+        functional->addVoxel(new Voxel(voxel->cell(), functionalVoxelColor(*voxel)));
         low = glm::min(low, voxel->cell());
         high = glm::max(high, voxel->cell());
     }

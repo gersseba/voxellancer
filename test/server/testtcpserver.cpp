@@ -314,8 +314,9 @@ go_bandit([]() {
 
         it("loads armor-coded hull with normal block durability and density", []() {
             loadSimulationData();
-            Voxel source(glm::ivec3(1), 0x000A00, 1, 50);
+            const TypedVoxel source(glm::ivec3(1), 0x667788, Property<uint32_t>("voxels.armor.type"), 0);
             std::unique_ptr<Voxel> decoded(ColorCoder().newCodedVoxel(source));
+            AssertThat(decoded->armored(), IsTrue());
             AssertThat(decoded->hp(), Equals(Property<float>("voxels.default.hp").get()));
             AssertThat(decoded->density(), Equals(Property<float>("voxels.default.density").get()));
             for (std::uint8_t id = 1; id <= WeaponCatalogSize; ++id) {

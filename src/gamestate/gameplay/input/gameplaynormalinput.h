@@ -2,10 +2,7 @@
 
 #include <vector>
 
-#include "input/inputmapping.h"
-#include "input/actionkeymapping.h"
-
-#include "gamestate/gameplay/gameplayinput.h"
+#include "gameplayflightinput.h"
 #include "utils/statemachine/trigger.h"
 #include "property/property.h"
 
@@ -17,7 +14,7 @@ class GameState;
 class HUD;
 class Player;
 
-class GamePlayNormalInput : public GamePlayInput {
+class GamePlayNormalInput : public GamePlayFlightInput {
 public:
     GamePlayNormalInput(GamePlay& gamePlay);
 
@@ -29,7 +26,6 @@ public:
 
 protected:
     InputConfigurator* m_inputConfigurator;
-    SecondaryInputValues m_secondaryInputValues;
     std::vector<ActionKeyMapping*> m_actions;
     bool m_centerCrosshair;
     glm::vec2 m_lastMousePos;
@@ -46,43 +42,21 @@ protected:
     void applyUpdates();
 
     void processFireActions();
-    void processMoveActions();
-    void processRotateActions();
     void processTargetSelectActions();
 
-    float getInputValue(ActionKeyMapping* action);
-    float getInputValue(InputMapping mapping);
-
     void addActionsToVector();
-    void retrieveInputValues();
+    void onGamepadAxisUsed() override { m_centerCrosshair = true; }
 
     float m_currentTimePressed;
-
-    Property<float> m_deadzoneMouse;
-    Property<float> m_deadzoneGamepad;
 
     Property<float> m_maxClickTime;
 
     ActionKeyMapping fireAction;
     ActionKeyMapping rocketAction;
 
-    ActionKeyMapping moveLeftAction;
-    ActionKeyMapping moveRightAction;
-    ActionKeyMapping moveForwardAction;
-    ActionKeyMapping moveBackwardAction;
-
-    ActionKeyMapping rotateLeftAction;
-    ActionKeyMapping rotateRightAction;
-    ActionKeyMapping rotateUpAction;
-    ActionKeyMapping rotateDownAction;
-    ActionKeyMapping rotateClockwiseAction;
-    ActionKeyMapping rotateCClockwiseAction;
-
     ActionKeyMapping selectNextAction;
     ActionKeyMapping selectPreviousAction;
 
-    glm::vec3 m_moveUpdate;
-    glm::vec3 m_rotateUpdate;
     bool m_fireUpdate;
     bool m_rocketUpdate;
 

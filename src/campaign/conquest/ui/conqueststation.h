@@ -13,9 +13,9 @@
 
 #include "campaign/conquest/conquestsession.h"
 #include "etc/contextdependant.h"
+#include "ui/uipainter.h"
 
-namespace glow { class Program; class Buffer; class VertexArrayObject; class Texture; }
-class ScreenQuad;
+namespace glow { class Texture; }
 
 namespace conquest {
 
@@ -48,8 +48,7 @@ private:
         float radius = 1;
     };
 
-    std::unique_ptr<ScreenQuad> m_quad;
-    glow::ref_ptr<glow::Program> m_panel, m_backgroundProgram;
+    UiPainter m_painter;
     std::array<glow::ref_ptr<glow::Texture>, 4> m_backgrounds;
     std::vector<Hit> m_hits;
     glm::vec2 m_pointer{-1.0f};
@@ -62,7 +61,7 @@ private:
     // The bar shows the crew market, the news of the base and the surroundings, or the pressure heat map.
     int m_barView = 0;
 
-    void initialize();
+    void drawStation(ConquestSession& session);
     void rectangle(glm::vec4 bounds, glm::vec3 color, float opacity = 1.0f);
     void background(std::size_t index);
     void text(const std::string& value, glm::vec2 position, float height, glm::vec3 color, float width);

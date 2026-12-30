@@ -3,6 +3,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include <glow/ref_ptr.h>
 #include <glm/glm.hpp>
@@ -10,7 +11,7 @@
 #include "etc/contextdependant.h"
 #include "ui/voxelfontconstants.h"
 
-namespace glow { class Program; class Buffer; class VertexArrayObject; }
+namespace glow { class Program; class Buffer; class Texture; class VertexArrayObject; }
 class ScreenQuad;
 
 // Screen-space primitives shared by HUDs. Bounds are normalized, with the origin at top left.
@@ -32,11 +33,18 @@ public:
     void brackets(glm::vec2 center, float halfHeight, glm::vec3 color);
     void arrow(glm::vec2 position, float size, glm::vec3 color);
     void crosshair(glm::vec2 position, float size, glm::vec3 color);
+    // Every two points form a line, in clip space (-1..1, y up).
+    void lines(const std::vector<glm::vec2>& points, glm::vec4 color);
+    // Station art filling the bounds, cropped instead of stretched so its voxel blocks stay square.
+    void background(glow::Texture& texture, glm::vec4 bounds);
+
+    // Throws when the image cannot be loaded.
+    static glow::ref_ptr<glow::Texture> loadBackground(const std::string& path);
 
 private:
     float m_aspect = 1.6f;
     std::unique_ptr<ScreenQuad> m_quad;
-    glow::ref_ptr<glow::Program> m_panel, m_wire;
+    glow::ref_ptr<glow::Program> m_panel, m_wire, m_backgroundProgram;
     glow::ref_ptr<glow::Buffer> m_buffer;
     glow::ref_ptr<glow::VertexArrayObject> m_array;
 

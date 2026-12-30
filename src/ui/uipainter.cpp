@@ -2,15 +2,18 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 #include <GL/glew.h>
 #include <glow/Buffer.h>
 #include <glow/Program.h>
+#include <glow/Texture.h>
 #include <glow/VertexArrayObject.h>
 #include <glow/VertexAttributeBinding.h>
 
 #include "display/rendering/screenquad.h"
 #include "display/rendering/shaderloader.h"
+#include "resource/ddstexture.h"
 #include "ui/uifont.h"
 
 namespace {
@@ -53,6 +56,9 @@ namespace {
             glGetIntegerv(GL_BLEND_DST_RGB, &destinationRgb);
             glGetIntegerv(GL_BLEND_SRC_ALPHA, &sourceAlpha);
             glGetIntegerv(GL_BLEND_DST_ALPHA, &destinationAlpha);
+            glGetIntegerv(GL_ACTIVE_TEXTURE, &activeTexture);
+            glActiveTexture(GL_TEXTURE0);
+            glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
             depth = glIsEnabled(GL_DEPTH_TEST);
             blend = glIsEnabled(GL_BLEND);
             cull = glIsEnabled(GL_CULL_FACE);
@@ -66,6 +72,9 @@ namespace {
             glUseProgram(program);
             glBindVertexArray(array);
             glBindBuffer(GL_ARRAY_BUFFER, buffer);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, texture);
+            glActiveTexture(activeTexture);
             glBlendFuncSeparate(sourceRgb, destinationRgb, sourceAlpha, destinationAlpha);
             if (depth) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
             if (blend) glEnable(GL_BLEND); else glDisable(GL_BLEND);
@@ -73,7 +82,8 @@ namespace {
         }
 
     private:
-        GLint program, array, buffer, sourceRgb, destinationRgb, sourceAlpha, destinationAlpha;
+        GLint program, array, buffer, sourceRgb, destinationRgb, sourceAlpha, destinationAlpha,
+            activeTexture, texture;
         GLboolean depth, blend, cull;
     };
 }
@@ -100,6 +110,7 @@ void UiPainter::initialize() {
 void UiPainter::beforeContextDestroy() {
     m_panel = nullptr;
     m_wire = nullptr;
+    m_backgroundProgram = nullptr;
     m_buffer = nullptr;
     m_array = nullptr;
 }
@@ -178,4 +189,45 @@ void UiPainter::crosshair(glm::vec2 p, float size, glm::vec3 color) {
     const float thickness = 0.002f;
     rectangle({p.x - size / m_aspect, p.y - thickness / 2, size * 2 / m_aspect, thickness}, color);
     rectangle({p.x - thickness / m_aspect / 2, p.y - size, thickness / m_aspect, size * 2}, color);
+}
+
+void UiPainter::lines(const std::vector<glm::vec2>& points, glm::vec4 color) {
+    if (points.empty()) return;
+    m_wire->use();
+    m_wire->setUniform("lineColor", color);
+    m_buffer->setData(points.size() * sizeof(glm::vec2), points.data(), GL_DYNAMIC_DRAW);
+    m_array->drawArrays(GL_LINES, 0, static_cast<GLsizei>(points.size()));
+}
+
+void UiPainter::background(glow::Texture& texture, glm::vec4 b) {
+    if (!m_backgroundProgram) {
+        m_backgroundProgram = new glow::Program();
+        m_backgroundProgram->attach(createShaderFromFile(GL_VERTEX_SHADER, "data/shader/ui/stationbackground.vert"),
+            createShaderFromFile(GL_FRAGMENT_SHADER, "data/shader/ui/stationbackground.frag"));
+    }
+    glm::vec2 scale(1.0f);
+    if (b.z > 0 && b.w > 0) {
+        const float panelAspect = m_aspect * b.z / b.w, imageAspect = 688.0f / 384.0f;
+        if (panelAspect < imageAspect) scale.x = panelAspect / imageAspect;
+        else scale.y = imageAspect / panelAspect;
+    }
+    m_backgroundProgram->use();
+    m_backgroundProgram->setUniform("panelBounds", glm::vec4(b.x * 2 - 1, 1 - (b.y + b.w) * 2, b.z * 2, b.w * 2));
+    m_backgroundProgram->setUniform("background", 0);
+    m_backgroundProgram->setUniform("uvScale", scale);
+    m_backgroundProgram->setUniform("uvCenter", glm::vec2(0.5f));
+    glActiveTexture(GL_TEXTURE0);
+    texture.bind();
+    m_quad->draw();
+}
+
+glow::ref_ptr<glow::Texture> UiPainter::loadBackground(const std::string& path) {
+    glow::ref_ptr<glow::Texture> texture = new glow::Texture(GL_TEXTURE_2D);
+    if (!DdsTexture::loadImage2d(texture, path))
+        throw std::runtime_error("Could not load station background: " + path);
+    texture->setParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    texture->setParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    texture->setParameter(GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    texture->setParameter(GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    return texture;
 }

@@ -22,11 +22,8 @@ private:
     void loadCsv(std::vector<Voxel*> *list);
     void loadVxl(std::vector<Voxel*> *list);
     void readVxl(const std::string& content, std::vector<Voxel*> *list);
-    void loadZox(std::vector<Voxel*> *list);
-    void readZox(std::string &content, std::vector<Voxel*> *list);
 
 private:
     std::ifstream* m_inputStream;
     glm::ivec3 m_dimensions;
-    bool m_typed;
 };

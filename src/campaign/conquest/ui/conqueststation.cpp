@@ -7,19 +7,14 @@
 
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
-#include <glow/Program.h>
 #include <glow/Texture.h>
 
 #include "campaign/conquest/conquestsession.h"
-#include "display/rendering/screenquad.h"
-#include "display/rendering/shaderloader.h"
 #include "equipment/rocketcatalog.h"
 #include "equipment/shieldcatalog.h"
 #include "equipment/weaponcatalog.h"
 #include "resource/clusterloader.h"
-#include "resource/ddstexture.h"
 #include "resource/worldobjectbuilder.h"
-#include "ui/uifont.h"
 #include "voxel/voxel.h"
 #include "voxel/specialvoxels/hardpointvoxel.h"
 
@@ -88,66 +83,27 @@ namespace {
     std::string shipName(const OwnedShip& ship) { return hullInfo(ship.hull).name; }
 }
 
-ConquestStation::ConquestStation(): m_quad(new ScreenQuad()) {}
+ConquestStation::ConquestStation() = default;
 ConquestStation::~ConquestStation() = default;
 
 void ConquestStation::beforeContextDestroy() {
-    m_panel = nullptr;
-    m_backgroundProgram = nullptr;
     for (auto& texture : m_backgrounds) texture = nullptr;
 }
 
-void ConquestStation::initialize() {
-    m_panel = new glow::Program();
-    m_panel->attach(createShaderFromFile(GL_VERTEX_SHADER, "data/shader/hud/hudoverlay.vert"),
-        createShaderFromFile(GL_FRAGMENT_SHADER, "data/shader/hud/hudoverlay.frag"));
-    m_backgroundProgram = new glow::Program();
-    m_backgroundProgram->attach(createShaderFromFile(GL_VERTEX_SHADER, "data/shader/ui/stationbackground.vert"),
-        createShaderFromFile(GL_FRAGMENT_SHADER, "data/shader/ui/stationbackground.frag"));
-    // Tab order: market, jobs (the bar), shipyard (the hangar), hangar (the armory).
-    const char* names[]{"market", "bar", "hangar", "armory"};
-    for (std::size_t i = 0; i < m_backgrounds.size(); ++i) {
-        const std::string path = std::string("data/ui/station/") + names[i] + ".dds";
-        m_backgrounds[i] = new glow::Texture(GL_TEXTURE_2D);
-        if (!DdsTexture::loadImage2d(m_backgrounds[i], path))
-            throw std::runtime_error("Could not load station background: " + path);
-        m_backgrounds[i]->setParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        m_backgrounds[i]->setParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        m_backgrounds[i]->setParameter(GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        m_backgrounds[i]->setParameter(GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    }
-}
-
-void ConquestStation::rectangle(glm::vec4 b, glm::vec3 color, float opacity) {
-    m_panel->use();
-    m_panel->setUniform("panelBounds", glm::vec4(b.x * 2 - 1, 1 - (b.y + b.w) * 2, b.z * 2, b.w * 2));
-    m_panel->setUniform("panelColor", color);
-    m_panel->setUniform("panelOpacity", opacity);
-    m_quad->draw();
+void ConquestStation::rectangle(glm::vec4 bounds, glm::vec3 color, float opacity) {
+    m_painter.rectangle(bounds, color, opacity);
 }
 
 void ConquestStation::background(std::size_t index) {
-    m_backgroundProgram->use();
-    m_backgroundProgram->setUniform("panelBounds", glm::vec4(-1, -1, 2, 2));
-    m_backgroundProgram->setUniform("background", 0);
-    // Crop to cover the screen so voxel blocks stay square.
-    int w = 0, h = 0;
-    glfwGetWindowSize(glfwGetCurrentContext(), &w, &h);
-    glm::vec2 scale(1.0f);
-    if (w > 0 && h > 0) {
-        const float screenAspect = float(w) / float(h), imageAspect = 688.0f / 384.0f;
-        if (screenAspect < imageAspect) scale.x = screenAspect / imageAspect;
-        else scale.y = imageAspect / screenAspect;
-    }
-    m_backgroundProgram->setUniform("uvScale", scale);
-    m_backgroundProgram->setUniform("uvCenter", glm::vec2(0.5f));
-    glActiveTexture(GL_TEXTURE0);
-    m_backgrounds.at(index)->bind();
-    m_quad->draw();
+    // Tab order: market, jobs (the bar), shipyard (the hangar), hangar (the armory).
+    static const char* const names[]{"market", "bar", "hangar", "armory"};
+    auto& texture = m_backgrounds.at(index);
+    if (!texture) texture = UiPainter::loadBackground(std::string("data/ui/station/") + names[index] + ".dds");
+    m_painter.background(*texture, {0, 0, 1, 1});
 }
 
 void ConquestStation::text(const std::string& value, glm::vec2 position, float height, glm::vec3 color, float width) {
-    UiFont::instance()->drawScreen(value, position, height, glm::vec4(color, 1), FontAlign::LEFT, width);
+    m_painter.text(value, position, height, color, width);
 }
 
 void ConquestStation::button(glm::vec4 b, const std::string& label, bool enabled, Action action, Action secondary) {
@@ -784,19 +740,10 @@ void ConquestStation::drawBar(ConquestSession& session) {
 }
 
 void ConquestStation::draw(ConquestSession& session) {
-    GLint program, sourceRgb, destinationRgb, sourceAlpha, destinationAlpha;
-    glGetIntegerv(GL_CURRENT_PROGRAM, &program);
-    glGetIntegerv(GL_BLEND_SRC_RGB, &sourceRgb);
-    glGetIntegerv(GL_BLEND_DST_RGB, &destinationRgb);
-    glGetIntegerv(GL_BLEND_SRC_ALPHA, &sourceAlpha);
-    glGetIntegerv(GL_BLEND_DST_ALPHA, &destinationAlpha);
-    if (!m_panel) initialize();
-    const bool depth = glIsEnabled(GL_DEPTH_TEST), blend = glIsEnabled(GL_BLEND), cull = glIsEnabled(GL_CULL_FACE);
-    glDisable(GL_DEPTH_TEST);
-    glDisable(GL_CULL_FACE);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    m_painter.draw([&] { drawStation(session); });
+}
 
+void ConquestStation::drawStation(ConquestSession& session) {
     double cursorX = 0, cursorY = 0;
     int w = 1, h = 1;
     glfwGetCursorPos(glfwGetCurrentContext(), &cursorX, &cursorY);
@@ -845,12 +792,6 @@ void ConquestStation::draw(ConquestSession& session) {
     text(session.message(), {0.04f, 0.905f}, 0.018f, White, 0.92f);
     text("1-6 TABS   UP/DOWN SELECT   ENTER BUY / ACCEPT / HIRE   S SELL   U UNDOCK   PAGE UP/DOWN SCROLL LISTS",
         {0.04f, 0.945f}, 0.013f, Muted, 0.92f);
-
-    glUseProgram(program);
-    glBlendFuncSeparate(sourceRgb, destinationRgb, sourceAlpha, destinationAlpha);
-    if (depth) glEnable(GL_DEPTH_TEST);
-    if (!blend) glDisable(GL_BLEND);
-    if (cull) glEnable(GL_CULL_FACE);
 }
 
 bool ConquestStation::key(int key, ConquestSession& session) {

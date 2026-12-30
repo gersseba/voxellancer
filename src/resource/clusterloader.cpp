@@ -10,11 +10,14 @@
 
 #include <cassert>
 
+namespace {
+    // Loading such a file anyway would silently turn every module into plain hull.
+    const char* const UntypedError = "untyped voxel cluster; convert it with tools/ship-designs.py migrate";
+}
 
 ClusterLoader::ClusterLoader():
     m_inputStream(nullptr),
-    m_dimensions(0,0,0),
-    m_typed(false)
+    m_dimensions(0,0,0)
 {
 
 }
@@ -34,8 +37,8 @@ void ClusterLoader::load(const std::string &filename, std::vector<Voxel*> *list)
         loadCsv(list);
     } else if (extension.compare("vxl") == 0) {
         loadVxl(list);
-    } else if (extension.compare("zox") == 0) {
-        loadZox(list);
+    } else {
+        throw std::runtime_error("unknown voxel cluster file type: " + filename);
     }
 }
 
@@ -75,7 +78,7 @@ void ClusterLoader::readVxl(const std::string& content, std::vector<Voxel*> *lis
     pos = 4;
     const int width = u16(), height = u16(), depth = u16();
     need(1);
-    m_typed = bytes[pos++] != 0;
+    if (bytes[pos++] == 0) throw std::runtime_error(UntypedError);
     m_dimensions = glm::ivec3(width, height - 1, depth);
 
     std::vector<uint32_t> palette(varint());
@@ -99,50 +102,9 @@ void ClusterLoader::readVxl(const std::string& content, std::vector<Voxel*> *lis
             const int z = static_cast<int>(cellIndex / width % depth);
             const int y = height - 1 - static_cast<int>(cellIndex / (static_cast<uint64_t>(width) * depth));
             const glm::ivec3 cell(x, y, z);
-            if (m_typed) list->push_back(new TypedVoxel(cell, code & 0xFFFFFF, code >> 28, (code >> 24) & 0xF));
-            else list->push_back(new Voxel(cell, code & 0xFFFFFF));
+            list->push_back(new TypedVoxel(cell, code & 0xFFFFFF, code >> 28, (code >> 24) & 0xF));
         }
     }
-}
-
-void ClusterLoader::loadZox(std::vector<Voxel*> *list) {
-    std::string content;
-    m_inputStream->seekg(0, m_inputStream->end);
-    content.resize(m_inputStream->tellg());
-    m_inputStream->seekg(0, std::ios::beg);
-    m_inputStream->read(&content[0], content.size());
-    m_inputStream->close();
-
-    readZox(content, list);
-    return;
-}
-
-void ClusterLoader::readZox(std::string &content, std::vector<Voxel*> *list){
-    int begin = content.find("{\"frames\": ");
-    int end = content.find(",");
-    int frameCount = stoi(content.substr(begin + 11, end - (begin + 11)));
-    int currentFrame = 0;
-
-    std::string frame, voxelString;
-    std::vector<std::string> voxelStrings;
-
-    while (currentFrame < frameCount){
-        frame = "\"frame" + std::to_string(currentFrame + 1) + "\": [";
-        int position = content.find(frame) + frame.size();
-        while (content.at(position) == '['){
-            end = content.find_first_of("]", position + 1);
-            voxelString = content.substr(position + 1, end - (position + 1));
-            position = end + 3;
-            voxelStrings.clear();
-            splitStr(voxelString, ',', voxelStrings);
-            std::string str = &(voxelStrings[3])[1];
-            uint32_t color = stoul(str);
-            color >>= 8; //shift out the alpha part we don't use
-            list->push_back(new Voxel(glm::ivec3(stoi(voxelStrings[0]), std::stoi(&(voxelStrings[1])[1]), std::stoi(&(voxelStrings[2])[1])), color));
-        }
-        currentFrame++;
-    }
-
 }
 
 void ClusterLoader::readDimensionsCsv(){
@@ -157,14 +119,11 @@ void ClusterLoader::readDimensionsCsv(){
     m_dimensions.z = stoi(subStrings[2]);
     std::string format = subStrings.size() > 3 ? subStrings[3] : "";
     format.erase(format.find_last_not_of(" \r\n") + 1);
-    if (!format.empty() && format != "typed") {
-        throw std::runtime_error("unknown voxel cluster format " + format);
-    }
-    m_typed = format == "typed";
+    if (format.empty()) throw std::runtime_error(UntypedError);
+    if (format != "typed") throw std::runtime_error("unknown voxel cluster format " + format);
 }
 
 void ClusterLoader::readCsv(std::vector<Voxel*> *list){
-    int color, red, green, blue;
     glm::ivec3 cell(0, 0, 0);
     std::string line;
     std::vector<std::string> voxelStrings;
@@ -177,20 +136,10 @@ void ClusterLoader::readCsv(std::vector<Voxel*> *list){
             voxelStrings.clear();
             splitStr(line, ',', voxelStrings);
             while (cell.x < m_dimensions.x){
-                if (m_typed) {
-                    // #TGRRGGBB: type nibble, group nibble, visual RGB
-                    uint32_t code = std::stoul(voxelStrings[cell.x].substr(1, 8), nullptr, 16);
-                    if (code != 0)
-                        list->push_back(new TypedVoxel(cell, code & 0xFFFFFF, code >> 28, (code >> 24) & 0xF));
-                    cell.x++;
-                    continue;
-                }
-                red = stoi(voxelStrings[cell.x].substr(1, 2), NULL, 16);
-                green = stoi(voxelStrings[cell.x].substr(3, 2), NULL, 16);
-                blue = stoi(voxelStrings[cell.x].substr(5, 2), NULL, 16);
-                color = red << 16 | green << 8 | blue;
-                if (red+green+blue>0)
-                    list->push_back(new Voxel(cell, color));
+                // #TGRRGGBB: type nibble, group nibble, visual RGB
+                uint32_t code = std::stoul(voxelStrings[cell.x].substr(1, 8), nullptr, 16);
+                if (code != 0)
+                    list->push_back(new TypedVoxel(cell, code & 0xFFFFFF, code >> 28, (code >> 24) & 0xF));
                 cell.x++;
             }
             cell.z++;

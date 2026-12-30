@@ -74,7 +74,8 @@ visual and the functional (role colored) layout. `R` resets the view.
 ### Voxel cluster CSV formats
 
 A cluster CSV starts with `width,height,depth`, followed by one block per layer
-(top layer first) of `depth` rows of `width` color tokens. Two formats load:
+(top layer first) of `depth` rows of `width` color tokens. The game loads only the
+typed format; legacy files must be converted first:
 
 - **Typed** (header `width,height,depth,typed`): each token is `#TGRRGGBB`.
   `T` is the voxel type (`0` hull, `1` armor, `2` shield generator, `3` cockpit,
@@ -84,8 +85,8 @@ A cluster CSV starts with `width,height,depth`, followed by one block per layer
   slots show their layout color; mounted weapons and engines use their own visuals.
   `#00000000` is empty.
 - **Legacy** (three-value header): `#RRGGBBAA`, alpha ignored. Module voxels are
-  encoded in the color itself (`prefix` in `data/voxels.ini` plus a group byte)
-  and are drawn in their functional color.
+  encoded in the color itself (`prefix` in `data/voxels.ini` plus a group byte).
+  Only `tools/ship-designs.py` still reads it.
 
 The functional mapping gives every voxel type one distinct color (the `color`
 values in `data/voxels.ini`; plain hull uses `[default] color`) so layouts can be

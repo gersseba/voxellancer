@@ -7,16 +7,9 @@
 
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
-#include <glow/Buffer.h>
-#include <glow/Program.h>
-#include <glow/VertexArrayObject.h>
-#include <glow/VertexAttributeBinding.h>
 
 #include "campaign/conquest/conquestsession.h"
-#include "display/rendering/screenquad.h"
-#include "display/rendering/shaderloader.h"
 #include "conquestmapspace.h"
-#include "ui/uifont.h"
 
 namespace conquest {
 
@@ -164,48 +157,17 @@ namespace {
 }
 
 ConquestMap::ConquestMap(std::function<void()> engage):
-    m_engage(std::move(engage)), m_quad(new ScreenQuad()) {}
+    m_engage(std::move(engage)) {}
 
 ConquestMap::~ConquestMap() = default;
 
-void ConquestMap::beforeContextDestroy() {
-    m_panel = nullptr; m_wire = nullptr; m_buffer = nullptr; m_array = nullptr;
-}
-
-void ConquestMap::initialize() {
-    m_panel = new glow::Program();
-    m_panel->attach(createShaderFromFile(GL_VERTEX_SHADER, "data/shader/hud/hudoverlay.vert"),
-        createShaderFromFile(GL_FRAGMENT_SHADER, "data/shader/hud/hudoverlay.frag"));
-    m_wire = new glow::Program();
-    m_wire->attach(createShaderFromFile(GL_VERTEX_SHADER, "data/shader/ui/wire.vert"),
-        createShaderFromFile(GL_FRAGMENT_SHADER, "data/shader/ui/wire.frag"));
-    m_buffer = new glow::Buffer(GL_ARRAY_BUFFER);
-    m_array = new glow::VertexArrayObject();
-    auto* binding = m_array->binding(0);
-    binding->setAttribute(0);
-    binding->setBuffer(m_buffer, 0, sizeof(glm::vec2));
-    binding->setFormat(2, GL_FLOAT, GL_FALSE, 0);
-    m_array->enable(0);
-}
-
-void ConquestMap::rectangle(glm::vec4 b, glm::vec3 color, float opacity) {
-    m_panel->use();
-    m_panel->setUniform("panelBounds", glm::vec4(b.x * 2 - 1, 1 - (b.y + b.w) * 2, b.z * 2, b.w * 2));
-    m_panel->setUniform("panelColor", color);
-    m_panel->setUniform("panelOpacity", opacity);
-    m_quad->draw();
+void ConquestMap::rectangle(glm::vec4 bounds, glm::vec3 color, float opacity) {
+    m_painter.rectangle(bounds, color, opacity);
 }
 
 void ConquestMap::text(const std::string& value, glm::vec2 position, float height,
     glm::vec3 color, float width) {
-    UiFont::instance()->drawScreen(value, position, height, glm::vec4(color, 1), FontAlign::LEFT, width);
-}
-
-void ConquestMap::drawLines(glm::vec4 color) {
-    m_wire->use();
-    m_wire->setUniform("lineColor", color);
-    m_buffer->setData(m_lines.size() * sizeof(glm::vec2), m_lines.data(), GL_DYNAMIC_DRAW);
-    m_array->drawArrays(GL_LINES, 0, static_cast<GLsizei>(m_lines.size()));
+    m_painter.text(value, position, height, color, width);
 }
 
 bool ConquestMap::key(int key, ConquestSession& session) {
@@ -382,22 +344,10 @@ void ConquestMap::draw(ConquestSession& session) {
         m_station->draw(session);
         return;
     }
-    GLint program, array, buffer, sourceRgb, destinationRgb, sourceAlpha, destinationAlpha;
-    glGetIntegerv(GL_CURRENT_PROGRAM, &program);
-    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &array);
-    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &buffer);
-    glGetIntegerv(GL_BLEND_SRC_RGB, &sourceRgb);
-    glGetIntegerv(GL_BLEND_DST_RGB, &destinationRgb);
-    glGetIntegerv(GL_BLEND_SRC_ALPHA, &sourceAlpha);
-    glGetIntegerv(GL_BLEND_DST_ALPHA, &destinationAlpha);
-    if (!m_panel) initialize();
-    const bool depth = glIsEnabled(GL_DEPTH_TEST), blend = glIsEnabled(GL_BLEND),
-        cull = glIsEnabled(GL_CULL_FACE);
-    glDisable(GL_DEPTH_TEST);
-    glDisable(GL_CULL_FACE);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    m_painter.draw([&] { drawMap(session); });
+}
 
+void ConquestMap::drawMap(ConquestSession& session) {
     const auto& world = session.world();
     const auto frame = frameOf(session);
     double cursorX = 0, cursorY = 0;
@@ -428,7 +378,7 @@ void ConquestMap::draw(ConquestSession& session) {
     // Orbits first, so the course and the markers sit on top.
     m_lines.clear();
     orbitLines(session, m_lines);
-    drawLines({0.35f, 0.55f, 0.68f, 0.8f});
+    m_painter.lines(m_lines, {0.35f, 0.55f, 0.68f, 0.8f});
 
     const auto fleet = session.playerFleet();
     if (fleet) {
@@ -437,7 +387,7 @@ void ConquestMap::draw(ConquestSession& session) {
             const auto goal = point(ours->follow ? world.node(ours->follow)->position : ours->destination, frame);
             const auto from = point(ours->position, frame);
             m_lines = {{from.x * 2 - 1, 1 - from.y * 2}, {goal.x * 2 - 1, 1 - goal.y * 2}};
-            drawLines({0.30f, 0.9f, 1.0f, 0.95f});
+            m_painter.lines(m_lines, {0.30f, 0.9f, 1.0f, 0.95f});
             if (!ours->follow) rectangle({goal.x - 0.004f, goal.y - 0.006f, 0.008f, 0.012f}, Accent, 0.9f);
         }
     }
@@ -489,7 +439,7 @@ void ConquestMap::draw(ConquestSession& session) {
             const auto* goal = world.node(target.follow);
             const auto from = point(target.position, frame), to = point(goal ? goal->position : target.destination, frame);
             m_lines = {{from.x * 2 - 1, 1 - from.y * 2}, {to.x * 2 - 1, 1 - to.y * 2}};
-            drawLines({mapColor(target.faction), 0.8f});
+            m_painter.lines(m_lines, {mapColor(target.faction), 0.8f});
         }
         // Cargo can only be made out from close by.
         if (const auto own = session.playerFleet(); own && target.cargo && !target.player &&
@@ -607,14 +557,6 @@ void ConquestMap::draw(ConquestSession& session) {
             text("1 / 2 JOIN   ESC CANCEL", {0.31f, 0.58f}, 0.013f, Muted, 0.38f);
         }
     }
-
-    glUseProgram(program);
-    glBindVertexArray(array);
-    glBindBuffer(GL_ARRAY_BUFFER, buffer);
-    glBlendFuncSeparate(sourceRgb, destinationRgb, sourceAlpha, destinationAlpha);
-    if (depth) glEnable(GL_DEPTH_TEST);
-    if (!blend) glDisable(GL_BLEND);
-    if (cull) glEnable(GL_CULL_FACE);
 }
 
 }

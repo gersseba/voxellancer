@@ -6,7 +6,7 @@
 
 #include <glm/gtx/quaternion.hpp>
 
-#include "equipment/enginestate.h"
+#include "simulation/shipinput.h"
 #include "utils/simulationtickrunner.h"
 #include "utils/flightplane.h"
 
@@ -16,11 +16,6 @@ namespace {
 
     constexpr std::uint64_t MaxPredictionTicks = 4;
 
-    float normalizedAxis(std::int16_t value) {
-        const float divisor = value < 0 ? 32768.0f : 32767.0f;
-        return glm::clamp(static_cast<float>(value) / divisor, -1.0f, 1.0f);
-    }
-
     bool finiteVector(const glm::vec3& value) {
         return std::isfinite(value.x) &&
             std::isfinite(value.y) &&
@@ -28,25 +23,7 @@ namespace {
     }
 
     EngineState engineState(const InputCommand* command) {
-        if (command == nullptr) {
-            return EngineState();
-        }
-
-        glm::vec3 directional(
-            normalizedAxis(command->moveX),
-            normalizedAxis(command->moveY),
-            normalizedAxis(command->moveZ));
-        glm::vec3 angular(
-            normalizedAxis(command->aimX),
-            normalizedAxis(command->aimY),
-            normalizedAxis(command->roll));
-        if (glm::length(directional) > 1.0f) {
-            directional = glm::normalize(directional);
-        }
-        if (glm::length(angular) > 1.0f) {
-            angular = glm::normalize(angular);
-        }
-        return EngineState(directional, angular);
+        return command == nullptr ? EngineState() : engineStateFor(*command);
     }
 }
 

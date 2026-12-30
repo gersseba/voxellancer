@@ -9,6 +9,7 @@
 #include "equipment/shield.h"
 #include "equipment/shieldslot.h"
 #include "physics/physics.h"
+#include "simulation/shipinput.h"
 #include "voxel/voxel.h"
 #include "world/god.h"
 #include "world/world.h"
@@ -22,11 +23,6 @@ namespace {
 
     std::uint64_t entityIdKey(EntityId id) {
         return (static_cast<std::uint64_t>(id.generation) << 32) | id.index;
-    }
-
-    float normalizedAxis(std::int16_t value) {
-        const float divisor = value < 0 ? 32768.0f : 32767.0f;
-        return glm::clamp(static_cast<float>(value) / divisor, -1.0f, 1.0f);
     }
 
     voxellancer::protocol::EntitySnapshot::Kind entityKind(
@@ -330,22 +326,8 @@ void SimulationSession::applyInputCommands(std::uint64_t tick) {
         }
         if (command) {
             Ship* ship = static_cast<Ship*>(worldObject);
-            glm::vec3 directional(
-                normalizedAxis(command->moveX),
-                normalizedAxis(command->moveY),
-                normalizedAxis(command->moveZ));
-            glm::vec3 angular(
-                normalizedAxis(command->aimX),
-                normalizedAxis(command->aimY),
-                normalizedAxis(command->roll));
-            if (glm::length(directional) > 1.0f) {
-                directional = glm::normalize(directional);
-            }
-            if (glm::length(angular) > 1.0f) {
-                angular = glm::normalize(angular);
-            }
             ship->setAutoLevelSuspended((command->buttons & SuspendAutoLevel) != 0);
-            ship->components().setEngineState(EngineState(directional, angular));
+            ship->components().setEngineState(engineStateFor(*command));
 
             if ((command->buttons & FirePrimary) != 0) {
                 if ((command->buttons & FireWithLead) != 0) {

@@ -1,11 +1,8 @@
 #pragma once
 
-#include <vector>
+#include <memory>
 
-#include "input/inputmapping.h"
-#include "input/actionkeymapping.h"
-
-#include "gamestate/gameplay/gameplayinput.h"
+#include "gameplayflightinput.h"
 #include "utils/statemachine/trigger.h"
 #include "property/property.h"
 #include "camera/cameradolly.h"
@@ -16,7 +13,7 @@ class GameState;
 class HUD;
 class CameraDolly;
 
-class GamePlayFreecamInput : public GamePlayInput {
+class GamePlayFreecamInput : public GamePlayFlightInput {
 public:
     GamePlayFreecamInput(GamePlay& gamePlay);
 
@@ -36,9 +33,6 @@ public:
 protected:
     std::unique_ptr<CameraDolly> m_cameraDolly;
 
-    SecondaryInputValues m_secondaryInputValues;
-    std::vector<ActionKeyMapping*> m_actions;
-
     int m_lastfocus;
     float m_cursorMaxDistance;
 
@@ -47,32 +41,6 @@ protected:
     void resetHeadOrientation();
     void applyUpdates();
 
-    void processMoveActions();
-    void processRotateActions();
-
-    float getInputValue(ActionKeyMapping* action);
-    float getInputValue(InputMapping mapping);
-
-    void addActionsToVector();
-    void retrieveInputValues();
-
-    Property<float> m_deadzoneMouse;
-    Property<float> m_deadzoneGamepad;
-
-    ActionKeyMapping moveLeftAction;
-    ActionKeyMapping moveRightAction;
-    ActionKeyMapping moveForwardAction;
-    ActionKeyMapping moveBackwardAction;
-
-    ActionKeyMapping rotateLeftAction;
-    ActionKeyMapping rotateRightAction;
-    ActionKeyMapping rotateUpAction;
-    ActionKeyMapping rotateDownAction;
-    ActionKeyMapping rotateClockwiseAction;
-    ActionKeyMapping rotateCClockwiseAction;
-
-    glm::vec3 m_moveUpdate;
-    glm::vec3 m_rotateUpdate;
     Property<float> m_moveFactor;
     Property<float> m_rotateFactor;
     Property<float> m_mouseMultiplier;

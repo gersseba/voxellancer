@@ -250,7 +250,7 @@ after energy-spending requests to avoid starving later mounts, even across
 empty firing attempts. Input is consumed before
 world updates on the authoritative 30 Hz tick; recharge accounts for the
 portion of an update remaining after the recovery delay.
-`EnergyGeneratorVoxel` uses prefix `0x0010`. Components retain configured reactor
+`EnergyGeneratorVoxel` uses voxel type `0x7`. Components retain configured reactor
 capacity separately from the live/original generator fraction; that fraction
 scales effective capacity and regeneration. Removing the last generator never
 turns a finite reactor into the legacy unlimited mode. Equipment replication
@@ -402,7 +402,7 @@ inherits launch-ship velocity, and applies physical recoil. Optional hardpoint-g
 chooses the initial compatible weapon; omitted values retain legacy selection.
 `hardpointCellX_Y_Z.equipped` overrides the group for a specific voxel cell;
 the value `none` leaves that mount empty but still usable.
-Armor uses voxel prefix `0x000A`, 150 HP, and density 3; its server-side material
+Armor uses voxel type `0x1`, 150 HP, and density 3; its server-side material
 flag is copied when voxels split. Clients need only replicated appearance/HP.
 
 `WorldLogic` resolves legacy movement/collisions first, then `Mover` sweeps

@@ -2,6 +2,7 @@
 #include <filesystem>
 #include <memory>
 #include <set>
+#include <stdexcept>
 #include <tuple>
 
 #include "campaign/conquest/conquestbase.h"
@@ -31,27 +32,11 @@ go_bandit([]() {
         PropertyManager::instance()->load("data/config.ini");
         PropertyManager::instance()->load("data/voxels.ini", "voxels");
 
-        it("loads simple csv", [&]() {
-
-            std::vector<Voxel*> *vcsv = new std::vector<Voxel*>();
-            ClusterLoader *l = new ClusterLoader();
-
-            l->load("test/loader/loadertest.csv", vcsv);
-            AssertThat(vcsv->size(), Equals(1));
-
-//            vcsv->removeVoxel(cvec3(0, 0, 0));
-//            AssertThat(vcsv->voxelMap().size(), Equals(0));
-        });
-        it("loads simple zox", [&]() {
-
-            std::vector<Voxel*> *vzox = new std::vector<Voxel*>();
-            ClusterLoader *l = new ClusterLoader();
-
-            l->load("test/loader/loadertest.zox", vzox);
-            AssertThat(vzox->size(), Equals(1));
-
-
-//            vzox->removeVoxel(cvec3(0, 0, 0));
+        it("rejects untyped and unknown model files instead of losing their modules", []() {
+            std::vector<Voxel*> voxels;
+            AssertThrows(std::runtime_error, ClusterLoader().load("test/loader/loadertest.csv", &voxels));
+            AssertThrows(std::runtime_error, ClusterLoader().load("test/loader/testclusterloader.cpp", &voxels));
+            AssertThat(voxels.empty(), IsTrue());
         });
 
         it("loads typed csv voxels with explicit type, group and visual color", [&]() {
@@ -70,11 +55,10 @@ go_bandit([]() {
             AssertThat(hardpoint->group(), Equals(3));
             AssertThat(hardpoint->Voxel::visuals().color(), Equals(0xAABBCCu));
 
-            std::unique_ptr<Voxel> legacy(coder.newCodedVoxel(Voxel(glm::ivec3(0), 0x000D02)));
-            auto* legacyHardpoint = dynamic_cast<HardpointVoxel*>(legacy.get());
-            AssertThat(legacyHardpoint != nullptr, IsTrue());
-            AssertThat(legacyHardpoint->group(), Equals(2));
-            AssertThat(legacyHardpoint->Voxel::visuals().color(), Equals(0xFFFF00u));
+            // A colour that used to mean "hardpoint" is just paint now.
+            std::unique_ptr<Voxel> paint(coder.newCodedVoxel(Voxel(glm::ivec3(0), 0x000D02)));
+            AssertThat(dynamic_cast<SpecialVoxel*>(paint.get()) == nullptr, IsTrue());
+            AssertThat(paint->visuals().color(), Equals(0x000D02u));
             for (Voxel* voxel : voxels) delete voxel;
         });
 

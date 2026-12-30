@@ -40,8 +40,7 @@ ships, avoiding a half-drawn shell on large ships.
 - Distances use world units (U), not an assumed conversion to meters.
 - Normal block: **50 HP**, matching [the current default](../data/voxels.ini).
 - Armor-coded block: temporarily **50 HP**, density 1, with the same projectile
-  damage as normal hull, for gun balancing. The `0x000A` prefix and appearance
-  remain compatible with existing ships. Special module voxels retain their HP.
+  damage as normal hull, for gun balancing. Its voxel type is `0x1`. Special module voxels retain their HP.
 - Reference shield: **200 HP**, matching
   [the Starter shield](../data/equipment/shields/thinshield.ini).
 - Baseline gun: **Pulse Repeater I**, 10 shield and 25 hull damage per shot

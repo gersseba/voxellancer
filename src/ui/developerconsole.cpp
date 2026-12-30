@@ -7,23 +7,15 @@
 #include <stdexcept>
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
-#include <glow/Buffer.h>
-#include <glow/Program.h>
 #include <glow/Texture.h>
-#include <glow/VertexArrayObject.h>
-#include <glow/VertexAttributeBinding.h>
 
-#include "display/rendering/screenquad.h"
-#include "display/rendering/shaderloader.h"
 #include "equipment/hardpoint.h"
 #include "equipment/rocketcatalog.h"
 #include "equipment/weapon.h"
 #include "player.h"
-#include "resource/ddstexture.h"
 #include "resource/weaponbuilder.h"
 #include "scenarios/weaponrangescenario.h"
 #include "settings/settingsstore.h"
-#include "ui/uifont.h"
 #include "voxel/specialvoxels/hardpointvoxel.h"
 #include "voxeleffect/combateffects.h"
 #include "world/handler/splash.h"
@@ -46,7 +38,7 @@ namespace {
 }
 
 DeveloperConsole::DeveloperConsole(SettingsStore& settings, CombatEffects& effects):
-    m_settings(settings), m_combatEffects(effects), m_quad(new ScreenQuad()) {
+    m_settings(settings), m_combatEffects(effects) {
     m_combatEffects.settings.restore(settings);
     for (std::size_t i = 0; i < WeaponRangeScenario::GunCount; ++i) {
         const auto key = WeaponRangeScenario::gunKey(i);
@@ -364,66 +356,18 @@ glm::vec2 DeveloperConsole::project(glm::vec3 cell, glm::vec2 anchor, float scal
     return {anchor.x+x*scale, anchor.y+(-p.y*0.85f+z*0.55f)*scale*m_aspect};
 }
 
-void DeveloperConsole::initialize() {
-    m_panel = new glow::Program();
-    m_panel->attach(createShaderFromFile(GL_VERTEX_SHADER,"data/shader/hud/hudoverlay.vert"),
-        createShaderFromFile(GL_FRAGMENT_SHADER,"data/shader/hud/hudoverlay.frag"));
-    m_wire = new glow::Program();
-    m_wire->attach(createShaderFromFile(GL_VERTEX_SHADER,"data/shader/ui/wire.vert"),
-        createShaderFromFile(GL_FRAGMENT_SHADER,"data/shader/ui/wire.frag"));
-    m_backgroundProgram = new glow::Program();
-    m_backgroundProgram->attach(
-        createShaderFromFile(GL_VERTEX_SHADER,"data/shader/ui/stationbackground.vert"),
-        createShaderFromFile(GL_FRAGMENT_SHADER,"data/shader/ui/stationbackground.frag"));
-    const std::string path = "data/ui/station/armory.dds";
-    m_background = new glow::Texture(GL_TEXTURE_2D);
-    if (!DdsTexture::loadImage2d(m_background, path))
-        throw std::runtime_error("Could not load armory background: " + path);
-    m_background->setParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    m_background->setParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    m_background->setParameter(GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    m_background->setParameter(GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    m_buffer = new glow::Buffer(GL_ARRAY_BUFFER);
-    m_array = new glow::VertexArrayObject();
-    auto* binding = m_array->binding(0);
-    binding->setAttribute(0);
-    binding->setBuffer(m_buffer,0,sizeof(glm::vec2));
-    binding->setFormat(2,GL_FLOAT,GL_FALSE,0);
-    m_array->enable(0);
+void DeveloperConsole::rectangle(glm::vec4 bounds, glm::vec3 color, float opacity) {
+    m_painter.rectangle(bounds, color, opacity);
 }
 
-void DeveloperConsole::rectangle(glm::vec4 b, glm::vec3 color, float opacity) {
-    m_panel->use();
-    m_panel->setUniform("panelBounds",glm::vec4(b.x*2-1,1-(b.y+b.w)*2,b.z*2,b.w*2));
-    m_panel->setUniform("panelColor",color);
-    m_panel->setUniform("panelOpacity",opacity);
-    m_quad->draw();
-}
-
-void DeveloperConsole::background(glm::vec4 b) {
-    m_backgroundProgram->use();
-    m_backgroundProgram->setUniform("panelBounds",glm::vec4(b.x*2-1,1-(b.y+b.w)*2,b.z*2,b.w*2));
-    m_backgroundProgram->setUniform("background",0);
-    // Crop to cover the panel instead of stretching, so voxel blocks stay square.
-    GLFWwindow* window = glfwGetCurrentContext();
-    int w = 0, h = 0;
-    glfwGetWindowSize(window,&w,&h);
-    glm::vec2 scale(1.0f);
-    if (w > 0 && h > 0 && b.z > 0 && b.w > 0) {
-        const float panelAspect = (b.z*w)/(b.w*h), imageAspect = 688.0f/384.0f;
-        if (panelAspect < imageAspect) scale.x = panelAspect/imageAspect;
-        else scale.y = imageAspect/panelAspect;
-    }
-    m_backgroundProgram->setUniform("uvScale",scale);
-    m_backgroundProgram->setUniform("uvCenter",glm::vec2(0.5f));
-    glActiveTexture(GL_TEXTURE0);
-    m_background->bind();
-    m_quad->draw();
+void DeveloperConsole::background(glm::vec4 bounds) {
+    if (!m_background) m_background = UiPainter::loadBackground("data/ui/station/armory.dds");
+    m_painter.background(*m_background, bounds);
 }
 
 void DeveloperConsole::text(const std::string& value, glm::vec2 position,
     float height, glm::vec3 color, float width) {
-    UiFont::instance()->drawScreen(value,position,height,glm::vec4(color,1),FontAlign::LEFT,width);
+    m_painter.text(value, position, height, color, width);
 }
 
 void DeveloperConsole::drawShip(glm::vec2 anchor, float scale) {
@@ -437,7 +381,7 @@ void DeveloperConsole::drawShip(glm::vec2 anchor, float scale) {
             for (auto p : {project(a,anchor,scale),project(b,anchor,scale)}) m_lines.push_back({p.x*2-1,1-p.y*2});
         }
     }
-    drawLines({0.19f,0.44f,0.52f,0.34f});
+    m_painter.lines(m_lines, {0.19f,0.44f,0.52f,0.34f});
     for (std::size_t i = 0; i < m_mounts.size(); ++i) {
         const auto p = project(glm::vec3(m_mounts[i].cell),anchor,scale);
         const bool selected = static_cast<int>(i) == m_mount;
@@ -445,13 +389,6 @@ void DeveloperConsole::drawShip(glm::vec2 anchor, float scale) {
         rectangle({p.x-0.009f,p.y-0.014f,0.018f,0.028f},Panel);
         text(std::to_string(i+1),p-glm::vec2(0.004f,0.010f),0.018f,selected ? Accent : glm::vec3(1),0.016f);
     }
-}
-
-void DeveloperConsole::drawLines(glm::vec4 color) {
-    m_wire->use();
-    m_wire->setUniform("lineColor",color);
-    m_buffer->setData(m_lines.size()*sizeof(glm::vec2),m_lines.data(),GL_DYNAMIC_DRAW);
-    m_array->drawArrays(GL_LINES,0,static_cast<GLsizei>(m_lines.size()));
 }
 
 void DeveloperConsole::drawConfiguration() {
@@ -545,39 +482,13 @@ void DeveloperConsole::drawDeveloper() {
 
 void DeveloperConsole::draw() {
     if (!developerVisible()) return;
-    GLint program, array, buffer, sourceRgb, destinationRgb, sourceAlpha, destinationAlpha;
-    GLint activeTexture, texture;
-    glGetIntegerv(GL_CURRENT_PROGRAM, &program);
-    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &array);
-    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &buffer);
-    glGetIntegerv(GL_BLEND_SRC_RGB, &sourceRgb);
-    glGetIntegerv(GL_BLEND_DST_RGB, &destinationRgb);
-    glGetIntegerv(GL_BLEND_SRC_ALPHA, &sourceAlpha);
-    glGetIntegerv(GL_BLEND_DST_ALPHA, &destinationAlpha);
-    glGetIntegerv(GL_ACTIVE_TEXTURE, &activeTexture);
-    glActiveTexture(GL_TEXTURE0);
-    glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
-    if (!m_panel) initialize();
-    const bool depth = glIsEnabled(GL_DEPTH_TEST), blend = glIsEnabled(GL_BLEND), cull = glIsEnabled(GL_CULL_FACE);
-    glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE);
-    glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
     double x,y; int w,h;
     glfwGetCursorPos(glfwGetCurrentContext(),&x,&y);
     glfwGetWindowSize(glfwGetCurrentContext(),&w,&h);
     if (w>0 && h>0) mouse(-1,-1,{x/w,y/h});
-    drawDeveloper();
-    glUseProgram(program);
-    glBindVertexArray(array);
-    glBindBuffer(GL_ARRAY_BUFFER, buffer);
-    glBindTexture(GL_TEXTURE_2D, texture);
-    glActiveTexture(activeTexture);
-    glBlendFuncSeparate(sourceRgb, destinationRgb, sourceAlpha, destinationAlpha);
-    if (depth) glEnable(GL_DEPTH_TEST);
-    if (!blend) glDisable(GL_BLEND);
-    if (cull) glEnable(GL_CULL_FACE);
+    m_painter.draw([this] { drawDeveloper(); });
 }
 
 void DeveloperConsole::beforeContextDestroy() {
-    m_panel = nullptr; m_wire = nullptr; m_backgroundProgram = nullptr; m_background = nullptr;
-    m_buffer = nullptr; m_array = nullptr;
+    m_background = nullptr;
 }

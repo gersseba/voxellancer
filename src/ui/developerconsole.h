@@ -12,9 +12,9 @@
 #include "equipment/rockettuning.h"
 #include "equipment/weapontuning.h"
 #include "ui/configurationmenu.h"
+#include "ui/uipainter.h"
 
-namespace glow { class Program; class Buffer; class Texture; class VertexArrayObject; }
-class ScreenQuad;
+namespace glow { class Texture; }
 class Ship;
 class CombatEffects;
 class SettingsStore;
@@ -59,15 +59,11 @@ private:
     RocketTuning& rocketTuning();
     int m_mount = -1, m_weapon = 0, m_pressed = -1, m_hover = -1;
     float m_rotation = 0.6f;
-    std::unique_ptr<ScreenQuad> m_quad;
-    glow::ref_ptr<glow::Program> m_panel, m_wire, m_backgroundProgram;
+    UiPainter m_painter;
     glow::ref_ptr<glow::Texture> m_background;
-    glow::ref_ptr<glow::Buffer> m_buffer;
-    glow::ref_ptr<glow::VertexArrayObject> m_array;
     std::vector<glm::vec2> m_lines;
     glm::vec3 m_center{0};
     float m_scale = 1, m_aspect = 1.6f;
-    void initialize();
     void layout();
     void activate(int id);
     void rectangle(glm::vec4 bounds, glm::vec3 color, float opacity = 1.0f);
@@ -83,7 +79,6 @@ private:
     void configurationChanged();
     void drawConfiguration();
     void tuneSlider(int index, float x);
-    void drawLines(glm::vec4 color);
     void beforeContextDestroy() override;
     void afterContextRebuild() override {}
 };
