@@ -84,7 +84,7 @@ bool Weapon::canFire() {
     const auto& components = *m_hardpoint->components();
     const float cost = components.effectiveGunEnergyCost(m_energyCost) *
         m_shot.energy;
-    return components.weaponEnergyCapacity() == 0 ||
+    return !components.hasFiniteWeaponEnergy() ||
         components.weaponEnergy() + 0.00001f >= cost;
 }
 

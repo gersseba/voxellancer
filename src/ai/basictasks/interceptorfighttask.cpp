@@ -52,7 +52,7 @@ void InterceptorFightTask::update(float deltaSec) {
     float range = std::numeric_limits<float>::max();
     for (const auto& mount : components.hardpoints()) {
         auto* gun = dynamic_cast<Gun*>(mount->weapon().get());
-        if (!gun || (components.weaponEnergyCapacity() > 0 &&
+        if (!gun || (components.hasFiniteWeaponEnergy() &&
                 gun->energyCost() > components.weaponEnergyCapacity())) continue;
         const auto& profile = gun->profile();
         range = std::min(range, std::min(profile.range,

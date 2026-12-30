@@ -424,6 +424,24 @@ go_bandit([]() {
             AssertThat(world.worldObjects().size(),Equals(std::size_t(2)));
         });
 
+        it("stops firing instead of failing when a reactor ship loses its last generator", []() {
+            loadSimulationData();
+            World world(World::Mode::Server);
+            auto* ship = WorldObjectBuilder("bolt", world).buildShip();
+            ship->transform().setPosition(glm::vec3(0));
+            world.god().scheduleSpawn(ship);
+            world.god().spawn();
+            auto& components = ship->components();
+            const auto weapon = components.hardpoints().front()->weapon();
+            AssertThat(weapon->canFire(), IsTrue());
+            while (!components.energyGenerators().empty())
+                ship->removeVoxel(components.energyGenerators().front());
+            AssertThat(weapon->canFire(), IsFalse());
+            components.fireAtPoint(glm::vec3(0, 0, -200), false);
+            world.god().spawn();
+            AssertThat(world.worldObjects().size(), Equals(std::size_t(1)));
+        });
+
         it("shares weapon energy across mounts and fairly rotates firing priority", []() {
             loadSimulationData();
             World::reset(false);

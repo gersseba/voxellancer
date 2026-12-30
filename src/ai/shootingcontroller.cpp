@@ -88,10 +88,10 @@ void ShootingController::update(float deltaSec, std::vector<Handle<WorldObject>>
     float maximumCost = 0;
     for (const auto& mount : mounts)
         if (auto* gun = dynamic_cast<Gun*>(mount->weapon().get()))
-            if (components.weaponEnergyCapacity() == 0 ||
+            if (!components.hasFiniteWeaponEnergy() ||
                 gun->energyCost() <= components.weaponEnergyCapacity())
                 maximumCost = std::max(maximumCost,gun->energyCost());
-    if (components.weaponEnergyCapacity() > 0) {
+    if (components.hasFiniteWeaponEnergy()) {
         if (components.weaponEnergy() < maximumCost) m_recharging = true;
         if (components.weaponEnergy() >= std::max(maximumCost,
             components.weaponEnergyCapacity()*0.6f)) m_recharging = false;
@@ -99,7 +99,7 @@ void ShootingController::update(float deltaSec, std::vector<Handle<WorldObject>>
 
     for (const auto& mount : mounts) {
         auto* gun = dynamic_cast<Gun*>(mount->weapon().get());
-        if (!gun || (components.weaponEnergyCapacity() > 0 &&
+        if (!gun || (components.hasFiniteWeaponEnergy() &&
             gun->energyCost() > components.weaponEnergyCapacity())) continue;
         auto found = std::find_if(m_aims.begin(),m_aims.end(),
             [&](const auto& aim) { return aim.mount == mount.get(); });
