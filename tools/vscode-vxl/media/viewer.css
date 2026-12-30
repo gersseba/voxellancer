@@ -1,0 +1,22 @@
+html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+body { background: var(--vscode-editor-background); color: var(--vscode-foreground);
+    font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); }
+canvas { position: absolute; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+canvas:active { cursor: grabbing; }
+canvas:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.bar, .info { position: absolute; background: var(--vscode-editorWidget-background);
+    border: 1px solid var(--vscode-editorWidget-border, transparent); border-radius: 4px; padding: 8px; }
+.bar { top: 12px; left: 12px; right: 12px; width: fit-content; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.info { bottom: 12px; left: 12px; max-height: 60%; overflow: auto; }
+.info table { border-spacing: 0; margin-top: 6px; }
+.info td { padding: 1px 12px 1px 0; }
+.info td:last-child { padding-right: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.swatch { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 1px solid var(--vscode-foreground); }
+button { font: inherit; border: 1px solid var(--vscode-button-border, transparent); border-radius: 2px; padding: 4px 10px; cursor: pointer;
+    background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
+button[aria-pressed="true"] { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+button:focus-visible, input:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
+label { display: flex; align-items: center; gap: 6px; }
+output { min-width: 5ch; font-variant-numeric: tabular-nums; }
+.message { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; pointer-events: none; }
+[hidden] { display: none !important; }

@@ -72,6 +72,45 @@ class ShipLayoutTest(unittest.TestCase):
         self.assertEqual(loaded, voxels)
         self.assertEqual(loaded_visuals, {**visuals, (1, 1, 0): 0xFFFF00})
 
+    def test_migrates_legacy_csv_to_typed_vxl(self):
+        import tempfile
+        # Two layers, top first: a grouped mount, armor and suffixed hull tokens.
+        legacy = "3,2,1\n#000D02FF,#00000000,#9CA21CFFL\n\n#000A00FF,#C00C00FF,#00000000\n\n"
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory) / "old.csv"
+            path.write_text(legacy)
+            target, count = ships.migrate(path)
+            self.assertEqual(count, 4)
+            self.assertEqual(path.read_text(), legacy)
+            self.assertEqual(ships.decode_vxl(target.read_bytes()), [
+                "3,2,1,typed", "#42FFFF00,#00000000,#009CA21C", "",
+                "#10667788,#8000FFFF,#00000000", ""])
+            with self.assertRaisesRegex(ValueError, "already exists"):
+                ships.migrate(path)
+            ships.migrate(path, force=True)
+
+    def test_migrate_writes_nothing_for_an_unrepresentable_group(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory) / "old.csv"
+            path.write_text("1,1,1\n#000D10FF\n")
+            with self.assertRaisesRegex(ValueError, "group 16"):
+                ships.migrate(path)
+            self.assertFalse(path.with_suffix(".vxl").exists())
+
+    def test_renders_are_not_mirrored(self):
+        # Port is red, starboard (+x) is blue. Seen from the front, starboard is on the left.
+        def mean_column(pixels, channel):
+            columns = [i // 3 % 80 for i in range(0, len(pixels), 3)
+                       if pixels[i + channel] > 100 and pixels[i + 2 - channel] == 0]
+            return sum(columns) / len(columns)
+
+        voxels = {(0, 0, 0): 0xFF0000, (4, 0, 0): 0x0000FF}
+        front = ships.render(voxels, 80, 60, zoom=8)
+        self.assertLess(mean_column(front, 2), mean_column(front, 0))
+        top = ships.render(voxels, 80, 60, view="top", zoom=8)
+        self.assertGreater(mean_column(top, 2), mean_column(top, 0))
+
     def test_rejects_nose_obstruction_even_when_mount_direction_is_clear(self):
         self.directions[0] = (0, 1, 0)
         self.voxels[0, 3, 0] = 0x8899AA

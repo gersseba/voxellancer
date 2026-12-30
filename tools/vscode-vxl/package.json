@@ -1,0 +1,29 @@
+{
+  "name": "voxellancer-vxl-viewer",
+  "displayName": "Voxellancer VXL Viewer",
+  "description": "Shows Voxellancer .vxl voxel models in 3D inside VS Code.",
+  "version": "0.1.0",
+  "publisher": "voxellancer",
+  "private": true,
+  "engines": { "vscode": "^1.75.0" },
+  "categories": ["Visualization"],
+  "main": "./extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": true },
+    "virtualWorkspaces": true
+  },
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "voxellancer.vxl",
+        "displayName": "VXL Viewer",
+        "selector": [{ "filenamePattern": "*.vxl" }],
+        "priority": "default"
+      }
+    ]
+  },
+  "scripts": {
+    "test": "node --test",
+    "package": "npx --yes @vscode/vsce package --allow-missing-repository --skip-license --out ../../build/vxl-viewer.vsix"
+  }
+}

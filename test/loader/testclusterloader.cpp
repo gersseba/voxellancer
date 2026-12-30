@@ -4,6 +4,7 @@
 #include <set>
 #include <tuple>
 
+#include "campaign/conquest/conquestbase.h"
 #include "resource/clusterloader.h"
 #include "resource/colorcoder.h"
 #include "voxel/specialvoxels/hardpointvoxel.h"
@@ -93,6 +94,30 @@ go_bandit([]() {
             }
             for (Voxel* voxel : csv) delete voxel;
             for (Voxel* voxel : packed) delete voxel;
+        });
+
+        it("loads the layout of every conquest base", []() {
+            using conquest::BaseType;
+            for (const BaseType type : {BaseType::Hub, BaseType::Yard, BaseType::Military, BaseType::Outpost}) {
+                std::vector<Voxel*> voxels;
+                ClusterLoader().load(std::string("data/voxelcluster/bases/") + conquest::baseLayoutKey(type) + ".vxl", &voxels);
+                AssertThat(voxels.empty(), IsFalse());
+                for (Voxel* voxel : voxels) delete voxel;
+            }
+        });
+
+        it("loads the voxel model of every projectile", []() {
+            PropertyManager::instance()->reset();
+            PropertyManager::instance()->load("data/config.ini");
+            PropertyManager::instance()->load("data/voxels.ini", "voxels");
+            PropertyDirectory("data/equipment/projectiles").read();
+            for (const auto& entry : std::filesystem::directory_iterator("data/equipment/projectiles")) {
+                if (entry.path().extension() != ".ini") continue;
+                std::vector<Voxel*> voxels;
+                ClusterLoader().load(WorldObjectBuilder::clusterPath(entry.path().stem().string()), &voxels);
+                AssertThat(voxels.empty(), IsFalse());
+                for (Voxel* voxel : voxels) delete voxel;
+            }
         });
 
         it("builds every Confederation, Alliance and Outlaws ship with a full default loadout", []() {

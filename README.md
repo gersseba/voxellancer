@@ -41,15 +41,16 @@ in `tools/ship-designs.py` (Python 3, no dependencies).
 
 Every ship lives in its own folder, `data/worldobjects/ships/<name>/`, holding
 `<name>.ini` (the definition, loaded by name), `<name>.vxl` (the compact voxel model) and,
-for generated ships, `reference.png` plus `generation.json` (the generation
-inputs and the PixelLab source). A ship that reuses another ship's model points
+for designed ships, a text design in `design.md`. Older generated ships have
+`reference.png` plus `generation.json` (the generation inputs and the PixelLab
+source) instead. A ship that reuses another ship's model points
 `voxelcluster` at it relatively, for example `../basicship/basicship.vxl`.
 Non-ship objects and projectiles keep using `data/worldobjects/` and
 `data/voxelcluster/`.
 
 ### Compact `.vxl` format
 
-Ship models are stored as `.vxl`: magic `VXL1`, `u16` width/height/depth, a typed
+All voxel models in `data/` are stored as `.vxl`: magic `VXL1`, `u16` width/height/depth, a typed
 flag, a palette of `u32` cell codes (`TGRRGGBB` as in the typed CSV, `0` = empty)
 and varint (palette index, run length) pairs over all cells in CSV order. Empty
 space costs almost nothing: all ship models shrank from 7.1 MB of CSV to about
@@ -64,6 +65,11 @@ root) shows the skybox and every ship in `data/worldobjects/ships/`. Pick a ship
 from the list (click, or Up/Down), drag with the left mouse button to turn it,
 use the wheel to zoom and click the toggle or press Tab to switch between the
 visual and the functional (role colored) layout. `R` resets the view.
+
+### VS Code viewer
+
+[tools/vscode-vxl](tools/vscode-vxl/README.md) is a VS Code extension that shows
+`.vxl` files in 3D when you open them.
 
 ### Voxel cluster CSV formats
 
@@ -86,6 +92,10 @@ values in `data/voxels.ini`; plain hull uses `[default] color`) so layouts can b
 checked independently of the visual colors. Convert legacy files with
 `python3 tools/ship-designs.py convert <file.csv>...`; conversion keeps the
 current appearance by using each module's functional color as its visual color.
+To go straight from a legacy CSV to a typed `.vxl`, use
+`python3 tools/ship-designs.py migrate <file.csv>...`. It keeps the CSV, verifies the
+result and only replaces an existing `.vxl` with `--force`. Point the object's
+`voxelcluster` at the new file afterwards.
 
 ## Quick start for contributors
 

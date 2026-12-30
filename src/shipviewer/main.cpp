@@ -78,7 +78,7 @@ namespace {
         if (fs::exists(bases)) {
             std::vector<ShipEntry> found;
             for (const auto& file : fs::directory_iterator(bases)) {
-                if (file.path().extension() != ".csv") continue;
+                if (file.path().extension() != ".vxl") continue;
                 const std::string name = file.path().stem().string();
                 found.push_back({name, file.path().generic_string(), "bases", "Base: " + capitalized(name)});
             }

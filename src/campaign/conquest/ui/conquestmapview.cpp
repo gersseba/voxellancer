@@ -5,15 +5,15 @@
 #include <cmath>
 #include <climits>
 #include <cstdint>
-#include <fstream>
 #include <map>
 #include <memory>
-#include <sstream>
 #include <set>
 #include <stdexcept>
 #include <tuple>
 
 #include <glm/gtc/quaternion.hpp>
+
+#include <glow/logging.h>
 
 #include "campaign/conquest/conquestsession.h"
 #include "collision/collisiondetector.h"
@@ -23,6 +23,7 @@
 #include "camera/cameradolly.h"
 #include "camera/camerahead.h"
 #include "player.h"
+#include "resource/clusterloader.h"
 #include "resource/worldobjectbuilder.h"
 #include "utils/handle/handleowner.h"
 #include "voxel/voxel.h"
@@ -125,31 +126,21 @@ namespace {
         return cells;
     }
 
-    // The typed voxel layouts of data/voxelcluster/bases; a missing file leaves the plain station.
+    // The typed voxel layouts of data/voxelcluster/bases; an unreadable file leaves the plain station.
     Cells baseLayout(BaseType type) {
         static std::map<BaseType, Cells> cache;
         const auto found = cache.find(type);
         if (found != cache.end()) return found->second;
         Cells cells;
-        std::ifstream file(std::string("data/voxelcluster/bases/") + baseLayoutKey(type) + ".csv");
-        std::string line;
-        int width = 0, height = 0, depth = 0;
-        if (file && std::getline(file, line)) {
-            char comma;
-            std::istringstream header(line);
-            header >> width >> comma >> height >> comma >> depth;
+        std::vector<Voxel*> voxels;
+        try {
+            ClusterLoader().load(std::string("data/voxelcluster/bases/") + baseLayoutKey(type) + ".vxl", &voxels);
+            for (const Voxel* voxel : voxels) cells.add(voxel->cell(), voxel->visuals().color());
+        } catch (const std::exception& exception) {
+            glow::warning("Could not load the base layout: %;", exception.what());
+            cells = Cells();
         }
-        for (int layer = 0; layer < height && width > 0; ++layer) {
-            for (int z = 0; z < depth; ++z) {
-                if (!std::getline(file, line)) break;
-                std::istringstream row(line);
-                std::string token;
-                for (int x = 0; std::getline(row, token, ','); ++x)
-                    if (token.size() == 9 && token != "#00000000")
-                        cells.add({x - width / 2, height - 1 - layer, z - depth / 2}, static_cast<std::uint32_t>(std::stoul(token.substr(3), nullptr, 16)));
-            }
-            std::getline(file, line);   // blank line between layers
-        }
+        for (Voxel* voxel : voxels) delete voxel;
         if (cells.voxels.empty()) cells = station();
         return cache[type] = cells;
     }

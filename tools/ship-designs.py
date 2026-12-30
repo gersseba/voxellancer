@@ -15,6 +15,7 @@ import configparser
 import math
 import pathlib
 import struct
+import sys
 import zlib
 
 
@@ -185,8 +186,8 @@ def typed_token(code, visual=None):
     return f"#{kind:X}{group:X}{functional if visual is None else visual:06X}"
 
 
-def write_cluster(path, dimensions, voxels, visuals=None):
-    """Write a typed CSV, or a .vxl by extension. Without visuals, modules keep their functional colors."""
+def cluster_text(dimensions, voxels, visuals=None):
+    """Typed CSV lines. Without visuals, modules keep their functional colors."""
     width, height, depth = dimensions
     visuals = visuals or {}
     lines = [f"{width},{height},{depth},typed"]
@@ -196,10 +197,37 @@ def write_cluster(path, dimensions, voxels, visuals=None):
                                   if (x, y, z) in voxels else "#00000000"
                                   for x in range(width)))
         lines.append("")
+    return lines
+
+
+def write_cluster(path, dimensions, voxels, visuals=None):
+    """Write a typed CSV, or a .vxl by extension. Without visuals, modules keep their functional colors."""
+    lines = cluster_text(dimensions, voxels, visuals)
     if path.suffix == ".vxl":
         path.write_bytes(encode_vxl(lines))
     else:
         path.write_text("\n".join(lines) + "\n")
+
+
+def migrate(path, force=False):
+    """Write a legacy (or typed) CSV as a typed .vxl next to it and return (target, voxel count).
+
+    Module voxels get their type, group and functional color, matching how the
+    game draws legacy files. The source is kept. The result is decoded and
+    compared with the source before anything is written.
+    """
+    if path.suffix.lower() != ".csv":
+        raise ValueError(f"{path}: expected a .csv file")
+    target = path.with_suffix(".vxl")
+    if target.exists() and not force:
+        raise ValueError(f"{target} already exists, use --force to replace it")
+    dimensions, voxels, visuals = read_cluster(path, True)
+    lines = cluster_text(dimensions, voxels, visuals)
+    data = encode_vxl(lines)
+    if decode_vxl(data) != lines:
+        raise ValueError(f"{path}: .vxl verification failed")
+    target.write_bytes(data)
+    return target, len(voxels)
 
 
 def neighbors(cell):
@@ -308,7 +336,7 @@ def render(voxels, width=800, height=600, view="three-quarter", zoom=None):
     else:
         # View from above, front and starboard; +depth means closer.
         towards = (0.5196152, 0.5, -0.6928203)
-        right = (0.80, 0, 0.60)
+        right = (-0.80, 0, -0.60)
         up = (-0.30, 0.8660254, 0.40)
 
     def dot(a, b):
@@ -382,12 +410,27 @@ def compose(rows, width=800, height=600, gap=8):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("convert", "pack", "unpack"))
+    parser.add_argument("command", choices=("migrate", "convert", "pack", "unpack"))
     parser.add_argument("files", nargs="*", type=pathlib.Path,
-                        help="convert: legacy CSVs to rewrite in the typed format; "
+                        help="migrate: legacy CSVs to write as typed .vxl, keeping the CSV; "
+                             "convert: legacy CSVs to rewrite in the typed format; "
                              "pack: CSVs to write as .vxl; unpack: .vxl files to write as CSV")
+    parser.add_argument("--force", action="store_true",
+                        help="migrate: replace existing .vxl files")
     args = parser.parse_args()
-    if args.command == "convert":
+    if args.command == "migrate":
+        failed = False
+        for path in args.files:
+            try:
+                target, count = migrate(path, args.force)
+            except (OSError, ValueError, IndexError) as error:
+                print(f"Failed: {path}: {error}", file=sys.stderr)
+                failed = True
+            else:
+                print(f"{path} -> {target} ({count} voxels, {path.stat().st_size} -> {target.stat().st_size} bytes)")
+        if failed:
+            sys.exit(1)
+    elif args.command == "convert":
         for path in args.files:
             dimensions, voxels, visuals = read_cluster(path, True)
             write_cluster(path, dimensions, voxels, visuals)
