@@ -16,7 +16,7 @@ public:
 
 protected:
     std::string m_name;
-    T m_value;
+    T m_value{}; // A property missing from the files reads as zero or empty.
 
 };
 
