@@ -12,6 +12,7 @@
 #include "equipment/rockettuning.h"
 #include "equipment/weapontuning.h"
 #include "ui/configurationmenu.h"
+#include "ui/shippreview.h"
 #include "ui/uipainter.h"
 
 namespace glow { class Texture; }
@@ -41,7 +42,6 @@ private:
     struct Mount { glm::ivec3 cell; std::uint8_t weapon; };
     SettingsStore& m_settings;
     CombatEffects& m_combatEffects;
-    std::vector<glm::ivec3> m_cells;
     std::vector<Mount> m_mounts;
     std::vector<Button> m_buttons;
     std::vector<glm::vec2> m_mountPositions;
@@ -61,9 +61,8 @@ private:
     float m_rotation = 0.6f;
     UiPainter m_painter;
     glow::ref_ptr<glow::Texture> m_background;
-    std::vector<glm::vec2> m_lines;
-    glm::vec3 m_center{0};
-    float m_scale = 1, m_aspect = 1.6f;
+    ShipPreview m_preview;
+    float m_aspect = 1.6f;
     void layout();
     void activate(int id);
     void rectangle(glm::vec4 bounds, glm::vec3 color, float opacity = 1.0f);
@@ -71,8 +70,7 @@ private:
     void text(const std::string& value, glm::vec2 position,
         float height = 0.018f, glm::vec3 color = glm::vec3(0.85f,0.93f,1),
         float width = 0.85f);
-    glm::vec2 project(glm::vec3 cell, glm::vec2 anchor, float scale) const;
-    void drawShip(glm::vec2 anchor, float scale);
+    void drawShip();
     void drawDeveloper();
     ConfigurationMenu configuration();
     ConfigurationLayout configurationLayout() const;

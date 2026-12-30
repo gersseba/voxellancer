@@ -198,9 +198,7 @@ namespace {
             }
 
             const Viewport viewport(0, 0, width, height);
-            m_camera.setViewport(glm::ivec2(width, height));
-            m_camera.setEye(glm::vec3(0.0f, 0.0f, m_scene.cameraDistance(m_camera.fovy())));
-            m_camera.setOrientation(glm::quat());
+            m_scene.aim(m_camera, glm::ivec2(width, height));
 
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
             glViewport(0, 0, width, height);

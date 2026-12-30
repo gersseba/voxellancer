@@ -6,20 +6,18 @@
 #include <iomanip>
 #include <sstream>
 
-#include <GL/glew.h>
 #include <GLFW/glfw3.h>
 
-#include "resource/clusterloader.h"
 #include "resource/worldobjectbuilder.h"
-#include "ui/functionalcolor.h"
 #include "ui/uifont.h"
-#include "voxel/voxel.h"
+#include "utils/vec3hash.h"
 
 namespace {
     const glm::vec3 Accent(0.30f, 0.83f, 0.90f), Muted(0.48f, 0.63f, 0.71f);
     const glm::vec3 PanelColor(0.035f, 0.065f, 0.10f), Surface(0.055f, 0.105f, 0.15f);
     const glm::vec3 Hostile(1.0f, 0.32f, 0.22f), Selected(1.0f, 0.82f, 0.30f);
-    const glm::vec3 Destroyed(1.0f, 0.12f, 0.12f), Energy(0.65f, 0.65f, 1.0f);
+    const glm::vec3 Energy(0.65f, 0.65f, 1.0f);
+    constexpr uint32_t Destroyed = 0xFF1F1F;
     const glm::vec3 HullColor(0.45f, 0.95f, 0.45f);
 
     constexpr float ListX = 0.02f, ListWidth = 0.22f, RowHeight = 0.036f, HeaderHeight = 0.034f;
@@ -36,28 +34,38 @@ namespace {
 CombatHud::CombatHud() = default;
 CombatHud::~CombatHud() = default;
 
-const CombatHud::Layout& CombatHud::layout(const std::string& definitionKey) {
-    const auto found = m_layouts.find(definitionKey);
-    if (found != m_layouts.end()) return found->second;
-    Layout result;
-    std::vector<Voxel*> source;
+const ShipModel& CombatHud::model(const std::string& definitionKey) {
+    const auto found = m_models.find(definitionKey);
+    if (found != m_models.end()) return found->second;
+    ShipModel result;
     try {
-        ClusterLoader().load(WorldObjectBuilder::clusterPath(definitionKey), &source);
+        result = ShipModel::load(WorldObjectBuilder::clusterPath(definitionKey));
     } catch (const std::exception&) {
+        // A ship without a readable model leaves its panel empty.
     }
-    glm::ivec3 low(0), high(0);
-    for (std::size_t i = 0; i < source.size(); ++i) {
-        const Voxel* voxel = source[i];
-        const uint32_t color = functionalVoxelColor(*voxel);
-        result.voxels.push_back({voxel->cell(), glm::vec3(
-            (color >> 16 & 0xFF) / 255.0f, (color >> 8 & 0xFF) / 255.0f, (color & 0xFF) / 255.0f)});
-        low = i == 0 ? voxel->cell() : glm::min(low, voxel->cell());
-        high = i == 0 ? voxel->cell() : glm::max(high, voxel->cell());
+    return m_models.emplace(definitionKey, std::move(result)).first->second;
+}
+
+std::vector<ShipPreview::Cell> CombatHud::damageCells(const ShipModel& model,
+    const std::vector<voxellancer::protocol::EntityVoxelState>& voxels) {
+    std::unordered_map<glm::ivec3, float> health;
+    for (const auto& voxel : voxels)
+        health[voxel.cell] = voxel.maxHP > 0 ? glm::clamp(voxel.hp / voxel.maxHP, 0.0f, 1.0f) : 1.0f;
+    std::vector<ShipPreview::Cell> cells;
+    cells.reserve(model.voxels.size());
+    for (const auto& voxel : model.voxels) {
+        const auto alive = health.find(voxel.cell);
+        if (alive == health.end()) {
+            cells.push_back({voxel.cell, Destroyed, true});
+            continue;
+        }
+        const float brightness = 0.45f + 0.55f * alive->second;
+        uint32_t color = 0;
+        for (int shift : {16, 8, 0})
+            color |= static_cast<uint32_t>((voxel.functional >> shift & 0xFF) * brightness) << shift;
+        cells.push_back({voxel.cell, color});
     }
-    for (Voxel* voxel : source) delete voxel;
-    result.center = glm::vec3(low + high) * 0.5f;
-    result.radius = std::max(glm::length(glm::vec3(high - low) + 1.0f) * 0.5f, 1.0f);
-    return m_layouts.emplace(definitionKey, std::move(result)).first->second;
+    return cells;
 }
 
 void CombatHud::rectangle(glm::vec4 b, glm::vec3 color, float opacity) {
@@ -156,43 +164,11 @@ void CombatHud::drawList(const CombatHudFrame& frame) {
 
 void CombatHud::drawShip(const CombatHudShip& ship, glm::vec4 area) {
     if (ship.definitionKey.empty() || !ship.voxels) return;
-    const Layout& shape = layout(ship.definitionKey);
-    if (shape.voxels.empty()) return;
-    std::unordered_map<std::uint64_t, float> alive;
-    const auto key = [](glm::ivec3 c) {
-        return (static_cast<std::uint64_t>(c.x & 0xFFFFF) << 40) |
-            (static_cast<std::uint64_t>(c.y & 0xFFFFF) << 20) | static_cast<std::uint64_t>(c.z & 0xFFFFF);
-    };
-    for (const auto& voxel : *ship.voxels) {
-        alive[key(voxel.cell)] = voxel.maxHP > 0 ? glm::clamp(voxel.hp / voxel.maxHP, 0.0f, 1.0f) : 1.0f;
-    }
-
-    const float yaw = static_cast<float>(glfwGetTime()) * 0.35f, tilt = 0.55f;
-    const float c = std::cos(yaw), s = std::sin(yaw);
-    struct Projected { glm::vec2 screen; float nearness; glm::vec3 color; float alpha; };
-    std::vector<Projected> projected;
-    projected.reserve(shape.voxels.size());
-    for (const auto& voxel : shape.voxels) {
-        const glm::vec3 p = glm::vec3(voxel.cell) - shape.center;
-        const float x = p.x * c + p.z * s, z = -p.x * s + p.z * c;
-        const auto it = alive.find(key(voxel.cell));
-        const bool present = it != alive.end();
-        // Damaged voxels dim towards the hull colour; destroyed ones glow red.
-        const glm::vec3 color = present ? voxel.color * (0.45f + 0.55f * it->second) : Destroyed;
-        projected.push_back({{x, p.y * std::cos(tilt) - z * std::sin(tilt)},
-            z * std::cos(tilt) + p.y * std::sin(tilt), color, present ? 1.0f : 0.55f});
-    }
-    std::sort(projected.begin(), projected.end(),
-        [](const auto& a, const auto& b) { return a.nearness < b.nearness; });
-
-    const float unit = std::min(area.w, area.z * m_aspect) / (2.0f * shape.radius);
-    const glm::vec2 middle(area.x + area.z * 0.5f, area.y + area.w * 0.5f);
-    const float size = unit * 1.15f;
-    for (const auto& voxel : projected) {
-        const glm::vec2 p = middle + glm::vec2(voxel.screen.x * unit / m_aspect, -voxel.screen.y * unit);
-        rectangle({p.x - size / m_aspect * 0.5f, p.y - size * 0.5f, size / m_aspect, size},
-            voxel.color, voxel.alpha);
-    }
+    m_preview.show(damageCells(model(ship.definitionKey), *ship.voxels));
+    m_preview.view.area = area;
+    m_preview.view.aspect = m_aspect;
+    m_preview.view.orientation = ShipView::turned(static_cast<float>(glfwGetTime()) * 0.35f, 0.55f);
+    m_preview.draw();
 }
 
 void CombatHud::drawPanel(const CombatHudFrame& frame) {

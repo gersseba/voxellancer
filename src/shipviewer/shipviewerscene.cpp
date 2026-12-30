@@ -1,29 +1,17 @@
 #include "shipviewerscene.h"
 
-#include <algorithm>
-#include <cmath>
 #include <exception>
-#include <vector>
+#include <utility>
 
 #include <glm/gtc/constants.hpp>
 
-#include <glow/Program.h>
-
 #include "camera/camera.h"
 #include "display/rendering/skybox.h"
-#include "property/property.h"
-#include "resource/clusterloader.h"
-#include "ui/functionalcolor.h"
-#include "voxel/voxel.h"
-#include "voxel/voxelcluster.h"
-#include "voxel/voxelrenderer.h"
 
 
 ShipViewerScene::ShipViewerScene():
-    m_voxelRenderer(VoxelRenderer::instance()),
     m_skybox(new Skybox()),
-    m_center(0.0f),
-    m_radius(1.0f),
+    m_preview(new ShipPreview()),
     m_zoom(1.0f),
     m_functional(false),
     m_top(false)
@@ -34,38 +22,20 @@ ShipViewerScene::ShipViewerScene():
 ShipViewerScene::~ShipViewerScene() = default;
 
 bool ShipViewerScene::load(const std::string& path) {
-    std::vector<Voxel*> source;
+    ShipModel model;
     try {
-        ClusterLoader().load(path, &source);
+        model = ShipModel::load(path);
     } catch (const std::exception& exception) {
         m_error = path + ": " + exception.what();
-        for (Voxel* voxel : source) delete voxel;
         return false;
     }
-    if (source.empty()) {
+    if (model.voxels.empty()) {
         m_error = path + ": no voxels";
         return false;
     }
-
-    std::unique_ptr<VoxelCluster> visual(new VoxelCluster(1.0f));
-    std::unique_ptr<VoxelCluster> functional(new VoxelCluster(1.0f));
-    glm::ivec3 low(source.front()->cell());
-    glm::ivec3 high(low);
-    for (Voxel* voxel : source) {
-        visual->addVoxel(new Voxel(voxel->cell(), voxel->visuals().color()));
-        functional->addVoxel(new Voxel(voxel->cell(), functionalVoxelColor(*voxel)));
-        low = glm::min(low, voxel->cell());
-        high = glm::max(high, voxel->cell());
-    }
-    for (Voxel* voxel : source) delete voxel;
-
-    m_center = glm::vec3(low + high) * 0.5f;
-    m_radius = std::max(glm::length(glm::vec3(high - low) + 1.0f) * 0.5f, 1.0f);
-    visual->transform().setCenter(m_center);
-    functional->transform().setCenter(m_center);
-    m_visual = std::move(visual);
-    m_functionalCluster = std::move(functional);
+    m_model = std::move(model);
     m_error.clear();
+    show();
     resetView();
     return true;
 }
@@ -76,6 +46,11 @@ const std::string& ShipViewerScene::error() const {
 
 void ShipViewerScene::setFunctional(bool functional) {
     m_functional = functional;
+    show();
+}
+
+void ShipViewerScene::show() {
+    m_preview->show(m_model, m_functional ? ShipPreview::Colors::Functional : ShipPreview::Colors::Paint);
 }
 
 bool ShipViewerScene::functional() const {
@@ -84,9 +59,10 @@ bool ShipViewerScene::functional() const {
 
 void ShipViewerScene::rotate(float yawRadians, float pitchRadians) {
     // Turn about the screen's vertical and horizontal axes (trackball style).
-    m_orientation = glm::normalize(
+    auto& orientation = m_preview->view.orientation;
+    orientation = glm::normalize(
         glm::angleAxis(yawRadians, glm::vec3(0, 1, 0)) *
-        glm::angleAxis(pitchRadians, glm::vec3(1, 0, 0)) * m_orientation);
+        glm::angleAxis(pitchRadians, glm::vec3(1, 0, 0)) * orientation);
 }
 
 void ShipViewerScene::zoom(float factor) {
@@ -104,16 +80,17 @@ bool ShipViewerScene::topView() const {
 
 void ShipViewerScene::resetView() {
     m_zoom = 1.0f;
-    if (m_top) {
-        m_orientation = glm::angleAxis(glm::half_pi<float>(), glm::vec3(1, 0, 0));
-        return;
-    }
-    m_orientation = glm::angleAxis(0.35f, glm::vec3(1, 0, 0)) *
-        glm::angleAxis(glm::pi<float>() - 0.6f, glm::vec3(0, 1, 0));
+    m_preview->view.orientation = m_top ? ShipView::turned(0, glm::half_pi<float>()) :
+        ShipView::turned(glm::pi<float>() - 0.6f, 0.35f);
 }
 
-float ShipViewerScene::cameraDistance(float fovy) const {
-    return m_radius / std::sin(fovy * 0.5f) * 1.15f * m_zoom;
+void ShipViewerScene::aim(Camera& camera, glm::ivec2 window) {
+    auto& view = m_preview->view;
+    view.aspect = static_cast<float>(window.x) / window.y;
+    view.fovy = camera.fovy();
+    view.distance = 1.15f * m_zoom;
+    view.aim(camera);
+    camera.setViewport(window);
 }
 
 void ShipViewerScene::update(float) {
@@ -121,13 +98,5 @@ void ShipViewerScene::update(float) {
 
 void ShipViewerScene::drawImpl(const Camera& camera) const {
     m_skybox->draw(camera);
-    VoxelCluster* cluster = m_functional ? m_functionalCluster.get() : m_visual.get();
-    if (!cluster) return;
-
-    cluster->transform().setOrientation(m_orientation);
-    cluster->transform().setPosition(glm::vec3(0.0f));
-    m_voxelRenderer->program()->setUniform("lightdir", glm::normalize(glm::vec3(0.4f, 0.6f, 1.0f)));
-    m_voxelRenderer->prepareDraw(camera, false);
-    m_voxelRenderer->draw(*cluster);
-    m_voxelRenderer->afterDraw();
+    m_preview->draw(camera);
 }

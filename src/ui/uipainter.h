@@ -24,6 +24,9 @@ public:
     void draw(const std::function<void()>& content);
     void clipped(glm::vec4 bounds, const std::function<void()>& content);
     float aspect() const { return m_aspect; }
+    // For 3D content inside a screen: the bounds become the viewport, with a fresh depth buffer.
+    // Usable outside of draw(); the surrounding GL state is restored afterward.
+    static void viewport(glm::vec4 bounds, const std::function<void()>& content);
 
     void rectangle(glm::vec4 bounds, glm::vec3 color, float opacity = 1.0f);
     void outline(glm::vec4 bounds, glm::vec3 color, float opacity = 1.0f);

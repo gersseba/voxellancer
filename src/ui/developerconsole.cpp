@@ -17,6 +17,7 @@
 #include "scenarios/weaponrangescenario.h"
 #include "settings/settingsstore.h"
 #include "voxel/specialvoxels/hardpointvoxel.h"
+#include "voxel/voxel.h"
 #include "voxeleffect/combateffects.h"
 #include "world/handler/splash.h"
 #include "world/world.h"
@@ -74,11 +75,11 @@ void DeveloperConsole::updateDeveloper(Ship* ship) {
             bay.add(wanted, 50);
         }
     }
-    m_cells.clear();
+    std::vector<ShipPreview::Cell> cells;
     m_mounts.clear();
     if (ship) {
         for (const auto& entry : ship->voxelMap())
-            m_cells.push_back(entry.first);
+            cells.push_back({entry.first, entry.second->visuals().color()});
         for (const auto& mount : ship->components().hardpoints()) {
             std::uint8_t id = 0;
             if (mount->weapon()) {
@@ -94,16 +95,14 @@ void DeveloperConsole::updateDeveloper(Ship* ship) {
     if (width > 0 && height > 0) m_aspect = static_cast<float>(width) / height;
     if (m_mount >= static_cast<int>(m_mounts.size())) m_mount = -1;
     if (m_mount < 0 && !m_mounts.empty()) m_mount = 0;
-    if (!m_cells.empty()) {
-        glm::vec3 lower(255), upper(0);
-        for (const auto cell : m_cells) {
-            lower = glm::min(lower, glm::vec3(cell));
-            upper = glm::max(upper, glm::vec3(cell));
-        }
-        m_center = (lower + upper) * 0.5f;
-        m_scale = std::min(0.32f, 0.42f/m_aspect) /
-            std::max(1.0f, glm::length(upper - lower));
-    }
+    // The order of a voxel map can change between frames; a sorted list tells whether the ship did.
+    std::sort(cells.begin(), cells.end(), [](const auto& a, const auto& b) {
+        return a.cell.x != b.cell.x ? a.cell.x < b.cell.x :
+            a.cell.y != b.cell.y ? a.cell.y < b.cell.y : a.cell.z < b.cell.z;
+    });
+    m_preview.show(std::move(cells));
+    m_preview.view.area = {0.085f,0.29f,0.49f,0.44f};
+    m_preview.view.aspect = m_aspect;
     layout();
 }
 
@@ -213,9 +212,10 @@ void DeveloperConsole::layout() {
                 WeaponRangeScenario::gunName(i),100+static_cast<int>(i),true});
         m_buttons.push_back({{0.69f,0.855f,0.24f,0.06f},"FIT WEAPON / ENTER",8,m_mount >= 0});
     }
+    m_preview.view.orientation = ShipView::turned(m_rotation,0.55f);
     m_mountPositions.clear();
     for (const auto& mount : m_mounts)
-        m_mountPositions.push_back(project(glm::vec3(mount.cell),{0.33f,0.51f},m_scale));
+        m_mountPositions.push_back(m_preview.view.project(glm::vec3(mount.cell)));
 }
 
 void DeveloperConsole::activate(int id) {
@@ -350,13 +350,6 @@ bool DeveloperConsole::mouse(int button, int action, glm::vec2 pointer) {
     return true;
 }
 
-glm::vec2 DeveloperConsole::project(glm::vec3 cell, glm::vec2 anchor, float scale) const {
-    const auto p = cell - m_center;
-    const float x = p.x*std::cos(m_rotation) + p.z*std::sin(m_rotation);
-    const float z = -p.x*std::sin(m_rotation) + p.z*std::cos(m_rotation);
-    return {anchor.x+x*scale, anchor.y+(-p.y*0.85f+z*0.55f)*scale*m_aspect};
-}
-
 void DeveloperConsole::rectangle(glm::vec4 bounds, glm::vec3 color, float opacity) {
     m_painter.rectangle(bounds, color, opacity);
 }
@@ -371,20 +364,10 @@ void DeveloperConsole::text(const std::string& value, glm::vec2 position,
     m_painter.text(value, position, height, color, width);
 }
 
-void DeveloperConsole::drawShip(glm::vec2 anchor, float scale) {
-    m_lines.clear();
-    for (const auto cell : m_cells) {
-        for (int axis = 0; axis < 3; ++axis) for (int first : {-1,1}) for (int second : {-1,1}) {
-            glm::vec3 a(cell), b(cell);
-            a[axis] -= 0.5f; b[axis] += 0.5f;
-            a[(axis+1)%3] += first*0.5f; b[(axis+1)%3] += first*0.5f;
-            a[(axis+2)%3] += second*0.5f; b[(axis+2)%3] += second*0.5f;
-            for (auto p : {project(a,anchor,scale),project(b,anchor,scale)}) m_lines.push_back({p.x*2-1,1-p.y*2});
-        }
-    }
-    m_painter.lines(m_lines, {0.19f,0.44f,0.52f,0.34f});
-    for (std::size_t i = 0; i < m_mounts.size(); ++i) {
-        const auto p = project(glm::vec3(m_mounts[i].cell),anchor,scale);
+void DeveloperConsole::drawShip() {
+    m_preview.draw();
+    for (std::size_t i = 0; i < m_mountPositions.size(); ++i) {
+        const auto p = m_mountPositions[i];
         const bool selected = static_cast<int>(i) == m_mount;
         rectangle({p.x-0.012f,p.y-0.018f,0.024f,0.036f},selected ? Accent : glm::vec3(0.9f,0.62f,0.26f));
         rectangle({p.x-0.009f,p.y-0.014f,0.018f,0.028f},Panel);
@@ -460,7 +443,7 @@ void DeveloperConsole::drawDeveloper() {
     } else {
         background({0.065f,0.26f,0.53f,0.55f});
         rectangle({0.065f,0.26f,0.53f,0.55f},Panel,0.30f);
-        drawShip({0.33f,0.51f},m_scale);
+        drawShip();
         text(m_mount >= 0 ? "MOUNT "+std::to_string(m_mount+1)+" SELECTED" : "NO WEAPON MOUNTS",
             {0.085f,0.76f},0.017f,Accent,0.49f);
         if (m_mount >= 0) {

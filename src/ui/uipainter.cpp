@@ -130,6 +130,31 @@ void UiPainter::clipped(glm::vec4 bounds, const std::function<void()>& content) 
     content();
 }
 
+void UiPainter::viewport(glm::vec4 b, const std::function<void()>& content) {
+    GLint outer[4];
+    glGetIntegerv(GL_VIEWPORT, outer);
+    const int width = static_cast<int>(std::lround(b.z * outer[2]));
+    const int height = static_cast<int>(std::lround(b.w * outer[3]));
+    if (width <= 0 || height <= 0) return;
+    const GLboolean depth = glIsEnabled(GL_DEPTH_TEST), blend = glIsEnabled(GL_BLEND);
+    GLboolean depthMask;
+    glGetBooleanv(GL_DEPTH_WRITEMASK, &depthMask);
+    {
+        ClipState clip(b);
+        glViewport(outer[0] + static_cast<int>(std::lround(b.x * outer[2])),
+            outer[1] + static_cast<int>(std::lround((1 - b.y - b.w) * outer[3])), width, height);
+        glDepthMask(GL_TRUE);
+        glClear(GL_DEPTH_BUFFER_BIT);
+        glEnable(GL_DEPTH_TEST);
+        glDisable(GL_BLEND);
+        content();
+    }
+    glViewport(outer[0], outer[1], outer[2], outer[3]);
+    glDepthMask(depthMask);
+    if (depth) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
+    if (blend) glEnable(GL_BLEND); else glDisable(GL_BLEND);
+}
+
 void UiPainter::rectangle(glm::vec4 b, glm::vec3 color, float opacity) {
     m_panel->use();
     m_panel->setUniform("panelBounds", glm::vec4(b.x * 2 - 1, 1 - (b.y + b.w) * 2, b.z * 2, b.w * 2));

@@ -4,18 +4,17 @@
 #include <string>
 
 #include <glm/glm.hpp>
-#include <glm/gtc/quaternion.hpp>
 
 #include "display/scene.h"
+#include "ui/shipmodel.h"
+#include "ui/shippreview.h"
 
 class Skybox;
-class VoxelCluster;
-class VoxelRenderer;
 
 /**
  * Renders the skybox and one voxel model that can be turned by the user.
- * The model exists twice: with its visual colors and with its functional
- * (role) colors from data/voxels.ini.
+ * It is shown with its visual colors or with the functional (role) colors
+ * from data/voxels.ini.
  */
 class ShipViewerScene : public Scene {
 public:
@@ -37,8 +36,8 @@ public:
     void zoom(float factor);
     void resetView();
 
-    // Distance at which the whole model fits the given vertical field of view.
-    float cameraDistance(float fovy) const;
+    // Points the camera at the model so that it fits a window of this size.
+    void aim(Camera& camera, glm::ivec2 window);
 
     void update(float deltaSec) override;
 
@@ -46,13 +45,11 @@ protected:
     void drawImpl(const Camera& camera) const override;
 
 private:
-    std::shared_ptr<VoxelRenderer> m_voxelRenderer;
+    void show();
+
     std::unique_ptr<Skybox> m_skybox;
-    std::unique_ptr<VoxelCluster> m_visual;
-    std::unique_ptr<VoxelCluster> m_functionalCluster;
-    glm::quat m_orientation;
-    glm::vec3 m_center;
-    float m_radius;
+    std::unique_ptr<ShipPreview> m_preview;
+    ShipModel m_model;
     float m_zoom;
     bool m_functional;
     bool m_top;

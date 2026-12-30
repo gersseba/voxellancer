@@ -116,7 +116,11 @@ not voxel geometry. No runtime font dependency was added.
 `HUD` now keeps local aim/selection and mission-notification state while
 rendering screen-space controls through `UiPainter`, shared with `CombatHud`.
 The voxel `Hudget` hierarchy and `data/hud/` meshes/fonts have been retired;
-ship-damage previews still visualize actual voxel ship data. See the
+ship-damage previews still visualize actual voxel ship data. Ships shown outside
+of the world (hangar, combat HUD damage panel, developer console and ship viewer)
+all go through `ShipPreview`, which draws a `ShipModel` or live cells with the
+world's `VoxelRenderer` inside a screen rectangle; its `ShipView` maps cells to
+the screen for mount markers and clicks. See the
 [HUD/UI inventory and reusable-component roadmap](8_ui_elements.md) for all
 implemented elements and the gaps before this becomes a full widget library.
 

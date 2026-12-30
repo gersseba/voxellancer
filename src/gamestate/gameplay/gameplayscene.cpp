@@ -61,6 +61,7 @@
 #include "ui/hud/hudoverlay.h"
 #include "ui/contactmarker.h"
 #include "ui/developerconsole.h"
+#include "ui/uipainter.h"
 #include "voxeleffect/combateffects.h"
 #include "voxeleffect/combateffectrenderer.h"
 #include "equipment/weapons/bullet.h"
@@ -615,30 +616,17 @@ void GamePlayScene::updateCombatEffects() {
 
 void GamePlayScene::drawEffectPreview() const {
     if (!m_developerConsole->effectsVisible()) return;
-    GLint viewport[4], scissor[4];
+    constexpr float aspect = 0.28f/0.36f;
+    GLint viewport[4];
     glGetIntegerv(GL_VIEWPORT,viewport);
-    glGetIntegerv(GL_SCISSOR_BOX,scissor);
-    const bool scissorEnabled = glIsEnabled(GL_SCISSOR_TEST);
-    const int x = viewport[0]+static_cast<int>(viewport[2]*0.64f);
-    const int y = viewport[1]+static_cast<int>(viewport[3]*0.31f);
-    const int w = static_cast<int>(viewport[2]*0.28f);
-    const int h = static_cast<int>(viewport[3]*0.36f);
-    if (w <= 0 || h <= 0) return;
-    glViewport(x,y,w,h);
-    glEnable(GL_SCISSOR_TEST);
-    glScissor(x,y,w,h);
-    GLboolean depthMask;
-    glGetBooleanv(GL_DEPTH_WRITEMASK,&depthMask);
-    glDepthMask(GL_TRUE);
-    glClear(GL_DEPTH_BUFFER_BIT);
-    glDepthMask(depthMask);
+    if (viewport[2] <= 0 || viewport[3] <= 0) return;
     const auto view = glm::lookAt(glm::vec3(10,8,18),glm::vec3(0),glm::vec3(0,1,0));
-    const auto projection = glm::perspective(glm::radians(45.0f),static_cast<float>(w)/h,0.1f,100.0f);
-    m_effectRenderer->draw(World::instance()->combatEffects().preview(
-        m_developerConsole->effectGroup(),m_effectPreviewTime),projection*view);
-    glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
-    glScissor(scissor[0],scissor[1],scissor[2],scissor[3]);
-    if (!scissorEnabled) glDisable(GL_SCISSOR_TEST);
+    const auto projection = glm::perspective(glm::radians(45.0f),
+        aspect*viewport[2]/viewport[3],0.1f,100.0f);
+    UiPainter::viewport({0.64f,0.33f,0.28f,0.36f},[&]() {
+        m_effectRenderer->draw(World::instance()->combatEffects().preview(
+            m_developerConsole->effectGroup(),m_effectPreviewTime),projection*view);
+    });
 }
 
 std::optional<voxellancer::protocol::EntityId> GamePlayScene::remoteLeadTarget() const {

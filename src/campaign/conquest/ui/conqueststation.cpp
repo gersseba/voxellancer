@@ -2,7 +2,6 @@
 #include "world/handler/splash.h"
 
 #include <algorithm>
-#include <cmath>
 #include <optional>
 
 #include <GL/glew.h>
@@ -150,32 +149,12 @@ const ShipModel& ConquestStation::model(std::uint8_t hull) {
 
 void ConquestStation::drawShip(const OwnedShip& ship, glm::vec4 area) {
     const ShipModel& shape = model(ship.hull);
-    const float yaw = 0.7f, tilt = 0.55f;
-    const float c = std::cos(yaw), s = std::sin(yaw);
-    const auto project = [&](glm::ivec3 cell) {
-        const glm::vec3 p = glm::vec3(cell) - shape.center;
-        const float x = p.x * c + p.z * s, z = -p.x * s + p.z * c;
-        return glm::vec2(x, p.y * std::cos(tilt) - z * std::sin(tilt));
-    };
-    std::vector<std::pair<float, std::pair<glm::vec2, glm::vec3>>> voxels;
-    for (const auto& voxel : shape.voxels) {
-        const glm::vec3 p = glm::vec3(voxel.cell) - shape.center;
-        voxels.push_back({-p.x * s + p.z * c, {project(voxel.cell),
-            glm::vec3(voxel.color >> 16 & 0xff, voxel.color >> 8 & 0xff, voxel.color & 0xff) / 255.0f}});
-    }
-    std::sort(voxels.begin(), voxels.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-    const float unit = std::min(area.w, area.z * 1.6f) / (2.0f * shape.radius);
-    const glm::vec2 middle(area.x + area.z * 0.5f, area.y + area.w * 0.5f);
-    const float size = unit * 1.2f;
-    for (const auto& entry : voxels) {
-        const glm::vec2 point = middle + glm::vec2(entry.second.first.x * unit / 1.6f,
-            -entry.second.first.y * unit);
-        rectangle({point.x - size / 3.2f, point.y - size / 2.0f, size / 1.6f, size},
-            entry.second.second, 0.95f);
-    }
+    m_preview.show(shape);
+    m_preview.view.area = area;
+    m_preview.view.aspect = m_painter.aspect();
+    m_preview.draw();
     for (std::size_t i = 0; i < shape.mounts.size() && i < ship.weapons.size(); ++i) {
-        const glm::vec2 p = project(shape.mounts[i]);
-        const glm::vec2 point = middle + glm::vec2(p.x * unit / 1.6f, -p.y * unit);
+        const glm::vec2 point = m_preview.view.project(glm::vec3(shape.mounts[i]));
         const glm::vec4 bounds{point.x - 0.012f, point.y - 0.018f, 0.024f, 0.036f};
         rectangle(bounds, m_slot == static_cast<int>(i) ? Warn : Accent, 0.95f);
         text(std::to_string(i + 1), {point.x - 0.004f, point.y - 0.008f}, 0.014f,

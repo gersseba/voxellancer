@@ -7,6 +7,8 @@
 
 #include <glm/glm.hpp>
 #include "protocol/serverprotocol.h"
+#include "ui/shipmodel.h"
+#include "ui/shippreview.h"
 #include "ui/uipainter.h"
 
 struct CombatHudContact {
@@ -49,17 +51,18 @@ public:
     void togglePanel() { m_panelMinimized = !m_panelMinimized; }
     void toggleOwnShip() { m_showOwn = !m_showOwn; }
     static glm::vec2 clearOfOwnShip(glm::vec2 position);
+    // The model in its role colours: damaged voxels are dimmed, missing ones are red ghosts.
+    static std::vector<ShipPreview::Cell> damageCells(const ShipModel& model,
+        const std::vector<voxellancer::protocol::EntityVoxelState>& voxels);
 
 private:
-    struct LayoutVoxel { glm::ivec3 cell; glm::vec3 color; };
-    struct Layout { std::vector<LayoutVoxel> voxels; glm::vec3 center{0}; float radius = 1; };
-
     bool m_listMinimized = false, m_panelMinimized = false, m_showOwn = false;
     float m_aspect = 1.6f;
     UiPainter m_painter;
-    std::unordered_map<std::string, Layout> m_layouts;
+    std::unordered_map<std::string, ShipModel> m_models;
+    ShipPreview m_preview;
 
-    const Layout& layout(const std::string& definitionKey);
+    const ShipModel& model(const std::string& definitionKey);
     void rectangle(glm::vec4 bounds, glm::vec3 color, float opacity = 1.0f);
     void outline(glm::vec4 bounds, glm::vec3 color, float opacity = 1.0f);
     void bar(glm::vec4 bounds, float fraction, glm::vec3 color);

@@ -14,6 +14,7 @@
 #include "campaign/conquest/conquestsession.h"
 #include "etc/contextdependant.h"
 #include "ui/shipmodel.h"
+#include "ui/shippreview.h"
 #include "ui/uipainter.h"
 
 namespace glow { class Texture; }
@@ -52,6 +53,7 @@ private:
     enum class Filter : std::uint8_t { Guns, Rockets, Shields, Energy, Mods };
     Filter m_filter = Filter::Guns;
     std::unordered_map<std::uint8_t, ShipModel> m_models;
+    ShipPreview m_preview;
     // The bar shows the crew market, the news of the base and the surroundings, or the pressure heat map.
     int m_barView = 0;
 
