@@ -41,7 +41,7 @@ struct FactionInfo {
     Alignment alignment;
     Role role;              // Role::None for major factions
     glm::vec3 color;
-    const char* hull;       // roster ship (never `legacy`) that stands for its fleets on the map
+    const char* hull;       // roster ship that stands for its fleets on the map
 };
 
 const std::vector<FactionInfo>& allFactions();

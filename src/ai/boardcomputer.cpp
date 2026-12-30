@@ -204,15 +204,13 @@ void BoardComputer::shootBulletsAtTargets(
                 return std::none_of(hardpoints.begin(), hardpoints.end(),
                     [&selection](const std::shared_ptr<Hardpoint>& hardpoint) {
                         return hardpoint && hardpoint.get() == selection.hardpoint &&
-                            hardpoint->weapon() &&
-                            hardpoint->weapon()->type() == WeaponType::Gun;
+                            hardpoint->weapon();
                     });
             }),
         m_gunTargetSelections.end());
 
     for (const std::shared_ptr<Hardpoint>& hardpoint : hardpoints) {
-        if (!hardpoint || !hardpoint->weapon() ||
-            hardpoint->weapon()->type() != WeaponType::Gun) {
+        if (!hardpoint || !hardpoint->weapon()) {
             continue;
         }
 
@@ -332,11 +330,7 @@ Handle<WorldObject> BoardComputer::selectGunTarget(
         : (current ? currentTarget : Handle<WorldObject>());
 }
 
-void BoardComputer::shootRockets(WorldObject* target) {
-    m_worldObject->components().fireAtObject(target);
-}
-
-void BoardComputer::shootBayRockets(WorldObject* target, float accuracy) {
+void BoardComputer::shootRockets(WorldObject* target, float accuracy) {
     m_worldObject->components().launchRocketAi(target, accuracy);
 }
 

@@ -25,10 +25,7 @@ RocketTuning::RocketTuning(std::uint8_t rocket):
 }
 
 const std::string& RocketTuning::name() const {
-    static std::string names[rockets::TypeCount];
-    auto& name = names[m_rocket];
-    if (name.empty()) name = rockets::defaults(m_rocket).name;
-    return name;
+    return rockets::defaults(m_rocket).name;
 }
 
 void RocketTuning::set(std::size_t index, float value) {

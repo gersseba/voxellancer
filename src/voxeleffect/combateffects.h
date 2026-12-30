@@ -18,8 +18,8 @@
 
 class CombatEffectSettings {
 public:
-    static constexpr std::size_t GunCount = 10, HullShield = 10, SphereShield = 11,
-        Global = 12, GroupCount = 13;
+    static constexpr std::size_t GunCount = 6, HullShield = 6, SphereShield = 7,
+        Global = 8, GroupCount = 9;
     enum GunField { MuzzleSize, MuzzleTime, MuzzleLight, ProjectileSize, ProjectileLength,
         TrailLength, TrailTime, TrailSegments, ImpactSize, ImpactTime, SparkCount, Hue, RecoilDistance };
     enum ShieldField { IdleLight, CellSize, SweepPeriod, SweepLight, HitLight, HitRadius,

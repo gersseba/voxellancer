@@ -49,7 +49,7 @@
 
 
 Gun::Gun(const std::string& equipmentKey):
-    Weapon(WeaponType::Gun, equipmentKey),
+    Weapon(equipmentKey),
     m_bulletSpeed(100)
 {
 }
@@ -132,7 +132,7 @@ void Gun::fireAtPoint(const glm::vec3& point, bool checkFriendlyFire,
             const auto direction = safeNormalize(point-hardpoint()->voxel()->position(),glm::vec3(0,0,-1));
             world->combatEffects().fire(*effect,hardpoint()->voxel()->position() +
                 direction*bulletSpawnOffset(),direction,owner->transform().scale(),world->entityId(owner));
-            if (world->player().ship() == owner && (*effect == 2 || *effect == 3 || *effect == 4 || *effect == 8))
+            if (world->player().ship() == owner && (*effect == 2 || *effect == 3 || *effect == 4))
                 world->combatEffects().kick(0.35f);
         }
     }
@@ -216,8 +216,7 @@ void Gun::setupBullet(Bullet* bullet, const glm::vec3& point) {
 
     bullet->launchVelocity = firingWorldObject->physics().speed().directional();
     bullet->physics().setSpeed(Speed(
-        bulletDirection * bulletSpeed() + (bullet->profile.enabled
-            ? bullet->launchVelocity : glm::vec3(0)),
+        bulletDirection * bulletSpeed() + bullet->launchVelocity,
         bulletTransform.orientation() * glm::vec3(0, 0, 5.0f)
     ));
 
@@ -257,6 +256,6 @@ float Gun::bulletLifetime() const {
 }
 
 float Gun::bulletSpawnOffset() const {
-    const float clearance = m_profile.enabled ? m_hardpoint->components()->worldObject()->transform().scale() : 0;
+    const float clearance = m_hardpoint->components()->worldObject()->transform().scale();
     return m_bulletLength / 2.0f + m_spawnDistance + clearance;
 }

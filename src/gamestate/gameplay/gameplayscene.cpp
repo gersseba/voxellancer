@@ -672,13 +672,12 @@ std::optional<CrosshairAim> GamePlayScene::remoteAimPoint(
 
     float range = std::numeric_limits<float>::infinity();
     for (const auto& slot : content->equipment) {
-        if (slot.kind != voxellancer::protocol::EquipmentSlotKind::Weapon ||
-            Property<std::string>::get(slot.equipmentKey + ".general.type") != "gun") continue;
+        if (slot.kind != voxellancer::protocol::EquipmentSlotKind::Weapon) continue;
         const std::string bullet = Property<std::string>(slot.equipmentKey + ".general.bullet");
         const float travel = Property<float>(bullet + ".general.speed").get() *
             Property<float>(bullet + ".general.lifetime").get();
         const auto profile = WeaponProfile::load(bullet);
-        range = std::min(range, profile.enabled ? std::min(travel, profile.range) : travel);
+        range = std::min(range, std::min(travel, profile.range));
     }
     if (!std::isfinite(range)) range = Property<float>("general.infinityAimDistance");
     const Ray ray(origin, direction);
@@ -724,7 +723,6 @@ void GamePlayScene::drawRemoteContacts(const Camera& camera) const {
         float lifetime;
         float range;
         float spawnOffset;
-        bool inheritsVelocity;
     };
     std::vector<GunCue> guns;
     if (showLead) {
@@ -736,8 +734,7 @@ void GamePlayScene::drawRemoteContacts(const Camera& camera) const {
             proxy->second->cluster) {
             const glm::vec3 center = proxy->second->cluster->transform().center();
             for (const auto& slot : content->equipment) {
-                if (slot.kind != voxellancer::protocol::EquipmentSlotKind::Weapon ||
-                    Property<std::string>::get(slot.equipmentKey + ".general.type") != "gun") {
+                if (slot.kind != voxellancer::protocol::EquipmentSlotKind::Weapon) {
                     continue;
                 }
                 const std::string bullet = Property<std::string>(slot.equipmentKey + ".general.bullet");
@@ -760,8 +757,8 @@ void GamePlayScene::drawRemoteContacts(const Camera& camera) const {
                     actor->position + actor->orientation * ((glm::vec3(slot.cell) - center) * actor->scale),
                     actor->orientation * glm::normalize(Property<glm::vec3>(group + "direction").get()),
                     Property<float>(group + "fieldOfAim"),
-                    speed, lifetime, profile.enabled ? profile.range : speed * lifetime,
-                    offset->second + (profile.enabled ? actor->scale : 0.0f), profile.enabled});
+                    speed, lifetime, profile.range,
+                    offset->second + actor->scale});
             }
         }
     }
@@ -847,7 +844,7 @@ void GamePlayScene::drawRemoteContacts(const Camera& camera) const {
         for (const auto& gun : guns) {
             point = HardpointAimHelper::interceptPoint(gun.muzzle,
                 targetPoint, contact.directionalVelocity -
-                    (gun.inheritsVelocity ? actor->directionalVelocity : glm::vec3(0.0f)),
+                    actor->directionalVelocity,
                 gun.speed, gun.lifetime, gun.range, gun.spawnOffset);
             if (point && glm::dot(glm::normalize(*point - gun.muzzle), gun.direction) >=
                 std::cos(gun.fieldOfAim)) break;
@@ -1320,7 +1317,7 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
 #endif
         if (const auto* range = m_gamePlay.weaponRange(); range && !m_developerConsole->developerVisible()) {
             UiFont::instance()->drawScreen(
-                "WEAPON RANGE / 1-9 SELECT / 9 TOGGLE / 0 RESET / F2 ARMORY",
+                "WEAPON RANGE / 1-8 SELECT / 0 RESET / F2 ARMORY",
                 {0.5f, 0.08f}, 0.017f, glm::vec4(1), FontAlign::CENTER, 0.9f);
             if (range->showSelection()) {
                 UiFont::instance()->drawScreen(

@@ -341,7 +341,6 @@ void SimulationSession::applyInputCommands(std::uint64_t tick) {
             if ((command->buttons & FireSecondary) != 0) {
                 WorldObject* target = m_world.worldObject(command->target);
                 if (target == ship) target = nullptr;
-                if (target != nullptr) ship->components().fireAtObject(target);
                 ship->components().launchRocket(target);
             }
         }

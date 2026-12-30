@@ -142,48 +142,35 @@ Ini Objects
  * candle
  * enginemk1
  * enginemk3
- * loudengine
- * mginemk1
- * piratethruster
- * piratethrusterheavy
+ * rocketthrusteragile
+ * rocketthrusterheavy
  * rocketthrustermk1
- * superslowengine
 
 
 ## bullets
 
- * gunbullet
- * ionbullet
- * pulselaser_bullet
- * railgunbullet
- * snowball
+ * barrage_bullet, disruptor_bullet, heavyautocannon_bullet, kineticrailgun_bullet,
+   plasmamortar_bullet, pulselaser_bullet, pulselasermk2_bullet, scattercannon_bullet
+ * rocket_torpedo_child (what a torpedo splits into)
+
+Every bullet needs an `[impact]` group with its range and damage.
 
 
 ## rockets
 
- * hornet
+ * rocket_barrage, rocket_dart, rocket_hydra, rocket_seeker, rocket_stinger, rocket_torpedo
+
+A rocket INI in `data/equipment/projectiles/` holds all its stats: `[general]` `speed`
+and `cooldownTime`, `[impact]` `range`, `damage` (whole warhead) and `radius`,
+`[homing]` `turnRate` and `seekerCone` (omit the group for an unguided rocket),
+`[launcher]` `tier` and `size`, and `[shop]` `name`, `price` and `foundOnly`.
+`src/equipment/rocketcatalog.cpp` lists the types.
 
 
 ## guns
 
- * gun
- * ioncannon
- * pulselaser
- * railgun
- * snowcanon
-
-
-## rocketlaunchers
-
- * hornetlauncher
-
-
-## worldobjects
-
- * banner
- * cake
- * idareyou
- * missionstart
+ * barrage, disruptor, heavyautocannon, kineticrailgun, plasmamortar, pulselaser,
+   pulselasermk2, scattercannon
 
 
 ## ships
@@ -194,13 +181,8 @@ Ini Objects
    (faction `alliance`)
  * barge, cutlass, dray, liberator, marauder, needle, reaver, rigger, scrapper, warlord
    (faction `outlaws`)
- * basicship, bastion, eagle, flyingtortress, kestrel, lumen, mistral, mox,
-   piratefrigatte, pirategunboat, pirateheavy, piratelight, smallpolice,
-   specialbasicship and startortress (faction `legacy`)
 
-Each ship's `[general] faction` names its roster. `legacy` marks ships outside
-every faction roster: they stay usable in scenarios and scripts, but
-never in the conquest campaign.
+Each ship's `[general] faction` names its roster.
 
 
 ## colorcodess

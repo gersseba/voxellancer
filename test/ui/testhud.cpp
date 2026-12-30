@@ -60,8 +60,8 @@ go_bandit([]() {
 
         it("selects a local contact and retains lead alignment without voxel HUD objects", []() {
             auto& world = *World::instance();
-            auto* own = WorldObjectBuilder("basicship", world).buildShip();
-            auto* target = WorldObjectBuilder("basicship", world).buildShip();
+            auto* own = WorldObjectBuilder("bolt", world).buildShip();
+            auto* target = WorldObjectBuilder("bolt", world).buildShip();
             own->transform().setPosition({0, 0, 30});
             target->transform().setPosition({0, 0, -100});
             target->info().setShowOnHud(true);

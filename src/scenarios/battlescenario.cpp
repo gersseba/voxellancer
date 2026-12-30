@@ -43,10 +43,10 @@ void BattleScenario::populateWorld() {
 
     glow::debug("Create WorldObjects");
 
-    Ship *playerShip = worldObjectBuilder("mox").buildShip();
+    Ship *playerShip = worldObjectBuilder("bolt").buildShip();
     m_playerShip = playerShip;
     playerShip->transform().setPosition(glm::vec3(0, 0, 10));
-    playerShip->info().setName("basicship");
+    playerShip->info().setName("BOLT");
     playerShip->info().setShowOnHud(false);
     playerShip->info().setCanLockOn(false);
 
@@ -58,22 +58,15 @@ void BattleScenario::populateWorld() {
 #endif
 
     // create enemy ai driven ship
-    Ship *aitester = worldObjectBuilder("basicship").buildShip();
+    Ship *aitester = worldObjectBuilder("scrapper").buildShip();
     aitester->transform().setPosition(glm::vec3(0, 0, 10));
 
-    aitester->info().setName("basicship");
+    aitester->info().setName("BOLT");
     aitester->info().setShowOnHud(false);
     aitester->character()->setTask(std::make_shared<FightTask>(aitester->boardComputer(), std::vector<Handle<WorldObject>>{ playerShip->handle<WorldObject>() }));
 
     //m_world->god().scheduleSpawn(aitester);
 
-
-    WorldObject* banner = worldObjectBuilder("banner").buildWorldObject();
-    banner->transform().setScale(30.0f);
-    banner->transform().move(glm::vec3(0, 0, -600));
-    banner->info().setShowOnHud(false);
-    banner->info().setCanLockOn(false);
-    //m_world->god().scheduleSpawn(banner);
 
     // create two opposing enemy forces
     populateBattle(3, 3);
@@ -86,7 +79,7 @@ void BattleScenario::populateBattle(int numberOfEnemies1, int numberOfEnemies2) 
     std::vector<Ship*> fleet1;
     std::vector<Ship*> fleet2;
     for (int e = 0; e < numberOfEnemies1; e++) {
-        Ship *ship = worldObjectBuilder("basicship").buildShip();
+        Ship *ship = worldObjectBuilder("scrapper").buildShip();
         float r = 600;
         ship->transform().move(RandVec3::rand(0.0f, r) + glm::vec3(-200, 0, -200));
 
@@ -98,7 +91,7 @@ void BattleScenario::populateBattle(int numberOfEnemies1, int numberOfEnemies2) 
         fleet2.push_back(ship);
     }
     for (int e = 0; e < numberOfEnemies2; e++) {
-        Ship *ship = worldObjectBuilder("basicship").buildShip();
+        Ship *ship = worldObjectBuilder("scrapper").buildShip();
         float r = 600;
         ship->transform().move(RandVec3::rand(0.0f, r) + glm::vec3(200, 0, -200));
         ship->info().setName("enemy1");
@@ -115,7 +108,7 @@ void BattleScenario::populateBattle(int numberOfEnemies1, int numberOfEnemies2) 
 }
 
 void BattleScenario::spawnCapital(const std::vector<Ship*>& enemies) {
-    Ship *ship = worldObjectBuilder("lumen").buildShip();
+    Ship *ship = worldObjectBuilder("liberator").buildShip();
     ship->info().setShowOnHud(true);
     ship->info().setCanLockOn(true);
 

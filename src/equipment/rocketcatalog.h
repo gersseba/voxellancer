@@ -4,28 +4,32 @@
 #include <cstdint>
 #include <string>
 
-// The rockets of the single rocket launcher mount. A launcher of Mk N fires every rocket of tier <= N.
+// The rockets of the single rocket launcher mount, authored in data/equipment/projectiles/rocket_<key>.ini. A launcher of Mk N fires every rocket of tier <= N.
 // See the rocket concept: each rocket type has its own cooldown, range and homing; the launcher Mk
 // only speeds the cooldown up and adds capacity.
 namespace rockets {
 
 constexpr std::uint8_t TypeCount = 6;
 
+// Warhead damage is hull damage in voxel HP (a voxel has 50, a Pulse Laser shot 25) that the splash
+// walk gives each voxel within one cell of the impact and that falls off to 0 one cell beyond the
+// blast radius. A rocket costs about 3 % (Mk I) to 12 % (Mk IV) of the launcher per 250 damage, like
+// Freelancer's ammunition, so the heavier the warhead the more each point of damage costs.
 struct Type {
-    const char* key;
-    const char* name;
-    std::uint8_t tier;          // lowest launcher Mk that fires it
-    float damage;               // total warhead damage (hull HP), shared over the voxels of its blast sphere
+    std::string key;
+    std::string name;
+    std::uint8_t tier = 0;          // lowest launcher Mk that fires it
+    float damage = 0;               // total warhead damage (hull HP), shared over the voxels of its blast sphere
     float range;
     float speed;
-    float turnRate;             // multiplies the rocket engine's angular acceleration; 0 = unguided
-    float seekerCone;           // half angle in degrees within which it acquires a target; 0 = unguided
-    std::uint8_t size;          // capacity it takes
-    float cooldown;             // seconds
-    std::uint32_t price;        // per rocket
-    const char* projectile;     // projectile INI key
-    bool foundOnly;             // never sold (none yet)
-    float blast;                // splash radius in voxel cells; the damage falls off to 0 one cell beyond it
+    float turnRate = 0;             // multiplies the rocket engine's angular acceleration; 0 = unguided
+    float seekerCone = 0;           // half angle in degrees within which it acquires a target; 0 = unguided
+    std::uint8_t size = 0;          // capacity it takes
+    float cooldown = 0;             // seconds
+    std::uint32_t price = 0;        // per rocket
+    std::string projectile;     // projectile INI key
+    bool foundOnly = false;             // never sold (none yet)
+    float blast = 0;                // splash radius in voxel cells; the damage falls off to 0 one cell beyond it
 };
 
 const Type& type(std::uint8_t id);

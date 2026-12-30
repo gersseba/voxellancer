@@ -96,8 +96,6 @@ public:
     void fireGunsAtCrosshair(const glm::vec3& point, bool checkFriendlyFire);
     void fireGunsWithLead(WorldObject& target, bool checkFriendlyFire);
 
-    void fireAtObject(WorldObject* worldObject);
-
     // The rocket launcher mount: a bay of rockets fired from the ship's nose, the target optional.
     // launchRocket fires the next rocket in inventory order (false while cooling down or empty);
     // launchRocketAi only fires when the AI judges the shot worth it, judging worse with low accuracy.

@@ -1829,7 +1829,6 @@ go_bandit([] {
                     AssertThat(hullByKey(info->hull) < HullCount, IsTrue());
                 }
             }
-            AssertThat(WorldObjectBuilder::faction("mox"), Equals(std::string("legacy")));
         });
     });
 

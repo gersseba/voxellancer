@@ -1,5 +1,6 @@
 #include "splitrocket.h"
 
+#include <cmath>
 #include <glow/logging.h>
 
 #include <stdexcept>
@@ -130,6 +131,9 @@ void SplitRocket::spawnChildren() {
         if (owningWorld == nullptr) {
             throw std::logic_error("Split rocket is not attached to a world.");
         }
+        // The children share the warhead; the blast volume is divided too, so each still hits as hard at its centre.
+        const float childWarhead = warheadDamage() / m_childrenCount;
+        const float childBlast = splashRadius() / std::cbrt(static_cast<float>(m_childrenCount));
         for (int i = 0; i < m_childrenCount; i++) {
             WorldObject* child =
                 WorldObjectBuilder(m_childrenType, *owningWorld).build();
@@ -150,11 +154,18 @@ void SplitRocket::spawnChildren() {
 
             if (child->objectType() == WorldObjectType::Rocket) {
                 static_cast<Rocket*>(child)->setCreator(m_creator);
+                child->setWarheadDamage(childWarhead);
+                child->setSplashRadius(childBlast);
                 static_cast<Rocket*>(child)->setTarget(m_targetHandle.get());
             }
 
             if (child->objectType() == WorldObjectType::Bullet) {
-                static_cast<Bullet*>(child)->setCreator(m_creator);
+                Bullet* bullet = static_cast<Bullet*>(child);
+                bullet->setCreator(m_creator);
+                if (childWarhead > 0) {
+                    bullet->profile.shield = bullet->profile.armor = bullet->profile.normal = childWarhead;
+                    bullet->profile.radius = childBlast;
+                }
             }
 
 

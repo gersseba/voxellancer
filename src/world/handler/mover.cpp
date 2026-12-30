@@ -54,25 +54,21 @@ void Mover::moveWorldObjects(float deltaSec) {
     });
     for (auto* object : objects) {
         m_tickAccelerations.emplace(object,object->physics().acceleration().directional());
-        const auto* projectile = dynamic_cast<Projectile*>(object);
-        if (!projectile || !projectile->profile.enabled)
+        if (object->objectType() != WorldObjectType::Bullet)
             object->physics().prepareMove(deltaSec);
     }
     std::vector<std::pair<WorldObject*, glm::vec3>> projectileStartPositions;
 
     for (WorldObject *worldObject : objects) {
-        auto* projectile = dynamic_cast<Projectile*>(worldObject);
-        if (projectile && projectile->profile.enabled) {
+        if (worldObject->objectType() == WorldObjectType::Bullet) {
             continue;
         }
-        if (worldObject->objectType() == WorldObjectType::Bullet ||
-            worldObject->objectType() == WorldObjectType::Rocket) {
+        if (worldObject->objectType() == WorldObjectType::Rocket) {
             projectileStartPositions.emplace_back(
                 worldObject, worldObject->transform().position());
         }
         std::list<VoxelCollision>* collisionsPointer = nullptr;
-        if (worldObject->objectType() == WorldObjectType::Bullet ||
-            worldObject->objectType() == WorldObjectType::Rocket) {
+        if (worldObject->objectType() == WorldObjectType::Rocket) {
             BenchmarkCpuScope scope(BenchmarkMetric::ProjectileMovement);
             collisionsPointer = &worldObject->physics().movePrepared(deltaSec,this);
         } else {
@@ -173,9 +169,8 @@ void Mover::applyShieldHullImpacts() {
 void Mover::moveProfiledProjectiles(float deltaSec) {
     std::vector<Projectile *> projectiles;
     for (auto *object : m_world.worldObjects()) {
-        auto *projectile = dynamic_cast<Projectile *>(object);
-        if (projectile && projectile->profile.enabled)
-            projectiles.push_back(projectile);
+        if (object->objectType() == WorldObjectType::Bullet)
+            projectiles.push_back(static_cast<Projectile *>(object));
     }
     std::sort(projectiles.begin(), projectiles.end(), [this](const auto *a, const auto *b) {
         return m_world.entityId(a)->index < m_world.entityId(b)->index;

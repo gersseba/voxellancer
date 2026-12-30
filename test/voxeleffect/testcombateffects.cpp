@@ -77,11 +77,11 @@ go_bandit([]() {
         it("keeps default projectile trails compact near the firing ship",[]() {
             CombatEffects effects;
             effects.beginProjectiles();
-            effects.projectile({1,1},6,{0,0,0},{0,0,-1});
+            effects.projectile({1,1},5,{0,0,0},{0,0,-1});
             effects.endProjectiles();
             effects.advance(0.02f);
             effects.beginProjectiles();
-            effects.projectile({1,1},6,{0,0,-20},{0,0,-1});
+            effects.projectile({1,1},5,{0,0,-20},{0,0,-1});
             effects.endProjectiles();
 
             const auto& boxes = effects.build({0,0,10});

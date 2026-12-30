@@ -46,12 +46,10 @@ HardpointAimHelper::HardpointAimHelper(Hardpoint* hardpoint, WorldObject* target
             m_hasTargetPoint = false;
     }
     m_targetSpeed = m_targetObject->physics().speed().directional();
-    if (gun.profile().enabled)
-        m_targetSpeed -= m_hardpoint->components()->worldObject()->physics().speed().directional();
+    m_targetSpeed -= m_hardpoint->components()->worldObject()->physics().speed().directional();
     m_bulletSpeed = gun.bulletSpeed();
     m_bulletLifetime = gun.bulletLifetime();
-    m_bulletRange = gun.profile().enabled ? gun.profile().range :
-        m_bulletSpeed*m_bulletLifetime;
+    m_bulletRange = gun.profile().range;
     m_spawnOffset = accountForSpawnOffset ? gun.bulletSpawnOffset() : 0.0f;
 }
 

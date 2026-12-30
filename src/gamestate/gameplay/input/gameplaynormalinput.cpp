@@ -191,7 +191,6 @@ void GamePlayNormalInput::applyUpdates() {
 
     if (m_rocketUpdate && !remotePreviewActive &&
         World::instance()->player().ship()) {
-        World::instance()->player().ship()->components().fireAtObject(World::instance()->player().ship()->targetObject());
         World::instance()->player().ship()->components().launchRocket(World::instance()->player().ship()->targetObject());
     }
     const bool fireRockets = m_rocketUpdate;

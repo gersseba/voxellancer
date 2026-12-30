@@ -112,7 +112,7 @@ void LargeCombatScenario::populateLargeCombat() {
         std::vector<glm::vec3> positions;
         positions.reserve(m_shipsPerTeam);
         for (int i = 0; i < m_shipsPerTeam; ++i) {
-            Ship* ship = WorldObjectBuilder("basicship", *m_world).buildShip();
+            Ship* ship = WorldObjectBuilder("bolt", *m_world).buildShip();
             const float yaw = team == 0 ? -glm::half_pi<float>() : glm::half_pi<float>();
             const glm::vec3 position = randomClusterPosition(
                 team, generator, directionComponent, radiusDistribution, positions, clusterRadius);

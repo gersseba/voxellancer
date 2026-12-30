@@ -242,7 +242,8 @@ void DeveloperConsole::activate(int id) {
     if (id == 51) configuration().reset();
     if (id == 52) {
         m_effects = !m_effects; m_tuning = false; m_rockets = false;
-        if (m_effects) m_effectGroup = m_weapon-1;
+        if (m_effects) m_effectGroup = CombatEffectSettings::gun(WeaponRangeScenario::gunKey(
+            std::min(m_weapon, static_cast<int>(WeaponRangeScenario::GunCount)) - 1)).value_or(CombatEffectSettings::Global);
         m_slider = -1; m_tuningField = 0;
     }
     if ((m_rockets || (m_tuning && !m_effects)) && (id == 53 || id == 54)) {

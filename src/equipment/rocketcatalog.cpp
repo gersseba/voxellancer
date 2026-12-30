@@ -1,41 +1,76 @@
 #include "rocketcatalog.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
+#include <stdexcept>
 
 #include "gear.h"
+#include "property/property.h"
 
 namespace rockets {
 
 namespace {
     constexpr std::uint32_t LauncherBasePrice = 150;
 
-    // Warhead damage is hull damage in voxel HP (a voxel has 50, a Pulse Laser shot 25) that the
-    // splash walk gives each voxel within one cell of the impact and that falls off to 0 one cell beyond the blast radius. A rocket costs about 3 % (Mk I) to 12 %
-    // (Mk IV) of the launcher per 250 damage, like Freelancer's ammunition, so the heavier the
-    // warhead the more each point of damage costs.
-    const Type Defaults[TypeCount]{
-        //  key         name              tier dmg    range speed turn  cone size cd    price proj           found
-        {"dart",       "DART",           1,  970.0f,  600, 180, 1.0f, 30, 1, 1.2f,    6, "hornet",     false, 1.0f},
-        {"barrage",    "BARRAGE ROCKET", 1,  110.0f,  500, 300, 0.0f,  0, 1, 0.2f,    2, "rocket_barrage", false, 0.5f},
-        {"stinger",    "STINGER",        2,  730.0f,  450, 200, 3.0f, 60, 1, 0.6f,    5, "rocket_stinger", false, 1.0f},
-        {"seeker",     "SEEKER",         3,  6200.0f, 1400, 220, 0.5f, 15, 2, 3.0f,   30, "rocket_seeker", false, 2.0f},
-        {"hydra",      "HYDRA",          3,  10700.0f,  900, 160, 0.8f, 25, 2, 2.5f,   50, "hydra",      false, 3.0f},
-        {"torpedo",    "TORPEDO",        4, 65000.0f, 1000, 140, 0.7f, 10, 4, 5.0f,  250, "moxtar",     false, 4.0f},
+    // The position is the rocket's id, which savegames and the protocol store: only append.
+    const std::array<std::string, TypeCount> Keys{{
+        "dart", "barrage", "stinger", "seeker", "hydra", "torpedo"
+    }};
+
+    Type load(const std::string& key) {
+        Type t;
+        t.key = key;
+        t.projectile = "rocket_" + key;
+        const std::string& root = t.projectile;
+        const int tier = Property<int>(root + ".launcher.tier"), size = Property<int>(root + ".launcher.size");
+        const int price = Property<int>(root + ".shop.price");
+        t.name = Property<std::string>(root + ".shop.name").get();
+        t.damage = Property<float>(root + ".impact.damage");
+        t.blast = Property<float>(root + ".impact.radius");
+        t.range = Property<float>(root + ".impact.range");
+        t.speed = Property<float>(root + ".general.speed");
+        t.cooldown = Property<float>(root + ".general.cooldownTime");
+        t.turnRate = Property<float>(root + ".homing.turnRate", 0);
+        t.seekerCone = Property<float>(root + ".homing.seekerCone", 0);
+        t.foundOnly = Property<bool>(root + ".shop.foundOnly", false);
+        for (float value : {t.damage, t.range, t.speed, t.cooldown})
+            if (!std::isfinite(value) || value <= 0) throw std::invalid_argument("Invalid rocket profile: " + key);
+        for (float value : {t.blast, t.turnRate, t.seekerCone})
+            if (!std::isfinite(value) || value < 0) throw std::invalid_argument("Invalid rocket profile: " + key);
+        if (tier < 1 || tier > MaxTier || size < 1 || size > 255 || price <= 0)
+            throw std::invalid_argument("Invalid rocket launcher or shop values: " + key);
+        t.tier = static_cast<std::uint8_t>(tier);
+        t.size = static_cast<std::uint8_t>(size);
+        t.price = static_cast<std::uint32_t>(price);
+        return t;
+    }
+
+    struct Catalog {
+        std::array<Type, TypeCount> authored, live;
+        Catalog() {
+            for (std::size_t i = 0; i < Keys.size(); ++i) authored[i] = load(Keys[i]);
+            live = authored;
+        }
     };
-    Type Types[TypeCount]{Defaults[0], Defaults[1], Defaults[2], Defaults[3], Defaults[4], Defaults[5]};
+
+    // Read from the projectile INIs on first use, which must come after they were loaded.
+    Catalog& catalog() {
+        static Catalog instance;
+        return instance;
+    }
 }
 
-const Type& type(std::uint8_t id) { return Types[std::min<std::uint8_t>(id, TypeCount - 1)]; }
+const Type& type(std::uint8_t id) { return catalog().live[std::min<std::uint8_t>(id, TypeCount - 1)]; }
 
-const Type& defaults(std::uint8_t id) { return Defaults[std::min<std::uint8_t>(id, TypeCount - 1)]; }
+const Type& defaults(std::uint8_t id) { return catalog().authored[std::min<std::uint8_t>(id, TypeCount - 1)]; }
 
-void tune(std::uint8_t id, const Type& rocket) { if (id < TypeCount) Types[id] = rocket; }
+void tune(std::uint8_t id, const Type& rocket) { if (id < TypeCount) catalog().live[id] = rocket; }
 
-void resetTuning() { std::copy(std::begin(Defaults), std::end(Defaults), std::begin(Types)); }
+void resetTuning() { catalog().live = catalog().authored; }
 
 std::uint8_t idOf(const std::string& key) {
-    for (std::uint8_t i = 0; i < TypeCount; ++i) if (key == Types[i].key) return i;
-    return TypeCount;
+    return static_cast<std::uint8_t>(std::find(Keys.begin(), Keys.end(), key) - Keys.begin());
 }
 
 float cooldownScale(unsigned launcherMk) {

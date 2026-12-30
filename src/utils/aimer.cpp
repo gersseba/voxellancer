@@ -44,8 +44,7 @@ CrosshairAim Aimer::aim(const Ray& ray) {
         const auto* gun = dynamic_cast<Gun*>(hardpoint->weapon().get());
         if (!gun) continue;
         const float travel = gun->bulletSpeed() * gun->bulletLifetime();
-        range = std::min(range, gun->profile().enabled
-            ? std::min(travel, gun->profile().range) : travel);
+        range = std::min(range, std::min(travel, gun->profile().range));
     }
     if (!std::isfinite(range)) range = Property<float>("general.infinityAimDistance");
     const glm::vec3 direction = glm::normalize(ray.direction());

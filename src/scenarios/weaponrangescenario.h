@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <string>
 
+#include "equipment/weaponcatalog.h"
 #include "scenarios/basescenario.h"
 #include "utils/handle/handle.h"
 
@@ -11,8 +12,7 @@ class Ship;
 class WeaponRangeScenario : public BaseScenario {
 public:
     static constexpr int ScenarioId = 10;
-    // Catalog guns, older scenario guns, and rocket launchers.
-    static constexpr std::size_t GunCount = 15;
+    static constexpr std::size_t GunCount = WeaponCatalogSize;
     static std::string gunKey(std::size_t index);
     static std::string gunName(std::size_t index);
 
@@ -30,8 +30,6 @@ protected:
     void populateWorld() override;
 
 private:
-    // Keeps a selected rocket launcher supplied, so launchers have unlimited ammo like the guns.
-    void stockRockets();
     Handle<Ship> m_player;
     Handle<Ship> m_target;
     std::size_t m_selectedGun = 0;

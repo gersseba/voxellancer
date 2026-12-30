@@ -10,7 +10,6 @@ public:
     void update(float deltaSec) override;
     bool isFinished() override;
     bool gunsEnabled() const override { return true; }
-    WorldObject* rocketTarget() override { return nullptr; }
 
 private:
     bool m_separating = false;

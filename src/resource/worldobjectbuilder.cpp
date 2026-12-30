@@ -212,7 +212,7 @@ std::string WorldObjectBuilder::clusterPath(const std::string& definition) {
 }
 
 std::string WorldObjectBuilder::faction(const std::string& definition) {
-    return Property<std::string>::get(definition + ".general.faction", "legacy");
+    return Property<std::string>::get(definition + ".general.faction", "");
 }
 
 std::string WorldObjectBuilder::archetype(const std::string& definition) {

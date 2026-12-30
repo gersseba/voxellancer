@@ -31,7 +31,7 @@ def ship_csv(name):
 def ship_ini(name):
     return ROOT / "data/worldobjects/ships" / name / f"{name}.ini"
 # Ships whose layout rules are validated by test/loader/test_ship_designs.py.
-DESIGNS = ("lumen", "bastion", "kestrel", "mistral")
+DESIGNS = ("bolt", "swift", "liberator", "ironclad", "capital")
 
 
 def voxel_roles():
@@ -308,8 +308,6 @@ def check_layout(name, voxels, directions):
                 low, high = bounds[axis]
                 if abs(cell[axis] - (low + high) / 2) > max(2, (high - low) / 4):
                     raise ValueError(f"{name}: generator {cell} is outside the central hull")
-    if name in ("kestrel", "mistral") and bounds[1][1] - bounds[1][0] + 1 < 4:
-        raise ValueError(f"{name}: fighter hull is less than four voxels deep")
 
 
 def functional_colors(voxels):

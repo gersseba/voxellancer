@@ -1,7 +1,6 @@
 #include "weaponrangescenario.h"
 
 #include <algorithm>
-#include <array>
 #include <memory>
 #include <stdexcept>
 
@@ -10,12 +9,9 @@
 
 #include "ai/character.h"
 #include "equipment/hardpoint.h"
-#include "equipment/rocketbay.h"
 #include "equipment/weapon.h"
-#include "equipment/weaponcatalog.h"
 #include "factions/factionmatrix.h"
 #include "factions/factionrelation.h"
-#include "property/property.h"
 #include "resource/weaponbuilder.h"
 #include "resource/worldobjectbuilder.h"
 #include "voxel/specialvoxels/hardpointvoxel.h"
@@ -30,19 +26,6 @@
 #include "voxeleffect/voxelparticleengine.h"
 #endif
 
-namespace {
-    struct AdditionalWeapon {
-        const char* key;
-        const char* name;
-    };
-    const std::array<AdditionalWeapon, 7> AdditionalWeapons{{
-        {"gun", "Legacy Gun"}, {"ioncannon", "Ion Cannon"},
-        {"railgun", "Legacy Railgun"}, {"snowcanon", "Snow Cannon"},
-        {"hornetlauncher", "Hornet Launcher"}, {"hydralauncher", "Hydra Launcher"},
-        {"moxtarlauncher", "Moxtar Launcher"}
-    }};
-}
-
 WeaponRangeScenario::WeaponRangeScenario(World& world) : BaseScenario(world) {
 }
 
@@ -53,11 +36,11 @@ void WeaponRangeScenario::populateWorld() {
     auto& factions = m_world->factionMatrix();
     factions.getRelationToPlayer(factions.pirateFaction()).setFriendliness(-100);
 
-    auto* target = worldObjectBuilder("bastion").buildShip();
+    auto* target = worldObjectBuilder("capital").buildShip();
     target->transform().setPosition(glm::vec3(0, 0, -300));
     target->transform().setOrientation(
         glm::angleAxis(glm::half_pi<float>(), glm::vec3(0, 1, 0)));
-    target->info().setName("C306 practice target");
+    target->info().setName("CAPITAL practice target");
     target->info().setShowOnHud(true);
     target->info().setCanLockOn(true);
     target->character()->setFaction(factions.pirateFaction());
@@ -96,7 +79,6 @@ void WeaponRangeScenario::selectGun(std::size_t index) {
     if (mount == hardpoints.end()) throw std::logic_error("Weapon range fighter has no hardpoint.");
     (*mount)->setMountable(key, true);
     (*mount)->setWeapon(std::shared_ptr<Weapon>(WeaponBuilder(key).build()));
-    stockRockets();
     m_selectedGun = index;
     m_selectedName = name;
     m_noticeRemaining = 3.0f;
@@ -104,37 +86,19 @@ void WeaponRangeScenario::selectGun(std::size_t index) {
 
 std::string WeaponRangeScenario::gunKey(std::size_t index) {
     if (index >= GunCount) throw std::out_of_range("Unknown weapon range gun.");
-    if (index < WeaponCatalogSize) {
-        return catalogWeapon(static_cast<std::uint8_t>(index + 1)).key;
-    }
-    return AdditionalWeapons[index - WeaponCatalogSize].key;
+    return catalogWeaponKey(static_cast<std::uint8_t>(index + 1));
 }
 
 std::string WeaponRangeScenario::gunName(std::size_t index) {
     if (index >= GunCount) throw std::out_of_range("Unknown weapon range gun.");
-    if (index < WeaponCatalogSize)
-        return catalogWeapon(static_cast<std::uint8_t>(index + 1)).name;
-    return AdditionalWeapons[index - WeaponCatalogSize].name;
+    return catalogWeapon(static_cast<std::uint8_t>(index + 1)).name;
 }
 
 void WeaponRangeScenario::selectNumber(unsigned number) {
-    if (number < 1 || number > 9) throw std::out_of_range("Unknown weapon range key.");
-    selectGun(number == 9 && m_selectedGun == 8 ? 9 : number - 1);
+    if (number < 1 || number > GunCount) throw std::out_of_range("Unknown weapon range key.");
+    selectGun(number - 1);
 }
 
 void WeaponRangeScenario::update(float deltaSec) {
-    stockRockets();
     m_noticeRemaining = std::max(0.0f, m_noticeRemaining - deltaSec);
-}
-
-void WeaponRangeScenario::stockRockets() {
-    auto* player = m_player.get();
-    if (!player) return;
-    const std::string key = gunKey(m_selectedGun);
-    if (Property<std::string>(key + ".general.type", "gun").get() != "rocketlauncher") return;
-    auto& bay = player->components().rocketBay();
-    if (bay.installed() && bay.total() >= 5) return;
-    // Tier 0 is the lightest rocket, and MaxTier lets this launcher fire every type.
-    bay = rockets::Bay(rockets::MaxTier, 1000);
-    bay.add(0, 50);
 }

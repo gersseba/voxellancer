@@ -53,8 +53,8 @@ ships, avoiding a half-drawn shell on large ships.
   no shield regeneration, and invulnerability off. Block tests use no shield.
 
 The [profiled projectile resolver](../src/world/handler/mover.cpp) applies the
-budgets below through continuous shield and hull accounting. Legacy unprofiled
-weapons and body collisions retain their existing damage paths.
+budgets below through continuous shield and hull accounting. Rockets splash their
+warhead and body collisions deal collision energy.
 
 ## Initial weapon roster
 
@@ -71,9 +71,9 @@ budgets must be shared among their contacts.
 | Plasma Mortar | 375 | 450 | 40 | 40 total | 40 total | 1.00 s | 25 |
 | Scatter Cannon | 375 | 350 | 24 total | 32 total | 32 total | 0.80 s | 16 |
 
-Authored gun projectiles, including legacy guns, stay between 375 and 625 U/s
+Authored gun projectiles stay between 375 and 625 U/s
 (0.75-1.25 times the Pulse Repeater I baseline of 500 U/s). These are launch
-speeds; profiled projectiles also inherit the firing ship's velocity. Homing
+speeds; projectiles also inherit the firing ship's velocity. Homing
 rockets are outside this band.
 
 ### Use cases relative to Pulse Repeater I
@@ -122,7 +122,7 @@ Shield recharge is independent of weapon energy. While active, positive
 absorbed damage restarts the listed delay. After a shield breaks, it waits at
 least five seconds without positive damage to the ship before recharging (or
 the listed delay, if longer); hull hits also restart this wait. Zero-damage
-hits do not. This also applies to legacy registered-hit shields.
+hits do not. This also applies to shields broken by rocket hits.
 Run shield-capacity bonuses apply to each build's
 authored capacity, not its regeneration. At bases, **N** opens build selection;
 purchases equip immediately after server confirmation and discard the previous
@@ -182,8 +182,7 @@ Hull contact consumes the projectile and resolves propagation at impact time.
 
 All six catalog guns use one target-local damage propagation model. The tuning
 page exposes radius, angle, and fraction for each gun, with no separate
-penetration control. Legacy unprofiled guns retain their old collision behavior
-and expose only their existing velocity/cadence/energy/lifetime controls.
+penetration control.
 
 Profiled projectiles configure `[impact]`:
 
@@ -217,8 +216,8 @@ layers: it resolves immediately within the struck object's hull, cannot cross
 to another object, and never creates additional damage budget. For example, a
 75-damage rail shot against fresh 50-HP blocks destroys one and deals 25 damage
 to the next, despite its radius of 6. Pulse and scatter default to radius zero.
-Existing unprofiled projectiles, including legacy rockets, retain the legacy
-collision damage behavior.
+Rockets use the shared splash with the stats of their own INI; one that splits
+(Hydra, Torpedo) divides its warhead over its children.
 
 ## Budget and physics rules
 

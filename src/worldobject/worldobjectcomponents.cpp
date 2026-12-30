@@ -14,7 +14,6 @@
 #include "equipment/weapon.h"
 #include "equipment/weapons/gun.h"
 #include "equipment/weapons/rocket.h"
-#include "equipment/weapons/rocketlauncher.h"
 #include "equipment/rocketcatalog.h"
 #include "resource/worldobjectbuilder.h"
 #include "world/god.h"
@@ -138,12 +137,12 @@ void WorldObjectComponents::fireGuns(const glm::vec3& point, WorldObject* leadTa
     for (std::size_t i = 0; i < m_hardpoints.size(); ++i) {
         const auto hardpoint = *next;
         if (++next == m_hardpoints.end()) next = m_hardpoints.begin();
-        if (hardpoint->weapon() && hardpoint->weapon()->type() == WeaponType::Gun) {
+        if (hardpoint->weapon()) {
             Gun& gun = dynamic_cast<Gun&>(*hardpoint->weapon().get());
             if (leadTarget) {
                 HardpointAimHelper aim(hardpoint.get(), leadTarget, true, true);
                 if (aim.isHittable()) gun.fireAtPoint(aim.point(), checkFriendlyFire);
-            } else if (compensateVelocity && gun.profile().enabled) {
+            } else if (compensateVelocity) {
                 const auto aim = HardpointAimHelper::interceptPoint(
                     hardpoint->voxel()->position(), point,
                     -m_worldObject->physics().speed().directional(), gun.bulletSpeed(),
@@ -221,18 +220,6 @@ bool WorldObjectComponents::consumeWeaponEnergy(float amount) {
 void WorldObjectComponents::refillWeaponEnergy() {
     m_weaponEnergy = weaponEnergyCapacity();
     m_weaponEnergyRechargeRemaining = 0;
-}
-
-void WorldObjectComponents::fireAtObject(WorldObject* worldObject) {
-    for (std::shared_ptr<Hardpoint> hardpoint : m_hardpoints) {
-        if(!hardpoint->weapon()) {
-            continue;
-        }
-        if (hardpoint->weapon()->type() == WeaponType::RocketLauncher) {
-            RocketLauncher& rocketLauncher = dynamic_cast<RocketLauncher&>(*hardpoint->weapon());
-            rocketLauncher.fireAtObject(worldObject);
-        }
-    }
 }
 
 namespace {

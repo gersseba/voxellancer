@@ -110,7 +110,7 @@ void HUD::updateLead() {
     WorldObject* target = ship ? ship->targetObject() : nullptr;
     if (!target) return;
     for (const auto& hardpoint : ship->components().hardpoints()) {
-        if (!hardpoint->weapon() || hardpoint->weapon()->type() != WeaponType::Gun) continue;
+        if (!hardpoint->weapon()) continue;
         HardpointAimHelper helper(hardpoint.get(), target, true, true);
         if (helper.isHittable() && hardpoint->inFieldOfAim(helper.point())) {
             m_leadPoint = helper.point();

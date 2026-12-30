@@ -84,8 +84,9 @@ std::list<VoxelCollision>& CollisionDetector::checkCollisions(const std::unorder
         WorldObject* other = possibleCollider->worldObject();
         const auto* projectile = dynamic_cast<const Projectile*>(other);
         const auto* selfProjectile = dynamic_cast<const Projectile*>(&m_worldObject);
-        if ((projectile && projectile->profile.enabled) ||
-            (selfProjectile && selfProjectile->profile.enabled)) continue;
+        // Bullets are traced by Mover::moveProfiledProjectiles instead.
+        if (other->objectType() == WorldObjectType::Bullet ||
+            m_worldObject.objectType() == WorldObjectType::Bullet) continue;
         if ((selfProjectile && hasSphericalShield(*other)) ||
             (projectile && hasSphericalShield(m_worldObject))) continue;
 

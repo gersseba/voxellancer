@@ -149,9 +149,8 @@ The tool serves the build on a private loopback port, launches its own headless
 browser/profile, verifies readiness, and cleans both up afterwards. It does not
 access your normal browser profile or modify saved game settings.
 
-- Gun groups are the ten definition keys: `pulselaser`, `pulselasermk2`,
-  `heavyautocannon`, `kineticrailgun`, `plasmamortar`, `scattercannon`, `gun`,
-  `ioncannon`, `railgun`, `snowcanon`.
+- Gun groups are the six definition keys: `pulselaser`, `pulselasermk2`,
+  `heavyautocannon`, `kineticrailgun`, `plasmamortar`, `scattercannon`.
 - Gun effects: `muzzle`, `projectile` (core and trailing geometry), `impact`.
 - Shield groups: `hullshield`, `sphereshield`. Effects: `shield-idle`,
   `shield-hit`, `shield-break`, `shield-recharge`. Transient shield captures

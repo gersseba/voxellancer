@@ -5,8 +5,8 @@
 
 #include <glm/glm.hpp>
 
+// How a gun's bullet flies and hits: the [impact] group of its projectile INI.
 struct WeaponProfile {
-    bool enabled = false;
     bool physical = false;
     bool isBlast = false;
     float speed = 0;

@@ -88,8 +88,8 @@ go_bandit([]() {
 
         it("loads ship types and maps them to default fight archetypes", []() {
             World world(World::Mode::Server);
-            Ship* fighter = WorldObjectBuilder("basicship", world).buildShip();
-            Ship* cruiser = WorldObjectBuilder("bastion", world).buildShip();
+            Ship* fighter = WorldObjectBuilder("bolt", world).buildShip();
+            Ship* cruiser = WorldObjectBuilder("capital", world).buildShip();
 
             AssertThat(fighter->shipType(), Equals(ShipType::Fighter));
             AssertThat(cruiser->shipType(), Equals(ShipType::Cruiser));
@@ -106,9 +106,9 @@ go_bandit([]() {
 
         it("holds dormant ships until a target closes in or they take damage", []() {
             World world(World::Mode::Server);
-            Ship* owner = buildTarget(world, "basicship", glm::vec3(0.0f));
-            Ship* target = buildTarget(world, "basicship", glm::vec3(1500.0f, 0.0f, 0.0f));
-            Ship* bystander = buildTarget(world, "basicship", glm::vec3(0.0f, 0.0f, 1500.0f));
+            Ship* owner = buildTarget(world, "bolt", glm::vec3(0.0f));
+            Ship* target = buildTarget(world, "bolt", glm::vec3(1500.0f, 0.0f, 0.0f));
+            Ship* bystander = buildTarget(world, "bolt", glm::vec3(0.0f, 0.0f, 1500.0f));
             world.god().spawn();
             auto task = std::make_shared<FightTask>(owner->boardComputer(),
                 std::vector<Handle<WorldObject>>{target->handle<WorldObject>()});
@@ -139,14 +139,14 @@ go_bandit([]() {
         it("prefers the nearest fighter and falls back when none exist", []() {
             World world(World::Mode::Server);
             std::unique_ptr<Ship> owner(
-                WorldObjectBuilder("basicship", world).buildShip());
+                WorldObjectBuilder("bolt", world).buildShip());
             std::vector<Handle<WorldObject>> targets;
             Ship* cruiser = buildTarget(
-                world, "bastion", glm::vec3(1200.0f, 0.0f, 0.0f));
+                world, "capital", glm::vec3(1200.0f, 0.0f, 0.0f));
             Ship* fartherFighter = buildTarget(
-                world, "mistral", glm::vec3(2100.0f, 0.0f, 0.0f));
+                world, "swift", glm::vec3(2100.0f, 0.0f, 0.0f));
             Ship* nearerFighter = buildTarget(
-                world, "kestrel", glm::vec3(1700.0f, 0.0f, 0.0f));
+                world, "lance", glm::vec3(1700.0f, 0.0f, 0.0f));
             targets.push_back(cruiser->handle<WorldObject>());
             targets.push_back(fartherFighter->handle<WorldObject>());
             targets.push_back(nearerFighter->handle<WorldObject>());
@@ -173,18 +173,18 @@ go_bandit([]() {
         it("shares the leader's primary target across squad members", []() {
             World world(World::Mode::Server);
             std::unique_ptr<Ship> leader(
-                WorldObjectBuilder("basicship", world).buildShip());
+                WorldObjectBuilder("bolt", world).buildShip());
             std::unique_ptr<Ship> follower(
-                WorldObjectBuilder("basicship", world).buildShip());
+                WorldObjectBuilder("bolt", world).buildShip());
             follower->transform().setPosition(glm::vec3(10.0f, 0.0f, 0.0f));
             const std::shared_ptr<Squad> squad = std::make_shared<Squad>();
             leader->squadLogic()->joinSquad(squad);
             follower->squadLogic()->joinSquad(squad);
 
             Ship* target = buildTarget(
-                world, "basicship", glm::vec3(1200.0f, 0.0f, 0.0f));
+                world, "bolt", glm::vec3(1200.0f, 0.0f, 0.0f));
             Ship* otherTarget = buildTarget(
-                world, "basicship", glm::vec3(1700.0f, 0.0f, 0.0f));
+                world, "bolt", glm::vec3(1700.0f, 0.0f, 0.0f));
             const std::vector<Handle<WorldObject>> targets{
                 otherTarget->handle<WorldObject>(),
                 target->handle<WorldObject>()};
@@ -276,7 +276,7 @@ go_bandit([]() {
 
         it("aims at a surviving voxel near the mass center of a hollow target", []() {
             World world(World::Mode::Server);
-            std::unique_ptr<Ship> owner(WorldObjectBuilder("basicship", world).buildShip());
+            std::unique_ptr<Ship> owner(WorldObjectBuilder("bolt", world).buildShip());
             WorldObject target;
             target.setWorld(world);
             target.addVoxel(new Voxel(glm::ivec3(0, 2, 0), 0xffffff, 1, 100));
@@ -329,7 +329,7 @@ go_bandit([]() {
 
         it("limits AI engine inputs to the same unit vectors as player controls", []() {
             World world(World::Mode::Server);
-            std::unique_ptr<Ship> ship(WorldObjectBuilder("basicship", world).buildShip());
+            std::unique_ptr<Ship> ship(WorldObjectBuilder("bolt", world).buildShip());
             auto* computer = ship->boardComputer();
             computer->setEngineState(EngineState(glm::vec3(1, 1, 1), glm::vec3(-1, 1, 1)));
             computer->update(1.0f / 30.0f);
@@ -342,8 +342,8 @@ go_bandit([]() {
 
         it("turns the interceptor toward a directly rearward target and clears thrust after target loss", []() {
             World world(World::Mode::Server);
-            auto* owner = buildTarget(world,"basicship",glm::vec3(0));
-            auto* target = buildTarget(world,"basicship",glm::vec3(0,0,300));
+            auto* owner = buildTarget(world,"bolt",glm::vec3(0));
+            auto* target = buildTarget(world,"bolt",glm::vec3(0,0,300));
             world.god().spawn();
             FightTask task(owner->boardComputer(),{target->handle<WorldObject>()},AiArchetype::Interceptor);
             task.update(1.0f/30);
@@ -361,8 +361,8 @@ go_bandit([]() {
 
         it("brakes an interceptor on a high-closing-speed collision course instead of chasing through", []() {
             World world(World::Mode::Server);
-            auto* owner = buildTarget(world,"basicship",glm::vec3(0));
-            auto* target = buildTarget(world,"basicship",glm::vec3(0,0,-100));
+            auto* owner = buildTarget(world,"bolt",glm::vec3(0));
+            auto* target = buildTarget(world,"bolt",glm::vec3(0,0,-100));
             world.god().spawn();
             owner->physics().setSpeed(Speed(glm::vec3(0,0,-120),glm::vec3(0)));
             FightTask task(owner->boardComputer(),{target->handle<WorldObject>()},AiArchetype::Interceptor);
@@ -373,8 +373,8 @@ go_bandit([]() {
 
         it("recovers its reactor in bursts without letting an unaffordable mount starve usable guns", []() {
             World world(World::Mode::Server);
-            auto* owner = buildTarget(world,"basicship",glm::vec3(0));
-            auto* target = buildTarget(world,"basicship",glm::vec3(0,0,-250));
+            auto* owner = buildTarget(world,"bolt",glm::vec3(0));
+            auto* target = buildTarget(world,"bolt",glm::vec3(0,0,-250));
             world.god().spawn();
             auto& factions = world.factionMatrix();
             owner->character()->setFaction(factions.policeFaction());

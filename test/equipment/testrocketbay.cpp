@@ -2,6 +2,12 @@
 
 #include "equipment/rocketbay.h"
 #include "equipment/rockettuning.h"
+#include "equipment/shield.h"
+#include "equipment/shieldslot.h"
+#include "equipment/weapons/bullet.h"
+#include "property/property.h"
+#include "worldobject/ship.h"
+#include "worldobject/worldobjectcomponents.h"
 #include "property/propertydirectory.h"
 #include "property/propertymanager.h"
 #include "resource/worldobjectbuilder.h"
@@ -33,7 +39,7 @@ go_bandit([]() {
             }
             world.god().scheduleSpawn(target);
             world.god().spawn();
-            auto* rocket = WorldObjectBuilder("hornet", world).buildRocket();
+            auto* rocket = WorldObjectBuilder("rocket_dart", world).buildRocket();
             rocket->setWarheadDamage(warhead);
             rocket->setSplashRadius(1.0f);
             rocket->transform().setPosition(glm::vec3(10, 10, 40));
@@ -54,6 +60,49 @@ go_bandit([]() {
             AssertThat(slow > 0.0f, IsTrue());
             AssertThat(fast, EqualsWithDelta(slow, slow * 0.1f));
             AssertThat(hullLost(1300, 180) > 1.5f * slow, IsTrue());
+        });
+
+        it("shares the warhead of a split rocket over its children", []() {
+            PropertyDirectory("data/equipment/weapons").read();
+            PropertyDirectory("data/equipment/shields").read();
+            for (const char* key : {"hydra", "torpedo"}) {
+                World world(World::Mode::Server);
+                auto* shooter = WorldObjectBuilder("bolt", world).buildShip();
+                auto* target = WorldObjectBuilder("ironclad", world).buildShip();
+                target->transform().setPosition(glm::vec3(0, 0, -160));
+                for (const auto& slot : target->components().shieldSlots()) slot->setShield(nullptr);
+                world.god().scheduleSpawn(shooter);
+                world.god().scheduleSpawn(target);
+                world.god().spawn();
+                const auto hull = [target]() {
+                    float hp = 0;
+                    for (const auto& entry : target->voxelMap()) hp += entry.second->hp();
+                    return hp;
+                };
+                const float before = hull();
+                const auto id = rockets::idOf(key);
+                auto& components = shooter->components();
+                components.rocketBay() = rockets::Bay(rockets::MaxTier, 10);
+                components.rocketBay().add(id, 1);
+                AssertThat(components.launchRocket(target), IsTrue());
+                const int children = Property<int>(rockets::type(id).projectile + ".special.childrenCount");
+                float shared = 0;
+                for (int tick = 0; tick < 60 * 6; ++tick) {
+                    world.update(1.0f / 60);
+                    if (shared > 0) continue;
+                    int count = 0;
+                    float total = 0;
+                    for (auto* object : world.worldObjects()) {
+                        auto* bullet = dynamic_cast<Bullet*>(object);
+                        if (!bullet && object->objectType() != WorldObjectType::Rocket) continue;
+                        ++count;
+                        total += bullet ? bullet->profile.normal : object->warheadDamage();
+                    }
+                    if (count == children) shared = total;
+                }
+                AssertThat(shared, EqualsWithDelta(rockets::type(id).damage, rockets::type(id).damage * 0.001f));
+                AssertThat(hull() < before - 500.0f, IsTrue());
+            }
         });
 
         it("tunes and resets the catalog", []() {

@@ -254,7 +254,7 @@ namespace {
     {
         std::vector<Ship*> ships{firstPlayer};
         for (std::size_t index = 1; index < playerCount; ++index) {
-            Ship* ship = WorldObjectBuilder("mox", world).buildShip();
+            Ship* ship = WorldObjectBuilder("bolt", world).buildShip();
             ship->transform().setPosition(
                 glm::vec3(static_cast<float>(index) * 80.0f, playerY, 10.0f));
             ship->info().setName("player" + std::to_string(index + 1));
@@ -579,7 +579,7 @@ int main(int argc, char* argv[]) {
                 *world, options.shipsPerTeam, options.squadSize);
             scenario->load();
             if (options.targetPlayers != 0) {
-                Ship* firstPlayer = WorldObjectBuilder("mox", *world).buildShip();
+                Ship* firstPlayer = WorldObjectBuilder("bolt", *world).buildShip();
                 firstPlayer->info().setName("player1");
                 world->god().scheduleSpawn(firstPlayer);
                 const auto actors = addPlayerShips(

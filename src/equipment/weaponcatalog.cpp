@@ -17,8 +17,6 @@ namespace {
 WeaponProfile WeaponProfile::load(const std::string& projectile) {
     WeaponProfile p;
     const std::string root = projectile + ".impact.";
-    p.enabled = Property<bool>(root + "enabled", false);
-    if (!p.enabled) return p;
     p.speed = Property<float>(projectile + ".general.speed");
     p.range = Property<float>(root + "range");
     p.shield = Property<float>(root + "shield");

@@ -18,8 +18,7 @@ accessibility, and scope; do not treat these disciplines as separate handoffs.
 - Voxellancer is a C++17/OpenGL space-combat game with editable voxel ships.
   Engine and game code live in `src/`, runtime content and assets in `data/`,
   and Bandit tests in `test/`.
-- Gameplay content is data-defined where practical: Lua scripts define
-  scenarios and missions, while INI properties and voxel clusters describe
+- Gameplay content is data-defined where practical: INI properties and voxel clusters describe
   ships and equipment. Follow the existing loaders, builders, bindings, and
   content conventions rather than hard-coding authored content in C++.
 - The graphical game, headless authoritative server, and transport client have

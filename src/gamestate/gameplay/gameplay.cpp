@@ -28,12 +28,6 @@
 
 #include "scenarios/basescenario.h"
 #include "scenarios/battlescenario.h"
-#include "scenarios/gamescenario.h"
-#include "scenarios/frozengamescenario.h"
-#include "scenarios/friendlyfirescenario.h"
-#include "scenarios/missionscenario.h"
-#include "scenarios/scriptedscenario.h"
-#include "scenarios/piratescenario.h"
 #include "scenarios/largecombatscenario.h"
 #include "scenarios/shieldshowcasescenario.h"
 #include "scenarios/aicomparisonscenario.h"
@@ -240,23 +234,8 @@ void GamePlay::loadScenario(int i) {
     world.setShieldShape(Property<std::string>("gameplay.shieldShape","SPHERE").get());
 
     switch (i) {
-    case 0:
-        m_scenario.reset(new ScriptedScenario(world, "data/scripts/scenarios/demo.lua"));
-        break;
-    case 1:
-        m_scenario.reset(new GameScenario(world));
-        break;
     case BattleScenario::ScenarioId:
         m_scenario.reset(new BattleScenario(world));
-        break;
-    case 3:
-        m_scenario.reset(new FrozenGameScenario(world));
-        break;
-    case 4:
-        m_scenario.reset(new PirateScenario(world));
-        break;
-    case 5:
-        m_scenario.reset(new FriendlyFireScenario(world));
         break;
     case ShieldShowcaseScenario::ScenarioId:
         m_scenario.reset(new ShieldShowcaseScenario(world));

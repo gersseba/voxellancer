@@ -1,13 +1,13 @@
 # Voxellancer
 
 Voxellancer is a prototype space-combat game built around voxel ships. Fly a
-ship, fight other ships, and play scripted missions in a small set of scenarios.
+ship, fight other ships, and run a Conquest campaign.
 Ships are made from editable voxel clusters: combat can damage and remove
 individual voxels, changing a ship as it fights.
 
-The game and engine are written in C++ and use OpenGL for rendering. Lua scripts
-define gameplay scenarios and missions, while INI properties and CSV voxel
-clusters describe ships and equipment.
+The game and engine are written in C++ and use OpenGL for rendering. INI
+properties and `.vxl` voxel clusters describe ships and equipment, and a Lua API
+is available for scripted missions.
 
 ## Documentation
 
@@ -28,9 +28,7 @@ roster: `confederation` for the playable roster ships (`atlas`, `capital`,
 `guardian`, `helio`, `lance`, `rampart`, `sentinel`, `shuttle`, `swift`, `warden`),
 `alliance` for the industrial Alliance ships (`anvil`, `bolt`, `borer`, `bulwark`,
 `crate`, `dreadnought`, `hammer`, `hauler`, `ironclad`, `talon`), `outlaws` for the scavenger Outlaws ships (`barge`, `cutlass`, `dray`,
-`liberator`, `marauder`, `needle`, `reaver`, `rigger`, `scrapper`, `warlord`) and `legacy` for every other ship. `legacy` is not a real faction; it marks ships
-outside the roster. They stay usable in scenarios and scripts, but the
-conquest campaign only uses roster ships. `[general] archetype` names a ship's
+`liberator`, `marauder`, `needle`, `reaver`, `rigger`, `scrapper`, `warlord`). `[general] archetype` names a ship's
 purpose at a glance: Fighter, Interceptor, Gunship, Courier, Corvette, Freighter,
 Miner, Frigate or Cruiser (list in `src/resource/shiparchetype.cpp`). The ship viewer
 shows it as "Fighter: Bolt" and filters the list by faction (Left/Right or click the
@@ -44,7 +42,7 @@ Every ship lives in its own folder, `data/worldobjects/ships/<name>/`, holding
 for designed ships, a text design in `design.md`. Older generated ships have
 `reference.png` plus `generation.json` (the generation inputs and the PixelLab
 source) instead. A ship that reuses another ship's model points
-`voxelcluster` at it relatively, for example `../basicship/basicship.vxl`.
+`voxelcluster` at it relatively, for example `../bolt/bolt.vxl`.
 Non-ship objects and projectiles keep using `data/worldobjects/` and
 `data/voxelcluster/`.
 
@@ -168,11 +166,10 @@ cmake -DMODE=Run -DRUN=WeaponRange -P tools/agent-check.cmake
 ```
 
 Fly a single-gun fighter with unlimited energy against a shielded, stationary
-C306, the largest available ship. **1–6** select the catalog guns in order;
-**7** selects the legacy gun, **8** the ion cannon, and **9** toggles the
-legacy railgun and snow cannon. The selection appears briefly on screen.
+Capital, the largest available ship. **1–8** select the catalog guns in order.
+The selection appears briefly on screen.
 **0** resets the fighter and target. This standalone local test does not use a
-server or alter campaign progress; launcher tuning is available in the console.
+server or alter campaign progress; rocket tuning is available in the console.
 
 **F2** opens the developer armory with all authored weapons and free per-mount
 fitting. From another mode it enters the local weapon range. **T** switches between armory
@@ -182,14 +179,13 @@ to the armory, then closes it. The local simulation pauses while it is open.
 Changes affect local guns and new projectiles immediately. **SAVE GUN** keeps
 the selected gun's configuration across launches; other drafts remain unsaved.
 Reset restores authored INI defaults and must also be saved to keep the reset.
-Legacy guns expose velocity, cadence, energy, and lifetime; profiled catalog
-guns also expose range, shield/hull damage, scatter, pellets, and common
-propagation radius/angle/fraction controls. A narrow cone drills into the hull;
+Guns expose velocity, cadence, energy, range, shield/hull damage, scatter,
+pellets, and common propagation radius/angle/fraction controls. A narrow cone drills into the hull;
 a wide cone spreads damage. There is no separate penetration setting.
 The range retains unlimited energy. Remote servers are never tuned by this console.
 
 **F2, then E** opens live combat-effects controls with an animated preview.
-Use **Q/R** to cycle all ten guns, hull/spherical shields, and global settings.
+Use **Q/R** to cycle the guns with their own effects, hull/spherical shields, and global settings.
 Drag sliders or use the arrow keys to adjust muzzle flashes, projectile shapes,
 trails, impacts, recoil, shield idle/hit/break/recharge effects, camera kick, colors, and rendering
 budgets. **RESET EFFECT** restores the selected group. These visual settings
@@ -244,8 +240,7 @@ flow for multiplayer.
 
 - **Conquest** opens a continuously simulated solar system with a persistent
   fleet, economy, jobs, faction fleets, docking services and combat engagements.
-- **Scenarios** opens the scripted demo, legacy fleet, battle, frozen scene,
-  pirates, friendly fire, shield showcase, 800-ship combat, AI comparison,
+- **Scenarios** opens the battle, shield showcase, 800-ship combat, AI comparison,
   and weapon range. Selecting one starts it afresh.
 - **Resume** returns to the current Conquest or scenario session.
 - **Settings** changes VSync, antialiasing, the flight HUD, invulnerability,

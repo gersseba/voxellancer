@@ -177,8 +177,8 @@ go_bandit([]() {
                 std::unique_ptr<Ship> ship(WorldObjectBuilder(key, world).buildShip());
                 const auto power = ship->components().enginePower();
                 const auto& physics = ship->physics();
-                const float speed = Property<float>::get(key + ".general.maxSpeed");
-                const float turn = Property<float>::get(key + ".general.turnRate");
+                const float speed = Property<float>(key + ".general.maxSpeed").get();
+                const float turn = Property<float>(key + ".general.turnRate").get();
                 AssertThat(power.directional().z / (physics.maxMass() * physics.directionalDampening()),
                     EqualsWithDelta(speed, 0.01f * speed));
                 AssertThat(glm::degrees(power.angular().x / (physics.maxMass() * physics.angularDampening())),

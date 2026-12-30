@@ -15,18 +15,17 @@ namespace {
     std::uint64_t key(voxellancer::protocol::EntityId id) {
         return (static_cast<std::uint64_t>(id.generation) << 32) | id.index;
     }
-    const std::array<std::string, 10> Guns{{
+    const std::array<std::string, CombatEffectSettings::GunCount> Guns{{
         "pulselaser", "pulselasermk2", "heavyautocannon", "kineticrailgun",
-        "plasmamortar", "scattercannon", "gun", "ioncannon", "railgun", "snowcanon"
+        "plasmamortar", "scattercannon"
     }};
-    const std::array<std::string, 10> Projectiles{{
+    const std::array<std::string, CombatEffectSettings::GunCount> Projectiles{{
         "pulselaser_bullet", "pulselasermk2_bullet", "heavyautocannon_bullet",
-        "kineticrailgun_bullet", "plasmamortar_bullet", "scattercannon_bullet",
-        "gunbullet", "ionbullet", "railgunbullet", "snowball"
+        "kineticrailgun_bullet", "plasmamortar_bullet", "scattercannon_bullet"
     }};
-    bool rail(std::size_t gun) { return gun == 3 || gun == 8; }
-    bool plasma(std::size_t gun) { return gun == 4 || gun == 7; }
-    bool kinetic(std::size_t gun) { return gun == 2 || gun == 5 || gun == 6; }
+    bool rail(std::size_t gun) { return gun == 3; }
+    bool plasma(std::size_t gun) { return gun == 4; }
+    bool kinetic(std::size_t gun) { return gun == 2 || gun == 5; }
     float nextSweepWait(std::uint32_t& state, float period) {
         state ^= state << 13;
         state ^= state >> 17;
@@ -49,9 +48,8 @@ namespace {
 
 CombatEffectSettings::CombatEffectSettings() {
     m_names = {{"Pulse Repeater I", "Pulse Repeater II", "Heavy Autocannon", "Railgun",
-        "Plasma Mortar", "Scatter Cannon", "Legacy Gun", "Ion Cannon", "Legacy Railgun",
-        "Snow Cannon", "Hull shield", "Spherical shield", "Global effects"}};
-    const float hues[]{188,196,32,265,285,42,30,210,265,180};
+        "Plasma Mortar", "Scatter Cannon", "Hull shield", "Spherical shield", "Global effects"}};
+    const float hues[]{188,196,32,265,285,42};
     for (std::size_t g = 0; g < GunCount; ++g) {
         m_fields[g] = {
             {"MUZZLE SIZE",0,3,rail(g) ? 0.5f : 0.8f,false,"muzzleSize"},
@@ -338,7 +336,7 @@ void CombatEffects::drawBurst(const Burst& b) {
         const float flash = glm::clamp(1-b.age/0.05f,0.0f,1.0f);
         box(b.position,{size*0.35f,size*0.35f,size*(0.6f+t)},glm::vec3(1),
             v(S::MuzzleLight)*flash,q);
-        if (plasma(b.gun) || b.gun == 9) {
+        if (plasma(b.gun)) {
             for (int i = 0; i < 5; ++i) {
                 const float angle = i*glm::two_pi<float>()/5;
                 const auto offset = q*glm::vec3(std::cos(angle),std::sin(angle),0.5f)*size*(0.5f+t);
@@ -400,7 +398,7 @@ void CombatEffects::drawProjectile(std::size_t gun, glm::vec3 position, glm::vec
             box(position+q*glm::vec3(side*width*1.5f,0,0),
                 {width*0.4f,width*0.4f,length},color,0.7f,q);
     }
-    if (plasma(gun) || gun == 9) {
+    if (plasma(gun)) {
         for (int i = 0; i < 4; ++i) {
             const float angle = age*8+i*glm::half_pi<float>();
             const auto offset = q*glm::vec3(std::cos(angle)*width*1.3f,
@@ -575,7 +573,7 @@ const std::vector<CombatEffectBox>& CombatEffects::build(glm::vec3 viewer, bool 
                 const float time = glm::mix(a.time,b.time,fraction);
                 const float fade = glm::clamp(1-(m_time-time)/duration,0.0f,1.0f);
                 const auto position = a.position+delta*fraction;
-                if (plasma(trail.gun) || trail.gun == 9) {
+                if (plasma(trail.gun)) {
                     const auto orbit = facing(delta)*glm::vec3(std::sin(emitted*2.4f),
                         std::cos(emitted*2.4f),0)*width;
                     box(position+orbit,glm::vec3(width*fade*1.7f),color,fade*0.55f);

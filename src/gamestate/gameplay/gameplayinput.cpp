@@ -40,7 +40,7 @@ void GamePlayInput::onKeyEvent(int key, int scancode, int action, int mods) {
                     range->reset();
                     return;
                 }
-                if (key >= GLFW_KEY_1 && key <= GLFW_KEY_9) {
+                if (key >= GLFW_KEY_1 && key <= GLFW_KEY_8) {
                     range->selectNumber(static_cast<unsigned>(key - GLFW_KEY_0));
                     return;
                 }
@@ -82,7 +82,8 @@ void GamePlayInput::onKeyEvent(int key, int scancode, int action, int mods) {
             m_gamePlay.scene().setWorldTreeRendererEnabled(!m_gamePlay.scene().worldTreeRendererEnabled());
         }
 
-        if (key >= GLFW_KEY_F1 && key <= GLFW_KEY_F7 &&
+        // F3 and F7 are the scenarios 2 and 6; the other F keys have none.
+        if ((key == GLFW_KEY_F3 || key == GLFW_KEY_F7) &&
             (!m_gamePlay.game()->mainMenuEnabled() ||
              m_gamePlay.running().localScenarioActive())) {
             m_gamePlay.loadScenario(key - GLFW_KEY_F1);

@@ -521,7 +521,7 @@ go_bandit([]() {
                         EquipmentSlotKind::Shield, 0, glm::ivec3(0), ""
                     }
                 },
-                "basicship",
+                "bolt",
                 ShieldType::Sphere
             };
             std::vector<std::uint8_t> packet;

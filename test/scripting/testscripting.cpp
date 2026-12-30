@@ -80,7 +80,7 @@ go_bandit([](){
 
         it("can spawn ships", [&]() {
             script->loadString(R"(
-                ship = createShip("basicship")
+                ship = createShip("bolt")
                 spawn(ship)
             )");
 
@@ -92,7 +92,7 @@ go_bandit([](){
             GamePlayScript serverScript(serverWorld.scriptEngine());
             serverScript.loadString(R"(
                 function callback() setDebugStatus("timer") end
-                ship = createShip("basicship")
+                ship = createShip("bolt")
                 spawn(ship)
                 createSingleShotTimer("callback", 0.1)
             )");
@@ -333,7 +333,7 @@ go_bandit([](){
             it("can set fighttask", [&]() {
                 script->loadString(R"(
                     task = createFightTask(playerShip())
-                    target = createShip("basicship")
+                    target = createShip("bolt")
 	                addFightTaskTarget(task, target)
                 )");
 
@@ -365,8 +365,8 @@ go_bandit([](){
             it("can add ships to squads", [&]() {
                 script->loadString(R"(
                     squad = createSquad(playerShip())
-                    s1 = createShip("basicship")
-                    s2 = createShip("basicship")
+                    s1 = createShip("bolt")
+                    s2 = createShip("bolt")
                     joinSquad(squad, s1)
                     joinSquad(squad, s2)
                 )");

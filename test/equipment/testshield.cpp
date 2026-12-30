@@ -29,7 +29,7 @@ go_bandit([]() {
         PropertyManager::instance()->load("data/config.ini");
         PropertyManager::instance()->load("data/voxels.ini", "voxels");
 
-        it("recovers a legacy shield after five registered hits and a quiet period", []() {
+        it("recovers a shield after five registered hits and a quiet period", []() {
             Shield shield("test-shield");
             shield.setMaxHP(100.0f);
             shield.setHP(100.0f);
@@ -461,11 +461,11 @@ go_bandit([]() {
 
             Damager damager(world);
             std::list<DamageImpact> impacts;
-            impacts.emplace_back(&ship, ship.voxel(glm::ivec3(0)), glm::vec3(0), 0, true);
+            impacts.emplace_back(&ship, ship.voxel(glm::ivec3(0)), glm::vec3(0), 0.0f, true);
             damager.applyDamages(impacts);
             AssertThat(shield->rechargeRemaining(), Equals(1.0f));
             impacts.clear();
-            impacts.emplace_back(&ship, ship.voxel(glm::ivec3(0)), glm::vec3(1,0,0), 0, true);
+            impacts.emplace_back(&ship, ship.voxel(glm::ivec3(0)), glm::vec3(1,0,0), 0.0f, true);
             damager.applyDamages(impacts);
             AssertThat(shield->rechargeRemaining(), Equals(5.0f));
             shield->update(4.99f);
@@ -499,7 +499,7 @@ go_bandit([]() {
             PropertyDirectory("data/equipment/weapons").read();
             PropertyDirectory("data/equipment/projectiles").read();
 
-            Property<std::string>("mistral.general.shield_type").set("NONE");
+            Property<std::string>("bolt.general.shield_type").set("NONE");
             for (const std::string shape : {"SPHERE","HULL"}) {
                 World world(World::Mode::Server);
                 world.setShieldShape(shape);

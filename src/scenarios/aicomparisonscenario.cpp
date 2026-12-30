@@ -249,7 +249,7 @@ void AiComparisonScenario::populateWorld() {
         << " shots=gun_volleys hits=volleys_touching_designated_opponent" << std::endl;
 #ifndef VOXELLANCER_HEADLESS_SERVER
     if (m_world->hasPresentation()) {
-        auto* observer = worldObjectBuilder("mox").buildShip();
+        auto* observer = worldObjectBuilder("bolt").buildShip();
         observer->info().setName("AI comparison observer");
         observer->info().setInvulnerable(true);
         for (const auto& mount : observer->components().hardpoints()) mount->setWeapon(nullptr);

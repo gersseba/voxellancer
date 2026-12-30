@@ -28,7 +28,6 @@
 #include "equipment/shieldcatalog.h"
 #include "equipment/weapons/gun.h"
 #include "equipment/weapons/rocket.h"
-#include "equipment/weapons/rocketlauncher.h"
 #include "equipment/rocketbay.h"
 #include "geometry/speed.h"
 #include "missions/missionsystem.h"
@@ -96,7 +95,7 @@ namespace {
 
     // Spawns player-controlled ships for tests that drive weapons through a session.
     std::vector<voxellancer::protocol::EntityId> createPilots(World& world, std::size_t count,
-                                                              const char* definition = "basicship") {
+                                                              const char* definition = "bolt") {
         std::vector<Ship*> ships;
         for (std::size_t index = 0; index < count; ++index) {
             Ship* ship = WorldObjectBuilder(definition, world).buildShip();
@@ -203,25 +202,8 @@ go_bandit([]() {
                         Equals(std::string::npos));
                     tuning.set(field, tuning.value(field));
                 }
-                    if (Property<std::string>(WeaponRangeScenario::gunKey(i) + ".general.type", "gun").get() == "rocketlauncher") {
-                        // Launchers have only interval and energy fields; they fire rockets, not bullets.
-                        tuning.set(0, 0.25f);
-                        tuning.set(1, 3);
-                        tuning.refresh(world);
-                        Weapon* launcher = nullptr;
-                        for (const auto& mount : range.playerShip()->components().hardpoints())
-                            if (mount->weapon()) launcher = mount->weapon().get();
-                        AssertThat(launcher != nullptr, IsTrue());
-                        AssertThat(launcher->cooldownTime(), Equals(0.25f));
-                        AssertThat(launcher->energyCost(), Equals(3.0f));
-                        tuning.reset();
-                        tuning.refresh(world);
-                        AssertThat(launcher->cooldownTime(), Equals(tuning.fields()[0].initial));
-                        AssertThat(launcher->energyCost(), Equals(tuning.fields()[1].initial));
-                        continue;
-                    }
-                    tuning.set(0, 900);
-                    tuning.set(1, 0.25f);
+                tuning.set(0, 900);
+                tuning.set(1, 0.25f);
                 tuning.refresh(world);
                 Gun* gun = nullptr;
                 for (const auto& mount : range.playerShip()->components().hardpoints())
@@ -229,42 +211,39 @@ go_bandit([]() {
                 AssertThat(gun != nullptr, IsTrue());
                 AssertThat(gun->bulletSpeed(), Equals(900.0f));
                 AssertThat(gun->cooldownTime(), Equals(0.25f));
-                if (tuning.fields().size() > 5) {
-                    // Only impact-capable projectiles expose the impact fields.
-                    tuning.set(7, 3);
-                    tuning.set(8, 3);
-                    tuning.set(9, 2);
-                    tuning.set(10, 0.5f);
-                    tuning.set(5, 80);
-                    // A splash gun shows its centre damage; the stored total is that times the blast normalization.
-                    const float total = tuning.splash() ? 80 * splash::normalization(3, 2) : 80.0f;
-                    AssertThat(tuning.value(5), EqualsWithDelta(80.0f, 0.01f));
-                    AssertThat(tuning.totalDamage(), EqualsWithDelta(total, 0.01f));
-                    AssertThat(tuning.value(7), Equals(3.0f));
-                    tuning.refresh(world);
-                    AssertThat(gun->profile().armor, EqualsWithDelta(total, 0.01f));
-                    AssertThat(gun->profile().pellets, Equals(3));
-                    AssertThrows(std::invalid_argument, tuning.set(7, 1.5f));
-                    const auto count = world.worldObjects().size();
-                    const auto before = world.worldObjects();
-                    gun->fireAtPoint(range.targetShip()->position(),false);
-                    world.god().spawn();
-                    AssertThat(world.worldObjects().size(), Equals(count + 3));
-                    AssertThat(world.worldObjects().size(), Equals(count + 3));
-                    for (auto* object : world.worldObjects()) {
-                        if (object->objectType() != WorldObjectType::Bullet) continue;
-                        if (before.count(object)) continue;
-                        const auto* bullet = static_cast<Bullet*>(object);
-                        AssertThat(bullet->profile.normal, EqualsWithDelta(total, 0.01f));
-                        AssertThat(bullet->profile.speed, Equals(900.0f));
-                        AssertThat(bullet->profile.radius, Equals(3.0f));
-                        AssertThat(bullet->profile.propagationAngle, Equals(2.0f));
-                        AssertThat(bullet->profile.propagationFraction, Equals(0.5f));
-                    }
-                    if (!tuning.splash())
-                        AssertThat(WeaponProfile::load(gun->projectileName()).normal,
-                            Equals(tuning.fields()[5].initial));
+                tuning.set(7, 3);
+                tuning.set(8, 3);
+                tuning.set(9, 2);
+                tuning.set(10, 0.5f);
+                tuning.set(5, 80);
+                // A splash gun shows its centre damage; the stored total is that times the blast normalization.
+                const float total = tuning.splash() ? 80 * splash::normalization(3, 2) : 80.0f;
+                AssertThat(tuning.value(5), EqualsWithDelta(80.0f, 0.01f));
+                AssertThat(tuning.totalDamage(), EqualsWithDelta(total, 0.01f));
+                AssertThat(tuning.value(7), Equals(3.0f));
+                tuning.refresh(world);
+                AssertThat(gun->profile().armor, EqualsWithDelta(total, 0.01f));
+                AssertThat(gun->profile().pellets, Equals(3));
+                AssertThrows(std::invalid_argument, tuning.set(7, 1.5f));
+                const auto count = world.worldObjects().size();
+                const auto before = world.worldObjects();
+                gun->fireAtPoint(range.targetShip()->position(),false);
+                world.god().spawn();
+                AssertThat(world.worldObjects().size(), Equals(count + 3));
+                AssertThat(world.worldObjects().size(), Equals(count + 3));
+                for (auto* object : world.worldObjects()) {
+                    if (object->objectType() != WorldObjectType::Bullet) continue;
+                    if (before.count(object)) continue;
+                    const auto* bullet = static_cast<Bullet*>(object);
+                    AssertThat(bullet->profile.normal, EqualsWithDelta(total, 0.01f));
+                    AssertThat(bullet->profile.speed, Equals(900.0f));
+                    AssertThat(bullet->profile.radius, Equals(3.0f));
+                    AssertThat(bullet->profile.propagationAngle, Equals(2.0f));
+                    AssertThat(bullet->profile.propagationFraction, Equals(0.5f));
                 }
+                if (!tuning.splash())
+                    AssertThat(WeaponProfile::load(gun->projectileName()).normal,
+                        Equals(tuning.fields()[5].initial));
                 AssertThrows(std::invalid_argument, tuning.set(0, 0));
                 AssertThrows(std::invalid_argument, tuning.set(0, std::numeric_limits<float>::quiet_NaN()));
                 tuning.reset();
@@ -328,7 +307,7 @@ go_bandit([]() {
         it("distributes shield capacity and charge across distinct generator voxels", []() {
             loadSimulationData();
             World world(World::Mode::Server);
-            std::unique_ptr<Ship> ship(WorldObjectBuilder("basicship", world).buildShip());
+            std::unique_ptr<Ship> ship(WorldObjectBuilder("atlas", world).buildShip());
             auto& components = ship->components();
             AssertThat(components.shieldGenerators().size(),Equals(std::size_t(5)));
             for (const auto* generator : components.shieldGenerators()) {
@@ -361,15 +340,12 @@ go_bandit([]() {
             loadSimulationData();
             World world(World::Mode::Server);
             for (const char* definition : {
-                    "basicship", "bastion", "capital",
-                    "eagle", "kestrel", "mistral", "flyingtortress", "mox", "lumen",
-                    "piratefrigatte", "pirategunboat", "pirateheavy", "piratelight",
-                    "smallpolice", "specialbasicship", "startortress"}) {
+                    "bolt", "scrapper", "swift", "liberator", "ironclad", "capital"}) {
                 std::unique_ptr<Ship> ship(WorldObjectBuilder(definition, world).buildShip());
                 AssertThat(ship->shieldType() != ShieldType::None,IsTrue());
                 AssertThat(ship->components().shieldSlots().size(),Equals(std::size_t(1)));
                 AssertThat(ship->components().shieldSlots().front()->shield() != nullptr,IsTrue());
-                AssertThat(ship->components().shieldGenerators().size(),IsGreaterThan(std::size_t(4)));
+                AssertThat(ship->components().shieldGenerators().size(),IsGreaterThan(std::size_t(2)));
             }
         });
 
@@ -383,9 +359,9 @@ go_bandit([]() {
             auto* player = range.playerShip();
             auto* target = range.targetShip();
             AssertThat(player != nullptr && target != nullptr,IsTrue());
-            AssertThat(target->info().definitionKey(),Equals(std::string("bastion")));
+            AssertThat(target->info().definitionKey(),Equals(std::string("capital")));
             const int initialVoxels = target->voxelCount();
-            AssertThat(initialVoxels > 10000,IsTrue());
+            AssertThat(initialVoxels > 5000,IsTrue());
             AssertThat(player->components().weaponEnergyCapacity(),Equals(0.0f));
             const auto targetShield = target->components().shieldSlots().front()->shield();
             AssertThat(targetShield != nullptr,IsTrue());
@@ -402,11 +378,9 @@ go_bandit([]() {
             world.god().remove();
             AssertThat(targetShield->hp() < initialShield,IsTrue());
             AssertThat(world.worldLogic().drainVoxelDamageEvents().empty(),IsTrue());
-            // Bullet guns only: launchers fire rockets, so they are not part of this bullet-count check.
-            const std::array<std::string, 12> keys{{
+            const std::array<std::string, 8> keys{{
                 "pulselaser", "pulselasermk2", "heavyautocannon", "kineticrailgun",
-                "plasmamortar", "scattercannon", "disruptor", "barrage",
-                "gun", "ioncannon", "railgun", "snowcanon"
+                "plasmamortar", "scattercannon", "disruptor", "barrage"
             }};
             for (std::size_t index = 0; index < keys.size(); ++index) {
                 range.selectGun(index);
@@ -436,29 +410,9 @@ go_bandit([]() {
                     world.god().remove();
                 }
             }
-            // Rocket launchers from the range: each fires repeatedly without its stock running out.
-            for (std::size_t index = 0; index < WeaponRangeScenario::GunCount; ++index) {
-                range.selectGun(index);
-                bool launcher = false;
-                for (const auto& mount : player->components().hardpoints())
-                    if (mount->weapon() && dynamic_cast<RocketLauncher*>(mount->weapon().get())) launcher = true;
-                if (!launcher) continue;
-                for (int shot = 0; shot < 30; ++shot) {
-                    range.update(3);
-                    player->components().rocketBay().update(100);
-                    AssertThat(player->components().launchRocket(target),IsTrue());
-                    world.god().spawn();
-                    for (auto* object : world.worldObjects()) {
-                        if (dynamic_cast<Rocket*>(object)) world.god().scheduleRemoval(object);
-                    }
-                    world.god().remove();
-                }
-                AssertThat(player->components().rocketBay().total() >= 5,IsTrue());
-            }
-            range.selectNumber(9);
-            AssertThat(range.selectedGun(),Equals(std::size_t(8)));
-            range.selectNumber(9);
-            AssertThat(range.selectedGun(),Equals(std::size_t(9)));
+            range.selectNumber(8);
+            AssertThat(range.selectedGun(),Equals(std::size_t(7)));
+            AssertThrows(std::out_of_range, range.selectNumber(9));
             AssertThat(range.showSelection(),IsTrue());
             range.update(3);
             AssertThat(range.showSelection(),IsFalse());
@@ -879,7 +833,7 @@ go_bandit([]() {
             AssertThat(voxel->hp(),EqualsWithDelta(35.0f,0.001f));
         });
 
-        it("intercepts a legacy projectile spawned inside an active sphere", []() {
+        it("intercepts a rocket spawned inside an active sphere", []() {
             loadSimulationData();
             World world(World::Mode::Server);
             auto* target = new Ship(world);
@@ -892,17 +846,17 @@ go_bandit([]() {
             target->components().addShieldSlot(slot);
             world.god().scheduleSpawn(target);
             world.god().spawn();
-            auto* bullet = WorldObjectBuilder("gunbullet",world).buildBullet();
-            bullet->transform().setPosition({0,0,0});
-            world.god().scheduleSpawn(SpawnRequest(bullet,false));
+            auto* rocket = WorldObjectBuilder("rocket_dart",world).buildRocket();
+            rocket->transform().setPosition({0,0,0});
+            world.god().scheduleSpawn(SpawnRequest(rocket,false));
             world.god().spawn();
-            AssertThat(bullet->spawnState() == SpawnState::Spawned,IsTrue());
+            AssertThat(rocket->spawnState() == SpawnState::Spawned,IsTrue());
             world.worldLogic().update(0.01f);
             AssertThat(shield->hp() < shield->maxHP(),IsTrue());
             AssertThat(voxel->hp(),Equals(50.0f));
             const float hp = shield->hp();
             target->info().setInvulnerable(true);
-            auto* next = WorldObjectBuilder("gunbullet",world).buildBullet();
+            auto* next = WorldObjectBuilder("rocket_dart",world).buildRocket();
             next->transform().setPosition({0,0,0});
             world.god().scheduleSpawn(next);
             world.god().spawn();
@@ -1118,7 +1072,6 @@ go_bandit([]() {
             for (const auto& entry : std::filesystem::directory_iterator("data/equipment/weapons")) {
                 if (entry.path().extension() != ".ini") continue;
                 const auto key = entry.path().stem().string();
-                if (Property<std::string>(key + ".general.type").get() != "gun") continue;
                 const auto projectile = Property<std::string>(key + ".general.bullet").get();
                 const float speed = Property<float>(projectile + ".general.speed").get();
                 AssertThat(speed >= 375.0f && speed <= 625.0f, IsTrue());
@@ -1218,15 +1171,15 @@ go_bandit([]() {
             AssertThat(world->worldObjects().empty(), IsTrue());
             AssertThat(session.tickIndex(), Equals(static_cast<std::uint64_t>(0)));
 
-            Ship* firstShip = WorldObjectBuilder("mox", *world).buildShip();
+            Ship* firstShip = WorldObjectBuilder("bolt", *world).buildShip();
             firstShip->transform().setPosition(glm::vec3(0.0f, 0.0f, 0.0f));
-            Ship* secondShip = WorldObjectBuilder("mox", *world).buildShip();
+            Ship* secondShip = WorldObjectBuilder("bolt", *world).buildShip();
             secondShip->transform().setPosition(glm::vec3(1000.0f, 0.0f, 0.0f));
-            Ship* nearFirstShip = WorldObjectBuilder("mox", *world).buildShip();
+            Ship* nearFirstShip = WorldObjectBuilder("bolt", *world).buildShip();
             nearFirstShip->transform().setPosition(glm::vec3(100.0f, 0.0f, 0.0f));
-            Ship* nearSecondShip = WorldObjectBuilder("mox", *world).buildShip();
+            Ship* nearSecondShip = WorldObjectBuilder("bolt", *world).buildShip();
             nearSecondShip->transform().setPosition(glm::vec3(900.0f, 0.0f, 0.0f));
-            Ship* distantShip = WorldObjectBuilder("mox", *world).buildShip();
+            Ship* distantShip = WorldObjectBuilder("bolt", *world).buildShip();
             distantShip->transform().setPosition(glm::vec3(5000.0f, 0.0f, 0.0f));
             world->god().scheduleSpawn(firstShip);
             world->god().scheduleSpawn(secondShip);
@@ -1309,14 +1262,14 @@ go_bandit([]() {
 
             bool rejectedWorldlessBuild = false;
             try {
-                WorldObjectBuilder("moxtar").buildRocket();
+                WorldObjectBuilder("rocket_torpedo").buildRocket();
             } catch (const std::logic_error&) {
                 rejectedWorldlessBuild = true;
             }
             AssertThat(rejectedWorldlessBuild, IsTrue());
 
             std::unique_ptr<Rocket> rocket(
-                WorldObjectBuilder("moxtar", *world).buildRocket()
+                WorldObjectBuilder("rocket_torpedo", *world).buildRocket()
             );
             AssertThat(rocket->world() == world, IsTrue());
         });
@@ -1556,7 +1509,7 @@ go_bandit([]() {
             World* world = World::instance(World::Mode::Server);
 
             Ship* ship =
-                WorldObjectBuilder("basicship", *world).buildShip();
+                WorldObjectBuilder("bolt", *world).buildShip();
             ship->setAiUpdatePhase(static_cast<std::uint32_t>(
                 (world->simulationTickIndex() + 4) % 6));
             world->god().scheduleSpawn(ship);
@@ -1630,7 +1583,7 @@ go_bandit([]() {
             loadSimulationData();
             for (int mode = 0; mode < 3; ++mode) {
                 World world(World::Mode::Server);
-                auto* ship = WorldObjectBuilder("basicship", world).buildShip();
+                auto* ship = WorldObjectBuilder("bolt", world).buildShip();
                 world.god().scheduleSpawn(ship);
                 world.god().spawn();
                 const glm::quat tilted(glm::vec3(0.5f, 1.1f, 0.8f));
@@ -1878,7 +1831,7 @@ go_bandit([]() {
             WorldResetGuard resetGuard;
             World world(World::Mode::Server);
 
-            Ship* ship = WorldObjectBuilder("basicship", world).buildShip();
+            Ship* ship = WorldObjectBuilder("bolt", world).buildShip();
             ship->info().setName("Scenario display name");
             world.god().scheduleSpawn(ship);
             world.god().spawn();
@@ -1898,7 +1851,7 @@ go_bandit([]() {
             AssertThat(client.entityContents().size(), Equals(static_cast<std::size_t>(1)));
             AssertThat(
                 client.entityContents().front().definitionKey,
-                Equals("basicship"));
+                Equals("bolt"));
             const auto hasEquipment = [&client](
                 voxellancer::protocol::EquipmentSlotKind kind,
                 const std::string& key
@@ -1916,11 +1869,11 @@ go_bandit([]() {
                     });
             };
             AssertThat(
-                hasEquipment(voxellancer::protocol::EquipmentSlotKind::Engine, "piratethruster"),
+                hasEquipment(voxellancer::protocol::EquipmentSlotKind::Engine, "enginemk1"),
                 IsTrue()
             );
             AssertThat(
-                hasEquipment(voxellancer::protocol::EquipmentSlotKind::Weapon, "gun"),
+                hasEquipment(voxellancer::protocol::EquipmentSlotKind::Weapon, "pulselaser"),
                 IsTrue()
             );
             AssertThat(
@@ -1947,7 +1900,7 @@ go_bandit([]() {
             }), IsTrue());
             AssertThat(
                 client.entityContents().front().definitionKey,
-                Equals("basicship"));
+                Equals("bolt"));
             AssertThat(
                 hasEquipment(voxellancer::protocol::EquipmentSlotKind::Engine, ""),
                 IsTrue());
@@ -1959,7 +1912,7 @@ go_bandit([]() {
                 server.poll();
                 AssertThat(client.poll(), IsTrue());
                 engineEquipped = hasEquipment(
-                    voxellancer::protocol::EquipmentSlotKind::Engine, "piratethruster");
+                    voxellancer::protocol::EquipmentSlotKind::Engine, "enginemk1");
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
             }
             AssertThat(engineEquipped, IsTrue());
