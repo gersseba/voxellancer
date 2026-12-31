@@ -19,6 +19,7 @@
 
 #include "ai/basictasks/fighttask.h"
 #include "ai/character.h"
+#include "campaign/campaign.h"
 #include "client/tcpclient.h"
 #include "client/inputpredictor.h"
 #include "equipment/engineslot.h"
@@ -58,6 +59,7 @@
 #include "world/handler/splash.h"
 #include "world/god.h"
 #include "world/helper/damageimpact.h"
+#include "world/helper/effecteventqueue.h"
 #include "world/world.h"
 #include "worldobject/ship.h"
 #include "world/worldlogic.h"
@@ -114,6 +116,28 @@ namespace {
         }
         return actors;
     }
+
+    // Answers every action of a player by asking for the content of one ship to be sent again.
+    class RefreshingCampaign : public Campaign {
+    public:
+        explicit RefreshingCampaign(EntityId ship) : m_ship(ship) {}
+        void update() override {}
+        bool contains(EntityId) const override { return true; }
+        void removePlayer(EntityId) override {}
+        bool combatActive() const override { return true; }
+        EntityId controlledActor(EntityId player) const override { return player; }
+        EntityId viewActor(EntityId player) const override { return player; }
+        bool isHostile(EntityId) const override { return false; }
+        bool handleAction(EntityId, const std::uint8_t*, std::size_t, std::vector<EntityId>& refresh) override {
+            refresh.push_back(m_ship);
+            return true;
+        }
+        std::vector<std::uint8_t> statusPacket(EntityId) const override {
+            return {voxellancer::protocol::ProtocolVersion, 15};
+        }
+    private:
+        EntityId m_ship;
+    };
 
     // Projectile hull damage is data-tuned (base gun = half a 50 HP block); these tests
     // keep their arithmetic on the original scale.
@@ -185,6 +209,62 @@ go_bandit([]() {
                 Equals(LocalStream::Status::Disconnected));
             AssertThat(streams.first->receive(received.data(), received.size(), count),
                 Equals(LocalStream::Status::Disconnected));
+        });
+
+        it("resends the content of a known ship although nothing new came into view", []() {
+            loadSimulationData();
+            World::reset(false);
+            WorldResetGuard resetGuard;
+            World& world = *World::instance(World::Mode::Server);
+            const auto actor = createPilots(world, 1).front();
+            SimulationSession session(world);
+            auto streams = LocalStream::createPair();
+            TcpServer server(world, session, 0, 650.0f, actor, 0, std::move(streams.first));
+            server.enableCampaign(std::make_unique<RefreshingCampaign>(actor));
+
+            std::vector<std::uint8_t> bytes;
+            const auto countContents = [&]() {
+                for (int step = 0; step < 10; ++step) {
+                    session.advance(SimulationTickRunner::TickDurationSeconds);
+                    server.poll();
+                    std::array<std::uint8_t, 4096> buffer{};
+                    std::size_t received = 0;
+                    while (streams.second->receive(buffer.data(), buffer.size(), received) ==
+                            LocalStream::Status::Done && received > 0)
+                        bytes.insert(bytes.end(), buffer.begin(), buffer.begin() + received);
+                }
+                int contents = 0;
+                std::size_t offset = 0;
+                while (bytes.size() - offset >= 4) {
+                    const std::size_t size = bytes[offset] | bytes[offset + 1] << 8 |
+                        bytes[offset + 2] << 16 | bytes[offset + 3] << 24;
+                    if (bytes.size() - offset < 4 + size) break;
+                    voxellancer::protocol::EntityContentSnapshot content;
+                    if (voxellancer::protocol::decodeEntityContent(bytes.data() + offset + 4, size, content) ==
+                            voxellancer::protocol::DecodeError::None && content.id == actor) ++contents;
+                    offset += 4 + size;
+                }
+                bytes.erase(bytes.begin(), bytes.begin() + offset);
+                return contents;
+            };
+            AssertThat(countContents(), Equals(1));
+            AssertThat(countContents(), Equals(0));
+
+            const std::array<std::uint8_t, 6> action{2, 0, 0, 0, voxellancer::protocol::ProtocolVersion, 14};
+            std::size_t sent = 0;
+            AssertThat(streams.second->send(action.data(), action.size(), sent), Equals(LocalStream::Status::Done));
+            AssertThat(countContents(), Equals(1));
+            AssertThat(server.clientCount(), Equals(std::size_t(1)));
+        });
+
+        it("drops effect events that nobody fetches instead of failing", []() {
+            EffectEventQueue<int> queue;
+            for (int i = 0; i < 5000; ++i) queue.push(i);
+            const auto events = queue.drain();
+            AssertThat(events.size(), Equals(std::size_t(4096)));
+            AssertThat(events.front(), Equals(0));
+            queue.push(7);
+            AssertThat(queue.drain().size(), Equals(std::size_t(1)));
         });
 
         it("tunes fitted guns live and restores their starting configuration", []() {

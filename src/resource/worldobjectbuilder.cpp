@@ -156,21 +156,6 @@ WorldObject* WorldObjectBuilder::buildWorldObject() {
     return worldObject;
 }
 
-void WorldObjectBuilder::restoreMissingVoxels(WorldObject& object) {
-    auto& components = object.components();
-    std::vector<glm::ivec3> engines;
-    for (const auto& slot : components.engineSlots()) engines.push_back(slot->voxel()->cell());
-    ClusterCache::instance()->fillObject(&object, clusterPath(m_name), true);
-    setupHardpoints(components);
-    setupEngineSlots(components);
-    for (const auto& slot : components.engineSlots()) {
-        if (std::find(engines.begin(), engines.end(), slot->voxel()->cell()) == engines.end() &&
-            !slot->mountables().empty())
-            slot->setEngine(std::shared_ptr<Engine>(EngineBuilder(slot->mountables().front()).build()));
-    }
-    components.restoreGeneratorCapacity();
-}
-
 template<typename T, typename... Args>
 T* WorldObjectBuilder::makeWorldObject(Args&&... args) {
     static_assert(std::is_base_of<WorldObject, T>::value, "T needs to be derived from WorldObject");
@@ -207,6 +192,9 @@ void WorldObjectBuilder::setupVoxelCluster(WorldObject* worldObject) {
 
 std::string WorldObjectBuilder::clusterPath(const std::string& definition) {
     const std::string file = Property<std::string>::get(definition + ".general.voxelcluster");
+    // Projectiles are built for every shot, so they skip the search for a ship's own file.
+    const std::string type = Property<std::string>::get(definition + ".general.type", "");
+    if (type == "bullet" || type == "rocket") return "data/voxelcluster/" + file;
     const std::string shipFile = "data/worldobjects/ships/" + definition + "/" + file;
     return filesystem::exists(shipFile) ? shipFile : "data/voxelcluster/" + file;
 }

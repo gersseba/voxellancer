@@ -18,11 +18,6 @@
 
 namespace {
     using voxellancer::protocol::EntityId;
-
-    std::uint64_t entityIdKey(EntityId id) {
-        return (static_cast<std::uint64_t>(id.generation) << 32) | id.index;
-    }
-
 }
 
 SimulationSession::SimulationSession(World& world, std::uint32_t maxTicksPerAdvance) :

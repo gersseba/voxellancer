@@ -27,6 +27,7 @@ namespace {
         "shooting_target_selection",
         "bullet_line_of_fire_query",
         "projectile_movement",
+        "bullet_movement",
         "game_draw",
         "scene_content_draw",
         "skybox_draw",

@@ -28,11 +28,6 @@ namespace {
             (static_cast<std::uint32_t>(data[2]) << 16) |
             (static_cast<std::uint32_t>(data[3]) << 24);
     }
-
-    std::uint64_t entityIdKey(voxellancer::protocol::EntityId entity) {
-        return (static_cast<std::uint64_t>(entity.index) << 32) |
-            static_cast<std::uint64_t>(entity.generation);
-    }
 }
 
 bool TcpClient::connectLocal(std::uint16_t port) {

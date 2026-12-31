@@ -89,6 +89,10 @@ set(DEFAULT_LINKER_FLAGS_DEBUG
 	# DEBUG        -> create debug info
 )
 
+# Compiles with /GL, without which the /LTCG below has no effect: it inlines small functions across files.
+# Only for production builds, because every link then has to generate the code of the whole program.
+set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ${VOXELLANCER_LTO})
+
 set(DEFAULT_LINKER_FLAGS_RELEASE
 	"${WIN32_LINKER_FLAGS} /DEBUG /OPT:REF /LTCG /OPT:ICF /DELAY:UNLOAD"
 	# voxellancer custom: DEBUG -> debug symbols even in release

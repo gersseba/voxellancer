@@ -18,6 +18,7 @@
 #include "handler/impulsor.h"
 #include "handler/voxelhangman.h"
 #include "handler/splitdetector.h"
+#include "helper/effecteventqueue.h"
 #include "protocol/serverprotocol.h"
 
 
@@ -25,16 +26,8 @@ class World;
 class WorldObject;
 class Projectile;
 
-struct WorldLogicTimings {
-    double movementMs = 0.0;
-    double collisionDamageMs = 0.0;
-    double lifecycleMs = 0.0;
-};
-
 class WorldLogic {
 public:
-    static constexpr std::size_t MaxQueuedWeaponFiredEvents = 4096;
-
     WorldLogic(World &world);
 
     void update(float deltaSecs);
@@ -62,27 +55,29 @@ public:
     drainShieldHitEvents();
     std::vector<voxellancer::protocol::WeaponFiredEvent>
     drainWeaponFiredEvents();
+    bool shieldHitEventReplicationEnabled() const { return m_shieldHitEventReplicationEnabled; }
+    void recordShieldHit(const WorldObject& object, const glm::ivec3& cell,
+        const glm::vec3& localPosition, std::uint32_t color, float absorbedDamage);
     void recordProjectileImpact(Projectile& projectile, glm::vec3 position,
         glm::vec3 normal, float scale);
     std::vector<voxellancer::protocol::ProjectileImpactEvent> drainProjectileImpactEvents();
-    std::uint64_t voxelCollisionPairCount() const;
-    const WorldLogicTimings& lastUpdateTimings() const;
 
     DamageForwarder &damageForwarder();
+    // Voxel pairs that collided since the world was created.
+    std::uint64_t voxelCollisionPairCount() const { return m_voxelCollisionPairCount; }
 
 
 protected:
     World &m_world;
-    std::list<DamageImpact> m_damageImpacts;
     std::vector<std::pair<WorldObject*, glm::ivec3>> m_queuedDestructions;
     std::vector<voxellancer::protocol::VoxelRemovalEvent> m_voxelRemovalEvents;
     std::vector<voxellancer::protocol::VoxelDamageEvent> m_voxelDamageEvents;
-    std::vector<voxellancer::protocol::WeaponFiredEvent> m_weaponFiredEvents;
-    std::vector<voxellancer::protocol::ProjectileImpactEvent> m_projectileImpactEvents;
+    EffectEventQueue<voxellancer::protocol::ShieldHitEvent> m_shieldHitEvents;
+    EffectEventQueue<voxellancer::protocol::WeaponFiredEvent> m_weaponFiredEvents;
+    EffectEventQueue<voxellancer::protocol::ProjectileImpactEvent> m_projectileImpactEvents;
     bool m_voxelRemovalReplicationEnabled = false;
+    bool m_shieldHitEventReplicationEnabled = false;
     bool m_weaponEventReplicationEnabled = false;
-    std::uint64_t m_voxelCollisionPairCount;
-    WorldLogicTimings m_lastUpdateTimings;
 
     Mover m_mover;
     VoxelCollisionAccumulator m_voxelCollisionAccumulator;
@@ -97,7 +92,7 @@ protected:
     GarbageCollector m_garbageCollector;
     VoxelHangman m_voxelHangman;
 
-    void damageForwardLoop(std::list<DamageImpact> damageImpacts);
     std::set<WorldObject*> m_splitDirty;
     float m_splitTimer = 0;
+    std::uint64_t m_voxelCollisionPairCount = 0;
 };

@@ -27,15 +27,12 @@
 #include "worldobject/ship.h"
 #include "worldobject/worldobjectcomponents.h"
 #include "worldobject/worldobject.h"
+#include "utils/cellorder.h"
 
 namespace {
     using voxellancer::protocol::EntityId;
 
     constexpr std::size_t FrameHeaderSize = 4;
-    std::uint64_t entityIdKey(EntityId id) {
-        return (static_cast<std::uint64_t>(id.generation) << 32) | id.index;
-    }
-
     void writeFrameLength(std::uint8_t* data, std::uint32_t length) {
         data[0] = static_cast<std::uint8_t>(length);
         data[1] = static_cast<std::uint8_t>(length >> 8);
@@ -475,16 +472,17 @@ bool TcpServer::processInputFrames(Connection& connection) {
 
 bool TcpServer::sendPending(Connection& connection) {
     while (true) {
-        if (connection.outgoing.empty() && !flushDeferred(connection)) {
-            return false;
+        if (connection.outgoingBytes() == 0) {
+            connection.outgoing.clear();
+            connection.outgoingOffset = 0;
+            flushDeferred(connection);
         }
         if (connection.outgoing.empty()) {
             return true;
         }
-        std::vector<std::uint8_t>& packet = connection.outgoing.front();
         std::size_t sent = 0;
-        const LocalStream::Status status = connection.send(packet.data() + connection.outgoingOffset,
-            packet.size() - connection.outgoingOffset, sent);
+        const LocalStream::Status status = connection.send(
+            connection.outgoing.data() + connection.outgoingOffset, connection.outgoingBytes(), sent);
         if (status == LocalStream::Status::NotReady) {
             return true;
         }
@@ -497,32 +495,34 @@ bool TcpServer::sendPending(Connection& connection) {
         }
         connection.bytesSent += sent;
         connection.outgoingOffset += sent;
-        connection.outgoingBytes -= sent;
-        if (connection.outgoingOffset == packet.size()) {
-            connection.outgoing.pop_front();
-            connection.outgoingOffset = 0;
-        }
     }
 }
 
-bool TcpServer::flushDeferred(Connection& connection) {
+void TcpServer::Connection::appendFrame(const std::uint8_t* data, std::size_t size) {
+    // Drop what was sent before the buffer has to grow for it.
+    if (outgoingOffset > MaxOutboundBytes) {
+        outgoing.erase(outgoing.begin(), outgoing.begin() + static_cast<std::ptrdiff_t>(outgoingOffset));
+        outgoingOffset = 0;
+    }
+    const std::size_t start = outgoing.size();
+    outgoing.resize(start + FrameHeaderSize + size);
+    writeFrameLength(outgoing.data() + start, static_cast<std::uint32_t>(size));
+    std::copy(data, data + size, outgoing.begin() + static_cast<std::ptrdiff_t>(start + FrameHeaderSize));
+}
+
+void TcpServer::flushDeferred(Connection& connection) {
     while (!connection.deferredOutgoing.empty()) {
         const std::vector<std::uint8_t>& data =
             connection.deferredOutgoing.front();
-        if (connection.outgoingBytes + data.size() + FrameHeaderSize >
+        if (connection.outgoingBytes() + data.size() + FrameHeaderSize >
             MaxOutboundBytes) {
-            return true;
+            return;
         }
 
-        std::vector<std::uint8_t> frame(data.size() + FrameHeaderSize);
-        writeFrameLength(frame.data(), static_cast<std::uint32_t>(data.size()));
-        std::copy(data.begin(), data.end(), frame.begin() + FrameHeaderSize);
-        connection.outgoingBytes += frame.size();
-        connection.outgoing.push_back(std::move(frame));
+        connection.appendFrame(data.data(), data.size());
         connection.deferredOutgoingBytes -= data.size() + FrameHeaderSize;
         connection.deferredOutgoing.pop_front();
     }
-    return true;
 }
 
 bool TcpServer::queuePacket(
@@ -535,7 +535,7 @@ bool TcpServer::queuePacket(
         return false;
     }
     if (!connection.deferredOutgoing.empty() ||
-        connection.outgoingBytes + size + FrameHeaderSize > MaxOutboundBytes) {
+        connection.outgoingBytes() + size + FrameHeaderSize > MaxOutboundBytes) {
         const std::size_t framedSize = size + FrameHeaderSize;
         if (framedSize > MaxDeferredOutboundBytes -
                 connection.deferredOutgoingBytes) {
@@ -548,11 +548,7 @@ bool TcpServer::queuePacket(
             BenchmarkCounter::PacketBytesQueued, framedSize);
         return true;
     }
-    std::vector<std::uint8_t> frame(size + FrameHeaderSize);
-    writeFrameLength(frame.data(), static_cast<std::uint32_t>(size));
-    std::copy(data, data + size, frame.begin() + FrameHeaderSize);
-    connection.outgoingBytes += frame.size();
-    connection.outgoing.push_back(std::move(frame));
+    connection.appendFrame(data, size);
     BenchmarkProfiler::instance().addCounter(BenchmarkCounter::PacketsQueued);
     BenchmarkProfiler::instance().addCounter(
         BenchmarkCounter::PacketBytesQueued, size + FrameHeaderSize);
@@ -662,14 +658,14 @@ bool TcpServer::sendSnapshot(
         if (!sendEntityContent(connection, entity)) {
             return false;
         }
-        for (const auto entity : connection.contentRefresh) {
-            if (std::find(newEntities.begin(), newEntities.end(), entity) == newEntities.end() &&
-                std::any_of(current.begin(), current.end(),
-                    [entity](const auto& snapshot) { return snapshot.id == entity; }) &&
-                !sendEntityContent(connection, entity)) return false;
-        }
-        connection.contentRefresh.clear();
     }
+    for (const auto entity : connection.contentRefresh) {
+        if (std::find(newEntities.begin(), newEntities.end(), entity) == newEntities.end() &&
+            std::any_of(current.begin(), current.end(),
+                [entity](const auto& snapshot) { return snapshot.id == entity; }) &&
+            !sendEntityContent(connection, entity)) return false;
+    }
+    connection.contentRefresh.clear();
     if (!voxellancer::protocol::applySnapshotFrame(
             frame, connection.snapshotSequence, connection.snapshotBaseline)) {
         return false;
@@ -782,13 +778,7 @@ bool TcpServer::sendEntityContent(
         content.voxels.begin(),
         content.voxels.end(),
         [](const auto& left, const auto& right) {
-            if (left.cell.x != right.cell.x) {
-                return left.cell.x < right.cell.x;
-            }
-            if (left.cell.y != right.cell.y) {
-                return left.cell.y < right.cell.y;
-            }
-            return left.cell.z < right.cell.z;
+            return cellLess(left.cell, right.cell);
         });
     std::vector<std::uint8_t> packet;
     if (!voxellancer::protocol::encodeEntityContent(content, packet)) {

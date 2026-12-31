@@ -1,6 +1,7 @@
 #include "worldlogic.h"
 
-#include <chrono>
+#include <algorithm>
+#include <cmath>
 #include <limits>
 #include <stdexcept>
 #include <unordered_map>
@@ -15,10 +16,18 @@
 #include "worldobject/worldobjectinfo.h"
 #include "collision/voxelcollision.h"
 
+namespace {
+    // Counts for the shot's statistics what a projectile ran into.
+    void recordShotHit(WorldObject* object, WorldObject* other) {
+        if (object->objectType() != WorldObjectType::Bullet &&
+            object->objectType() != WorldObjectType::Rocket) return;
+        const auto* projectile = static_cast<Projectile*>(object);
+        if (projectile->shotRecord) projectile->shotRecord->recordHit(other);
+    }
+}
 
 WorldLogic::WorldLogic(World &world):
     m_world(world),
-    m_voxelCollisionPairCount(0),
     m_mover(world),
     m_damager(world)
 {
@@ -26,40 +35,27 @@ WorldLogic::WorldLogic(World &world):
 }
 
 void WorldLogic::update(float deltaSecs) {
-    using Clock = std::chrono::steady_clock;
     BenchmarkCpuScope worldLogicScope(BenchmarkMetric::WorldLogic);
-    m_lastUpdateTimings = WorldLogicTimings{};
 
-    auto sectionStart = Clock::now();
     {
         BenchmarkCpuScope scope(BenchmarkMetric::SpawnSplitCleanup);
         m_world.god().remove();
         m_world.god().spawn();
     }
-    m_lastUpdateTimings.lifecycleMs +=
-        std::chrono::duration<double, std::milli>(Clock::now() - sectionStart).count();
 
-    sectionStart = Clock::now();
     {
         BenchmarkCpuScope scope(BenchmarkMetric::MovementCollisionDetection);
         m_mover.moveWorldObjects(deltaSecs);
     }
-    m_lastUpdateTimings.movementMs =
-        std::chrono::duration<double, std::milli>(Clock::now() - sectionStart).count();
 
-    sectionStart = Clock::now();
     {
         BenchmarkCpuScope scope(BenchmarkMetric::CollisionProcessingDamage);
         std::list<VoxelCollision>& collisions = m_mover.voxelCollisions();
         for (auto& collision : collisions) {
-            auto* a = collision.a().worldObject();
-            auto* b = collision.b().worldObject();
-            if (auto* projectile = dynamic_cast<Projectile*>(a))
-                if (projectile->shotRecord) projectile->shotRecord->recordHit(b);
-            if (auto* projectile = dynamic_cast<Projectile*>(b))
-                if (projectile->shotRecord) projectile->shotRecord->recordHit(a);
+            recordShotHit(collision.a().worldObject(), collision.b().worldObject());
+            recordShotHit(collision.b().worldObject(), collision.a().worldObject());
         }
-        m_voxelCollisionPairCount += static_cast<std::uint64_t>(collisions.size());
+        m_voxelCollisionPairCount += collisions.size();
         m_voxelCollisionAccumulator.parse(collisions);
         m_voxelCollisionAccumulator.applyOnCollsionHooks();
 
@@ -82,10 +78,7 @@ void WorldLogic::update(float deltaSecs) {
         m_mover.applyShieldHullImpacts();
         m_mover.moveProfiledProjectiles(deltaSecs);
     }
-    m_lastUpdateTimings.collisionDamageMs =
-        std::chrono::duration<double, std::milli>(Clock::now() - sectionStart).count();
 
-    sectionStart = Clock::now();
     {
         BenchmarkCpuScope scope(BenchmarkMetric::SpawnSplitCleanup);
         // Wrecking is a cheap flag check and stays immediate; the flood fill runs on a fixed interval.
@@ -97,8 +90,13 @@ void WorldLogic::update(float deltaSecs) {
         m_splitTimer += deltaSecs;
         if (m_splitTimer >= SplitIntervalSec) {
             m_splitTimer = 0;
+            // By id: the order in which parts split off must not depend on memory addresses.
+            std::vector<WorldObject*> ordered(m_splitDirty.begin(), m_splitDirty.end());
+            std::sort(ordered.begin(), ordered.end(), [this](const WorldObject* a, const WorldObject* b) {
+                return entityIdKey(m_world.entityId(a).value()) < entityIdKey(m_world.entityId(b).value());
+            });
             std::list<WorldObjectModification> dirty;
-            for (WorldObject* object : m_splitDirty) dirty.emplace_back(object);
+            for (WorldObject* object : ordered) dirty.emplace_back(object);
             m_splitDirty.clear();
             m_splitDetector.searchSplitOffs(dirty);
             if (m_voxelRemovalReplicationEnabled) {
@@ -127,8 +125,6 @@ void WorldLogic::update(float deltaSecs) {
         m_world.god().spawn();
         m_damager.reset();
     }
-    m_lastUpdateTimings.lifecycleMs +=
-        std::chrono::duration<double, std::milli>(Clock::now() - sectionStart).count();
 }
 
 void WorldLogic::forget(WorldObject* object) {
@@ -137,10 +133,6 @@ void WorldLogic::forget(WorldObject* object) {
 
 void WorldLogic::queueVoxelDestruction(WorldObject* worldObject, const glm::ivec3& cell) {
     m_queuedDestructions.emplace_back(worldObject, cell);
-}
-
-void WorldLogic::processDamageImpacts(std::list<DamageImpact> damageImpacts) {
-    damageForwardLoop(std::move(damageImpacts));
 }
 
 bool WorldLogic::canDamage(WorldObject& object) const {
@@ -160,8 +152,8 @@ void WorldLogic::setVoxelReplicationEnabled(bool enabled) {
 }
 
 void WorldLogic::setShieldHitEventReplicationEnabled(bool enabled) {
-    m_mover.setShieldHitEventReplicationEnabled(enabled);
-    m_damager.setShieldHitEventReplicationEnabled(enabled);
+    m_shieldHitEventReplicationEnabled = enabled;
+    if (!enabled) m_shieldHitEvents.clear();
 }
 
 void WorldLogic::setWeaponEventReplicationEnabled(bool enabled) {
@@ -188,10 +180,7 @@ void WorldLogic::recordWeaponFired(
         group > std::numeric_limits<std::uint16_t>::max()) {
         throw std::overflow_error("Weapon slot group exceeds the protocol limit.");
     }
-    if (m_weaponFiredEvents.size() >= MaxQueuedWeaponFiredEvents) {
-        throw std::overflow_error("Weapon-fired event queue exceeded its limit.");
-    }
-    m_weaponFiredEvents.push_back({
+    m_weaponFiredEvents.push({
         *entity,
         m_world.simulationTickIndex(),
         static_cast<std::uint16_t>(group),
@@ -213,60 +202,53 @@ WorldLogic::drainVoxelDamageEvents() {
     return events;
 }
 
+void WorldLogic::recordShieldHit(const WorldObject& object, const glm::ivec3& cell,
+    const glm::vec3& localPosition, std::uint32_t color, float absorbedDamage) {
+    if (!m_shieldHitEventReplicationEnabled) return;
+    const auto entity = m_world.entityId(&object);
+    if (!entity) throw std::logic_error("Shield impact owner has no server entity ID.");
+    if (!std::isfinite(absorbedDamage)) throw std::logic_error("A shield absorbed an invalid amount of damage.");
+    m_shieldHitEvents.push(
+        {*entity, m_world.simulationTickIndex(), cell, localPosition, color, absorbedDamage});
+}
+
 std::vector<voxellancer::protocol::ShieldHitEvent>
 WorldLogic::drainShieldHitEvents() {
-    std::vector<voxellancer::protocol::ShieldHitEvent> events =
-        m_mover.drainShieldHitEvents();
-    std::vector<voxellancer::protocol::ShieldHitEvent> damageEvents =
-        m_damager.drainShieldHitEvents();
-    events.insert(events.end(), damageEvents.begin(), damageEvents.end());
-    return events;
+    return m_shieldHitEvents.drain();
 }
 
 std::vector<voxellancer::protocol::WeaponFiredEvent>
 WorldLogic::drainWeaponFiredEvents() {
-    std::vector<voxellancer::protocol::WeaponFiredEvent> events;
-    events.swap(m_weaponFiredEvents);
-    return events;
+    return m_weaponFiredEvents.drain();
 }
 
 void WorldLogic::recordProjectileImpact(Projectile& projectile, glm::vec3 position,
     glm::vec3 normal, float scale) {
     if (!m_weaponEventReplicationEnabled) return;
-    if (m_projectileImpactEvents.size() >= MaxQueuedWeaponFiredEvents)
-        throw std::overflow_error("Projectile-impact event queue exceeded its limit.");
-    m_projectileImpactEvents.push_back({m_world.simulationTickIndex(),position,normal,scale,
+    m_projectileImpactEvents.push({m_world.simulationTickIndex(),position,normal,scale,
         projectile.info().definitionKey()});
 }
 std::vector<voxellancer::protocol::ProjectileImpactEvent> WorldLogic::drainProjectileImpactEvents() {
-    std::vector<voxellancer::protocol::ProjectileImpactEvent> events;
-    events.swap(m_projectileImpactEvents);
-    return events;
-}
-
-std::uint64_t WorldLogic::voxelCollisionPairCount() const {
-    return m_voxelCollisionPairCount;
-}
-
-const WorldLogicTimings& WorldLogic::lastUpdateTimings() const {
-    return m_lastUpdateTimings;
+    return m_projectileImpactEvents.drain();
 }
 
  DamageForwarder &WorldLogic::damageForwarder() {
     return m_damageForwarder;
  }
 
-void WorldLogic::damageForwardLoop(std::list<DamageImpact> damageImpacts) {
+void WorldLogic::processDamageImpacts(std::list<DamageImpact> damageImpacts) {
     while(!damageImpacts.empty()) {
         struct PreviousVoxelHealth {
             const WorldObject* worldObject;
             float hp;
         };
         std::unordered_map<const Voxel*, PreviousVoxelHealth> previousHealth;
-        for (const DamageImpact& impact : damageImpacts) {
-            previousHealth.try_emplace(
-                impact.voxel(),
-                PreviousVoxelHealth{impact.worldObject(), impact.voxel()->hp()});
+        if (m_voxelRemovalReplicationEnabled) {
+            for (const DamageImpact& impact : damageImpacts) {
+                previousHealth.try_emplace(
+                    impact.voxel(),
+                    PreviousVoxelHealth{impact.worldObject(), impact.voxel()->hp()});
+            }
         }
 
         m_damager.applyDamages(damageImpacts);

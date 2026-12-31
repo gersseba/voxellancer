@@ -1,5 +1,7 @@
 #include "worldobject.h"
 
+#include <cmath>
+#include <limits>
 #include <stdexcept>
 
 #include "collision/collisiondetector.h"
@@ -109,6 +111,7 @@ void WorldObject::addVoxel(Voxel* voxel) {
     assert(voxel);
 
     VoxelCluster::addVoxel(voxel);
+    invalidateHullFraction();
 
     m_physics->addVoxel(voxel);
 
@@ -120,6 +123,7 @@ void WorldObject::removeVoxel(Voxel* voxel) {
     assert(voxel);
 
     m_lostHull += voxel->maxHP();
+    invalidateHullFraction();
     voxel->onRemoval();
 
     if (voxel == m_crucialVoxel) {
@@ -135,6 +139,24 @@ void WorldObject::removeVoxel(Voxel* voxel) {
     m_physics->removeVoxel(voxel);
 
     VoxelCluster::removeVoxel(voxel);
+}
+
+float WorldObject::hullFraction() const {
+    if (m_hullFractionValid) return m_hullFraction;
+
+    float current = 0.0f;
+    float maximum = m_lostHull;
+    for (const auto& entry : m_voxels) {
+        current += entry.second->hp();
+        maximum += entry.second->maxHP();
+    }
+    if (!std::isfinite(current) || !std::isfinite(maximum)) {
+        m_hullFraction = std::numeric_limits<float>::quiet_NaN();
+    } else {
+        m_hullFraction = maximum > 0.0f ? glm::clamp(current / maximum, 0.0f, 1.0f) : 0.0f;
+    }
+    m_hullFractionValid = true;
+    return m_hullFraction;
 }
 
 void WorldObject::updateTransformAndGeode(const glm::vec3& position, const glm::quat& orientation) {

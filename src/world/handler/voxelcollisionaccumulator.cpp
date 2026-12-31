@@ -1,7 +1,7 @@
 #include "voxelcollisionaccumulator.h"
 
 #include <map>
-#include <cassert>
+#include <unordered_set>
 
 #include "worldobject/worldobject.h"
 
@@ -28,38 +28,24 @@ struct WorldObjectPair {
 
 
 void VoxelCollisionAccumulator::parse(std::list<VoxelCollision>& voxelCollisions) {
-    std::map<WorldObjectPair, WorldObjectCollision*> worldObjectCollisionMap;
-    std::set<WorldObject*> worldObjectSet;
+    std::map<WorldObjectPair, WorldObjectCollision*> collisionByPair;
+    std::unordered_set<WorldObject*> known;
 
     m_worldObjectCollisions.clear();
     m_worldObjects.clear();
 
-    for(VoxelCollision& voxelCollision : voxelCollisions) {
-        WorldObjectCollision* worldObjectCollision;
-        WorldObjectPair worldObjectPair(voxelCollision.a().worldObject(), voxelCollision.b().worldObject());
-        std::map<WorldObjectPair, WorldObjectCollision*>::iterator i = worldObjectCollisionMap.find(worldObjectPair);
-
-        if(i == worldObjectCollisionMap.end()) {
-            worldObjectCollision = new WorldObjectCollision(worldObjectPair.a, worldObjectPair.b);
-            worldObjectCollisionMap[worldObjectPair] = worldObjectCollision;
+    for (VoxelCollision& voxelCollision : voxelCollisions) {
+        const WorldObjectPair pair(voxelCollision.a().worldObject(), voxelCollision.b().worldObject());
+        WorldObjectCollision*& collision = collisionByPair[pair];
+        if (!collision) {
+            m_worldObjectCollisions.emplace_back(pair.a, pair.b);
+            collision = &m_worldObjectCollisions.back();
         }
-        else {
-            worldObjectCollision = i->second;
-        }
+        collision->addVoxelCollision(voxelCollision);
 
-        worldObjectCollision->addVoxelCollision(voxelCollision);
-
-        worldObjectSet.insert(voxelCollision.a().worldObject());
-        worldObjectSet.insert(voxelCollision.b().worldObject());
+        for (WorldObject* object : {pair.a, pair.b})
+            if (known.insert(object).second) m_worldObjects.push_back(object);
     }
-
-    for(std::pair<const WorldObjectPair, WorldObjectCollision*>& p : worldObjectCollisionMap) {
-        assert(p.second != nullptr);
-        m_worldObjectCollisions.push_back(*p.second);
-        delete p.second;
-    }
-
-    m_worldObjects.assign(worldObjectSet.begin(), worldObjectSet.end());
 }
 
 void VoxelCollisionAccumulator::applyOnCollsionHooks(){
@@ -70,7 +56,4 @@ void VoxelCollisionAccumulator::applyOnCollsionHooks(){
 
 std::list<WorldObjectCollision>& VoxelCollisionAccumulator::worldObjectCollisions() {
     return m_worldObjectCollisions;
-}
-std::list<WorldObject*>& VoxelCollisionAccumulator::worldObjects() {
-    return m_worldObjects;
 }

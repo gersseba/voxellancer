@@ -24,6 +24,7 @@ enum class BenchmarkMetric : std::size_t {
     ShootingTargetSelection,
     BulletLineOfFireQuery,
     ProjectileMovement,
+    BulletMovement,
     GameDraw,
     SceneContentDraw,
     SkyboxDraw,

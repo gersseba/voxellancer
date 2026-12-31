@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <unordered_map>
@@ -22,16 +23,6 @@ class CombatEffects;
 class WorldObject;
 class WorldLogic;
 class WorldTree;
-
-struct WorldUpdateTimings {
-    double playerMs = 0.0;
-    double worldLogicMs = 0.0;
-    double scriptsMs = 0.0;
-    double eventPollerMs = 0.0;
-    double particleEngineMs = 0.0;
-    double missionSystemMs = 0.0;
-    double worldObjectsMs = 0.0;
-};
 
 class World {
 public:
@@ -61,6 +52,8 @@ public:
     MissionSystem& missionSystem();
 
     std::unordered_set<WorldObject*>& worldObjects();
+    // The same objects by entityIdKey(), in an order that does not differ between runs.
+    const std::map<std::uint64_t, WorldObject*>& worldObjectsById() const;
     std::unordered_set<Ship*>& ships();
     std::optional<voxellancer::protocol::EntityId> entityId(
         const WorldObject* worldObject
@@ -72,7 +65,6 @@ public:
     void update(float deltaSecs);
     void clear();
     std::uint64_t simulationTickIndex() const;
-    const WorldUpdateTimings& lastUpdateTimings() const;
 
     float deltaSec() const;
     ShieldType shieldShape() const;
@@ -97,7 +89,6 @@ protected:
     std::uint64_t m_simulationTickIndex;
     Mode m_mode;
     ShieldType m_shieldShape = ShieldType::Sphere;
-    WorldUpdateTimings m_lastUpdateTimings;
 
 #ifndef VOXELLANCER_HEADLESS_SERVER
     std::unique_ptr<Player> m_player;
@@ -121,5 +112,5 @@ protected:
     std::unordered_set<Ship*> m_ships;
     voxellancer::protocol::EntityIdAllocator m_entityIdAllocator;
     std::unordered_map<const WorldObject*, voxellancer::protocol::EntityId> m_entityIds;
-    std::unordered_map<std::uint64_t, WorldObject*> m_worldObjectsByEntityId;
+    std::map<std::uint64_t, WorldObject*> m_worldObjectsByEntityId;
 };

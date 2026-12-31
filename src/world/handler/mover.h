@@ -1,19 +1,21 @@
 #pragma once
 
+#include <cstdint>
 #include <list>
+#include <map>
+#include <optional>
 #include <utility>
 #include <vector>
-#include <map>
 #include <unordered_set>
 
 #include "collision/shieldcontact.h"
 #include "collision/voxelcollision.h"
 #include "physics/impulse.h"
-#include "protocol/serverprotocol.h"
 
 class World;
 class WorldObject;
 class Projectile;
+class Shield;
 class WorldTreeGeode;
 class Transform;
 
@@ -31,20 +33,17 @@ public:
     void resolveShieldContact(WorldObject& moving, WorldObject& other, const ShieldContact& contact);
 
     std::list<VoxelCollision>& voxelCollisions();
-    void setShieldHitEventReplicationEnabled(bool enabled);
-    std::vector<voxellancer::protocol::ShieldHitEvent>
-    drainShieldHitEvents();
 
 protected:
     World& m_world;
     std::list<VoxelCollision> m_voxelCollisions;
-    std::vector<voxellancer::protocol::ShieldHitEvent> m_shieldHitEvents;
-    bool m_shieldHitEventReplicationEnabled = false;
     using ContactPair = std::pair<std::uint64_t,std::uint64_t>;
     std::map<ContactPair,unsigned> m_previousShieldContacts;
     std::map<ContactPair,unsigned> m_currentShieldContacts;
     std::map<WorldObject*,glm::vec3> m_tickAccelerations;
     float m_tickDuration = 0;
+    // How far a hull-shaped shield can reach beyond the bounds its ship has in the world tree.
+    float m_shieldMargin = 0;
     struct ShieldHullImpact {
         WorldObject* object;
         glm::ivec3 cell;
@@ -54,7 +53,17 @@ protected:
     };
     std::vector<ShieldHullImpact> m_shieldHullImpacts;
     ContactPair contactPair(WorldObject& a, WorldObject& b) const;
+    // A shield (then `shield` is set) or a voxel on the way of a projectile.
+    struct ProjectileContact {
+        float time;
+        WorldObject* object;
+        glm::ivec3 cell;
+        Shield* shield;
+    };
     void moveProfiledProjectile(Projectile& projectile, float deltaSec, unsigned impacts = 0);
+    // Everything the projectile meets between the points, in the order it gets there.
+    std::vector<ProjectileContact> projectileContacts(
+        Projectile& projectile, const glm::vec3& start, const glm::vec3& end);
 
     void interceptShieldHits(
         const std::vector<std::pair<WorldObject*, glm::vec3>>&

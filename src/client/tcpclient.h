@@ -64,7 +64,8 @@ private:
     static constexpr std::size_t MaxShieldHitEvents = 4096;
     static constexpr std::size_t MaxMissionStateEvents = 256;
     static constexpr std::size_t MaxWeaponFiredEvents = 4096;
-    static constexpr std::size_t MaxReplicaVoxelStates = 65536;
+    // The 800-ship benchmark replicates about 372,000 voxels.
+    static constexpr std::size_t MaxReplicaVoxelStates = 524288;
     static constexpr std::size_t MaxReplicaEquipmentStates = 16384;
 
 #ifndef __EMSCRIPTEN__

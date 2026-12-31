@@ -52,6 +52,11 @@ struct EntityId {
     bool operator!=(const EntityId& other) const;
 };
 
+// The id as one number, for use as a key and to put entities in a fixed order.
+inline std::uint64_t entityIdKey(EntityId id) {
+    return (static_cast<std::uint64_t>(id.generation) << 32) | id.index;
+}
+
 struct LobbyStatus {
     std::uint16_t connectedPlayers = 0;
     std::uint16_t targetPlayers = 0;

@@ -1,6 +1,5 @@
 #include "world.h"
 
-#include <chrono>
 #include <stdexcept>
 
 #include "benchmark/benchmarkprofiler.h"
@@ -32,12 +31,6 @@
 #include "player.h"
 #endif
 #include "missions/missionsystem.h"
-
-namespace {
-    std::uint64_t entityIdKey(voxellancer::protocol::EntityId id) {
-        return (static_cast<std::uint64_t>(id.generation) << 32) | id.index;
-    }
-}
 
 World *World::s_instance = nullptr;
 
@@ -173,6 +166,10 @@ std::unordered_set<WorldObject*> &World::worldObjects() {
     return m_worldObjects;
 }
 
+const std::map<std::uint64_t, WorldObject*>& World::worldObjectsById() const {
+    return m_worldObjectsByEntityId;
+}
+
 std::unordered_set<Ship*> &World::ships() {
     return m_ships;
 }
@@ -197,72 +194,41 @@ WorldObject* World::worldObject(voxellancer::protocol::EntityId id) const {
 }
 
 void World::update(float deltaSecs) {
-    using Clock = std::chrono::steady_clock;
     BenchmarkCpuScope worldUpdateScope(BenchmarkMetric::WorldUpdate);
-    m_lastUpdateTimings = WorldUpdateTimings{};
     ++m_simulationTickIndex;
     m_deltaSec = deltaSecs;
 
-    auto sectionStart = Clock::now();
 #ifndef VOXELLANCER_HEADLESS_SERVER
     if (hasPresentation()) {
         BenchmarkCpuScope scope(BenchmarkMetric::PlayerUpdate);
         m_player->update(deltaSecs);
     }
 #endif
-    m_lastUpdateTimings.playerMs =
-        std::chrono::duration<double, std::milli>(Clock::now() - sectionStart).count();
-
-    sectionStart = Clock::now();
-    {
-        m_worldLogic->update(deltaSecs);
-    }
-    m_lastUpdateTimings.worldLogicMs =
-        std::chrono::duration<double, std::milli>(Clock::now() - sectionStart).count();
-
-    sectionStart = Clock::now();
+    m_worldLogic->update(deltaSecs);
     {
         BenchmarkCpuScope scope(BenchmarkMetric::ScriptUpdate);
         m_scriptEngine->update(deltaSecs);
     }
-    m_lastUpdateTimings.scriptsMs =
-        std::chrono::duration<double, std::milli>(Clock::now() - sectionStart).count();
-
-    sectionStart = Clock::now();
     {
         BenchmarkCpuScope scope(BenchmarkMetric::EventPollerUpdate);
         m_eventPoller->update(deltaSecs);
     }
-    m_lastUpdateTimings.eventPollerMs =
-        std::chrono::duration<double, std::milli>(Clock::now() - sectionStart).count();
-
-    sectionStart = Clock::now();
 #ifndef VOXELLANCER_HEADLESS_SERVER
     if (hasPresentation()) {
         BenchmarkCpuScope scope(BenchmarkMetric::ParticleEngineUpdate);
         m_particleEngine->update(deltaSecs);
     }
 #endif
-    m_lastUpdateTimings.particleEngineMs =
-        std::chrono::duration<double, std::milli>(Clock::now() - sectionStart).count();
-
-    sectionStart = Clock::now();
     {
         BenchmarkCpuScope scope(BenchmarkMetric::MissionSystemUpdate);
         m_missionSystem->update(deltaSecs);
     }
-    m_lastUpdateTimings.missionSystemMs =
-        std::chrono::duration<double, std::milli>(Clock::now() - sectionStart).count();
-
-    sectionStart = Clock::now();
     {
         BenchmarkCpuScope scope(BenchmarkMetric::WorldObjectUpdate);
-        for (WorldObject *worldObject : m_worldObjects) {
-            worldObject->update(deltaSecs);
+        for (const auto& entry : m_worldObjectsByEntityId) {
+            entry.second->update(deltaSecs);
         }
     }
-    m_lastUpdateTimings.worldObjectsMs =
-        std::chrono::duration<double, std::milli>(Clock::now() - sectionStart).count();
 }
 
 void World::clear() {
@@ -291,7 +257,6 @@ void World::clear() {
     m_missionSystem = std::make_unique<MissionSystem>(*this);
 
     m_deltaSec = 0.0f;
-    m_lastUpdateTimings = WorldUpdateTimings{};
 }
 
 void World::destroyWorldObjects() {
@@ -310,10 +275,6 @@ void World::destroyWorldObjects() {
 
 std::uint64_t World::simulationTickIndex() const {
     return m_simulationTickIndex;
-}
-
-const WorldUpdateTimings& World::lastUpdateTimings() const {
-    return m_lastUpdateTimings;
 }
 
 float World::deltaSec() const {

@@ -82,10 +82,6 @@ float readFloat(const std::uint8_t* source) {
     return value;
 }
 
-std::uint64_t entityIdKey(EntityId id) {
-    return (static_cast<std::uint64_t>(id.generation) << 32) | id.index;
-}
-
 bool validSnapshot(const EntitySnapshot& snapshot) {
     const auto finiteVector = [](const glm::vec3& value) {
         return std::isfinite(value.x) && std::isfinite(value.y) &&

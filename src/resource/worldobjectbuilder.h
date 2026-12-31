@@ -35,7 +35,6 @@ public:
     // Purpose of a ship (`archetype` in [general], see shiparchetype.h); empty if unset.
     static std::string archetype(const std::string& definition);
     WorldObject* buildWorldObject();
-    void restoreMissingVoxels(WorldObject& object);
 
 
 

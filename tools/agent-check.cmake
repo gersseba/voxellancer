@@ -10,6 +10,8 @@
 #              ShieldShowcase, AiComparison, WeaponRange, LocalLargeCombat,
 #              MultiplayerLargeCombat. Defaults to StartClient for MODE=Run.
 #   CONFIG     Release (default) or Debug.
+#   LTO        ON for a production build with link-time optimization (Windows
+#              Release). Slower to build, so it gets its own build directory.
 #   BUILD_DIR  Build directory, relative to the repository root or absolute.
 #   GENERATOR  CMake generator for a new build directory (default: CMake's).
 #   VCPKG_ROOT Bootstrapped vcpkg checkout. Discovered automatically if unset.
@@ -110,6 +112,9 @@ endif()
 if(NOT CONFIG MATCHES "^(Debug|Release)$")
     fail("CONFIG must be Debug or Release.")
 endif()
+if(LTO AND NOT CONFIG STREQUAL "Release")
+    fail("LTO needs CONFIG=Release.")
+endif()
 set(run_targets StartServer StartClient LocalServer ShieldShowcase
     AiComparison WeaponRange LocalLargeCombat MultiplayerLargeCombat)
 if(MODE STREQUAL "Run")
@@ -153,6 +158,9 @@ if(NOT DEFINED BUILD_DIR OR BUILD_DIR STREQUAL "")
         endif()
     else()
         set(BUILD_DIR build/agent-vcpkg-stable)
+    endif()
+    if(LTO)
+        string(APPEND BUILD_DIR "-lto")
     endif()
 endif()
 get_filename_component(BUILD_DIR "${BUILD_DIR}" ABSOLUTE BASE_DIR "${REPO_ROOT}")
@@ -260,6 +268,9 @@ note("vcpkg toolchain: ${vcpkg_toolchain} (from ${vcpkg_source})")
 set(configure_args -S "${REPO_ROOT}" -B "${BUILD_DIR}"
     "-DCMAKE_TOOLCHAIN_FILE=${vcpkg_toolchain}"
     "-DCMAKE_BUILD_TYPE=${CONFIG}")
+if(DEFINED LTO)
+    list(APPEND configure_args "-DVOXELLANCER_LTO=${LTO}")
+endif()
 if(DEFINED GENERATOR AND NOT GENERATOR STREQUAL "" AND NOT EXISTS "${cache_file}")
     list(APPEND configure_args -G "${GENERATOR}")
 endif()

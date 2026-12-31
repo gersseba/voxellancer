@@ -19,6 +19,7 @@ option(OPTION_INCLUDE_VC_REDIST "Include VC redist" ON)
 option(VOXELLANCER_BUILD_CLIENT "Build the graphical game and network client" ON)
 option(VOXELLANCER_BUILD_SERVER "Build the headless authoritative server" ON)
 option(VOXELLANCER_BUILD_TESTS "Build tests" ON)
+option(VOXELLANCER_LTO "Link-time optimization for production builds (MSVC Release): faster game, slower build" OFF)
 
 if(NOT VOXELLANCER_BUILD_CLIENT AND NOT VOXELLANCER_BUILD_SERVER AND NOT VOXELLANCER_BUILD_TESTS)
     message(FATAL_ERROR "At least one Voxellancer target must be enabled.")

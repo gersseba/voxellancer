@@ -33,7 +33,6 @@ public:
     float hp() const;
     float maxHP() const;
     void applyDamage(float deltaHp);
-    void restoreHP();
     // Rescales the current and maximum hit points, e.g. to tune a whole ship's durability.
     void scaleHP(float factor);
 
@@ -51,6 +50,9 @@ public:
 
 
 protected:
+    // Tells the object this voxel belongs to, if any, that its hit points changed.
+    void onHPChanged();
+
     glm::ivec3 m_gridCell;
     VoxelTreeNode *m_voxelTreeNode;
     Visuals m_visuals;

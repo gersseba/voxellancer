@@ -73,9 +73,12 @@ private:
         voxellancer::protocol::EntityId actor;
         bool spectator = false;
         std::vector<std::uint8_t> incoming;
-        std::deque<std::vector<std::uint8_t>> outgoing;
+        // Framed packets waiting for the socket, back to back so that one call sends many of them.
+        std::vector<std::uint8_t> outgoing;
+        // How much of `outgoing` the socket has taken already.
         std::size_t outgoingOffset = 0;
-        std::size_t outgoingBytes = 0;
+        std::size_t outgoingBytes() const { return outgoing.size() - outgoingOffset; }
+        void appendFrame(const std::uint8_t* data, std::size_t size);
         std::deque<std::vector<std::uint8_t>> deferredOutgoing;
         std::size_t deferredOutgoingBytes = 0;
         std::uint64_t snapshotSequence = 0;
@@ -121,7 +124,7 @@ private:
     bool receiveInput(Connection& connection);
     bool processInputFrames(Connection& connection);
     bool sendPending(Connection& connection);
-    bool flushDeferred(Connection& connection);
+    void flushDeferred(Connection& connection);
     bool queuePacket(Connection& connection, const std::uint8_t* data, std::size_t size);
     bool sendSnapshot(Connection& connection, std::uint64_t sequence);
     bool sendSnapshot(

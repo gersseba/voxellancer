@@ -315,13 +315,6 @@ const std::vector<Voxel*>& WorldObjectComponents::shieldGenerators() const {
     return m_shieldGenerators;
 }
 
-void WorldObjectComponents::restoreGeneratorCapacity() {
-    m_totalShieldGenerators = m_shieldGenerators.size();
-    m_totalEnergyGenerators = m_energyGenerators.size();
-    for (const auto& slot : m_shieldSlots)
-        if (slot->shield()) slot->shield()->setCapacityFraction(shieldGeneratorFraction());
-}
-
 void WorldObjectComponents::addEnergyGenerator(Voxel* voxel) {
     if (!voxel || std::find(m_energyGenerators.begin(), m_energyGenerators.end(), voxel) != m_energyGenerators.end())
         throw std::invalid_argument("Invalid or duplicate energy generator.");

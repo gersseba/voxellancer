@@ -130,8 +130,6 @@ public:
     std::list<std::shared_ptr<ShieldSlot>>& shieldSlots();
     float shieldGeneratorFraction() const;
     const std::vector<Voxel*>& shieldGenerators() const;
-    // Call only after all authored generator voxels have been rebuilt.
-    void restoreGeneratorCapacity();
 
     /**
      * Make shield absorb damage. Return damage that couldn't be absorbed

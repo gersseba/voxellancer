@@ -77,26 +77,6 @@ namespace {
             ? glm::clamp(components.weaponEnergy() / capacity, 0.0f, 1.0f) : 0.0f;
     }
 
-    // Of the whole ship: voxels that were shot off count as zero.
-    float hullFraction(WorldObject& worldObject) {
-        float current = 0.0f;
-        float maximum = worldObject.lostHull();
-        for (const auto& entry : worldObject.voxelMap()) {
-            const Voxel* voxel = entry.second;
-            if (voxel == nullptr) {
-                return std::numeric_limits<float>::quiet_NaN();
-            }
-            current += voxel->hp();
-            maximum += voxel->maxHP();
-        }
-        if (!std::isfinite(current) || !std::isfinite(maximum)) {
-            return std::numeric_limits<float>::quiet_NaN();
-        }
-        return maximum > 0.0f
-            ? glm::clamp(current / maximum, 0.0f, 1.0f)
-            : 0.0f;
-    }
-
     std::uint16_t equipmentGroup(const EquipmentSlot& slot) {
         const int group = slot.group();
         if (group < 0 ||
@@ -122,7 +102,7 @@ voxellancer::protocol::EntitySnapshot entitySnapshot(
         speed.angular(),
         entityKind(worldObject),
         shieldFraction(worldObject),
-        hullFraction(worldObject),
+        worldObject.hullFraction(),
         worldObject.transform().scale(),
         worldObject.physics().maxMass(),
         engineState,

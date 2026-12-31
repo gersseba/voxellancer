@@ -12,9 +12,6 @@
 
 namespace {
     constexpr std::size_t MaxBursts = 256, MaxPulses = 64, MaxTrails = 512;
-    std::uint64_t key(voxellancer::protocol::EntityId id) {
-        return (static_cast<std::uint64_t>(id.generation) << 32) | id.index;
-    }
     const std::array<std::string, CombatEffectSettings::GunCount> Guns{{
         "pulselaser", "pulselasermk2", "heavyautocannon", "kineticrailgun",
         "plasmamortar", "scattercannon"
@@ -211,8 +208,8 @@ void CombatEffects::fire(std::size_t gun, glm::vec3 position, glm::vec3 directio
     direction = safeNormalize(direction,glm::vec3(0,0,-1));
     if (m_bursts.size() < MaxBursts)
         m_bursts.push_back({gun,position,direction,scale,0,false});
-    if (owner && (m_recoils.count(key(*owner)) || m_recoils.size() < MaxBursts))
-        m_recoils[key(*owner)] = {direction,settings.value(gun,CombatEffectSettings::RecoilDistance)*scale,0};
+    if (owner && (m_recoils.count(entityIdKey(*owner)) || m_recoils.size() < MaxBursts))
+        m_recoils[entityIdKey(*owner)] = {direction,settings.value(gun,CombatEffectSettings::RecoilDistance)*scale,0};
 }
 void CombatEffects::kick(float strength) {
     if (!std::isfinite(strength) || strength < 0)
@@ -223,7 +220,7 @@ float CombatEffects::cameraKick() const {
     return m_kick*settings.value(CombatEffectSettings::Global,CombatEffectSettings::CameraKick);
 }
 glm::vec3 CombatEffects::recoil(voxellancer::protocol::EntityId id) const {
-    const auto it = m_recoils.find(key(id));
+    const auto it = m_recoils.find(entityIdKey(id));
     if (it == m_recoils.end()) return glm::vec3(0);
     return -it->second.direction*it->second.distance*(1-it->second.age/0.2f);
 }
@@ -248,7 +245,7 @@ void CombatEffects::shields(const std::vector<ShieldEffectBody>& bodies) {
     for (const auto& body : bodies) {
         if (body.type == ShieldType::None) continue;
         bool rising = false;
-        const auto previous = m_shields.find(key(body.id));
+        const auto previous = m_shields.find(entityIdKey(body.id));
         ShieldState state;
         if (previous != m_shields.end()) {
             state = previous->second;
@@ -276,7 +273,7 @@ void CombatEffects::shields(const std::vector<ShieldEffectBody>& bodies) {
             }
         } else {
             state.sweepRandomState = static_cast<std::uint32_t>(
-                key(body.id) ^ (key(body.id) >> 32) ^ 0x9e3779b9u);
+                entityIdKey(body.id) ^ (entityIdKey(body.id) >> 32) ^ 0x9e3779b9u);
             if (state.sweepRandomState == 0) state.sweepRandomState = 1;
             const auto group = body.type == ShieldType::Sphere ?
                 CombatEffectSettings::SphereShield : CombatEffectSettings::HullShield;
@@ -285,7 +282,7 @@ void CombatEffects::shields(const std::vector<ShieldEffectBody>& bodies) {
         }
         state.body = body;
         state.rising = rising;
-        next.emplace(key(body.id),std::move(state));
+        next.emplace(entityIdKey(body.id),std::move(state));
     }
     m_shields.swap(next);
 }
@@ -294,8 +291,8 @@ void CombatEffects::beginProjectiles() {
 }
 void CombatEffects::projectile(voxellancer::protocol::EntityId id, std::size_t gun,
     glm::vec3 position, glm::vec3 direction) {
-    if (!m_trails.count(key(id)) && m_trails.size() >= MaxTrails) return;
-    auto& trail = m_trails[key(id)];
+    if (!m_trails.count(entityIdKey(id)) && m_trails.size() >= MaxTrails) return;
+    auto& trail = m_trails[entityIdKey(id)];
     trail.gun = gun;
     trail.direction = safeNormalize(direction,glm::vec3(0,0,-1));
     trail.seen = true;
@@ -447,7 +444,7 @@ void CombatEffects::drawShield(const ShieldEffectBody& body, glm::vec3 viewer, b
     const auto baseColor = S::color(v(S::ShieldHue));
     const auto localViewer = body.transform.inverseApplyTo(viewer);
     const float sweepTime = v(S::SweepTime);
-    const auto shieldState = m_shields.find(key(body.id));
+    const auto shieldState = m_shields.find(entityIdKey(body.id));
     const bool sweeping = shieldState != m_shields.end() &&
         shieldState->second.sweeping;
     const float phase = sweeping ? glm::smoothstep(0.0f,sweepTime,
@@ -597,7 +594,7 @@ const std::vector<CombatEffectBox>& CombatEffects::build(glm::vec3 viewer, bool 
         if (hasPulse(a) != hasPulse(b)) return hasPulse(a);
         const float da = glm::distance(viewer,a->body.transform.position());
         const float db = glm::distance(viewer,b->body.transform.position());
-        return da != db ? da < db : key(a->body.id) < key(b->body.id);
+        return da != db ? da < db : entityIdKey(a->body.id) < entityIdKey(b->body.id);
     });
     const auto budget = static_cast<std::size_t>(settings.value(S::Global,S::BoxBudget));
     for (std::size_t i = 0; i < shields.size(); ++i)

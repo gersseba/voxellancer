@@ -78,15 +78,18 @@ float Voxel::maxHP() const {
 
 void Voxel::applyDamage(float deltaHp) {
     m_hp = std::max(m_hp - deltaHp, 0.0f);
+    onHPChanged();
 }
 
 void Voxel::scaleHP(float factor) {
     m_hp *= factor;
     m_maxHp *= factor;
+    onHPChanged();
 }
 
-void Voxel::restoreHP() {
-    if (m_hp > 0) m_hp = m_maxHp;
+void Voxel::onHPChanged() {
+    WorldObject* object = m_voxelTreeNode ? m_voxelTreeNode->voxelTree()->worldObject() : nullptr;
+    if (object) object->invalidateHullFraction();
 }
 
 float Voxel::damageForwardingDestructionDamage() {

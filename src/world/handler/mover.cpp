@@ -1,4 +1,5 @@
 #include "mover.h"
+#include "hullpenetration.h"
 #include "splash.h"
 #ifndef VOXELLANCER_HEADLESS_SERVER
 #include "voxeleffect/combateffects.h"
@@ -18,6 +19,7 @@
 #include "equipment/weapons/projectile.h"
 #include "geometry/sphere.h"
 #include "geometry/aabb.h"
+#include "utils/cellorder.h"
 #include "voxel/voxel.h"
 #include "voxel/voxelclusterbounds.h"
 #include "world/god.h"
@@ -34,6 +36,17 @@
 #include "world/worldlogic.h"
 #include "world/helper/damageimpact.h"
 
+namespace {
+    // Pushes and turns the target by an impulse that acts at the point.
+    void applyImpulse(WorldObject& target, const glm::vec3& impulse, const glm::vec3& point) {
+        const auto old = target.physics().speed();
+        const float radius = target.bounds().sphere(target.transform()).radius();
+        const float inertia = target.physics().mass() * std::max(1.0f, radius * radius);
+        target.physics().setSpeed(
+            Speed(old.directional() + impulse / target.physics().mass(),
+                  old.angular() + glm::cross(point - target.position(), impulse) / inertia));
+    }
+}
 
 Mover::Mover(World& world):
     m_world(world)
@@ -47,11 +60,10 @@ void Mover::moveWorldObjects(float deltaSec) {
     m_tickAccelerations.clear();
     m_shieldHullImpacts.clear();
     m_tickDuration = deltaSec;
-    std::vector<WorldObject*> objects(m_world.worldObjects().begin(),m_world.worldObjects().end());
-    std::sort(objects.begin(),objects.end(),[this](const auto* a, const auto* b) {
-        const auto aid = m_world.entityId(a).value(), bid = m_world.entityId(b).value();
-        return aid.index != bid.index ? aid.index < bid.index : aid.generation < bid.generation;
-    });
+    // By id: who moves first must not depend on where the objects lie in memory.
+    std::vector<WorldObject*> objects;
+    objects.reserve(m_world.worldObjects().size());
+    for (const auto& entry : m_world.worldObjectsById()) objects.push_back(entry.second);
     for (auto* object : objects) {
         m_tickAccelerations.emplace(object,object->physics().acceleration().directional());
         if (object->objectType() != WorldObjectType::Bullet)
@@ -82,11 +94,7 @@ void Mover::moveWorldObjects(float deltaSec) {
 }
 
 Mover::ContactPair Mover::contactPair(WorldObject& a, WorldObject& b) const {
-    const auto idA = m_world.entityId(&a).value(), idB = m_world.entityId(&b).value();
-    const auto key = [](const auto& id) {
-        return (static_cast<std::uint64_t>(id.generation)<<32) | id.index;
-    };
-    return std::minmax(key(idA),key(idB));
+    return std::minmax(entityIdKey(m_world.entityId(&a).value()), entityIdKey(m_world.entityId(&b).value()));
 }
 
 std::optional<std::pair<WorldObject*,ShieldContact>> Mover::findShieldContact(
@@ -111,8 +119,7 @@ std::optional<std::pair<WorldObject*,ShieldContact>> Mover::findShieldContact(
 
 void Mover::resolveShieldContact(WorldObject& moving, WorldObject& other, const ShieldContact& contact) {
     const auto pair = contactPair(moving,other);
-    const auto id = m_world.entityId(&moving).value();
-    const auto key = (static_cast<std::uint64_t>(id.generation)<<32) | id.index;
+    const auto key = entityIdKey(m_world.entityId(&moving).value());
     const unsigned signature = key == pair.first
         ? (contact.movingShield ? 1u : 0u) | (contact.otherShield ? 2u : 0u)
         : (contact.movingShield ? 2u : 0u) | (contact.otherShield ? 1u : 0u);
@@ -167,67 +174,36 @@ void Mover::applyShieldHullImpacts() {
 }
 
 void Mover::moveProfiledProjectiles(float deltaSec) {
+    BenchmarkCpuScope scope(BenchmarkMetric::BulletMovement);
     std::vector<Projectile *> projectiles;
-    for (auto *object : m_world.worldObjects()) {
-        if (object->objectType() == WorldObjectType::Bullet)
-            projectiles.push_back(static_cast<Projectile *>(object));
+    for (const auto &entry : m_world.worldObjectsById()) {
+        if (entry.second->objectType() == WorldObjectType::Bullet)
+            projectiles.push_back(static_cast<Projectile *>(entry.second));
     }
-    std::sort(projectiles.begin(), projectiles.end(), [this](const auto *a, const auto *b) {
-        return m_world.entityId(a)->index < m_world.entityId(b)->index;
-    });
+    // The bounds enclose each voxel's half-width of 0.5; a hull shield is 0.75 wide on every axis.
+    m_shieldMargin = 0;
+    for (auto *ship : m_world.ships())
+        m_shieldMargin = std::max(m_shieldMargin, 0.5f * ship->transform().scale());
     for (auto *projectile : projectiles)
         moveProfiledProjectile(*projectile, deltaSec);
 }
 
-void Mover::moveProfiledProjectile(Projectile &projectile, float deltaSec, unsigned impacts) {
-    if (impacts >= 32) {
-        glow::warning("Projectile traversal capped at 32 impacts in one tick.");
-        projectile.onShieldImpact();
-        return;
-    }
-    if (projectile.lifetime() <= 0 ||
-        projectile.distanceTraveled >= projectile.profile.range - 1e-4f) {
-        m_world.god().scheduleRemoval(&projectile);
-        return;
-    }
-    deltaSec = std::min(deltaSec, projectile.lifetime());
-    if (deltaSec <= 0)
-        return;
-    struct Contact {
-        float time;
-        WorldObject *object;
-        glm::ivec3 cell;
-        Shield *shield;
-    };
-    const auto &profile = projectile.profile;
-    const auto start = projectile.position();
-    const auto velocity = projectile.physics().speed().directional();
-    if (glm::dot(velocity, velocity) < 1e-10f)
-        return;
-    const float relativeDistance = glm::length(velocity - projectile.launchVelocity) * deltaSec;
-    const float remainingRange = std::max(0.0f, profile.range - projectile.distanceTraveled);
-    const float portion =
-        relativeDistance > 0 ? std::min(1.0f, remainingRange / relativeDistance) : 1;
-    const auto end = start + velocity * (deltaSec * portion);
-    const auto direction = glm::normalize(velocity);
-    float padding = 0;
-    for (auto *object : m_world.worldObjects()) {
-        auto *ship = dynamic_cast<Ship *>(object);
-        if (ship && ship->shieldType() != ShieldType::None)
-            padding = std::max(padding, ship->bounds().sphere(ship->transform()).radius());
-    }
-    const IAABB broadphase(glm::ivec3(glm::floor(glm::min(start, end) - padding)),
-                           glm::ivec3(glm::ceil(glm::max(start, end) + padding)));
+std::vector<Mover::ProjectileContact> Mover::projectileContacts(
+    Projectile &projectile, const glm::vec3 &start, const glm::vec3 &end) {
+    const IAABB broadphase(glm::ivec3(glm::floor(glm::min(start, end) - m_shieldMargin)),
+                           glm::ivec3(glm::ceil(glm::max(start, end) + m_shieldMargin)));
     const auto candidates = WorldTreeQuery(&m_world.worldTree(), &broadphase,
                                            projectile.collisionDetector().geode()->hint(),
                                            &projectile.collisionFilter())
                                 .nearGeodes();
-    std::vector<Contact> contacts;
+    std::vector<ProjectileContact> contacts;
     for (auto *candidate : candidates) {
         auto *object = candidate->worldObject();
-        if (dynamic_cast<Projectile *>(object) || object->voxelCount() == 0)
+        if (object->objectType() == WorldObjectType::Bullet ||
+            object->objectType() == WorldObjectType::Rocket || object->voxelCount() == 0)
             continue;
-        if (auto *ship = dynamic_cast<Ship *>(object)) {
+        if (object->objectType() == WorldObjectType::Ship) {
+            auto *ship = static_cast<Ship *>(object);
             for (const auto &slot : ship->components().shieldSlots()) {
                 if (!slot->shield())
                     continue;
@@ -249,20 +225,45 @@ void Mover::moveProfiledProjectile(Projectile &projectile, float deltaSec, unsig
                 contacts.push_back({t, object, voxel->cell(), nullptr});
         }
     }
-    const auto cellLess = [](const glm::ivec3 &a, const glm::ivec3 &b) {
-        return a.x != b.x ? a.x < b.x : a.y != b.y ? a.y < b.y : a.z < b.z;
-    };
-    std::stable_sort(contacts.begin(), contacts.end(), [&](const Contact &a, const Contact &b) {
+    std::stable_sort(contacts.begin(), contacts.end(), [&](const ProjectileContact &a, const ProjectileContact &b) {
         if (a.time != b.time)
             return a.time < b.time;
-        const auto aid = m_world.entityId(a.object).value();
-        const auto bid = m_world.entityId(b.object).value();
-        if (aid.index != bid.index)
-            return aid.index < bid.index;
+        if (a.object != b.object)
+            return entityIdKey(m_world.entityId(a.object).value()) <
+                entityIdKey(m_world.entityId(b.object).value());
         if (a.shield != nullptr || b.shield != nullptr)
             return a.shield != nullptr && b.shield == nullptr;
         return cellLess(a.cell, b.cell);
     });
+    return contacts;
+}
+
+void Mover::moveProfiledProjectile(Projectile &projectile, float deltaSec, unsigned impacts) {
+    if (impacts >= 32) {
+        glow::warning("Projectile traversal capped at 32 impacts in one tick.");
+        projectile.onShieldImpact();
+        return;
+    }
+    if (projectile.lifetime() <= 0 ||
+        projectile.distanceTraveled >= projectile.profile.range - 1e-4f) {
+        m_world.god().scheduleRemoval(&projectile);
+        return;
+    }
+    deltaSec = std::min(deltaSec, projectile.lifetime());
+    if (deltaSec <= 0)
+        return;
+    const auto &profile = projectile.profile;
+    const auto start = projectile.position();
+    const auto velocity = projectile.physics().speed().directional();
+    if (glm::dot(velocity, velocity) < 1e-10f)
+        return;
+    const float relativeDistance = glm::length(velocity - projectile.launchVelocity) * deltaSec;
+    const float remainingRange = std::max(0.0f, profile.range - projectile.distanceTraveled);
+    const float portion =
+        relativeDistance > 0 ? std::min(1.0f, remainingRange / relativeDistance) : 1;
+    const auto end = start + velocity * (deltaSec * portion);
+    const auto direction = glm::normalize(velocity);
+    const auto contacts = projectileContacts(projectile, start, end);
     bool stopped = false;
     float finalParameter = 1;
     glm::vec3 remainingVelocity = velocity;
@@ -290,13 +291,7 @@ void Mover::moveProfiledProjectile(Projectile &projectile, float deltaSec, unsig
             const auto nextVelocity =
                 targetVelocity + (remainingVelocity - targetVelocity) *
                                      std::sqrt(std::max(0.0f, outgoingBudget / incomingBudget));
-            const auto impulse = profile.mass * (remainingVelocity - nextVelocity);
-            const auto old = target->physics().speed();
-            const float radius = target->bounds().sphere(target->transform()).radius();
-            const float inertia = target->physics().mass() * std::max(1.0f, radius * radius);
-            target->physics().setSpeed(
-                Speed(old.directional() + impulse / target->physics().mass(),
-                      old.angular() + glm::cross(point - target->position(), impulse) / inertia));
+            applyImpulse(*target, profile.mass * (remainingVelocity - nextVelocity), point);
             remainingVelocity = nextVelocity;
         };
         if (!m_world.worldLogic().canDamage(*target)) {
@@ -306,14 +301,9 @@ void Mover::moveProfiledProjectile(Projectile &projectile, float deltaSec, unsig
             const float overflow = contact.shield->compensate(incoming);
             if (incoming > 0) target->components().noteShipHit(m_world.deltaSec());
             projectile.impactBudget = overflow / profile.shield;
-            if (m_shieldHitEventReplicationEnabled && incoming > overflow) {
-                if (m_shieldHitEvents.size() >= 4096)
-                    throw std::overflow_error("Shield-hit event queue exceeded its valid limit.");
-                m_shieldHitEvents.push_back({m_world.entityId(target).value(),
-                                             m_world.simulationTickIndex(), contact.cell,
-                                             target->transform().inverseApplyTo(point),
-                                             projectile.impactColor(), incoming - overflow});
-            }
+            if (incoming > overflow)
+                m_world.worldLogic().recordShieldHit(*target, contact.cell,
+                    target->transform().inverseApplyTo(point), projectile.impactColor(), incoming - overflow);
             stopped = projectile.impactBudget <= 1e-6f;
             transferMomentum(stopped ? 0 : projectile.impactBudget);
         } else {
@@ -339,125 +329,7 @@ void Mover::moveProfiledProjectile(Projectile &projectile, float deltaSec, unsig
                 blast.carry = profile.propagationFraction;
                 impacts = splash::spread(target, blast, true, false);
             } else {
-                const auto damageVoxel = [&](Voxel *voxel, float fraction) {
-                    const float materialDamage = voxel->armored() ? profile.armor : profile.normal;
-                    const float capacity = materialDamage * fraction;
-                    const float damage = capacity >= voxel->hp() - 1e-4f ? voxel->hp() : capacity;
-                    impacts.emplace_back(target, voxel, direction * damage, 0.0f, true);
-                    impacts.back().setDamage(damage);
-                    return damage / materialDamage;
-                };
-                std::unordered_set<Voxel *> destroyed;
-                std::unordered_set<Voxel *> affected;
-                float remaining = budgetBefore;
-                {
-                    Voxel *first = found->second;
-                    const float spent = damageVoxel(first, remaining);
-                    remaining = std::max(0.0f, remaining - spent);
-                    affected.insert(first);
-                    if (spent * (first->armored() ? profile.armor : profile.normal) >=
-                        first->hp() - 1e-4f) {
-                        destroyed.insert(first);
-                        remaining *= profile.propagationFraction;
-                    } else {
-                        remaining = 0;
-                    }
-                }
-                if (profile.radius > 0 && remaining > 1e-6f) {
-                    struct Surface {
-                        Voxel *voxel;
-                        float distance;
-                    };
-                    const float scale = target->transform().scale();
-                    const Sphere area(point, profile.radius * scale);
-                    const auto nearby = VoxelTreeQuery(&target->collisionDetector().voxelTree(), &area)
-                                            .intersectingVoxels();
-                    const auto origin = point - direction * (0.001f * scale);
-                    const auto localOrigin = target->transform().inverseApplyTo(origin);
-                    const auto localRayEnd = target->transform().inverseApplyTo(
-                        point + direction * (profile.radius * scale));
-                    const float angleLimit = std::cos(glm::radians(profile.propagationAngle * 0.5f));
-                    std::vector<Surface> candidates;
-                    for (auto *voxel : nearby) {
-                        const auto offset = voxel->position() - point;
-                        const float length = glm::length(offset);
-                        const float distance = length / scale;
-                        if (distance >= profile.radius)
-                            continue;
-                        if (profile.propagationAngle < 360 && length > 1e-6f) {
-                            float t;
-                            // A narrow cone must still reach voxels crossed off-center by its axis.
-                            const bool onAxis = segmentIntersectsVoxel(
-                                localOrigin, localRayEnd, voxel->cell(), 0.5f, t);
-                            if (!onAxis &&
-                                glm::dot(offset / length, direction) + 1e-6f < angleLimit)
-                                continue;
-                        }
-                        candidates.push_back({voxel, distance});
-                    }
-                    std::sort(candidates.begin(), candidates.end(),
-                              [&](const Surface &a, const Surface &b) {
-                                  return a.distance != b.distance
-                                             ? a.distance < b.distance
-                                             : cellLess(a.voxel->cell(), b.voxel->cell());
-                              });
-                    constexpr std::size_t MaxPropagationRecipients = 12;
-                    std::size_t recipients = affected.size();
-                    while (remaining > 1e-6f && recipients < MaxPropagationRecipients) {
-                        std::vector<Surface> surfaces;
-                        for (const auto &candidate : candidates) {
-                            auto *voxel = candidate.voxel;
-                            if (affected.count(voxel))
-                                continue;
-                            const glm::vec3 cell(voxel->cell());
-                            const auto nearest = glm::clamp(localOrigin, cell - glm::vec3(0.5f),
-                                                            cell + glm::vec3(0.5f));
-                            const auto toOrigin = localOrigin - nearest;
-                            const auto localSurface = glm::length(toOrigin) > 1e-6f
-                                ? nearest + glm::normalize(toOrigin) * 0.001f : nearest;
-                            const auto sight = Capsule::fromTo(origin,
-                                target->transform().applyTo(localSurface), 0.001f * scale);
-                            bool blocked = false;
-                            for (auto *obstacle :
-                                 VoxelTreeQuery(&target->collisionDetector().voxelTree(), &sight)
-                                     .intersectingVoxels()) {
-                                float t;
-                                if (obstacle != voxel && !destroyed.count(obstacle) &&
-                                    segmentIntersectsVoxel(localOrigin, localSurface,
-                                                           obstacle->cell(), 0.5f, t)) {
-                                    blocked = true;
-                                    break;
-                                }
-                            }
-                            if (!blocked) {
-                                surfaces.push_back(candidate);
-                                if (surfaces.size() == MaxPropagationRecipients - recipients)
-                                    break;
-                            }
-                        }
-                        float totalWeight = 0;
-                        for (const auto &surface : surfaces)
-                            totalWeight += 1 - surface.distance / profile.radius;
-                        if (totalWeight <= 0)
-                            break;
-
-                        float overflow = 0;
-                        for (const auto &surface : surfaces) {
-                            const float share = remaining *
-                                (1 - surface.distance / profile.radius) / totalWeight;
-                            const float spent = damageVoxel(surface.voxel, share);
-                            affected.insert(surface.voxel);
-                            const float materialDamage =
-                                surface.voxel->armored() ? profile.armor : profile.normal;
-                            if (spent * materialDamage >= surface.voxel->hp() - 1e-4f) {
-                                destroyed.insert(surface.voxel);
-                                overflow += std::max(0.0f, share - spent);
-                            }
-                        }
-                        recipients += surfaces.size();
-                        remaining = overflow * profile.propagationFraction;
-                    }
-                }
+                impacts = penetrateHull(*target, *found->second, profile, budgetBefore, point, direction);
             }
             projectile.impactBudget = 0;
             stopped = true;
@@ -495,20 +367,6 @@ std::list<VoxelCollision> &Mover::voxelCollisions() {
     return m_voxelCollisions;
 }
 
-void Mover::setShieldHitEventReplicationEnabled(bool enabled) {
-    m_shieldHitEventReplicationEnabled = enabled;
-    if (!enabled) {
-        m_shieldHitEvents.clear();
-    }
-}
-
-std::vector<voxellancer::protocol::ShieldHitEvent>
-Mover::drainShieldHitEvents() {
-    std::vector<voxellancer::protocol::ShieldHitEvent> events;
-    events.swap(m_shieldHitEvents);
-    return events;
-}
-
 void Mover::interceptShieldHits(
     const std::vector<std::pair<WorldObject*, glm::vec3>>&
         projectileStartPositions
@@ -518,9 +376,8 @@ void Mover::interceptShieldHits(
     }
 
     float maximumShieldRadius = 0.0f;
-    for (WorldObject* object : m_world.worldObjects()) {
-        Ship* ship = dynamic_cast<Ship*>(object);
-        if (ship == nullptr || ship->shieldType() == ShieldType::None) {
+    for (Ship* object : m_world.ships()) {
+        if (object->shieldType() == ShieldType::None) {
             continue;
         }
         for (const std::shared_ptr<ShieldSlot>& slot :
@@ -620,25 +477,9 @@ void Mover::interceptShieldHits(
             impactPosition,
             projectileObject->orientation());
         projectile->onShieldImpact();
-        if (damageable && m_shieldHitEventReplicationEnabled) {
-            const auto entity = m_world.entityId(protectedObject);
-            if (!entity) {
-                throw std::logic_error(
-                    "Shield impact owner has no server entity ID.");
-            }
-            if (m_shieldHitEvents.size() >= 4096) {
-                throw std::overflow_error(
-                    "Shield-hit event queue exceeded its valid limit.");
-            }
-            m_shieldHitEvents.push_back({
-                *entity,
-                m_world.simulationTickIndex(),
-                impactCell,
-                localImpactPosition,
-                impactColor,
-                1.0f
-            });
-        }
+        if (damageable)
+            m_world.worldLogic().recordShieldHit(
+                *protectedObject, impactCell, localImpactPosition, impactColor, 1.0f);
     }
 
     if (!interceptedProjectiles.empty()) {

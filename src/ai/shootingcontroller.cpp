@@ -2,9 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <bitset>
 #include <cmath>
 #include <stdexcept>
-#include <set>
 #include <glm/gtx/quaternion.hpp>
 
 #include "ai/boardcomputer.h"
@@ -163,15 +163,16 @@ void ShootingController::update(float deltaSec, std::vector<Handle<WorldObject>>
             if (sphereShield) radius = target->bounds().sphere(target->transform()).radius();
             else {
                 if (aim.voxelCount != target->voxelCount()) {
-                    std::array<std::set<std::pair<int,int>>,3> projections;
+                    // Cell coordinates are below 256, see Voxel.
+                    std::array<std::bitset<256*256>,3> projections;
                     for (const auto& entry : target->voxelMap()) {
                         const auto cell = entry.first;
-                        projections[0].emplace(cell.y,cell.z);
-                        projections[1].emplace(cell.x,cell.z);
-                        projections[2].emplace(cell.x,cell.y);
+                        projections[0].set(cell.y*256+cell.z);
+                        projections[1].set(cell.x*256+cell.z);
+                        projections[2].set(cell.x*256+cell.y);
                     }
-                    aim.projectedAreas = glm::vec3(projections[0].size(),projections[1].size(),
-                        projections[2].size());
+                    aim.projectedAreas = glm::vec3(projections[0].count(),projections[1].count(),
+                        projections[2].count());
                     aim.voxelCount = target->voxelCount();
                 }
                 // Blend axial silhouette areas for a continuous view-dependent size estimate.

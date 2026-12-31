@@ -5,6 +5,7 @@
 #include <limits>
 #include <vector>
 
+#include "utils/cellorder.h"
 #include "voxel/voxel.h"
 #include "worldobject/worldobject.h"
 
@@ -82,7 +83,7 @@ std::list<DamageImpact> spread(WorldObject* target, const Params& params, bool r
     }
     std::sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) {
         if (a.distance != b.distance) return a.distance < b.distance;
-        return a.cell.x != b.cell.x ? a.cell.x < b.cell.x : a.cell.y != b.cell.y ? a.cell.y < b.cell.y : a.cell.z < b.cell.z;
+        return cellLess(a.cell, b.cell);
     });
 
     // pass[cell] is the damage left to hand on behind that voxel; -1 marks a voxel not reached.

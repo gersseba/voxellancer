@@ -13,7 +13,6 @@ public:
     void applyOnCollsionHooks();
 
     std::list<WorldObjectCollision>& worldObjectCollisions();
-    std::list<WorldObject*>& worldObjects();
 
 
 protected:

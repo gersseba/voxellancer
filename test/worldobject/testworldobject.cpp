@@ -60,5 +60,18 @@ go_bandit([](){
             AssertThat(a.physics().mass(), Equals(b.physics().mass()));
             AssertThat(a.transform().center(), EqualsWithDelta(b.transform().center(), glm::vec3(0.01f)));
         });
+
+        it("keeps the hull fraction up to date through damage, loss and scaling", [&]() {
+            WorldObject object;
+            AssertThat(object.hullFraction(), Equals(0.0f));
+            for (int x = 0; x < 4; ++x) object.addVoxel(new Voxel(glm::ivec3(x, 0, 0), 0xFFFFFF, 1.0f, 10.0f));
+            AssertThat(object.hullFraction(), Equals(1.0f));
+            object.voxel(glm::ivec3(0, 0, 0))->applyDamage(5.0f);
+            AssertThat(object.hullFraction(), EqualsWithDelta(35.0f / 40.0f, 0.0001f));
+            object.removeVoxel(object.voxel(glm::ivec3(1, 0, 0)));
+            AssertThat(object.hullFraction(), EqualsWithDelta(25.0f / 40.0f, 0.0001f));
+            object.voxel(glm::ivec3(0, 0, 0))->scaleHP(2.0f);
+            AssertThat(object.hullFraction(), EqualsWithDelta(30.0f / 50.0f, 0.0001f));
+        });
     });
 });

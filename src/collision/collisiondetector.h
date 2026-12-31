@@ -60,6 +60,9 @@ protected:
     std::list<VoxelCollision> m_collisions;
 
     void checkCollisions(VoxelTreeNode* nodeA, VoxelTreeNode* nodeB);
+    // Goes down two nodes whose spheres are known to intersect, so that no sphere is looked up twice.
+    void descendIntersecting(
+        VoxelTreeNode* nodeA, const Sphere& sphereA, VoxelTreeNode* nodeB, const Sphere& sphereB);
     const Sphere& getOrCreateSphere(VoxelTreeNode* node);
 };
 
