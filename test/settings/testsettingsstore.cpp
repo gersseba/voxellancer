@@ -4,6 +4,7 @@
 #include <limits>
 #include <random>
 
+#include "campaign/conquest/ui/conquestmapeffects.h"
 #include "equipment/weapontuning.h"
 #include "property/propertymanager.h"
 #include "settings/settingsstore.h"
@@ -102,6 +103,24 @@ go_bandit([]() {
                 {restored.fields()[1].property,"-1"}}}});
             AssertThrows(std::invalid_argument,restored.restore(store));
             AssertThat(restored.value(0),Equals(authored + 1));
+        });
+
+        it("saves map effect groups independently and rejects invalid saved values",[&]() {
+            using M = conquest::MapEffectSettings;
+            SettingsStore store(path);
+            M effects, defaults;
+            effects.set(M::SunFlares,M::FlareSize,5.5f);
+            effects.set(M::SunSparks,M::SparkRate,7);
+            effects.persist(store,M::SunFlares);
+            M restored;
+            restored.restore(SettingsStore(path));
+            AssertThat(restored.value(M::SunFlares,M::FlareSize),Equals(5.5f));
+            AssertThat(restored.value(M::SunSparks,M::SparkRate),Equals(defaults.value(M::SunSparks,M::SparkRate)));
+            AssertThrows(std::invalid_argument,effects.set(M::SunFlares,M::FlareCount,2.5f));
+            AssertThrows(std::invalid_argument,effects.set(M::SunSparks,M::SparkLife,0));
+            store.save({{"mapeffects_sunsparks",{{"sparkRate","999"}}}});
+            AssertThrows(std::invalid_argument,restored.restore(store));
+            AssertThat(restored.value(M::SunFlares,M::FlareSize),Equals(5.5f));
         });
 
         it("saves effect groups independently and validates restoration transactionally",[&]() {

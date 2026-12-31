@@ -89,7 +89,8 @@ void Damager::applyDamages(std::list<DamageImpact> &damageImpacts) {
 
 #ifndef VOXELLANCER_HEADLESS_SERVER
         if (m_world.hasPresentation() && m_world.player().ship() == damageImpact.worldObject())
-            m_world.combatEffects().kick(std::min(0.6f,damageImpact.damage()/80.0f));
+            m_world.combatEffects().kick(std::min(0.6f,damageImpact.damage()/80.0f) * m_world.combatEffects().settings.value(
+                CombatEffectSettings::Global,CombatEffectSettings::HullKick));
 #endif
         Voxel *voxel = damageImpact.voxel();
 

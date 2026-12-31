@@ -1,4 +1,8 @@
 #include <algorithm>
+#include <array>
+#include <cstdio>
+#include <map>
+#include <sstream>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -27,10 +31,13 @@
 #include "resource/worldobjectbuilder.h"
 #include "campaign/conquest/conquestbalance.h"
 #include "campaign/conquest/conquesthost.h"
-#include "scenarios/basescenario.h"
-#include "scenarios/battlescenario.h"
+#include "campaign/conquest/remotecombat.h"
+#include "world/basescenario.h"
+#include "campaign/conquest/conquestloadout.h"
+#include "combat/shipbuilder.h"
+#include "campaign/conquest/conquestcombatscenario.h"
 #include "scenarios/largecombatscenario.h"
-#include "scenarios/aicomparisonscenario.h"
+#include "scenarios/aiduelscenario.h"
 #include "server/tcpserver.h"
 #include "simulation/simulationsession.h"
 #include "utils/simulationtickrunner.h"
@@ -58,6 +65,7 @@ namespace {
         std::string scenario = "battle";
         std::string runId;
         std::string clientId;
+        std::size_t duel = 0;
     };
 
     std::uint64_t parseUnsigned(const std::string& value, const char* option) {
@@ -75,7 +83,7 @@ namespace {
         for (int i = 1; i < argc; ++i) {
             const std::string argument(argv[i]);
             if (argument == "--help") {
-                std::cout << "Usage: voxellancer-server [--scenario battle|benchmark|conquest|conquest-balance|ai-comparison] "
+                std::cout << "Usage: voxellancer-server [--scenario battle|benchmark|conquest|conquest-balance|ai-comparison|ai-duel [--duel index]] "
                     << "[--listen] [--lobby (conquest multiplayer)] [--listen-port port] [--target-players count] "
                     << "[--ships-per-team count] [--benchmark-ticks count] "
                     << "[--squad-size count] "
@@ -121,9 +129,10 @@ namespace {
                 options.squadSizeSpecified = true;
             } else if (argument == "--scenario") {
                 if (value != "benchmark" && value != "battle" &&
-                    value != "ai-comparison" && value != "conquest" && value != "conquest-balance") {
+                    value != "ai-comparison" && value != "ai-duel" && value != "conquest" &&
+                    value != "conquest-balance") {
                     throw std::invalid_argument(
-                        "--scenario must be benchmark, battle, conquest, conquest-balance or ai-comparison.");
+                        "--scenario must be benchmark, battle, conquest, conquest-balance, ai-comparison or ai-duel.");
                 }
                 options.scenario = value;
                 scenarioSpecified = true;
@@ -144,6 +153,12 @@ namespace {
                         "--benchmark-ticks must be between 1 and 10000000.");
                 }
                 options.benchmarkTicks = static_cast<std::size_t>(parsed);
+            } else if (argument == "--duel") {
+                const std::uint64_t parsed = parseUnsigned(value, "--duel");
+                if (parsed >= AiDuelScenario::DuelCount) {
+                    throw std::invalid_argument("--duel must be below " + std::to_string(AiDuelScenario::DuelCount) + ".");
+                }
+                options.duel = static_cast<std::size_t>(parsed);
             } else if (argument == "--benchmark-run-id") {
                 options.runId = value;
             } else if (argument == "--benchmark-client-id") {
@@ -174,12 +189,12 @@ namespace {
             throw std::invalid_argument(
                 "--squad-size cannot exceed --ships-per-team.");
         }
-        if (options.scenario == "ai-comparison" &&
-            (options.listen || options.targetPlayers || options.shipsPerTeamSpecified)) {
+        const bool standaloneAi = options.scenario == "ai-comparison" || options.scenario == "ai-duel";
+        if (standaloneAi && (options.listen || options.targetPlayers || options.shipsPerTeamSpecified)) {
             throw std::invalid_argument(
-                "AI comparison is a standalone sixteen-pair experiment; omit networking and team-size options.");
+                "The AI comparison is a standalone experiment; omit networking and team-size options.");
         }
-        if (!options.listen && options.scenario != "ai-comparison" && options.scenario != "conquest-balance") {
+        if (!options.listen && !standaloneAi && options.scenario != "conquest-balance") {
             throw std::invalid_argument(
                 "The server requires --listen, --listen-port, or --target-players.");
         }
@@ -248,6 +263,11 @@ namespace {
         PropertyDirectory("data/equipment/projectiles").read();
     }
 
+    Ship* newPlayerShip(World& world, const std::string& name, const glm::vec3& position) {
+        return combat::buildShip(
+            world, conquest::stockLoadout("swift"), name, position).release();
+    }
+
     std::vector<voxellancer::protocol::EntityId> addPlayerShips(
         World& world,
         Ship* firstPlayer,
@@ -256,10 +276,8 @@ namespace {
     {
         std::vector<Ship*> ships{firstPlayer};
         for (std::size_t index = 1; index < playerCount; ++index) {
-            Ship* ship = WorldObjectBuilder("bolt", world).buildShip();
-            ship->transform().setPosition(
+            Ship* ship = newPlayerShip(world, "player" + std::to_string(index + 1),
                 glm::vec3(static_cast<float>(index) * 80.0f, playerY, 10.0f));
-            ship->info().setName("player" + std::to_string(index + 1));
             world.god().scheduleSpawn(ship);
             ships.push_back(ship);
         }
@@ -477,13 +495,15 @@ namespace {
 
 // A conquest game has no combat world of its own: it serves one player's campaign map and
 // ends with that player, or when nobody joins at all.
-int runConquest(std::uint16_t port, bool lobby) {
+int runConquest(std::uint16_t port, bool lobby, const char* executable) {
     constexpr auto JoinTimeout = std::chrono::seconds(120);
     // The campaign is kept in conquest.sav (delete it for a new one); VL_CONQUEST_SAVE=off or another
     // path changes that.
     std::string savePath = "conquest.sav";
     if (const char* configured = std::getenv("VL_CONQUEST_SAVE")) savePath = std::string(configured) == "off" ? "" : configured;
     conquest::ConquestHost host(static_cast<std::uint32_t>(std::time(nullptr)), port, savePath, lobby);
+    // VL_COMBAT_PROCESSES=on runs every fight in a process of its own.
+    if (const char* processes = std::getenv("VL_COMBAT_PROCESSES"); processes && std::string(processes) == "on") host.setCombatProcess(executable);
     std::cout << "Conquest " << (lobby ? "lobby listening on all interfaces, port " : "listening on 127.0.0.1:") << host.port() << std::endl;
     const auto started = Clock::now();
     auto last = Clock::now();
@@ -498,6 +518,88 @@ int runConquest(std::uint16_t port, bool lobby) {
 
 // Headless balance check of the conquest world: VL_BALANCE_SEEDS worlds (default 8) are run for
 // VL_BALANCE_HOURS game hours (default 4) and the pace of their events is printed.
+#ifdef _WIN32
+#define VL_POPEN _popen
+#define VL_PCLOSE _pclose
+#else
+#define VL_POPEN popen
+#define VL_PCLOSE pclose
+#endif
+
+// One duel in this process, until its result is final.
+int runAiDuel(World& world, std::size_t index) {
+    AiDuelScenario duel(world, index);
+    duel.load();
+    while (!duel.resolved())
+        world.update(static_cast<float>(SimulationTickRunner::TickDurationSeconds));
+    return 0;
+}
+
+// The AI comparison: every duel is a combat instance of its own, a child process running `--scenario ai-duel`.
+int runAiComparison(const char* executable) {
+    std::cout << "AI_COMPARISON START pairs=" << AiDuelScenario::DuelCount
+        << " seconds=" << AiDuelScenario::DurationSeconds
+        << " ship=bolt groups=4 skill_levels=0,0.5,1 mirrored=1"
+        << " shots=gun_volleys hits=volleys_touching_designated_opponent" << std::endl;
+    std::vector<FILE*> pipes;
+    for (std::size_t index = 0; index < AiDuelScenario::DuelCount; ++index) {
+        const std::string command = "\"" + std::string(executable) + "\" --scenario ai-duel --duel " +
+            std::to_string(index) + " 2>/dev/null";
+        FILE* pipe = VL_POPEN(command.c_str(), "r");
+        if (!pipe) throw std::runtime_error("Could not start AI duel " + std::to_string(index+1) + ".");
+        pipes.push_back(pipe);
+    }
+    struct Row { std::map<std::string,std::string> fields; std::string line; };
+    std::vector<Row> rows(pipes.size());
+    for (std::size_t index = 0; index < pipes.size(); ++index) {
+        std::string output;
+        char buffer[512];
+        while (std::fgets(buffer, sizeof(buffer), pipes[index])) output += buffer;
+        const int status = VL_PCLOSE(pipes[index]);
+        const std::string prefix = "AI_COMPARISON pair=";
+        const auto begin = output.find(prefix);
+        if (status != 0 || begin == std::string::npos)
+            throw std::runtime_error("AI duel " + std::to_string(index+1) + " did not report a result.");
+        rows[index].line = output.substr(begin, output.find('\n', begin)-begin);
+        std::istringstream tokens(rows[index].line);
+        std::string token;
+        while (tokens >> token) {
+            const auto equals = token.find('=');
+            if (equals != std::string::npos) rows[index].fields[token.substr(0, equals)] = token.substr(equals+1);
+        }
+        std::cout << rows[index].line << std::endl;
+    }
+    const std::vector<std::string> results{"A_WIN", "B_WIN", "MUTUAL_LOSS", "TIMEOUT"};
+    std::array<int,4> total{};
+    std::uint64_t ticks = 0;
+    for (int experiment = 0; experiment < 4; ++experiment) {
+        const auto name = AiDuelScenario::experimentName(static_cast<AiDuelScenario::Experiment>(experiment));
+        std::array<int,4> group{};
+        std::array<std::uint64_t,4> fire{};
+        int pairs = 0;
+        for (const auto& row : rows) {
+            if (row.fields.at("experiment") != name) continue;
+            ++pairs;
+            const auto result = std::find(results.begin(), results.end(), row.fields.at("result"));
+            if (result != results.end()) ++group[static_cast<std::size_t>(result-results.begin())];
+            fire[0] += std::stoull(row.fields.at("shots_a"));
+            fire[1] += std::stoull(row.fields.at("hits_a"));
+            fire[2] += std::stoull(row.fields.at("shots_b"));
+            fire[3] += std::stoull(row.fields.at("hits_b"));
+            ticks = std::max<std::uint64_t>(ticks, std::stoull(row.fields.at("ticks")));
+        }
+        for (std::size_t i = 0; i < total.size(); ++i) total[i] += group[i];
+        std::cout << "AI_COMPARISON GROUP experiment=" << name << " pairs=" << pairs
+            << " a_wins=" << group[0] << " b_wins=" << group[1]
+            << " mutual_losses=" << group[2] << " timeouts=" << group[3]
+            << " shots_a=" << fire[0] << " hits_a=" << fire[1]
+            << " shots_b=" << fire[2] << " hits_b=" << fire[3] << std::endl;
+    }
+    std::cout << "AI_COMPARISON FINAL a_wins=" << total[0] << " b_wins=" << total[1]
+        << " mutual_losses=" << total[2] << " timeouts=" << total[3] << " ticks=" << ticks << std::endl;
+    return 0;
+}
+
 int runConquestBalance() {
     const auto read = [](const char* name, double fallback) {
         const char* value = std::getenv(name);
@@ -517,23 +619,22 @@ int runConquestBalance() {
 
 int main(int argc, char* argv[]) {
     try {
+        if (argc == 3 && std::string(argv[1]) == "--combat-instance") {
+            loadSimulationData();
+            return conquest::runCombatInstance(static_cast<std::uint16_t>(std::stoul(argv[2])));
+        }
         const ServerOptions options = parseOptions(argc, argv);
         const std::string runId = safeRunId(
             options.runId.empty() ? newRunId() : options.runId);
         loadSimulationData();
         std::srand(LargeCombatScenario::SimulationRandomSeed);
-        if (options.scenario == "conquest") return runConquest(options.port, options.lobby);
+        if (options.scenario == "conquest") return runConquest(options.port, options.lobby, argv[0]);
         if (options.scenario == "conquest-balance") return runConquestBalance();
 
+        if (options.scenario == "ai-comparison") return runAiComparison(argv[0]);
         World* world = World::instance(World::Mode::Server);
         world->setShieldShape(Property<std::string>("gameplay.shieldShape","SPHERE").get());
-        if (options.scenario == "ai-comparison") {
-            AiComparisonScenario comparison(*world);
-            comparison.load();
-            while (!comparison.finished())
-                world->update(static_cast<float>(SimulationTickRunner::TickDurationSeconds));
-            return 0;
-        }
+        if (options.scenario == "ai-duel") return runAiDuel(*world, options.duel);
         SimulationSession session(*world);
         std::unique_ptr<BaseScenario> scenario;
         std::optional<voxellancer::protocol::EntityId> preferredActor;
@@ -561,18 +662,19 @@ int main(int argc, char* argv[]) {
         }
 
         if (options.scenario == "battle") {
-            auto battle = std::make_unique<BattleScenario>(*world);
+            auto battle = std::make_unique<ConquestCombatScenario>(*world, ConquestCombatScenario::skirmish());
             battle->load();
             preferredActor = world->entityId(battle->playerShip());
             if (!preferredActor) {
                 throw std::runtime_error(
                     "Could not create the battle's player actor.");
             }
+            Ship* battlePlayer = battle->playerShip();
             scenario = std::move(battle);
             if (options.targetPlayers != 0) {
                 const auto actors = addPlayerShips(
                     *world,
-                    static_cast<BattleScenario*>(scenario.get())->playerShip(),
+                    battlePlayer,
                     options.targetPlayers,
                     0.0f);
                 server->startWorldForPlayers(actors);
@@ -582,8 +684,7 @@ int main(int argc, char* argv[]) {
                 *world, options.shipsPerTeam, options.squadSize);
             scenario->load();
             if (options.targetPlayers != 0) {
-                Ship* firstPlayer = WorldObjectBuilder("bolt", *world).buildShip();
-                firstPlayer->info().setName("player1");
+                Ship* firstPlayer = newPlayerShip(*world, "player1", glm::vec3(0.0f));
                 world->god().scheduleSpawn(firstPlayer);
                 const auto actors = addPlayerShips(
                     *world,

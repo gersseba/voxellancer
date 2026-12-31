@@ -32,7 +32,10 @@ ThreadPool<T>::ThreadPool(int threadcount, int chunksize) :
 template<typename T>
 ThreadPool<T>::~ThreadPool() {
 #ifndef __EMSCRIPTEN__
-    m_exit = true;
+    {
+        std::lock_guard<std::mutex> guard(m_mutex);
+        m_exit = true;
+    }
     startWorkers();
     for (std::thread& thread : m_workers) {
         thread.join();
@@ -55,25 +58,30 @@ void ThreadPool<T>::map(std::function<void(T&)> function, std::vector<T>& data, 
         function(data[i % data.size()]);
     }
 #else
-    m_function = function;
-    m_tasks = &data;
-    m_currentIndex = start;
-    m_endIndex = end;
+    {
+        std::lock_guard<std::mutex> guard(m_mutex);
+        m_function = function;
+        m_tasks = &data;
+        m_currentIndex = start;
+        m_endIndex = end;
+    }
 
     startWorkers();
 
-    std::mutex m;
-    std::unique_lock<std::mutex> lock(m);
-    m_stopSignal.wait(lock); // wait for workers to finish
+    // The predicate matters: the workers can finish before this thread starts to wait.
+    std::unique_lock<std::mutex> lock(m_mutex);
+    m_stopSignal.wait(lock, [&] { return m_stoppedWorkers == static_cast<int>(m_workers.size()); });
 #endif
 }
 
 template<typename T>
 void ThreadPool<T>::startWorkers() {
-    assert(m_stoppedWorkers == m_workers.size());
-    assert(m_startWorkers == 0);
-    m_stoppedWorkers = 0;
-    m_startWorkers = m_workers.size();
+    {
+        // Changed under the workers' mutex so a worker cannot miss the signal between its check and its wait.
+        std::lock_guard<std::mutex> guard(m_mutex);
+        m_stoppedWorkers = 0;
+        m_startWorkers = static_cast<int>(m_workers.size());
+    }
     m_startSignal.notify_all();
 }
 
@@ -100,8 +108,8 @@ void ThreadPool<T>::worker() {
         }
 
         lock.lock();
-        if (++m_stoppedWorkers == m_workers.size()) {
-            m_stopSignal.notify_one();
+        if (++m_stoppedWorkers == static_cast<int>(m_workers.size())) {
+            m_stopSignal.notify_all();
         }
     }
 }

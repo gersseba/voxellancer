@@ -52,6 +52,7 @@ ConquestArena::ConquestArena(ConquestCombatScenario::Plan plan, float joinTimeou
     m_world->setShieldShape(Property<std::string>("gameplay.shieldShape", "SPHERE").get());
     m_simulation = std::make_unique<SimulationSession>(*m_world);
     m_scenario = std::make_unique<ConquestCombatScenario>(*m_world, m_plan);
+    m_scenario->addListener(this);
     m_scenario->load();
     const auto player = m_world->entityId(m_scenario->playerShip());
     if (!player) throw std::runtime_error("The conquest flagship has no entity.");
@@ -117,17 +118,26 @@ void ConquestArena::update(float elapsedSeconds) {
             if (guest.role != Role::Spectator) m_scenario->resumeAi(guest.actor);
         }
     }
+    // The runner follows the world's updates and tells onCombatFinished when the fight is over.
     m_simulation->advance(elapsedSeconds);
-    m_scenario->update();
-    if (m_scenario->finished()) {
-        m_finished = true;
-        m_linger = LingerSeconds;
-    }
+}
+
+void ConquestArena::onCombatFinished(const CombatResult&) {
+    m_finished = true;
+    m_linger = LingerSeconds;
 }
 
 void ConquestArena::forceResult(bool victory) {
     if (m_finished) return;
     m_forced = victory;
+    m_finished = true;
+    m_linger = 0;
+}
+
+void ConquestArena::abort() {
+    if (m_finished) return;
+    m_aborted = true;
+    if (!neverJoined()) m_scenario->abort();
     m_finished = true;
     m_linger = 0;
 }
@@ -190,7 +200,7 @@ std::optional<std::size_t> ConquestArena::addGuest(Role role, const std::vector<
     } else if (role == Role::Fleet) {
         if (fleet.empty()) return std::nullopt;
         guest.fleet = m_scenario->addFleet(fleet);
-        guest.actor = m_scenario->fleetActors(guest.fleet).front();
+        guest.actor = m_scenario->groupActors(guest.fleet).front();
     }
     m_guests.push_back(guest);
     return m_guests.size() - 1;
@@ -213,11 +223,11 @@ bool ConquestArena::guestGone(std::size_t guest) const {
 }
 
 std::vector<bool> ConquestArena::guestShipsAlive(std::size_t guest) const {
-    return guest < m_guests.size() ? m_scenario->fleetAlive(m_guests[guest].fleet) : std::vector<bool>();
+    return guest < m_guests.size() ? m_scenario->groupAlive(m_guests[guest].fleet) : std::vector<bool>();
 }
 
 std::vector<std::vector<rockets::Stack>> ConquestArena::guestRocketsLeft(std::size_t guest) const {
-    return guest < m_guests.size() ? m_scenario->fleetRockets(m_guests[guest].fleet) : std::vector<std::vector<rockets::Stack>>();
+    return guest < m_guests.size() ? m_scenario->groupRockets(m_guests[guest].fleet) : std::vector<std::vector<rockets::Stack>>();
 }
 
 unsigned ConquestArena::alliesSurvived() const {
@@ -225,7 +235,7 @@ unsigned ConquestArena::alliesSurvived() const {
 }
 
 unsigned ConquestArena::hostilesRemaining() const {
-    if (m_forced && *m_forced) return 0;
+    if (m_aborted || (m_forced && *m_forced)) return 0;
     return neverJoined() ? m_scenario->hostilesTotal() : m_scenario->hostilesRemaining();
 }
 

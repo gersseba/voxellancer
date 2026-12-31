@@ -47,31 +47,57 @@ struct Market {
     bool take(Good good, unsigned amount);
 };
 
+// The tiers (Mk) a hull may mount of one kind of gear: it is fitted with `low` and takes up to `high`.
+struct TierRange {
+    unsigned low = 1, high = 1;
+};
+
 struct HullInfo {
     const char* key;   // data/worldobjects/ships definition
     const char* name;
     std::uint32_t faction;      // major faction that builds and sells it
-    const char* archetype;      // same as `archetype` in the ship's INI
+    const char* archetype;      // the class, same as `archetype` in the ship's INI
     std::uint32_t price;
-    unsigned cargo;
-    unsigned hardpoints;        // same as the hardpoint groups of the ship's INI
+    unsigned cargo;             // cargo voxels of the model
+    unsigned hardpoints;        // weapon voxels of the model; any gun fits any of them
+    unsigned variant;           // size step within the class of the faction
+    float energy;               // energy of the model: its energy generator voxels times the Mk I energy per voxel
+    float shield;               // shield rating of the model: its shield generator voxels times the Mk I shield per voxel
+    float speed, turn;          // maxSpeed and turnRate of the ship's INI
+    unsigned voxels;            // voxels of the model
+    TierRange weapon, shieldTier, reactor;
+    TierRange thruster;         // thruster tiers: a new hull has the first, the second is its cap
+    unsigned shieldVoxels, energyVoxels, engineVoxels;
 };
-// The roster: the ten ships of each major faction, the Confederation fighter first.
-constexpr std::size_t HullCount = 30;
+// The roster is read on first use: data/campaign/roster.txt lists the ship keys (a hull's id is its line), the ship's
+// INI (`[general]`), its model and the conquest.ini beside them (`[conquest]`, `[loadout]`) give everything else.
+std::size_t hullCount();
 const HullInfo& hullInfo(std::uint8_t hull);
-// Index of the roster hull with this definition key; HullCount if there is none.
+// Index of the roster hull with this definition key; hullCount() if there is none.
 std::uint8_t hullByKey(const std::string& key);
-// Hulls built by a major faction, in roster order.
+// Hulls a major faction fields, in roster order.
 std::vector<std::uint8_t> hullsOfFaction(std::uint32_t major);
 
-// How the weapon energy reserve is tuned: a bigger reserve or a faster recharge.
+// How the weapon energy reserve is tuned: a bigger reserve or a faster recharge. A reactor variant is an
+// item of data/equipment/energy.ini ([variant] sections).
 struct EnergyTier {
-    const char* name;
-    float capacity;     // factor on the ship's weaponEnergyCapacity
-    float regeneration; // factor on weaponEnergyRegeneration
+    std::string name;
+    float capacity;     // factor on what the ship's energy voxels supply
+    float regeneration;
 };
-constexpr std::size_t EnergyTierCount = 3;
+std::size_t energyTierCount();
 const EnergyTier& energyTier(std::uint8_t tier);
+
+// How a thruster is tuned: more top speed and acceleration, more turning, or both equally.
+// An item of data/equipment/thruster.ini ([variant] sections).
+struct ThrusterTier {
+    std::string name;
+    float speed;          // factor on the hull's maxSpeed
+    float acceleration;   // factor on its acceleration
+    float turn;           // factor on its turnRate
+};
+std::size_t thrusterTierCount();
+const ThrusterTier& thrusterTier(std::uint8_t tier);
 
 // One ship of a fleet. Weapon ids index the weapon catalog (0 = empty) in hardpoint order
 // (sorted by voxel cell); the shield id indexes the shield catalog.
@@ -87,9 +113,12 @@ struct OwnedShip {
     std::vector<std::uint8_t> weapons;
     std::uint8_t shield = 0;
     std::uint8_t energy = 0;    // index of an EnergyTier
+    std::uint8_t thruster = 0;  // index of a ThrusterTier
     std::vector<Gear> weaponGear;   // parallel to `weapons`; a missing entry is Mk I
-    Gear shieldGear, energyGear;
-    std::uint8_t grade = 1;     // refit grade of the hull, 1..MaxGrade
+    Gear shieldGear, energyGear, thrusterGear;
+    // Shield, reactor and thruster voxels can carry parts of different Mk: voxels per Mk (index mk-1). Empty means
+    // every voxel carries the part of the gear's Mk; the gear's Mk is the best Mk present.
+    std::vector<std::uint16_t> shieldMix, energyMix, thrusterMix;
     float condition = 1.0f;     // 1 = repaired; a routed fleet comes home badly damaged, docking repairs it
     // The player's ships carry hired crew; the ships of other fleets are taken as fully crewed.
     bool playerOwned = false;
@@ -108,21 +137,26 @@ CrewNeeds crewCount(const OwnedShip& ship);
 CrewEffects crewOf(const OwnedShip& ship);
 // The flagship is flown by the player; every other player ship needs a hired captain.
 bool hasCaptain(const OwnedShip& ship);
+// Whether the player serves on this ship, and whether every role the hull needs is filled.
+bool hasPlayer(const OwnedShip& ship);
+bool fullyCrewed(const OwnedShip& ship);
+// The roles still missing, e.g. "1 CAPTAIN, 2 GUNNERS"; empty when fully crewed.
+std::string missingCrew(const OwnedShip& ship);
 // Wages of the ship's crew per year.
 std::uint32_t wageBill(const OwnedShip& ship);
 
-constexpr std::uint8_t MaxGrade = 4;
-// Mk limit of the gear a hull of this grade carries.
-std::uint8_t maxMk(std::uint8_t grade);
-// Weapon size class 1 (small) or 2 (medium) and the largest class a hull mounts.
-unsigned weaponClass(std::uint8_t weapon);
-unsigned mountClass(std::uint8_t hull);
-// Mk I price of a reactor tier, the shop price of any gear, the price to refit to the next grade.
+// The best Mk of weapons, shields or reactors the hull may mount (its tier cap in conquest.ini).
+unsigned maxMk(std::uint8_t hull, gear::ModSlot slot);
+// Mk I price of a reactor tier and the shop price of any gear.
 std::uint32_t energyBasePrice(std::uint8_t tier);
 std::uint32_t weaponPriceOf(std::uint8_t weapon, unsigned mk);
-std::uint32_t shieldPriceOf(std::uint8_t shield, unsigned mk);
-std::uint32_t reactorPriceOf(std::uint8_t tier, unsigned mk);
-std::uint32_t refitPrice(std::uint8_t hull, std::uint8_t grade);
+// Shields, reactors and thrusters are priced per voxel they serve (gear::priceForVoxels).
+constexpr unsigned ReferenceVoxels = 10;   // the size the shop prices in the item files are authored for
+std::uint32_t shieldPriceOf(std::uint8_t shield, unsigned mk, unsigned voxels);
+std::uint32_t reactorPriceOf(std::uint8_t tier, unsigned mk, unsigned voxels);
+std::uint32_t thrusterPriceOf(std::uint8_t tier, unsigned mk, unsigned voxels);
+// The voxels a hull's shield, reactor or thruster serves.
+unsigned voxelsFor(std::uint8_t hull, gear::ModSlot slot);
 // Rocket capacity of the ship with its launcher, the capacity in use, and why a launcher of a Mk cannot be fitted.
 unsigned rocketCapacity(const OwnedShip& ship);
 unsigned rocketsUsed(const OwnedShip& ship);
@@ -133,18 +167,27 @@ void armEnemy(OwnedShip& ship);
 float powerSupply(const OwnedShip& ship);
 float powerLoad(const OwnedShip& ship);
 float powerRatio(const OwnedShip& ship);
+// The voxels of a shield, reactor or thruster slot at each Mk (index mk-1), the average power one of them
+// supplies, and the price of the fitted parts.
+using PartMix = std::array<unsigned, gear::MaxMk>;
+PartMix partMix(const OwnedShip& ship, gear::ModSlot slot);
+void setPartMix(OwnedShip& ship, gear::ModSlot slot, const PartMix& mix);
+float partPower(const OwnedShip& ship, gear::ModSlot slot);
+std::uint32_t partsValue(const OwnedShip& ship, gear::ModSlot slot);
 // Why gear cannot be fitted, or an empty string.
 std::string whyNotWeapon(const OwnedShip& ship, std::size_t slot, std::uint8_t weapon, unsigned mk, unsigned mod);
 std::string whyNotShield(const OwnedShip& ship, unsigned mk, unsigned mod);
 std::string whyNotReactor(const OwnedShip& ship, unsigned mk, unsigned mod);
+std::string whyNotThruster(const OwnedShip& ship, unsigned mk);
 
-// A default way to fit a hull. Every archetype has several, the first being the plain
-// starter fit; fleets pick among them for variation.
+// A way to fit a hull. The first is the hull's default fit from its conquest.ini, bought with it; the others are
+// shared by its class, and fleets pick among them for variation.
 struct Loadout {
     const char* name;
     std::vector<const char*> guns;  // weapon keys, repeated over the hardpoints in order
     const char* shield;             // shield key
     std::uint8_t energy;
+    std::uint8_t thruster = 0;
 };
 const std::vector<Loadout>& loadouts(std::uint8_t hull);
 

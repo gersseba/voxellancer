@@ -36,6 +36,6 @@ protected:
 
     State m_state;
     bool m_stateChanged;
-    float m_maxRocketDistance;
+    float m_closeRange;
     float m_minEnemyDistance;
 };

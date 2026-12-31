@@ -40,9 +40,12 @@ public:
     void lines(const std::vector<glm::vec2>& points, glm::vec4 color);
     // Station art filling the bounds, cropped instead of stretched so its voxel blocks stay square.
     void background(glow::Texture& texture, glm::vec4 bounds);
+    // One tile of an image that is divided into equal columns and rows.
+    void tile(glow::Texture& texture, glm::vec4 bounds, glm::ivec2 tile, glm::ivec2 tiles);
 
-    // Throws when the image cannot be loaded.
+    // Both throw when the image cannot be loaded.
     static glow::ref_ptr<glow::Texture> loadBackground(const std::string& path);
+    static glow::ref_ptr<glow::Texture> loadIcons(const std::string& path);
 
 private:
     float m_aspect = 1.6f;
@@ -52,6 +55,7 @@ private:
     glow::ref_ptr<glow::VertexArrayObject> m_array;
 
     void initialize();
+    void image(glow::Texture& texture, glm::vec4 bounds, glm::vec2 uvScale, glm::vec2 uvCenter);
     void beforeContextDestroy() override;
     void afterContextRebuild() override {}
 };

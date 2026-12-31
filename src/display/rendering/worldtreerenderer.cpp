@@ -6,9 +6,11 @@
 
 #include "worldtree/worldtree.h"
 #include "worldtree/worldtreenode.h"
+#include "world/world.h"
 
 
-WorldTreeRenderer::WorldTreeRenderer():
+WorldTreeRenderer::WorldTreeRenderer(std::function<World&()> world):
+    m_world(std::move(world)),
     m_renderer(new AABBRenderer())
 {
 }
@@ -18,7 +20,7 @@ WorldTreeRenderer::~WorldTreeRenderer() = default;
 void WorldTreeRenderer::draw(const Camera& camera) {
     m_renderer->clear();
 
-    WorldTreeNode* root = World::instance()->worldTree().root();
+    WorldTreeNode* root = m_world().worldTree().root();
     poll(root);
 
     m_renderer->draw(camera);

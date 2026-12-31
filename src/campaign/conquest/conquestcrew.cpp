@@ -15,9 +15,8 @@ const char* roleName(CrewRole role) {
 CrewNeeds crewRequired(const std::string& archetype) {
     if (archetype == "Gunship") return {1, 1, 0, 0, 0};
     if (archetype == "Freighter") return {1, 0, 1, 0, 0};
-    if (archetype == "Corvette") return {1, 1, 1, 0, 0};
-    if (archetype == "Frigate") return {1, 2, 1, 1, 0};
-    if (archetype == "Cruiser") return {1, 3, 2, 1, 1};
+    if (archetype == "Corvette") return {1, 1, 1, 1, 0};
+    if (archetype == "Battleship") return {1, 3, 2, 1, 1};
     return {1, 0, 0, 0, 0};
 }
 
@@ -26,8 +25,7 @@ namespace {
 
     float captainFactor(const std::string& archetype) {
         if (archetype == "Gunship" || archetype == "Corvette") return 1.5f;
-        if (archetype == "Frigate") return 2.0f;
-        if (archetype == "Cruiser") return 3.0f;
+        if (archetype == "Battleship") return 3.0f;
         return 1.0f;
     }
 }
@@ -61,6 +59,7 @@ const char* termsName(Terms terms) {
 }
 
 std::uint32_t signingFee(const CrewMember& member) {
+    if (isPlayer(member)) return 0;
     return static_cast<std::uint32_t>(std::lround(signingFee(static_cast<CrewRole>(member.role)) * feeFactor(termsOf(member.seed))));
 }
 
@@ -69,11 +68,13 @@ std::uint32_t hourlyWage(const CrewMember& member, const std::string& archetype)
 }
 
 std::uint32_t yearlyWage(const CrewMember& member, const std::string& archetype) {
+    if (isPlayer(member)) return 0;
     return std::max<std::uint32_t>(1, static_cast<std::uint32_t>(std::lround(
         hourlyWage(static_cast<CrewRole>(member.role), archetype) * wageFactor(termsOf(member.seed)) / YearsPerHour)));
 }
 
 std::string crewName(std::uint32_t seed) {
+    if (seed == PlayerSeed) return "YOU";
     static const char* first[]{"ARIN", "BEX", "CASS", "DORIAN", "ELIN", "FARO", "GRETA", "HALE", "IVO", "JUNO", "KADE", "LYRA",
         "MARO", "NELL", "ORSON", "PIKE", "QUINN", "RIVA", "SOREN", "TESS", "ULRIK", "VESNA", "WREN", "YARA"};
     static const char* last[]{"ASHFORD", "BRANT", "COLE", "DAHL", "EMBER", "FROST", "GRAY", "HOLT", "IRONS", "KESTREL", "LARK",

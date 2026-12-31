@@ -1,5 +1,6 @@
 #pragma once
 
+#include <random>
 #include "rocket.h"
 
 
@@ -65,6 +66,6 @@ protected:
     float m_minFlytimeBeforeSplit;
 
     void spawnChildren();
-    void setChildSpeed(WorldObject* child, const glm::quat& launchOrientation);
+    void setChildSpeed(WorldObject* child, const glm::quat& launchOrientation, std::mt19937& random);
     virtual void spawnExplosion() override;
 };

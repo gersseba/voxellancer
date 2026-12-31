@@ -36,7 +36,7 @@ go_bandit([]() {
         after_each([]() { World::reset(false); });
 
         it("keeps mouse aim and centered aim independent of any drawable widget", []() {
-            Player player;
+            Player player(*World::instance());
             HudTestView view;
             auto& hud = player.hud();
             hud.setView(&view);
@@ -51,7 +51,8 @@ go_bandit([]() {
         });
 
         it("reports the crosshair in screen coordinates", []() {
-            Player player;
+            World world;
+            Player player(world);
             HudTestView view;
             auto& hud = player.hud();
             hud.setView(&view);

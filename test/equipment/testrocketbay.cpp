@@ -1,5 +1,6 @@
 #include <bandit/bandit.h>
 
+#include "equipment/gear.h"
 #include "equipment/rocketbay.h"
 #include "equipment/rockettuning.h"
 #include "equipment/shield.h"
@@ -68,7 +69,7 @@ go_bandit([]() {
             for (const char* key : {"hydra", "torpedo"}) {
                 World world(World::Mode::Server);
                 auto* shooter = WorldObjectBuilder("bolt", world).buildShip();
-                auto* target = WorldObjectBuilder("ironclad", world).buildShip();
+                auto* target = WorldObjectBuilder("bulwark", world).buildShip();
                 target->transform().setPosition(glm::vec3(0, 0, -160));
                 for (const auto& slot : target->components().shieldSlots()) slot->setShield(nullptr);
                 world.god().scheduleSpawn(shooter);
@@ -100,7 +101,8 @@ go_bandit([]() {
                     }
                     if (count == children) shared = total;
                 }
-                AssertThat(shared, EqualsWithDelta(rockets::type(id).damage, rockets::type(id).damage * 0.001f));
+                const float warhead = rockets::type(id).damage * gear::rocketDamage(rockets::MaxTier);
+                AssertThat(shared, EqualsWithDelta(warhead, warhead * 0.001f));
                 AssertThat(hull() < before - 500.0f, IsTrue());
             }
         });
@@ -135,7 +137,7 @@ go_bandit([]() {
         it("respects capacity by rocket size and the reorder", []() {
             rockets::Bay bay(4, 6);
             AssertThat(bay.add(rockets::idOf("torpedo"), 3), Equals(1u));
-            AssertThat(bay.add(rockets::idOf("dart"), 5), Equals(2u));
+            AssertThat(bay.add(rockets::idOf("dart"), 5), Equals(1u));
             AssertThat(bay.used(), Equals(6u));
             AssertThat(bay.move(0, 1), IsTrue());
             AssertThat(bay.launch(), Equals(rockets::idOf("dart")));
@@ -152,10 +154,10 @@ go_bandit([]() {
             AssertThat(bay.launch(), Equals(rockets::idOf("barrage")));
         });
 
-        it("scales the capacity with the hull and the launcher Mk", []() {
-            AssertThat(rockets::capacity("Fighter", 1), Equals(8u));
-            AssertThat(rockets::capacity("Cruiser", 5), Equals(84u));
-            AssertThat(rockets::capacity("Freighter", 1), Equals(4u));
+        it("gives every launcher the same capacity", []() {
+            AssertThat(rockets::capacity("Fighter", 1), Equals(50u));
+            AssertThat(rockets::capacity("Battleship", 5), Equals(50u));
+            AssertThat(rockets::capacity("Freighter", 1), Equals(50u));
         });
 
         it("lets the AI judge homing range, cone and accuracy", []() {

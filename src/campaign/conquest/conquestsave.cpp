@@ -109,7 +109,12 @@ void ConquestWorld::save(wire::Writer& out) const {
         out.put(entry.second);
     }
     putPairs(out, m_raids);
-    putPairs(out, m_relations);
+    out.put(static_cast<std::uint32_t>(m_treaties.size()));
+    for (const auto& entry : m_treaties) {
+        out.put(entry.first.first);
+        out.put(entry.first.second);
+        out.put(static_cast<std::uint8_t>(entry.second));
+    }
     out.put(static_cast<std::uint32_t>(m_cooldown.size()));
     for (const auto& entry : m_cooldown) {
         out.put(entry.first);
@@ -147,6 +152,11 @@ void ConquestWorld::save(wire::Writer& out) const {
             out.put(entry.first);
             out.put(entry.second);
         }
+    }
+    out.put(static_cast<std::uint32_t>(m_member.size()));
+    for (const auto& entry : m_member) {
+        out.put(entry.first);
+        out.put(entry.second);
     }
 }
 
@@ -256,10 +266,10 @@ bool ConquestWorld::load(wire::Reader& in) {
             const auto a = in.get<FactionId>(), b = in.get<FactionId>();
             m_raids[{a, b}] = in.get<unsigned>();
         }
-        m_relations.clear();
+        m_treaties.clear();
         for (auto count = in.get<std::uint32_t>(); count > 0; --count) {
             const auto a = in.get<FactionId>(), b = in.get<FactionId>();
-            m_relations[{a, b}] = in.get<float>();
+            m_treaties[{a, b}] = static_cast<Treaty>(std::min<unsigned>(in.get<std::uint8_t>(), 3));
         }
         m_cooldown.clear();
         for (auto count = in.get<std::uint32_t>(); count > 0; --count) {
@@ -303,6 +313,11 @@ bool ConquestWorld::load(wire::Reader& in) {
                 const auto faction = in.get<FactionId>();
                 m_standing[player][faction] = std::clamp(in.get<float>(), -MaxStanding, MaxStanding);
             }
+        }
+        m_member.clear();
+        for (auto count = in.get<std::uint32_t>(); count > 0; --count) {
+            const auto player = in.get<PlayerKey>();
+            m_member[player] = in.get<FactionId>();
         }
         updateNodes();
         return true;

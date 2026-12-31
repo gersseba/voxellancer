@@ -11,6 +11,7 @@
 
 
 class Aimer;
+class World;
 class Camera;
 class CameraHead;
 class CameraDolly;
@@ -20,7 +21,7 @@ class MissionSystem;
 
 class Player {
 public:
-    Player();
+    explicit Player(World& world);
     ~Player();
 
     Ship* ship();
@@ -46,6 +47,7 @@ protected:
     Handle<Ship> m_ship;
     std::unique_ptr<CameraDolly> m_cameraDolly;
     std::unique_ptr<HUD> m_hud;
+    World& m_world;
     std::unique_ptr<Aimer> m_aimer;
     EngineState m_engineState;
 };

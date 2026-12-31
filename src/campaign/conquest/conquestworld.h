@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <glm/geometric.hpp>
 #include <deque>
 #include <map>
 #include <optional>
@@ -9,6 +10,7 @@
 #include <vector>
 
 #include "conquestbase.h"
+#include "conquestbiome.h"
 #include "conquestbattle.h"
 #include "conquestfleet.h"
 
@@ -24,7 +26,7 @@ using NodeId = std::uint32_t;
 using FleetId = std::uint32_t;
 using PlayerKey = std::uint64_t;
 
-enum class NodeKind { Sun, Station, Planet, Belt, JumpPoint, Moon, Wreck };
+enum class NodeKind { Sun, Station, Planet, Belt, JumpPoint, Moon, Wreck, Biome };
 enum class FleetState { Idle, InCombat };
 
 // Map units: the sun is the origin, and 1 is the height of an inner orbit. A node moves on an
@@ -39,14 +41,18 @@ struct Orbit {
 constexpr float ArriveRange = 0.33f;     // default stopping distance from a node a fleet sails to
 // Small bodies are approached closely; planets must be left room for their solid surface.
 inline float arriveRange(NodeKind kind) {
-    return kind == NodeKind::Station || kind == NodeKind::Moon ? 0.1f : kind == NodeKind::Planet ? 0.2f : ArriveRange;
+    return kind == NodeKind::Station || kind == NodeKind::Moon || kind == NodeKind::Wreck ? 0.1f : kind == NodeKind::Planet ? 0.05f : ArriveRange;
 }
 constexpr float EncounterRange = 0.2f;   // loose fleets this close fight each other
 constexpr float BodyClearance = 0.05f;   // fleets keep this far off a solid body's surface
-constexpr float MapHalfWidth = 2.3f, MapHalfHeight = 1.1f;
+constexpr float MapHalfWidth = 19.0f, MapHalfHeight = 10.0f;
 constexpr float DiscoverRange = 0.25f;   // a player fleet this close finds a secret base
 constexpr float PursuitRange = 0.4f;     // armed fleets chase hostile fleets this close
 constexpr float MaxStanding = 100.0f;
+// Hostile or friendly acts reach a faction's enemies and friends at this share of their strength.
+constexpr float TransitiveShare = 0.3f;
+// Leaving a faction keeps this much of the reputation the player had before joining.
+constexpr float LeaveRetention = 0.5f;
 constexpr float InteractRange = 0.09f;   // a fleet that sails up to another this close can talk to it
 constexpr float DockSeconds = 4.0f;      // how long a fleet takes to dock at a base
 
@@ -58,6 +64,17 @@ struct Node {
     Orbit orbit;
     glm::vec2 position{0};
     float radius = 0;   // solid bodies (sun, planets) that fleets sail around
+    // Where fleets dock: a planet's landing dock sits on the side facing the sun (the origin), so it
+    // swings around the planet as it orbits; every other node is docked at its centre.
+    glm::vec2 dockPoint() const {
+        const float distance = glm::length(position);
+        if (kind != NodeKind::Planet || distance < 1e-4f) return position;
+        return position - position / distance * (radius + BodyClearance + 0.01f);
+    }
+    // A biome covers the circle of `extent` around its position; a planet's `look` picks its palette on the map.
+    BiomeType biome = BiomeType::None;
+    float extent = 0;
+    std::uint8_t look = 0;
     bool trades = false;
     // A secret base is left out of the layout sent to players until one of them finds it.
     bool hidden = false, revealed = false;
@@ -73,6 +90,8 @@ struct Node {
     // still decides what it stocks and who garrisons it.
     PlayerKey holder = 0;
     FactionId formerOwner = 0;
+    // Who built the base. A neutral base lost to an evil faction goes back to this owner when a good faction retakes it.
+    FactionId rightful = 0;
     // Rough economy state, advanced by ConquestWorld::economyStep: how well supply arrives (1 = freely,
     // falls under blockade and lost convoys), how long hostile ships have sat at the base, how strained the
     // base is (0..1, drives prices and the response of police, traders and the military), for how long it has
@@ -93,7 +112,9 @@ struct Fleet {
     float strength = 0;
     glm::vec2 position{0};
     glm::vec2 heading{0, -1};
+    // Top speed, and the speed the fleet currently flies at (it accelerates and brakes gradually).
     float speed = 0.15f;
+    float current = 0;
     // The player's crew slows the fleet when it lacks navigators (1 = no effect).
     float pace = 1.0f;
     // The node the fleet is stationed at (it keeps its offset while the node orbits); 0 when
@@ -171,7 +192,7 @@ constexpr float HeatDecayPerSecond = 0.4f;
 constexpr float PoliceHeat = 20.0f;      // police go and look at bases at least this hot
 constexpr unsigned StrikeRaids = 3;      // raids on one faction before it strikes back
 constexpr float StrategyCheckSeconds = 15.0f;
-constexpr float RivalryDrift = 0.25f;     // relation lost per check between lawful rivals at peace
+constexpr float TreatyChance = 0.012f;    // per pair and check, that a faction pair reconsiders its diplomacy
 constexpr float CeasefireRelation = -10.0f;
 constexpr float OperationCooldown = 300.0f;
 constexpr std::size_t NewsLimit = 6;
@@ -196,6 +217,13 @@ inline float baseIncome(NodeKind kind) {
 }
 
 // What happened since the world was created; the balance harness reads it.
+// The diplomatic state between two factions that are free to choose one.
+enum class Treaty : std::uint8_t { War, Peace, Trade, Alliance };
+const char* treatyName(Treaty treaty);
+// How hostile or friendly the state is as a relation value.
+float treatyRelation(Treaty treaty);
+Treaty treatyOfRelation(float value);
+
 struct Stats {
     unsigned battles = 0, fleetsLost = 0, fleetsBuilt = 0, raids = 0, strikes = 0, assaults = 0;
     unsigned captures = 0, wars = 0, ceasefires = 0, rebuildsDelayed = 0;
@@ -309,6 +337,15 @@ public:
     void addPatrol(FactionId faction, float budget, NodeId home, unsigned count, bool free = true);
     void setHidden(NodeId node, bool hidden);
     void setBase(NodeId node, BaseType base);
+    // Planets differ in size and look; a biome is a region of the given radius around its node.
+    // Hands a base to the attacker; a good faction retaking a neutral base returns it to its builder instead.
+    void capture(NodeId node, FactionId attacker);
+    void setPlanet(NodeId node, float radius, std::uint8_t look);
+    void setBiome(NodeId node, BiomeType type, float extent, std::uint8_t look = 0);
+    // The combined effect of the biomes at a point on a fleet with these ships.
+    BiomeEffect biomeAt(glm::vec2 point, const FleetShips& ships) const;
+    // The share of its normal range at which something at this point can be seen.
+    float concealmentAt(glm::vec2 point) const;
     void setLooted(NodeId node);
     // The player robbed a fleet without destroying it: it is left alone for a while, and a lawful victim heats up
     // the area (the police take notice).
@@ -329,10 +366,13 @@ public:
     // The base a player holds pays its tax per year; this is the yearly sum.
     std::uint32_t incomeOf(PlayerKey player) const;
 
-    // The relation between two factions as the war has left it: the fixed one plus the drift
-    // between the lawful majors. Fleets and bases react to this, not to factionRelation().
+    // The relation between two factions: the fixed one, or the value of the treaty they currently
+    // have when they are free to choose. Fleets and bases react to this, not to factionRelation().
     float relation(FactionId a, FactionId b) const;
     void setRelation(FactionId a, FactionId b, float value);
+    // Only the good majors, and the Rogues with the Syndicate, have a choice; every other pair is fixed.
+    Treaty treaty(FactionId a, FactionId b) const;
+    void setTreaty(FactionId a, FactionId b, Treaty treaty);
     bool atWar(FactionId a, FactionId b) const { return hostileValue(relation(a, b)); }
     // Raids a criminal faction has made on a major faction since that faction last struck back.
     unsigned raids(FactionId criminal, FactionId victim) const;
@@ -353,6 +393,10 @@ public:
     // factions that like or dislike that faction.
     float standing(PlayerKey player, FactionId faction) const;
     void adjustStanding(PlayerKey player, FactionId faction, float delta);
+    // While a player is a member, standing follows the faction's diplomacy and the player's own record is frozen.
+    FactionId member(PlayerKey player) const;
+    void joinFaction(PlayerKey player, FactionId faction);
+    void leaveFaction(PlayerKey player);
     // Do these two fleets fight on sight? Friendly and neutral ones leave each other alone.
     bool hostile(const Fleet& a, const Fleet& b) const;
     bool hostileToPlayer(PlayerKey player, FactionId faction) const;
@@ -467,6 +511,11 @@ private:
     void unlock(const PendingCombat& combat);
     void emit(EventKind kind, FleetId fleet, NodeId node, FleetId other = 0);
     void updateSpeed(Fleet& fleet) const;
+public:
+    // Flies the fleet toward `aim` for `seconds`: it turns at a rate its handling allows, speeds up
+    // gradually and, when `brake`, slows to stop at `runway` ahead. Returns the distance covered.
+    float flyToward(Fleet& fleet, glm::vec2 aim, float runway, float seconds, float boost, bool brake) const;
+private:
     void startDocking(Fleet& fleet);
     NodeId chooseDestination(const Fleet& fleet);
     NodeId groupOf(NodeId node) const;
@@ -478,12 +527,12 @@ private:
     void report(std::string text);
     void thinkStrikes();
     void thinkWars();
+    void thinkDiplomacy();
     bool startOperation(Mission kind, FactionId attacker, NodeId target, float needed);
     std::vector<FleetId> availableMilitary(FactionId major) const;
     void tickOperations(float seconds);
     void siege(Operation& operation);
     void endOperation(const Operation& operation, float cooldown);
-    void capture(NodeId node, FactionId attacker);
     void thinkReprisals();
     float defenseOf(NodeKind kind) const;
     bool busy(FactionId major) const;
@@ -497,13 +546,14 @@ private:
     std::vector<Event> m_events;
     std::vector<PatrolSlot> m_slots;
     std::map<PlayerKey, std::map<FactionId, float>> m_standing;
+    std::map<PlayerKey, FactionId> m_member;
     float m_patrolTimer = 0;
     float m_strategyTimer = 0;
     std::vector<Operation> m_operations;
     std::deque<NewsItem> m_news;
     std::deque<NewsItem> m_economyNews;
     std::map<std::pair<FactionId, FactionId>, unsigned> m_raids;
-    std::map<std::pair<FactionId, FactionId>, float> m_relations;
+    std::map<std::pair<FactionId, FactionId>, Treaty> m_treaties;
     std::map<FactionId, float> m_cooldown;
     std::uint32_t m_nextOperation = 1;
     std::map<FactionId, float> m_treasury;

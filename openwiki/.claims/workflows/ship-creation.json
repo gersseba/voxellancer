@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:3801704d417ea053eca7e98879548f5ab4eb192d179a2b7e37a202e3c14e9784",
+  "pageVersion": "sha256:a311a9455e120d103aa7d60a4e78a6f6a66d0964bd3e1ad1628b247ce968d1ae",
   "claims": [
     {
       "id": "claim_125075007eb544908dad6cd012afe18d",
@@ -28,19 +28,15 @@
     },
     {
       "id": "claim_f2f74dbc09c846909b64549149eec689",
-      "statement": "The ship tooling CLI exposes convert/pack/unpack, while imported functions provide format IO, independent functional colors, offline rendering, six-connectedness and mount/generator layout checks.",
+      "statement": "The ship tooling CLI auto-discovers every directory under data/worldobjects/ships (currently 45 ship dirs; f301/f302/normandy removed) via _discover_ship_dirs/ALL_SHIP_DIRS, and exposes validate, summary, regen and dry-run modes; imported functions provide format IO, independent functional colors, offline rendering, six-connectedness and mount/generator layout checks.",
       "evidence": [
         {
-          "resource": "repo://tools/ship-designs.py#L137-L205",
-          "version": "repo-lines-v1:sha256:6a1aed22fb6632af1b26634ba8f28a570d219b5b8573fe9d6fd8dad9ecac8e70:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhYzQzNGExMGJhZTFhYjU4M2M1YTQ3NGY1NjI2NzM3OWUyYWFmZDU2YzUxZWUxYzA5NjgzMzE1YjhkNTU4YzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlMDUzMjAxZDMzNjM3NTZjODAzNWM5NmMyM2YyODAyMGZlMWVmODZmY2RmNjk2MzZjNDExZmNhYmVhNTY5OWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEyMmNkYzQ2OTg2ODIyODg1ZmFiZDdmMTdiOWY2YWZkMmUyNTVjMGVjZjIyNWI5NzQ2YmJmZDFjMWI5ZDJiMjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlkNmU0Y2NkYjk4YTIyYzA0NWRmZTdmNzcxNTM4NWI1ODBmMzkzN2Y5YjA2MmRmNTI2MGJmZTIyMjcxY2YxNmMifQ"
+          "resource": "repo://tools/ship-designs.py",
+          "version": "repo-file-v1:sha256:018fedf25117b5263c1ead0e61629dc5915748fe062feafda6613c863b1cc466"
         },
         {
-          "resource": "repo://tools/ship-designs.py#L245-L302",
-          "version": "repo-lines-v1:sha256:72ad0cb9ae05e50266042fc8dcdb85f891a36cb919c9c756b309b3a34c5b873e:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4MTgxYTEwNGFkNDk3ODM0M2M0YWJmYTg5OWMwNjhlZDU0NWY5NmM0NmM0Zjk2N2Y1Yjk4MzI4MThmMjllODMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwNTc1OGIwMWZjYmEzYzdkNDBjMDczMWY1NTIxOTBiZmVlZmJhOGFiOWI1MzRkZTcxMDQ2YzIxMmM3MWJhYzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNkOTdiYjI4NDdjOWQ2OTYwOWU4MzVlMzI0ZGNhYTlkZDE3YzNmMTk2YTMxODNjODMxOWE2NDgzYjczZmI2NzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFkZGZlZTRmNWRmZGE2ZmM5YjRmMjkwODExMGY0NjkyZGZhMWY5YjJiZGZlZWY2OTEwNzQxNjVkNmJjMjcxMzUifQ"
-        },
-        {
-          "resource": "repo://tools/ship-designs.py#L383-L404",
-          "version": "repo-lines-v1:sha256:5b0764f8fe43aa578a601752e93bdd6a159e7e2bf37b3657f6d9a1a46656fb12:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyZTMxMjU3ZGMwYWUxZDU5MzAzN2MyODBjOWFkNTA4MTliOGE2YzhjZjcyOGJlMDcxNmQwMGEzZWVjYzA0YmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQyOTljNDBmZjNiZjk2NTY5NDJiMWE0ZGFlMzAyMzg5ZDU3ZTI3MDA2NWMyMWZmZGExMzk1OWU4OTIyZDI1YTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlhNmE3ZmZlZWQxYWY4M2NlZDgzNzA1NDk0OWUwYjJmZGYwZTU2OGZlM2Q0YzJlMjBjMjI5ZWMwYTk3MDdjYzMifQ"
+          "resource": "repo://tools/ship-designs.py#L226-L229",
+          "version": "repo-lines-v1:sha256:251d48e59d5eada27224a0bfbd20e6d3b6b49783c160b613860ecb1a9d2cfd5d:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWYwYTEzZDc1M2MzODgwNzZiZjE5OWMyM2VmYjQxYTFmYjRkNmZkY2Q5MDVlNzUxNTVmNTc4Y2IwMDJjMmQ0MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzBlMmE0NjUwMDk1ZmE5NWQwZTJiYjQxYjJkYjI5MDk0ZDM0MDRkMjhjZTEyMzM5ZWM4OGJiNGI1YzViZThmNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2VkNWQ0N2JmMjJkM2ZiYmQwNDVmYWE0MWU5ZGEzM2FmMWQ2NzVkOGFmZjc2OGUxYWRiOGI4MjQ4Y2NmOGU1YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTc3ZWNjOTJkZGI1NDk1MDVhYzhiNzNmYjg4OTAyZjNjMDA3MGI3ZTQ4NzNmMTM0NzkwZGMyMDZlOWFmZTlhYSJ9"
         }
       ]
     },

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:5e33bd566eaec71ca5805041e19491fb5f739067d0a36627e068f51fadff5fd6",
+  "pageVersion": "sha256:f3ed09e9d774ca4b111c744217a353883e2aa29a52045b522d5863d135b049d6",
   "claims": [
     {
       "id": "claim_5a26f220dc5e4d659a5ab24718779a58",
@@ -60,7 +60,7 @@
       "evidence": [
         {
           "resource": "repo://data/worldobjects/ships/mox/mox.ini",
-          "version": "repo-file-v1:sha256:24731f927609996751eef9e5e27bf6b34b98a8caf291163aa89085777d09e5a1"
+          "version": "repo-file-v1:sha256:fe3a7208c73511ec3ef0cbf5346b19952a8529c5230bed4e7afa182af15c431a"
         }
       ]
     },
@@ -69,16 +69,20 @@
       "statement": "Graphical client and headless server load the shared world-object/equipment definitions, with server simulation data loaded before its World is constructed.",
       "evidence": [
         {
-          "resource": "repo://src/main.cpp#L478-L492",
-          "version": "repo-lines-v1:sha256:56972d119d65e08b4283234d6e87af65b7678382c7fed26cf3cbc4831db24bc9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0Njk5ZmZhZGVmOGMxNzRmOGNlNTAzNDcyM2NhYTQ1MWFjYTY2ODdkYTFhMjA3MTUyNGEyNzk2MjcwZTNhNzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5NTAzN2ZhNGIxYmY5ODVhYzhjYWYzMWRhZDYxOWE5MjQ5ZTE3MGVjMDMyOTZjZjk0ZjAxYzFkOWRjODA1ZjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5OTkxOTRjNWYyM2RkNjAyMTBkNmY1ZmQ2YTc1MWZjNjRjNTQ0NjM2ZTYwNTk5Yzg4M2YwYmZlYzgwNTc3YWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRkMTYxMjBjYjJjNGIyNmRlZTdmNWRkNzlhOGJmZTJmMDY4YmE3YmZkYmRmNzAyMGZlMmNjMzc1YzRlOTg0NjQifQ"
+          "resource": "repo://src/main.cpp#L436-L447",
+          "version": "repo-lines-v1:sha256:b249b06b5165ce5ae0e76e91f55f25aedebcb1458882a10985fb32a558724f03:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc2OGE3NjU1ZDY1ZjRkODZmZGQ3ODY4ZTVkZjM1NmFkYTE0MjAxYTQxODI0ZGQwN2Q0NmZkOWY3ODc4YjAzZTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhkZDQwZWE4YTc5YWU0ODVmNzhhZmQ0YTZlM2I4ZmUxNmU2MDAyNjQ2M2E0OGQxZmJiOGJiZTlkY2JkMmMwNjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFiNjVjNmEwOTdhZDE1MGE3YzAyODBkMDAzNmIwMTkxNjM5NTEyMWRkYzJiZmIyZGFhNzYxODg2ZWEzMjA5NzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhZGJiNDQ1MDE1ZGJlNGI1NDI0ZDI1ZjQ2MWNhYjkxMTZhMDNhYzQ2NjdhMTc3MzIwYTg3ZjVhNWViN2IxNmYifQ"
         },
         {
-          "resource": "repo://src/server/main.cpp#L244-L257",
-          "version": "repo-lines-v1:sha256:2bf2c7be90c3486ccf26039d9f3a4e5fcc013010d476ae315ab9cb8c3d869aa5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4MmE1ZjQ0M2EzZWVmNGNhZDhmNGU4MzJkOTljNWE5MmUxMWM3YjNkNjkwNWZlYTA0NmE3YTc5OTYxZGIyMGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5ZWJlOTkyMDc4YzMyYWJhMTdhNjQ4ZTg3MTYyYTcwNjY0MDgxMDMwY2QyYTBlNjdjYzczMzBhMzZlYWZmYmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY2YjFjYThiYWYzZWUwM2JmYjcwNjFmYzZmNDNiNTVjMmYyYmJjMzY5NzVkYWI3ZWJjYzEzZmRlYWE2ZjA0ODIifQ"
+          "resource": "repo://src/main.cpp#L519-L530",
+          "version": "repo-lines-v1:sha256:fe716ee07d195b9fc40f211b638e72e2b07c1849b08dee53e26912ec08e782cb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4YjBjMjUzMTc3NWQzNThlNzE0ZGViMjAxMGZjZTNkNTZkNWUzMTAwOTc4YzcyNWRlOGJiYTE2YTMzZDIxYjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3MjVkYmU1MjJkMzliY2Y1ODdlMTkwMjJlMTliMjU1Y2RiODUwNDAwODVjYjc5MTZhODEyNjczNGY5MmI2Y2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUwNDA5MmU5YTFlMWViNDhiZGZlNGY1NzVkMzBkOWM1ZDBjNjcyNTVhYmQwM2EwNmJhYjk3MzhiYjY1YWNlZGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM5ZDU5MzQ1NjFhYmFjYTIyZTA2Y2ExZDczNTBiNWZhNDQxN2RkNTI4NDQzZTcwZmY1YmNlYzM2N2JmMGJhZTYifQ"
         },
         {
-          "resource": "repo://src/server/main.cpp#L525-L536",
-          "version": "repo-lines-v1:sha256:d046079d46ffffd022da69dd321ec73a8f78bc6d0a0bddb5013bc3f12ed62f66:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyZGQ0MTA2YWQxM2QzOWIzNmVjYmEzZGVmNTY3YzgyOWQ2M2QyNmU3ODhlMzE4NDM4N2RkODU5NTc5OTUxOTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhlNmI1NWZkMGE3ZGI4NGU2MmMzMWQ5ZTMyZDQzOTJmYmU1NDk3YzUzNGVmODlkNjQyZWIyYWUyNjY0MDY0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRiZTllZjk5NmExMDk4ODgwNDg4NWYyZGI4NTcwYTljNzBkMDg0NzFiZmU0MTIwZTY5NDI4YWRiOTFjODViZjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFmNGViODk2YTE1Y2JiMDM3MjFmMmE2ZmU2Y2EyOTk4N2I0ZjJmNGY4OWY2Mzg3ZTQ2MGE1ODU5YzNlYWZiNTcifQ"
+          "resource": "repo://src/server/main.cpp#L249-L261",
+          "version": "repo-lines-v1:sha256:00967b6d87f4a3f7e073aa96c5a63139868005a18fd628844ddb24b5c968e3bd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4MmE1ZjQ0M2EzZWVmNGNhZDhmNGU4MzJkOTljNWE5MmUxMWM3YjNkNjkwNWZlYTA0NmE3YTc5OTYxZGIyMGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3MGE5ZTM2NWVmOTdkZDJiZDU5YTc2OTM3MDdmNDkxODRkYjc2NWUzZWJiNWNlMTBkNDBiN2Y1YWIwN2NjOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5ZWJlOTkyMDc4YzMyYWJhMTdhNjQ4ZTg3MTYyYTcwNjY0MDgxMDMwY2QyYTBlNjdjYzczMzBhMzZlYWZmYmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMyMzFiZGY4ZTJmMTYxYzdmMGYzZDMzNTdhNTBmODdiMzM5MDc3YjAyNWMxOGM4MWVmZDU2OThjMWRhNjZiOWIifQ"
+        },
+        {
+          "resource": "repo://src/server/main.cpp#L632-L632",
+          "version": "repo-lines-v1:sha256:62001a6862ef3724f8a5577229c185a43fc50ee44faaeaf2b203da15769e6ed0:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjIwMDFhNjg2MmVmMzcyNGY4YTU1NzcyMjljMTg1YTQzZmM1MGVlNDRmYWFlYWYyYjIwM2RhMTU3NjllNmVkMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjIwMDFhNjg2MmVmMzcyNGY4YTU1NzcyMjljMTg1YTQzZmM1MGVlNDRmYWFlYWYyYjIwM2RhMTU3NjllNmVkMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzdjYWMxNDZhYTYwNWE3MjNlNDdjNzNkZjZlMDRlNjhkZjc3MGQzMzNmZThiMWE4OGRjNjA0YzBkY2I0ZGRjYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGU2ZWI5OGRhYThkZDgzMTQ1MTIyMTFlOTNhYTVlYWNmOTAzODcxY2Y2MmJjZTM1YTVhYmE1MjNmYjhjMmE5OSJ9"
         }
       ]
     },
@@ -92,14 +96,14 @@
         },
         {
           "resource": "repo://src/resource/worldobjectbuilder.cpp#L174-L182",
-          "version": "repo-lines-v1:sha256:c67c2a01a7c8cb38659b23f413d2f7221c8cf7b9e723ce3cd7efe7faafd0bfcf:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTA2NWViMWJlYzI4NTdlNjdhMDk3ZjIwNzAzY2YxYzMwYzc1MThhZmNmZDE1ZWY4ZWQ1YzM0MDczM2QyMzA1ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2EyZjE1YTI5MmNlYTBiNGI3YTBkNDhiNWVjYjgxZTg2ZDY0ZThiNTQxNjE5NDY1ZGEzNTIyMDhmZjk1MGIwZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGFlNzI3NjU5Yzk1MzRhN2QzNzMxNDczNTViMmYxNDNmMGQ3ZmQwNDQ0NGYyM2RkZjU1NDc5YmRmZjQ0MjYzZCJ9"
+          "version": "repo-lines-v1:sha256:c67c2a01a7c8cb38659b23f413d2f7221c8cf7b9e723ce3cd7efe7faafd0bfcf:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTA2NWViMWJlYzI4NTdlNjdhMDk3ZjIwNzAzY2YxYzMwYzc1MThhZmNmZDE1ZWY4ZWQ1YzM0MDczM2QyMzA1ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmY5MWI0M2E1NzdlYWQ3N2E2OTVhN2JhNDBlNDM3MDJmYTA2ZDQ5MjhiNGQ5NTg5OWFiYTJlNTVkNjQwYmQ0ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGFlNzI3NjU5Yzk1MzRhN2QzNzMxNDczNTViMmYxNDNmMGQ3ZmQwNDQ0NGYyM2RkZjU1NDc5YmRmZjQ0MjYzZCJ9"
         },
         {
           "resource": "repo://src/resource/worldobjectbuilder.cpp#L80-L83",
           "version": "repo-lines-v1:sha256:e84cab7ac26a70681f6212bbded694855c118c7e0398afadc35724c0ba948d1a:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmIyOWU1YzlhNDBlODAzMjJjZDdjMDkzOGNmMTJlYmFkNzMyMzNkNjg1YTIxZTEwZjMxOWYwYWZlZDkzNjJjMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2YxZjE0YTEzNzU0ZjlkMzlkZTZmZjVkNTVkMTM5N2M1ZGM3M2ZjMDdmODJkMDU2MjgwNDMxN2Y5OTcwMzdjNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTc4NTIwODRlMTRhZjc1M2EwZjZlNmNkMWNlNGFlMWQ2NjIwYWVkMGYwYmI0ZmUzODE5ZDZiYTZiOTExN2U0NCJ9"
         },
         {
-          "resource": "repo://src/scenarios/basescenario.cpp#L50-L55",
+          "resource": "repo://src/world/basescenario.cpp#L50-L55",
           "version": "repo-lines-v1:sha256:34ce366eef0d32db73fd7128ee9c49f837c7f0a69c66b7843f5ee85bc4fad086:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWI3NDAyZTllOWY5NzJmMWU1NmFjZDRhNWEzMTAwNDEwNTVmZDFiMTgxYjQzNjkzODJjNTZjYjFlODMyNTc2MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGZjNWQ4ZWM3ZDUzYTkxOTMzMjU2NjNkYzBlN2NiZmJkODNlODdkZjc3ZTFjOTY2YjY2NTdmZTY1Nzg0MGUwZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
         }
       ]
@@ -140,11 +144,11 @@
     },
     {
       "id": "claim_8978dbd936374bc7bfb288ecb1f31419",
-      "statement": "The shield-definition test runs ShieldShowcaseScenario in server worlds, checks world-selected HULL/SPHERE geometry, NONE opt-out and populated shield values.",
+      "statement": "The shield-definition test loads the real content directories, runs ConquestCombatScenario::practice in server worlds, asserts that all three spawned ships adopt the world-selected HULL/SPHERE shield geometry with populated shield HP, and verifies World::setShieldShape throws for an unknown shape.",
       "evidence": [
         {
-          "resource": "repo://test/equipment/testshield.cpp#L492-L531",
-          "version": "repo-lines-v1:sha256:c0128cf2275d6cd582f32b123032efb24e081869acf6414f9634ab3565f09822:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNGY1MjYzN2Q2NTUxYzI1MDA0NTEwZWFlYWM4NTU3OTdhODU1ODA1MWYxNzIxNDYzNDJmMmYyM2U4NTJlNjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5YzEzNTkwNjY1NjMyM2QxYzVlYTQxNjU0ZWU2NmFmYjU4NWFjZGNmYWVhY2ExMjFkNWUzMGJmMTkzZWVkZDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVjODA2NDZiZDgwZDBkZGMzNDhiNzY3ZGI1ZDFlMTAwOGFkMjkwMzdkODU0MWQzM2IyOWMyZjg2MDNlYzRjMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRlYmU0NGUxYWYwMDM2YmIwM2I3NjI3MzMyMmVkMzZiNzBjYzU2YTQ3ZTVjYWVhMTc5ODAyOWZiNzg2NzA5ZmUifQ"
+          "resource": "repo://test/equipment/testshield.cpp#L492-L520",
+          "version": "repo-lines-v1:sha256:d88a5907b6f65be983b2030fafd6aa2f16ff55c8ac4b206865f9352cc31c4751:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwY2U5NTE5ZTZkNDI0NGMzNmI5OGYxM2Q0NGMyNWQ4MzdlZWFkY2UwYzBlOWNmYjhjN2IyZGY0OTg0ZTAwZGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5YzEzNTkwNjY1NjMyM2QxYzVlYTQxNjU0ZWU2NmFmYjU4NWFjZGNmYWVhY2ExMjFkNWUzMGJmMTkzZWVkZDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVjODA2NDZiZDgwZDBkZGMzNDhiNzY3ZGI1ZDFlMTAwOGFkMjkwMzdkODU0MWQzM2IyOWMyZjg2MDNlYzRjMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRlYmU0NGUxYWYwMDM2YmIwM2I3NjI3MzMyMmVkMzZiNzBjYzU2YTQ3ZTVjYWVhMTc5ODAyOWZiNzg2NzA5ZmUifQ"
         }
       ]
     },
@@ -179,6 +183,194 @@
         {
           "resource": "repo://tools/ship-designs.py",
           "version": "repo-file-v1:sha256:018fedf25117b5263c1ead0e61629dc5915748fe062feafda6613c863b1cc466"
+        }
+      ]
+    },
+    {
+      "id": "claim_00112e242956438f803e254e5b64736b",
+      "statement": "The property layer consists of Property<T> typed accessors with optional caller-provided defaults, a singleton PropertyManager owning one typed PropertyCollection per value type, and PropertyConverter string parsers supporting floats with a DEG suffix, hex ints, bools, vec2/3/4, InputMapping and comma-separated lists.",
+      "evidence": [
+        {
+          "resource": "repo://src/property/property.h",
+          "version": "repo-file-v1:sha256:96b342698f06c7c5a11248b6acd42c37cc012c28ed4c58e7bb11944e875cfb6a"
+        },
+        {
+          "resource": "repo://src/property/propertyconverter.h",
+          "version": "repo-file-v1:sha256:a286cd3cd4316919f01cea99aa94aab2541d3c76303f4ff9547ad82b8eae352e"
+        },
+        {
+          "resource": "repo://src/property/propertymanager.cpp#L16-L28",
+          "version": "repo-lines-v1:sha256:d0f54b325220adf3b412ebb50597926639238965116708570d5db49a93872dd9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIwMmQwOWE1ZDMyNzAwODRjN2JmN2FhODEyMDg4ZDRkNjlkMzYyM2I0MzUzYTE4YzNlZDU4MDY4YTI2ZWE5NGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyMzA4ZmFlMDFhZjg4MzU4NWIxNjZjY2U4NWNiZTY2MWM2YjVhMGM5Zjc3OTNmMmFlZWMyYzMxMGE0YWMyZjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3MGYwOGNkNWFlYThkMjI2ZmU3OTNmOWQ4YzAxNzVlZjBkZWI5ZWMyYTA0ZDQ2ZDRlMmQ4ZmIwZTk2NmNhNWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNmNjE4ZDlkZTA3Nzk1NDY0NGQwNDIwNmVhMmZjNjk3ZmM0OWQ1MTYxODZkNDU5ODUwZjE4ZWQ4NGY3YTdkZTYifQ"
+        },
+        {
+          "resource": "repo://src/property/propertyregex.h#L10-L20",
+          "version": "repo-lines-v1:sha256:55a294c62c7e0aba1d1770005d2af21925287e2bbf5b240f5738b57dc9c376f7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmNGY0YmQ2YTAyNDY0MmY3ZWFhZGFhN2U0YWY4MmZkM2UzODNiMjVhNjY4M2M2YzdlZDAwODgxN2QyZTY1ZjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1MzZmNzM2YmVkNTQyOTgxMmRkOWVjMTZkYmVkOWVhNWFkZTkyMzU0NWI1NTRkZDVlZmExOTdkNGVmNDg4Y2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2MDkwOWZmYzkwYTRjZGViMjk5Nzg4MDE5MDMzNDM1NTI2YzNiYzg4NzhiMTMwOTNkYWQ5NWYwMTQ1OTJjODAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_06de72309387460b8de35bcd72c745f4",
+      "statement": "The ship ini schema consists of [general], one [hardpointGroupN] per weapon-mount group with direction/fieldOfAim/mountable and optional equipped, optional [hardpointCellX_Y_Z] equipped overrides, one [engineslotGroupN] per engine group, and contiguously numbered [shieldslotN] sections; [shipparts] and [rocketbay] sections are no longer read by the builder.",
+      "evidence": [
+        {
+          "resource": "repo://data/worldobjects/ships/mox/mox.ini",
+          "version": "repo-file-v1:sha256:fe3a7208c73511ec3ef0cbf5346b19952a8529c5230bed4e7afa182af15c431a"
+        },
+        {
+          "resource": "repo://src/resource/worldobjectbuilder.cpp#L228-L274",
+          "version": "repo-lines-v1:sha256:6bf9e50da8318976ceb313d4e3d571ee38e9b606540c885bea588e1debdf7f12:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1N2E2NWRmZWJjNTQ5NjFiMTEyZGE5YTEzODExNjBlMjUxZWQ3YTZmM2ZlYmFlZWFiY2JkZTdhMjQyMzViOTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZiNmM3ZmEzODU5NTQ3YzY0Y2ZmNDhhZmM4YTViMjRlMzQ1ZGUyMWIwMGNmMzU4OWI0ZjJiMWEwMzI3ZDRiMmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVhNzQyNzQ0ZmE4MTNmMDhmNzljZWM5YmE3NjNiYzM3NzVhNDQ4OWRmY2ZkYmMwMzRkN2ZiMzgwY2M4MWU2YjkifQ"
+        },
+        {
+          "resource": "repo://src/resource/worldobjectbuilder.cpp#L276-L310",
+          "version": "repo-lines-v1:sha256:0aa4356792660b688463027728c6da6c08169562f9cd4a0b8a7f5f69662e3894:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU4NmNkNGIxMDM2ZWJkOTBhZjhkMzQyMzYxY2Q2MmIwNzIzYzY4NjAxNmRmNTE2NzFlY2YwN2FjZDdjMWNkNzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_93f4dacd0c1f4d03b7765a9e133f9b46",
+      "statement": "Sound is configured per equipment in [sound], [hitsound] or [explosionsound] sections read through SoundProperties::fromProperties with keys name, volume, attenuation and looping; data/config.ini has no [sound] section, only [audio] musicEnabled/effectsEnabled master toggles.",
+      "evidence": [
+        {
+          "resource": "repo://data/config.ini#L32-L34",
+          "version": "repo-lines-v1:sha256:7f1fd841ea0f6958e1fc2e7466c8349bb71c842a4a4a817054ffdf3a6eff3233:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2JhN2FhMDA1ZmY3MjBhMWZjY2ZjZDZlNjhjMjRhYWEyY2E3MzZjNjZkNjM3NDc2ODdkZjA3MTkwNTRiNTdkYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTM4M2M4YjQ3ODA5M2ZhZjAwMjNmYzA3ZjU3ZGM3NDc0YWNiOTViMWQ2OTg4ZWE1ZDI1NTc1YTNmYzM2YTgzMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWExZTk2ZTE3NzA3NGRiYjJmZjhmZDJjNmViYTQwM2RiZjhiYmJhNzUwN2JlMzYxMjA4MDA2ZTg4ZTAyMDI3ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjkzMDVjYzhjMzUxMWMyMTE2ZjUzZDVlZGU2NDI2Y2VhZWE1OTg3MDFkYTI3NjM1ZDcyMTgwYmQ2MWY1NDg1ZiJ9"
+        },
+        {
+          "resource": "repo://src/resource/enginebuilder.cpp#L22-L22",
+          "version": "repo-lines-v1:sha256:78fc420da92e6f5024abaf971b6e3fa938a6425ec462f80e55cd46d53a7c9863:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzhmYzQyMGRhOTJlNmY1MDI0YWJhZjk3MWI2ZTNmYTkzOGE2NDI1ZWM0NjJmODBlNTVjZDQ2ZDUzYTdjOTg2MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzhmYzQyMGRhOTJlNmY1MDI0YWJhZjk3MWI2ZTNmYTkzOGE2NDI1ZWM0NjJmODBlNTVjZDQ2ZDUzYTdjOTg2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjkxMzg3MWRiNDEzYTI2YWM2OGE4YTM0NDg1MmJhNDZlNDJmNzExYWUzYmRkMGQ0YWU5YzZhMzk4ODZiY2Q0YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDE5M2M3M2Q2NDg2MjE0NmU4MjNkMjU3MDI3M2I1YWFmNzNmMGMxYjg0NTRjOTJjYjE2Mjg0OTY0NTE3MGY1YiJ9"
+        },
+        {
+          "resource": "repo://src/resource/weaponbuilder.cpp#L29-L29",
+          "version": "repo-lines-v1:sha256:06c8267898e0bcad3c9bf46f1f294c2d613c10546786602482cf44d607f30a90:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDZjODI2Nzg5OGUwYmNhZDNjOWJmNDZmMWYyOTRjMmQ2MTNjMTA1NDY3ODY2MDI0ODJjZjQ0ZDYwN2YzMGE5MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDZjODI2Nzg5OGUwYmNhZDNjOWJmNDZmMWYyOTRjMmQ2MTNjMTA1NDY3ODY2MDI0ODJjZjQ0ZDYwN2YzMGE5MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGQ4YmU3OWRkYTMzYmQ2YmEzNGVhYmI0ZDk2MzhmOTgwMDkzMmFmY2NhMWY4NDQ0Yzk1NzhjZGU5ZDZlMmM4MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzkxZTQ2NjczMjdjM2E1ZjA4YjVlMzZlMjllZTliY2ZhODkxMTI2ZjI0ZjhiYjU0NmY1MGZkOGFiODVmNDFlMyJ9"
+        },
+        {
+          "resource": "repo://src/sound/soundproperties.cpp#L31-L38",
+          "version": "repo-lines-v1:sha256:9399d1eb435f6f69d07aa43c6eb5ecb601d3fd4d206407316f01375008970f42:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODcxNGMyOGY2Mzk4NjhkMGZmMWYzY2QxYWE2Zjg4MjlkMmZlMDJkYTZmNGRkODJmODE3YTEwZjA3NWU4MDU1OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTZkZjBjMTU3Y2Q5ZjcwNTlhNDNiZjUwNDlhMmRkOGMyNTA1OGFlOWFhYTUxMmQ2YzE5ODkxYzI5NDM1NTk2YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjEsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_2f5e58dd548444e5b59f9f05ee8deded",
+      "statement": "In the running client, pressing F8 calls glowutils::File::reloadAll() to hot-reload tracked shader source files without a restart.",
+      "evidence": [
+        {
+          "resource": "repo://src/main.cpp#L155-L156",
+          "version": "repo-lines-v1:sha256:d632e3a49177b4cdb28427b10539916792c755e25e994bee85207a8ee9f7e7dc:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWYxZmQzZTI2ZmJlYjA4NGRlNWU4MGJhYmI5YWQwYmNmMmY1ZjYzYmVjZjkwMjdhY2FjNWM5YjA4YjcyNWNmMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDQ4ODMwZmQ0NTkwMDI1YWFlZjk3OGU3NmIxZTA4YjJjMzNkN2U4OWMxOWQwYThkN2I4MzQ4MzQ5MGQyM2FhMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTQ3MzVmMWY2NGVjMTllYzMzZmYyNWVlM2JkMjc0YjEzMzQyNzQxNjE1YmM4NTNiY2IyZjhlNTkyZDhjYTA5YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODczNWMyZDViZDViZjNjNTViZDhmMTU4ZjhjMGRmODliOTg2YzcwYTUyMzY1YjcwOWFiNzYxNWUwNzQ1ZmNjNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_0c2a036540e4444db3cb0d291058165f",
+      "statement": "HUD text is rendered from a generated font atlas at data/ui/fonts/voxellancer-flight.dds loaded by UiFont; the legacy data/hud font CSV assets are retired and FontSize enum values survive only as layout metrics.",
+      "evidence": [
+        {
+          "resource": "repo://data/ui/fonts/README.md",
+          "version": "repo-file-v1:sha256:467703455d0aeff449907566eed3b573e72da827a3c70cfcc2759cc732fe1665"
+        },
+        {
+          "resource": "repo://src/ui/uifont.cpp#L130-L137",
+          "version": "repo-lines-v1:sha256:a066ebdb54df631e314f765a467e92c1947e2dae2e516db41115ce72a4ce7410:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmNlMzg5Njc5ODQxYjQwYTkyZjYzYWZiMTJhMTE4YzY0MDY4MzAwMjk2YzVlMDc2ODY4OGQ2NDQzMjYwYmIxYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzdjOGI2YzczNzA0YzZmNDE2MGUzM2IxMjE3NGU1NGExMzU4MTRkNWQxMDU4ZDc4OTM1MDY5ZGVlY2ViNjY4ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2FjMDVhNTc2ZGJiMGRkODNjZDgwNDZiOThhZjRmYjM1MDM2MzcwYWE1OWJkMDViZWM3MDEyNTg2ZGVjM2JmZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDc0YjU5MTMwODM3MzIxOTFiNGEyZjJlMmRjMWE4Yjc3MTdlMzYxMmQzZWY0MjM2ZTYyOGYwYzRlODQ3NjUxYyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_3c96e1f5a51e4436a0cb39e5c7279614",
+      "statement": "WeaponTuning and RocketTuning expose bounded ConfigurationFields over weapon/rocket stats; the DeveloperConsole (opened with F2 in a local scenario) edits them via sliders, reset() restores the initial property values, and persist()/restore() save and reload overrides through SettingsStore in the user settings.ini under weapon_<key>/rocket_<key> groups.",
+      "evidence": [
+        {
+          "resource": "repo://src/equipment/rockettuning.cpp#L7-L25",
+          "version": "repo-lines-v1:sha256:427fc217c2a94d82d8f78378db6d1e49f0f1d1ace4373a6f4962ce3b5f59146e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJmOWI3NzIyMDhlNjViNmMxZjRkNGMxYzZjZTQzZmIwZWRhZTIxN2UwMjQ1NTNiMDdkNjNiNWQ4Y2RjYzA0MmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ5MmQyYjc3Mjg0Y2I0YWQyYmM0NTdlZjFjMGIxZjAwM2JhNGUzNTA5OWM2NmFjOTliZDNjNGFjYzBkMmVlMTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA3Y2Q3MmVhZWM4M2FjZGM1ZGI5MTdmNjgwOGRmZjk4MDE3OTMxYzYzMmY0MTk3ZjlkMmQ0YmIzYjdkNTljMjcifQ"
+        },
+        {
+          "resource": "repo://src/equipment/weapontuning.cpp#L15-L49",
+          "version": "repo-lines-v1:sha256:9a77e7fe9c9bdae731078ab9c0b4c6a7689a2d2cb76300abbfab8fb8133c3cde:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjZjE3ZTE4ZDIwODE2ODBjNzE3YzczYzZiNjkxOGM3NmQxZmNmZjBmN2ZiZmEwMzQzNjhiZWIwNTU1ZDM1NWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjljZjZkYWE0NGJmZGI4YmMwNzRkMzAwMjYzMDVmYTYwMDBiYWQwZGMzODdlZjAxYzhmZGRhZmU5MjU0YjExOWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIyZmU3ZWU0NjEyZDBmMTk1YmE2NzE5NWI2YmEwNzdmNmUyNmM2YWI4N2VkMTljYTU2ZWE4OTE2YWUzNmEyZTEifQ"
+        },
+        {
+          "resource": "repo://src/gamestate/game.cpp#L25-L25",
+          "version": "repo-lines-v1:sha256:739ce627e9e8a07477f6046b93efbdb28c7e3bf42ddc8689ce0f5f374b48d667:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzM5Y2U2MjdlOWU4YTA3NDc3ZjYwNDZiOTNlZmJkYjI4YzdlM2JmNDJkZGM4Njg5Y2UwZjVmMzc0YjQ4ZDY2NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzM5Y2U2MjdlOWU4YTA3NDc3ZjYwNDZiOTNlZmJkYjI4YzdlM2JmNDJkZGM4Njg5Y2UwZjVmMzc0YjQ4ZDY2NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTk4Yzk4ZGU0MmE0MTVjOTA3Yjc2ZjZjMzMxMjcwZTgyMGI1YzEwZjk0ZWYwYzlkYzhhM2YwMWFjODcwNmJiYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTI5MjM1ZTgwNTg0ODE4NTEyNDA5N2RmNjdiODBkMGFmOTVmMjVhZDZjZWIwY2UzMTI5MmVlYmRmZmMwNDZlOCJ9"
+        },
+        {
+          "resource": "repo://src/gamestate/gameplay/gameplayscene.cpp#L178-L185",
+          "version": "repo-lines-v1:sha256:cc9e8321ebb2df20db33545c5327ec882d9609ead12707d461409fdc8eabd33d:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWVhOWIyYjY4MWJmNjQ4YjU5MGVhZjJkY2MwNDliZGMxZjZhMzYxYWVjOGMyZTQ5OTdjY2MyNzU2NmZiYWM2YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmZmYjVmMDc4NWRiYTk3YTg4YzQwYmU0N2Q1NDRkYWMzMDI0YzJhNzlmZmExZGY0NzBlMmRhNWIxZmYyMTA3OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjJiM2E5YTBjMGI5OTI0MWM1M2FkZDdlZmUxZGUyYmFkNmRkMmI4NWNlOGQwMDQyZTk2MmJlNTZhYmY4MjdiMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDQwNmU3YjI3YzBlZDk5Mjg3YWUxYzk0ZTBjYzg4NjgwM2FjYTU3OGY4ODhkYWE5MGEzZWU4MjY1NDZkMWZhMCJ9"
+        },
+        {
+          "resource": "repo://src/ui/developerconsole.cpp#L161-L181",
+          "version": "repo-lines-v1:sha256:6ffbd8d1db750a5cc19c48f892ea00ba3fb66dbfd92c88167194b74bd77103a3:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyZDlkMmEzMGM4NDRhZjAyNGI0NDhiOTk0ODBlYTI5ODJiZTlmNGM1Zjc3M2M5MGNmMjFjZDI5N2Y0N2M1YjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyODUzNzc4MjdjYmMyYzUwNTllNzkxZDUyOGZlZTcyNDg3MjUxMGRhOWExZmM5ZTBjZGVhM2Y0Yjg3OTNiMmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQzN2JmMWEyY2RkYjM5M2U0YjVkYTliMjgzZGI5ZjY2MWU4MTExYzRkMjA4NjllZTVlMzUwNGMzMWJkOTAxYWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiZGYzOTM0YjRjMWY4NjM1MzYyMTZkZmU4MmM4YjM1OTlkYzkzZWE3Y2VkYjM5YWQxNTZmNjZlYjQxNjkwOTkifQ"
+        },
+        {
+          "resource": "repo://src/ui/developerconsole.h#L24-L35",
+          "version": "repo-lines-v1:sha256:1576b364bb7bb73442d4334ce523a623b89a1ce074b8733f388141bd77c1085b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1ZTIwZDJjOTAwZTUzNGMzOWY2NjNkYWE3YmU4YTQxNWQ5MDRiOTI5OWQyNzY2MjgzMDRlYjM0OWVkZGVhMTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhhMDY1MjhmNzIzNzY5N2Y3ZmZhYWMwN2YwYmM4MDYxOWZlMTBkNDFlNDg3ZDE4NTU1OTdjMDlkODIzOWRkOGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ4Mzc2ZmViNjMyZjZkMzQwMDkwMWUyYmFhM2Q1N2FiNDk2YjVlZWYzOGMxNmQ2YzAzODcxM2IwMzFlZDA4YTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAzMDY0YzkyZWRlZTk2YWZiMzEyYzhlMGNlYWNlODRhMmRlYWExNzY0MTMyZjQyNzc0YzRmM2NiM2EwYWRmZTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c7ccdb621905465e8bdb4d73a7c0c04b",
+      "statement": "WeaponTuning::refresh pushes tuned values into every mounted matching Gun in the world, while RocketTuning::refresh writes overrides into the compiled rocket catalog via rockets::tune and rockets::resetTuning drops them; rocket base stats come from the compiled rocketcatalog table, not from an INI.",
+      "evidence": [
+        {
+          "resource": "repo://src/equipment/rocketcatalog.cpp#L19-L21",
+          "version": "repo-lines-v1:sha256:fda2b947f328e7f610a11241f18a58518fadbc27b68cc4dd968996ad0cb5bd78:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzk4ZjUyNTUxZWU5NDE3OWU5NWRlYjYwMmY4ODEzYzgyYTJjMjM1MTljZTBhYzUyNGI5ODljM2QyMWRjYmNkMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODNjM2Y0MTRjZjc4OGUwMjc5YTk4YTI4MzY5N2E1ZTFhOGMzMzhmZDkxNDYwODUxY2M4MTNkZDczMzU0ZDc5YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmVlNTY4YjU0ZGNhYjRiNjYwMWQ4ODc0OTJkYjc0OWZkOTY2MGNlZDViZjhmODVjNjJjOTA0YWQ2ZGFkMGJhNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGNjZjc0ZWFmYzNkNzBjNzM1ODBmNmUxZWZlMzZlYjk1NTI1MGQ0ZTVjZGE5NzMyMDhkOWY0MzA5MWI2NTU4NyJ9"
+        },
+        {
+          "resource": "repo://src/equipment/rocketcatalog.h#L10-L35",
+          "version": "repo-lines-v1:sha256:ea84781d82967a1e803b7b6579a7ce73f911bd71ade6af5dde46d823f7900e15:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1MDlmNTg1Y2Q5M2RjZmQxZDJjOTVkNDk3NzM3MjQ4ZjE2MmEyOGU3NWQwZTk5OTk2YTJlZTkwNzVlZWE2MjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlMmE0YzI5YTA0N2EwZGE0ZjQ3M2EyNDVhOWRkNjIzNzQ3MDBlZDEwYzU4MjE0M2UyYTY4NmM3NTUyMGJhYTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUwMTVmZmFkZmMzNjU2ZDExN2M4OWQwMzdmNjY0MWEzYzMwNjYxMWJmYjFlMzZmNDg5Mjc1YWI2MWU0NWE2OTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYTc5ODMwMmQ3Yjk3YzNiODYyODczMDI4MmRmZGZmZWY2ZGRhODkxZDIxNGE1NDUzMzRjMGVlYzYxYmEwMmQifQ"
+        },
+        {
+          "resource": "repo://src/equipment/rockettuning.cpp#L42-L59",
+          "version": "repo-lines-v1:sha256:e3d93ec39168d07797cba70102d7a09a67dc9fc8fb6c66224b2e1a9debd61c7c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljN2U4YTA3ZDkyOTczOWYzNjcwYjk3ZTUzNGRiOTUwYWVhZjI4ZThhOGY3NjI1YjczZWMyZTFjMjRkZjMyNGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY4MjUxM2IzMzNkNmI5M2YzOGZiMGU4NzdiYmEzMjE3MGE2ZjFlODc4Zjk3M2IzMWNlZTViMGExYTkzMGVkN2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVkZDQzMWU0MGI2NjBkYTcwZDUzZmJhMTU3YTE5MzAyMDlmNmUwZGQ3N2VkNjk2MjM2M2ExNjliNDgzMmRhMGEifQ"
+        },
+        {
+          "resource": "repo://src/equipment/weapontuning.cpp#L90-L113",
+          "version": "repo-lines-v1:sha256:dcd0e095952bac2cf7c9b078cf8d61d61421a1eef37da68bd667baf8e9ca92f4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmMTdmNGU1ZDQyY2JkMjZiZTQ4NzRlZTVhZDJjM2NkY2JkYzk3NmJjNzgxNTU3OTQ1MGJmYzk3YzY2MWMwMjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZjM2I3OWRiMWYxNGYyNzZlMzNmZWU3NjE2M2M1NWFiZDViYWRjNzMxNTg3NTg1NGU2OTc0ZTlmYzgwNWFjNzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2b68c97d2c484ec3902333a1743c3a7a",
+      "statement": "The headless server selects its scenario with --scenario battle|benchmark|conquest|conquest-balance|ai-comparison|ai-duel and related flags, constructs the world via World::instance(World::Mode::Server), then populates it through ConquestCombatScenario, LargeCombatScenario or AiDuelScenario load().",
+      "evidence": [
+        {
+          "resource": "repo://src/server/main.cpp#L128-L136",
+          "version": "repo-lines-v1:sha256:8a2097adaba6faadbcc0f72007ce93a9af1c6305b04fecfee09d3dd111b22002:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzg5YjA5NGQ3YTRmNTMyOGQxODliZTM0OWY2Y2JiZWZhZGRkM2JiOWQzMzI5ZTcxM2JmZGEyMGQ5YTI3YzRmZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzNkYjJlZTcxMWZkMTgxYzk4YjgxOWFhZjBmMzE1YzFlMGEwZjJkYjI3MzFhZTNjNTM3OTJkYWI0ODI5MmNjZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzM0ZWI0MDdmYTVkOTg5MmNlMWQwYjljMjVhYzM5NGQwYjZiZGIwODAxNzE1MzdkNzlhZjhhYzA4MDcwZDhiMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODgzZjAxNTI0YzViYjBlY2U5OWRiYzQwZjRmMDBlODE5MGE2MTNhNWRjMGZiZGQ1ZGRhODNlN2U1NmIyY2FkYSJ9"
+        },
+        {
+          "resource": "repo://src/server/main.cpp#L628-L682",
+          "version": "repo-lines-v1:sha256:c2b3b7e7744e16bf83467ff8d340f6c7a1c3a0d9959c4a99f980b0fae2aa34dd:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZmNGMzZTFmMzU3NTY4MDllMDIzZGQxYjhiOGUzM2ExZjc3NDY2ZDIwNGZkZDIxM2Q2ZWVjNDM3NzUwNmUwNGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2M2UwMjI2MzE4M2JjMDliYzA1NjYyMDQzM2JkZDA3YThiZDMyMzgxZjlkN2RiZDc0MzVhNzY5ODc5YmY0YmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImExYThhNmZjZDA2NTA0YTVlYjg4YmExZjYwM2Y2ODM4YTMyNjVmOTM4Zjc0NGZlYzI2M2JiYzdiY2MwNzIzMmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQwMDJjZGEyN2VlNzZkOTc5YjRiYmJiNWExODI3NTBkYTBmZTY3MmZlOTM0ZmJlYTkzMzg0NTMwMjE3NTQzNzYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3e6ac1aaaff444568fa651909d979e99",
+      "statement": "The gameplay-wide shield shape is read from data/config.ini [gameplay] shieldShape, applied through World::setShieldShape, and validated by shieldShapeFromString which throws std::invalid_argument for unknown values; non-NONE ships adopt the world shape during construction.",
+      "evidence": [
+        {
+          "resource": "repo://data/config.ini#L19-L20",
+          "version": "repo-lines-v1:sha256:04f34e3cafafe5cb6ad7cae83409dfa547db25611a06b0b863544f6db975912d:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjM4ZWNmZGM5Mjc4NGE4Yzc1YTU2ODNmZDJmNDMwNTQ3Yjg0OGRiZWI3YTY2NDEzNDUwNTJmYTZhZjYxYzQ4YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzE5Y2QyZDg3ZWY2MmE3ODI4ZGNlNDQ5NjY2YWJkZWM2OTg0ZDJkZTViYmUxMGM5OTA5NzdhNmU5ODU5MmRmNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzE3MjYxOGNjNGI2ZWNhNjVjNjg3ODFlMmQ0YjcyYWZiZDkyOGVkMjI1NGExNDI5ZWIwYzQ0MTE0ZGE4NmM3YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjRlOTBlMjVmNGJkNGQzYmJlMDgyNjExMjE1N2UwNDFkOTM4OGVlMTdiZTgzODU2MmU3MDdjZTc4N2NhY2VlNCJ9"
+        },
+        {
+          "resource": "repo://src/equipment/shieldtype.h#L12-L16",
+          "version": "repo-lines-v1:sha256:e8fb03959526f9bb027b732bd953432815dcf1a09254194d567cf528af61da40:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzRhNjU2OTdmZmRjOWEyYzAzNzM5MzE3OWZmNzNmNmU2NzY1MDNmZjI3NmQ0MjM5NzA1ZGE2YmM3NTE2YmNmNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjlmMjllMDgyYjMwYmFiZmRjNjQ4MTg5YWJhOTQ3MDA2NmI3MDIxZmM2ZDMyMzljZGQwMjY4ODg5OGJlNDI4NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://src/resource/worldobjectbuilder.cpp#L125-L140",
+          "version": "repo-lines-v1:sha256:b123b252fe9c00690a1727d368ba3f2835eb1b4a1313f26494b657019961fd0e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgzYTIxYzE0N2M2OTMzMTgyNzIyNzM4MGFiMTJlOWI3YjRlYWI4M2NiYmIwYWYwNDBlODI1ZGUzYTczYzQwY2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBhNzM0ZDliMWVhZTMxZDdlNGVkNTg2MGRjZDk5NDMyMmNiMjcwOTUyMzhlZmIzYWM5NGRiM2VlYTRmZTQ4YWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ5NmQxMzc1NDliZWU4NWVhZmY0MjFlMzkyMTI2OGU2ZmJhNDQ4NDU2OWZhZDg5NDk2ODYyOThmZTQ4NjQwZmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY0MzJiYjY2YjMyNTgzZTk0MTYxN2NiNWIzOTU0ODQzNWFlMGYxZmQ4N2YzODVlODFmMjkzOTk3YzliZjlmMTgifQ"
+        },
+        {
+          "resource": "repo://src/server/main.cpp#L633-L633",
+          "version": "repo-lines-v1:sha256:8e6b55fd0a7db84e62c31d9e32d4392fbe5497c534ef89d642eb2ae266406451:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGU2YjU1ZmQwYTdkYjg0ZTYyYzMxZDllMzJkNDM5MmZiZTU0OTdjNTM0ZWY4OWQ2NDJlYjJhZTI2NjQwNjQ1MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGU2YjU1ZmQwYTdkYjg0ZTYyYzMxZDllMzJkNDM5MmZiZTU0OTdjNTM0ZWY4OWQ2NDJlYjJhZTI2NjQwNjQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTNiNjcxYmZmOTM0YzI1MWQwM2NkYmRiOGJlMzk5NDk2YjhmNzBjOTI5MzcwMmJhNjc3MDE3ZTllYzNkMGM2OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmVmYTE4ZGVjZjI0Njc2MTYyY2VjMWQ0ODI4ODBlOTYyMzM0MDc2ZWJmYzdjNjlkYWU2MjlhYzk1YzkxYjg5MCJ9"
+        },
+        {
+          "resource": "repo://src/world/world.cpp#L73-L79",
+          "version": "repo-lines-v1:sha256:c5a8bdc389be33bb27c57101d50d0609facc80755ded79707254b2888642e6b8:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDdmZjhmYzI3YjVlODhhMzQ2NmE4MTYwODMxMGM1ZjUwMWQ5ZTg1ZWQyMDZiNTMwZDY4NDM1ZjA4Mjg0NjIzOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWU3ZGRmNzNiNDU3MmUxNTI4ZTBhNmUwZTRlYjMwZDRmMzcyMmE3OTI3YzM1MThiNjAyODMyY2JhMzA0NjU1OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2M5ODgzNTFiNWQ0MjA5YTNkNDZjNjZkZDJjMjk3MGJkMGIxN2U1OTk1NDYzODYzYTU1Y2FkMTMwM2ZiNDM1MyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_b8d86246488d48389cfd4cf826e968f0",
+      "statement": "WeaponProfile::load reads a projectile's [impact] section (enabled, range, shield, armor, normal, radius, isBlast, propagationAngle/Fraction, mass, pellets, scatter) plus general.speed and throws std::invalid_argument when values fall outside validated limits.",
+      "evidence": [
+        {
+          "resource": "repo://src/equipment/weaponcatalog.cpp#L17-L52",
+          "version": "repo-lines-v1:sha256:f871e6e60fce2d2618c0cce68f1758373c517df4773b0ba0f975a81775d06f57:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE3YzlmZWU5OTBjY2FkZmYyODBhMmY1ZGE5MThhY2YwNTU0ZDgxN2ZiN2Q1MmQ4N2Y4YjIzNGQ0MzM1NjQ0NGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllNjY4ODk1ZGEzMzg0ZmQzMGQ0ZjZmMzM2YTZjYjc2MDIwOWVlYzQ3NjEzZTY2ZGZjZDU2Yzk5NzAzZDY2NDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBjZWE4MGQ1OTY3ZTQyZmMwMzM4MzQ2ZmNjOTZiZGM2ZjliNjFlYjc5NmIyYTUxY2NjMDI3ZTg3MGU3MGU5YTgifQ"
         }
       ]
     }

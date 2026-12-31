@@ -1,0 +1,11 @@
+# Map at the opening zoom, zoomed to a planet's dock, and zoomed out to the whole system.
+conquest
+wait 6
+expect mode Map
+shot 01_map_start
+zoom 0.09
+wait 3
+shot 02_map_system
+zoom 1.0
+wait 3
+shot 03_map_mid

@@ -28,14 +28,28 @@ if(VOXELLANCER_BUILD_CLIENT)
     file(GLOB_RECURSE ALL_TEST_FILES
         "*/*.cpp"
     )
-    list(APPEND ALL_TEST_FILES
-        ${SRC_DIR}/server/tcpserver.cpp
-        ${SRC_DIR}/client/tcpclient.cpp
-        ${SRC_DIR}/client/inputpredictor.cpp
-        ${SRC_DIR}/client/snapshotinterpolator.cpp
-    )
+    # The network code the tests need, unless the engine sources already hold it.
+    set(TCP_SOURCES "")
+    foreach(network_source server/tcpserver.cpp client/tcpclient.cpp client/inputpredictor.cpp client/snapshotinterpolator.cpp)
+        if(NOT "${SRC_DIR}/${network_source}" IN_LIST SRC_FILES_EXCEPT_MAIN)
+            list(APPEND TCP_SOURCES "${SRC_DIR}/${network_source}")
+        endif()
+    endforeach()
+    list(APPEND ALL_TEST_FILES ${TCP_SOURCES})
 
     make_test(all_tests ${ALL_TEST_FILES})
+
+    # The same tests in three smaller executables that can be built and run on their own:
+    #   client_tests           rendering-side code: client networking, UI, input, display
+    #   campaign_server_tests  the conquest campaign: map, session, economy, commands, host and lobby
+    #   combat_server_tests    the combat instance: combat runner, arena, server, simulation, AI
+    # all_tests still holds everything, including the engine basics that are in none of the three.
+    file(GLOB CLIENT_TEST_FILES "client/*.cpp" "ui/*.cpp" "ui-scripts/*.cpp")
+    file(GLOB CAMPAIGN_TEST_FILES "campaign/*.cpp")
+    file(GLOB COMBAT_TEST_FILES "combat/*.cpp" "server/*.cpp" "simulation/*.cpp" "ai/*.cpp" "collision/*.cpp")
+    make_test(client_tests ${CLIENT_TEST_FILES} ${TCP_SOURCES})
+    make_test(campaign_server_tests ${CAMPAIGN_TEST_FILES} ${TCP_SOURCES})
+    make_test(combat_server_tests ${COMBAT_TEST_FILES} ${TCP_SOURCES})
 
     add_executable(menu_tests
         ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp

@@ -103,8 +103,7 @@ void Weapon::onFired() {
     World* world = owner ? owner->world() : nullptr;
     if (owner) {
         auto& components = owner->components();
-        const float cost = components.effectiveGunEnergyCost(m_energyCost) *
-            m_shot.energy;
+        const float cost = components.effectiveGunEnergyCost(m_energyCost) * m_shot.energy;
         if (!components.consumeWeaponEnergy(cost))
             throw std::logic_error("Weapon fired without its required energy.");
     }

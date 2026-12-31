@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 #include "equipment/engineslot.h"
+#include "equipment/gear.h"
 #include "equipment/engine.h"
 #include "equipment/hardpoint.h"
 #include "equipment/shield.h"
@@ -63,6 +64,9 @@ std::list<std::shared_ptr<EngineSlot>>& WorldObjectComponents::engineSlots() {
 void WorldObjectComponents::setHandling(const ShipHandling& handling, std::size_t engineSlots) {
     m_handling = handling;
     m_handlingEngineSlots = engineSlots;
+    // The hull's acceleration and top speed fix its drag.
+    if (handling.defined() && m_worldObject)
+        m_worldObject->physics().setDirectionalDampening(Property<float>::unnamed(handling.directionalDampening()));
 }
 
 EnginePower WorldObjectComponents::enginePower() const {
@@ -223,7 +227,13 @@ void WorldObjectComponents::refillWeaponEnergy() {
 }
 
 namespace {
-    void spawnBayRocket(WorldObject& owner, const rockets::Type& type, WorldObject* target) {
+    void spawnBayRocket(WorldObject& owner, const rockets::Type& base, unsigned launcherMk, WorldObject* target) {
+        // The launcher Mk scales damage, range and homing of every rocket it fires.
+        rockets::Type type = base;
+        type.damage *= gear::rocketDamage(launcherMk);
+        type.range *= gear::rocketRange(launcherMk);
+        type.turnRate *= gear::rocketHoming(launcherMk);
+        type.seekerCone *= gear::rocketHoming(launcherMk);
         World* world = owner.world();
         if (!world) return;
         Rocket* rocket = WorldObjectBuilder(type.projectile, *world).buildRocket();
@@ -236,7 +246,7 @@ namespace {
         rocket->setCreator(&owner);
         rocket->setWarheadDamage(type.damage);
         rocket->setSplashRadius(type.blast);
-        const float authoredTurn = rockets::defaults(static_cast<std::uint8_t>(&type - &rockets::type(0))).turnRate;
+        const float authoredTurn = rockets::defaults(static_cast<std::uint8_t>(&base - &rockets::type(0))).turnRate;
         if (authoredTurn > 0 && type.turnRate != authoredTurn) {
             for (const auto& slot : rocket->components().engineSlots()) {
                 if (!slot->engine()) continue;
@@ -263,7 +273,7 @@ bool WorldObjectComponents::launchRocket(WorldObject* target) {
     if (!m_rocketBay.ready() || m_rocketBay.next() < 0) return false;
     const auto id = m_rocketBay.launch();
     if (id == rockets::TypeCount) return false;
-    spawnBayRocket(*m_worldObject, rockets::type(id), target);
+    spawnBayRocket(*m_worldObject, rockets::type(id), m_rocketBay.launcherMk(), target);
     return true;
 }
 
@@ -313,6 +323,16 @@ float WorldObjectComponents::shieldGeneratorFraction() const {
 
 const std::vector<Voxel*>& WorldObjectComponents::shieldGenerators() const {
     return m_shieldGenerators;
+}
+
+std::size_t WorldObjectComponents::cargoVoxels() const { return m_cargo.size(); }
+
+void WorldObjectComponents::addCargo(Voxel* voxel) {
+    if (voxel && std::find(m_cargo.begin(), m_cargo.end(), voxel) == m_cargo.end()) m_cargo.push_back(voxel);
+}
+
+void WorldObjectComponents::removeCargo(Voxel* voxel) {
+    m_cargo.erase(std::remove(m_cargo.begin(), m_cargo.end(), voxel), m_cargo.end());
 }
 
 void WorldObjectComponents::addEnergyGenerator(Voxel* voxel) {

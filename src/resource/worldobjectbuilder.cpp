@@ -36,6 +36,18 @@
 #include "voxel/specialvoxels/hardpointvoxel.h"
 #include "voxel/specialvoxels/engineslotvoxel.h"
 
+namespace {
+    // The engine a slot starts with: its first mountable, or the basic engine for a slot without restrictions.
+    // Slots without restrictions start with this basic kit; a game mode refits the ship to its own loadout.
+    constexpr const char* StarterWeapon = "pulselaser";
+    constexpr const char* StarterShield = "thinshield";
+
+    std::string defaultEngine(const EngineSlot& slot) {
+        const auto engines = slot.mountables();
+        return !engines.empty() ? engines.front() : slot.unrestricted() ? "enginemk1" : "";
+    }
+}
+
 
 WorldObjectBuilder::WorldObjectBuilder(const std::string& name):
     m_name(name)
@@ -111,16 +123,16 @@ Ship* WorldObjectBuilder::buildShip() {
     if (m_world == nullptr) {
         throw std::logic_error("Building a ship requires an explicit world.");
     }
-    const std::string shipType = Property<std::string>(
-        m_name + ".general.ship_type");
+    // The flight AI follows the archetype: fighters, heavy fighters and bombers fly as fighters, everything
+    // else as a cruiser.
+    const std::string archetypeName = archetype(m_name);
     ShipType parsedShipType;
-    if (shipType == "fighter") {
+    if (archetypeName == "Fighter" || archetypeName == "HeavyFighter" || archetypeName == "Bomber") {
         parsedShipType = ShipType::Fighter;
-    } else if (shipType == "cruiser") {
+    } else if (!archetypeName.empty()) {
         parsedShipType = ShipType::Cruiser;
     } else {
-        throw std::invalid_argument(
-            "Unknown ship_type '" + shipType + "' for ship '" + m_name + "'.");
+        throw std::invalid_argument("Ship '" + m_name + "' needs a general.archetype.");
     }
     const std::string shieldType = Property<std::string>(
         m_name + ".general.shield_type");
@@ -224,6 +236,7 @@ void WorldObjectBuilder::setupHardpoints(WorldObjectComponents& components) {
         for(std::string& weapon : mountableWeapons) {
             hardpoint->setMountable(weapon, true);
         }
+        hardpoint->setUnrestricted(mountableWeapons.empty());
     }
 }
 
@@ -243,11 +256,16 @@ void WorldObjectBuilder::setupEngineSlots(WorldObjectComponents& components) {
         for(std::string& engine : mountableEngines) {
             engineSlot->setMountable(engine, true);
         }
+        engineSlot->setUnrestricted(mountableEngines.empty());
     }
 }
 
 void WorldObjectBuilder::setupShieldSlots(WorldObjectComponents& components) {
-    for (int i = 0; PropertyManager::instance()->hasGroup(m_name + ".shieldslot" + std::to_string(i)); i++) {
+    // Ships without [shieldslot] sections have the one slot their shield_type implies.
+    const bool implied = !PropertyManager::instance()->hasGroup(m_name + ".shieldslot0") &&
+        PropertyManager::instance()->hasGroup(m_name + ".general") &&
+        !Property<std::string>::get(m_name + ".general.shield_type", "").empty();
+    for (int i = 0; implied ? i < 1 : PropertyManager::instance()->hasGroup(m_name + ".shieldslot" + std::to_string(i)); i++) {
         std::shared_ptr<ShieldSlot> shieldSlot = std::make_shared<ShieldSlot>(&components, i);
 
         std::string prefix = m_name + ".shieldslot" + std::to_string(i) + ".";
@@ -256,6 +274,7 @@ void WorldObjectBuilder::setupShieldSlots(WorldObjectComponents& components) {
         for(std::string& shield : mountableShields) {
             shieldSlot->setMountable(shield, true);
         }
+        shieldSlot->setUnrestricted(mountableShields.empty());
 
         components.addShieldSlot(shieldSlot);
     }
@@ -263,9 +282,10 @@ void WorldObjectBuilder::setupShieldSlots(WorldObjectComponents& components) {
 
 void WorldObjectBuilder::equipSomehow(WorldObject* worldObject) {
     for (std::shared_ptr<Hardpoint>& hardpoint : worldObject->components().hardpoints()) {
-        if(!hardpoint->mountables().empty()) {
+        if(!hardpoint->mountables().empty() || hardpoint->unrestricted()) {
             const std::string groupKey = Property<std::string>(m_name + ".hardpointGroup" +
-                std::to_string(hardpoint->group()) + ".equipped", hardpoint->mountables().front());
+                std::to_string(hardpoint->group()) + ".equipped",
+                hardpoint->unrestricted() ? StarterWeapon : hardpoint->mountables().front());
             const auto cell = hardpoint->voxel()->cell();
             const std::string key = Property<std::string>(m_name + ".hardpointCell" +
                 std::to_string(cell.x) + "_" + std::to_string(cell.y) + "_" +
@@ -279,16 +299,17 @@ void WorldObjectBuilder::equipSomehow(WorldObject* worldObject) {
     }
 
     for (std::shared_ptr<EngineSlot>& engineSlot : worldObject->components().engineSlots()) {
-        if(!engineSlot->mountables().empty()) {
-            Engine* engine = EngineBuilder(engineSlot->mountables().front()).build();
+        if(!defaultEngine(*engineSlot).empty()) {
+            Engine* engine = EngineBuilder(defaultEngine(*engineSlot)).build();
             engineSlot->setEngine(std::shared_ptr<Engine>(engine));
         }
     }
 
     for (std::shared_ptr<ShieldSlot>& shieldSlot : worldObject->components().shieldSlots()) {
-        if(!shieldSlot->mountables().empty()) {
+        if(!shieldSlot->mountables().empty() || shieldSlot->unrestricted()) {
             const std::string key = Property<std::string>(m_name + ".shieldslot" +
-                std::to_string(shieldSlot->group()) + ".equipped", shieldSlot->mountables().front());
+                std::to_string(shieldSlot->group()) + ".equipped",
+                shieldSlot->unrestricted() ? StarterShield : shieldSlot->mountables().front());
             if (!shieldSlot->mountable(key))
                 throw std::invalid_argument("Default shield is not mountable: " + key);
             Shield* shield = ShieldBuilder(key).build();

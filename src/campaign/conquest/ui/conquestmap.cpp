@@ -53,7 +53,7 @@ namespace {
         float bestDistance = 1e9f;
         for (const auto& entry : world.nodes()) {
             const auto& node = entry.second;
-            if (node.kind == NodeKind::Sun || !session.nodeShown(node)) continue;
+            if (node.kind == NodeKind::Sun || node.kind == NodeKind::Biome || !session.nodeShown(node)) continue;
             const float reach = std::max(PickRadius, node.radius * mapspace::Scale * frame.zoom);
             const auto delta = (point(node.position, frame) - pointer) * glm::vec2(aspect(), 1.0f);
             if (const float distance = glm::length(delta); distance < reach && distance < bestDistance) {
@@ -139,7 +139,7 @@ namespace {
         const auto frame = frameOf(session);
         for (const auto& entry : world.nodes()) {
             const auto& orbit = entry.second.orbit;
-            if (orbit.radiusX <= 0 || !session.nodeShown(entry.second)) continue;
+            if (orbit.radiusX <= 0 || orbit.period <= 0 || entry.second.kind == NodeKind::Biome || !session.nodeShown(entry.second)) continue;
             const glm::vec2 center = orbit.parent ? world.node(orbit.parent)->position : glm::vec2(0);
             glm::vec2 previous;
             for (int i = 0; i <= Segments; ++i) {
@@ -273,9 +273,16 @@ bool ConquestMap::mouse(int button, int action, glm::vec2 pointer, ConquestSessi
     return true;
 }
 
+ConquestStation& ConquestMap::station() {
+    if (!m_station) m_station = std::make_unique<ConquestStation>();
+    return *m_station;
+}
+
 void ConquestMap::scroll(double offset, ConquestSession& session) {
     if (session.mode() != ConquestSession::Mode::Docked)
         session.zoomView(std::pow(ZoomStep, static_cast<float>(offset)));
+    else if (m_station)
+        m_station->scroll(offset);
 }
 
 // Your standing with every major faction (and which sub factions belong to it), -100..100.
@@ -340,8 +347,7 @@ void ConquestMap::drawStanding(const ConquestSession& session) {
 void ConquestMap::draw(ConquestSession& session) {
     if (session.mode() != ConquestSession::Mode::Map) m_selectedEngagement.reset();
     if (session.mode() == ConquestSession::Mode::Docked) {
-        if (!m_station) m_station = std::make_unique<ConquestStation>();
-        m_station->draw(session);
+        station().draw(session);
         return;
     }
     m_painter.draw([&] { drawMap(session); });

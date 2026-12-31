@@ -17,6 +17,9 @@
 #   VCPKG_ROOT Bootstrapped vcpkg checkout. Discovered automatically if unset.
 #   SQUAD_SIZE 1-400, MultiplayerLargeCombat only.
 #   ARGS       Extra ;-separated arguments for the launched game client.
+#   SUITE      all (default), client, campaign or combat: which test executable
+#              to build and run (all_tests, client_tests, campaign_server_tests,
+#              combat_server_tests).
 #   TEST_ARGS  Extra ;-separated arguments for all_tests (e.g. --only=Shield).
 
 cmake_minimum_required(VERSION 3.21)
@@ -281,6 +284,11 @@ if(CMAKE_HOST_APPLE AND NOT EXISTS "${cache_file}")
             list(APPEND configure_args
                 "-DCMAKE_C_COMPILER=${prefix}/opt/llvm/bin/clang"
                 "-DCMAKE_CXX_COMPILER=${prefix}/opt/llvm/bin/clang++")
+            # Homebrew LLVM headers need its own libc++ at link time (e.g. std::__hash_memory).
+            if(EXISTS "${prefix}/opt/llvm/lib/c++")
+                list(APPEND configure_args
+                    "-DCMAKE_EXE_LINKER_FLAGS=-L${prefix}/opt/llvm/lib/c++ -Wl,-rpath,${prefix}/opt/llvm/lib/c++")
+            endif()
             if(EXISTS "${prefix}/opt/libomp")
                 list(APPEND configure_args "-DCMAKE_PREFIX_PATH=${prefix}/opt/libomp")
             endif()
@@ -333,10 +341,21 @@ endfunction()
 # Test mode
 # ---------------------------------------------------------------------------
 if(MODE STREQUAL "Test")
-    build_targets(all_tests)
-    find_executable(all_tests test_executable)
+    if(NOT DEFINED SUITE OR SUITE STREQUAL "" OR SUITE STREQUAL "all")
+        set(test_target all_tests)
+    elseif(SUITE STREQUAL "client")
+        set(test_target client_tests)
+    elseif(SUITE STREQUAL "campaign")
+        set(test_target campaign_server_tests)
+    elseif(SUITE STREQUAL "combat")
+        set(test_target combat_server_tests)
+    else()
+        fail("SUITE must be all, client, campaign or combat.")
+    endif()
+    build_targets(${test_target})
+    find_executable(${test_target} test_executable)
     run_foreground("${test_executable}" ${TEST_ARGS})
-    note("all_tests passed.")
+    note("${test_target} passed.")
     return()
 endif()
 

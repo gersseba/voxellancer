@@ -8,13 +8,10 @@
 #include "protocol/serverprotocol.h"
 
 /**
- * Everything around combat: the persistent state of a game (route, economy, ship
- * loadouts, a simulated solar system, ...). A server hosts one game: one Campaign, its
- * connected players, and combat missions started on demand. Variants live in their own
- * folders (campaign/conquest) and may be turn based (update()
- * does little) or live (update() advances a simulation). Combat stays in src/combat:
- * the campaign builds a CombatSpec, runs it with a CombatRunner and reads the
- * CombatResult; it never reaches into combat internals.
+ * What a TcpServer hosts around a combat scene: its players, the ships they fly or watch, and
+ * the opaque action/status packets of the game on top. Combat stays in src/combat: the campaign
+ * builds a CombatSpec, runs it with a CombatRunner and reads the CombatResult; it never reaches
+ * into combat internals. Today the only implementation is the Conquest fight arena.
  */
 class Campaign {
 public:

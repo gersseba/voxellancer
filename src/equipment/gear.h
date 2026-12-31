@@ -3,23 +3,56 @@
 #include <cstddef>
 #include <cstdint>
 
-// Upgrade tiers (Mk I-V) and mods for guns, shields and reactors. The numbers follow the
-// progression scaling concept: power grows 25% per Mk while the price grows 2.5x.
+// Upgrade tiers (Mk I-VI) and mods for guns, shields and reactors. Every tier value is a function
+// of the Mk I base (doc/11_equipment_scaling_concept.md); data/campaign/equipment.ini holds the
+// growth per tier. Gun damage grows slightly faster than gun energy; rocket cost faster than rocket damage.
 namespace gear {
 
-constexpr std::uint8_t MaxMk = 5;
-// Shops sell up to this Mk; Mk V is only found.
+constexpr std::uint8_t MaxMk = 6;
+// Shops sell up to this Mk; Mk V and VI are only found.
 constexpr std::uint8_t MaxSoldMk = 4;
 
+// Growth per tier step of each scaled quantity (a factor, 1 = flat).
+struct Curves {
+    float gunDamage = 1.30f, gunEnergy = 1.22f;
+    float rocketDamage = 1.25f, rocketRange = 1.03f, rocketHoming = 1.04f, rocketCost = 1.35f;
+    // Growth per Mk of capacity and regeneration (data/equipment/shield.ini and energy.ini), and of the thrust
+    // (speed, acceleration, turning) of a thruster (thruster.ini).
+    float shieldGrowth = 1.18f, energyGrowth = 1.18f, thruster = 1.06f;
+    float price = 3.0f;
+    // What one special voxel supplies at Mk I: shield points and their regeneration per second, energy and its
+    // regeneration per second, cargo units.
+    float shieldPerVoxel = 20.0f, shieldRegenPerVoxel = 2.0f;
+    float energyPerVoxel = 20.0f, energyRegenPerVoxel = 8.0f;
+    float cargoPerVoxel = 1.0f;
+    // Shields, reactors and thrusters are priced per voxel they serve: the shop price of an item (authored for a
+    // ship of ten such voxels) is multiplied by voxels * voxelPrice.
+    float voxelPrice = 0.1f;
+};
+const Curves& curves();
+// Replaces the curves (equipment.ini is read once, at the first use).
+void setCurves(const Curves& curves);
+
 std::uint8_t clampMk(unsigned mk);
-// Damage of guns, capacity of shields and reactors.
-float power(unsigned mk);
-// Energy cost of one shot of a gun.
+// Capacity and regeneration of shields and of reactors.
+float shieldPower(unsigned mk);
+float reactorPower(unsigned mk);
+// Thrust of a thruster of a Mk, on top of the hull's own handling.
+float thrusterPower(unsigned mk);
+// Price of an item of a Mk serving `voxels` voxels.
+std::uint32_t priceForVoxels(std::uint32_t base, unsigned mk, unsigned voxels);
+// Damage and energy cost of one shot of a gun.
+float gunDamage(unsigned mk);
 float gunEnergy(unsigned mk);
+// Rocket scaling by launcher Mk: warhead damage, range, homing (turn rate and seeker cone), and cost per rocket.
+float rocketDamage(unsigned mk);
+float rocketRange(unsigned mk);
+float rocketHoming(unsigned mk);
+float rocketCost(unsigned mk);
 // Price of a Mk item, from its Mk I price, rounded to 5.
 std::uint32_t price(std::uint32_t base, unsigned mk);
 
-enum class ModSlot : std::uint8_t { Weapon, Reactor, Shield };
+enum class ModSlot : std::uint8_t { Weapon, Reactor, Shield, Thruster };   // no mod fits a thruster
 
 // Mods are trade-offs: every one has a condition or a drawback.
 enum class Mod : std::uint8_t {

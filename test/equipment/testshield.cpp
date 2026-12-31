@@ -7,7 +7,7 @@
 #include "property/propertydirectory.h"
 #include "property/propertymanager.h"
 #include "property/property.h"
-#include "scenarios/shieldshowcasescenario.h"
+#include "campaign/conquest/conquestcombatscenario.h"
 #include "player.h"
 #include "physics/physics.h"
 #include "ui/hud/combatcontacts.h"
@@ -490,7 +490,7 @@ go_bandit([]() {
             AssertThat(shield.hp(),EqualsWithDelta(1.0f,0.001f));
         });
 
-        it("selects the world shield shape without equipping unshielded ships", []() {
+        it("applies the world shield shape to every combat ship and refuses unknown shapes", []() {
             PropertyManager::instance()->reset();
             PropertyManager::instance()->load("data/config.ini");
             PropertyManager::instance()->load("data/voxels.ini", "voxels");
@@ -504,29 +504,19 @@ go_bandit([]() {
             for (const std::string shape : {"SPHERE","HULL"}) {
                 World world(World::Mode::Server);
                 world.setShieldShape(shape);
-                ShieldShowcaseScenario scenario(world);
+                ConquestCombatScenario scenario(world, ConquestCombatScenario::practice());
                 scenario.load();
                 AssertThat(world.ships().size(), Equals(static_cast<std::size_t>(3)));
-                int shielded = 0, unshielded = 0;
                 for (Ship* ship : world.ships()) {
-                    if (ship->shieldType() == ShieldType::None) {
-                        ++unshielded;
-                        continue;
-                    }
-                    ++shielded;
                     AssertThat(ship->shieldType() == world.shieldShape(),IsTrue());
                     const std::shared_ptr<Shield> shield =
                         ship->components().shieldSlots().front()->shield();
-                    AssertThat(shield->maxHits(), Equals(100));
                     AssertThat(shield->maxHP() > 0.0f, IsTrue());
                     AssertThat(shield->hp() > 0.0f, IsTrue());
                 }
-                AssertThat(shielded, Equals(2));
-                AssertThat(unshielded, Equals(1));
                 world.setShieldShape(shape == "SPHERE" ? "HULL" : "SPHERE");
                 for (Ship* ship : world.ships())
-                    if (ship->shieldType() != ShieldType::None)
-                        AssertThat(ship->shieldType() != world.shieldShape(),IsTrue());
+                    AssertThat(ship->shieldType() != world.shieldShape(),IsTrue());
                 AssertThrows(std::invalid_argument,world.setShieldShape("OTHER"));
             }
         });
@@ -542,14 +532,15 @@ go_bandit([]() {
             PropertyDirectory("data/equipment/projectiles").read();
 
             World world(World::Mode::Client);
-            ShieldShowcaseScenario scenario(world);
+            ConquestCombatScenario scenario(world, ConquestCombatScenario::practice());
             scenario.load();
 
             const auto contacts = localCombatContacts(world);
             AssertThat(contacts.has_value(), IsTrue());
             AssertThat(contacts->own.snapshot.id == *world.entityId(world.player().ship()), IsTrue());
-            // Everybody else is friendly here.
-            AssertThat(contacts->hostiles.empty(), IsTrue());
+            AssertThat(contacts->hostiles.size(), Equals(std::size_t(2)));
+            for (const auto& hostile : contacts->hostiles)
+                AssertThat(hostile.snapshot.id == contacts->own.snapshot.id, IsFalse());
         });
     });
 });

@@ -32,7 +32,7 @@ go_bandit([]() {
         });
 
         it("finds the weapon mounts of every campaign hull in fitting order", []() {
-            for (std::uint8_t hull = 0; hull < conquest::HullCount; ++hull) {
+            for (std::uint8_t hull = 0; hull < conquest::hullCount(); ++hull) {
                 const auto& info = conquest::hullInfo(hull);
                 const auto model = ShipModel::load(WorldObjectBuilder::clusterPath(info.key));
                 AssertThat(model.mounts.size(), Equals(static_cast<std::size_t>(info.hardpoints)));

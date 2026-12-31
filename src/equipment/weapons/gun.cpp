@@ -132,8 +132,7 @@ void Gun::fireAtPoint(const glm::vec3& point, bool checkFriendlyFire,
             const auto direction = safeNormalize(point-hardpoint()->voxel()->position(),glm::vec3(0,0,-1));
             world->combatEffects().fire(*effect,hardpoint()->voxel()->position() +
                 direction*bulletSpawnOffset(),direction,owner->transform().scale(),world->entityId(owner));
-            if (world->player().ship() == owner && (*effect == 2 || *effect == 3 || *effect == 4))
-                world->combatEffects().kick(0.35f);
+            if (world->player().ship() == owner) world->combatEffects().kick(world->combatEffects().fireShake(*effect));
         }
     }
 #endif

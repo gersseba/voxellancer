@@ -15,6 +15,7 @@
 
 #include <glow/logging.h>
 
+#include "campaign/conquest/conquestmaplighting.h"
 #include "campaign/conquest/conquestsession.h"
 #include "collision/collisiondetector.h"
 #include "collision/collisionfilter.h"
@@ -54,8 +55,7 @@ namespace {
     constexpr float ShipDiameter = 26.0f;
 
     float sizeFactor(const std::string& archetype) {
-        if (archetype == "Cruiser") return 1.5f;
-        if (archetype == "Frigate") return 1.35f;
+        if (archetype == "Battleship") return 1.5f;
         if (archetype == "Corvette" || archetype == "Freighter") return 1.2f;
         if (archetype == "Gunship" || archetype == "Miner") return 1.1f;
         return 1.0f;
@@ -74,11 +74,36 @@ namespace {
         return result;
     }
 
-    // Banded sphere; the stripes run across the disc seen from above.
-    Cells planet(NodeId id, int radius) {
-        static const std::uint32_t palettes[3][3] = {
-            {0xd9a066, 0xb07a4a, 0xe6c28b}, {0x8a5a44, 0x6a3f2f, 0xa6745a}, {0x5f8fbf, 0x4a6f9c, 0x8fb7d9}};
-        const auto& colors = palettes[id % 3];
+    // How a planet is painted: banded gas giants and patchy rocky worlds, each with several colours,
+    // optional polar caps and an optional ring. The first four colours make up the surface.
+    struct Look {
+        std::uint32_t colors[5];
+        bool bands;
+        bool ring;
+        std::uint32_t cap;   // 0 = none
+    };
+    const Look Looks[] = {
+        {{0x2f67b5, 0x3a78c8, 0x4e8f3d, 0x8c7b4b, 0xf2f6fa}, false, false, 0xf2f6fa},   // Earth
+        {{0xd9a066, 0xf1dfb8, 0xa86a3d, 0xe8c48a, 0xc0482e}, true, false, 0},          // Jupiter
+        {{0x7a6f66, 0x5f5750, 0x948a80, 0x4a423c, 0xff7a1a}, false, false, 0},         // Mercury, lava veins
+        {{0xb5502e, 0xd08a4a, 0x6b3a2a, 0x3a2d2a, 0xe8d8c8}, false, false, 0xe8d8c8},   // Mars
+        {{0xf0e2a0, 0xe8d58a, 0x3f9a7a, 0x2f7f5f, 0xfff3c0}, true, false, 0},          // Venus jungle
+        {{0x23378f, 0x3050b8, 0x161f66, 0x7088e0, 0xf0f4ff}, true, false, 0},          // Neptune
+        {{0xe3d6a0, 0xb8dfe8, 0xd9b45a, 0xf4ecc8, 0x9cc8d6}, true, true, 0},          // Saturn
+        {{0x8a6a4f, 0xb89b78, 0x5e4630, 0xe8dcc0, 0xf3ece0}, false, false, 0}};        // Pluto
+    constexpr int LookCount = 8;
+    constexpr float NominalPerMapUnit = 71.6f;   // voxels of the map's 358 world units per map unit at VoxelScale 5
+
+    // Voxel radius a body is built with and the scale that keeps its size on the map the same.
+    int bodyRadius(const Node& node, bool fine) {
+        const float nominal = std::max(node.radius, 0.04f) * NominalPerMapUnit;
+        return std::clamp(int(std::lround(nominal * (fine ? 2.0f : 1.0f))), 4, fine ? 26 : 14);
+    }
+    float bodyScale(const Node& node, bool fine) {
+        return std::max(node.radius, 0.04f) * NominalPerMapUnit / float(bodyRadius(node, fine));
+    }
+
+    Cells planet(NodeId id, const Look& look, int radius) {
         Cells cells;
         for (int x = -radius; x <= radius; ++x)
             for (int y = -radius; y <= radius; ++y)
@@ -87,8 +112,58 @@ namespace {
                     if (distance > radius || distance < radius - 2.0f) continue;
                     const auto noise = hash(static_cast<std::uint32_t>(x * 73856093 ^ y * 19349663 ^ z * 83492791 ^ int(id)));
                     const float shade = 0.9f + 0.2f * float(noise & 0xff) / 255.0f;
-                    cells.add({x, y, z}, scale(colors[std::abs(x / 2 + 40) % 3], shade));
+                    std::uint32_t color;
+                    if (look.cap && std::abs(float(y)) > 0.82f * float(radius)) color = look.cap;
+                    else if (look.bands) color = look.colors[std::abs(int(std::floor(float(y) * 0.5f))) % 4];
+                    else {
+                        // Continents and craters: coarse cells pick the colour, a few fine ones add sparkle.
+                        const int cell = std::max(2, radius / 3);
+                        const auto patch = hash(static_cast<std::uint32_t>((x + 64) / cell * 73856093 ^ (y + 64) / cell * 19349663 ^ (z + 64) / cell * 83492791 ^ int(id)));
+                        color = look.colors[patch % 4];
+                        if (noise % 23 == 0) color = look.colors[4];
+                    }
+                    cells.add({x, y, z}, scale(color, shade));
                 }
+        if (look.ring)
+            for (int x = -radius * 2; x <= radius * 2; ++x)
+                for (int z = -radius * 2; z <= radius * 2; ++z) {
+                    const float distance = std::sqrt(float(x * x + z * z));
+                    if (distance < 1.35f * radius || distance > 1.95f * radius) continue;
+                    const int lane = int((distance - 1.35f * radius) / (0.2f * radius));
+                    cells.add({x, 0, z}, scale(look.colors[(lane % 2) ? 1 : 3], 0.9f));
+                }
+        return cells;
+    }
+
+    // A region of space as a sparse cloud of voxels in the colours of its kind.
+    Cells cloud(const Node& node) {
+        static const std::uint32_t nebulas[3][3] = {{0xd8452e, 0xf08a3c, 0x8f2a2a}, {0x7a4bd1, 0xa77be8, 0x4a2d8f}, {0x2fb7a8, 0x6fe0c8, 0x1d7a82}};
+        std::uint32_t palette[3];
+        float density = 0.5f;
+        bool soft = false;
+        switch (node.biome) {
+        case BiomeType::Nebula: std::copy(nebulas[node.look % 3], nebulas[node.look % 3] + 3, palette); density = 0.75f; soft = true; break;
+        case BiomeType::AsteroidField: palette[0] = 0x8a8178; palette[1] = 0x6a645c; palette[2] = 0xa39a8e; density = 0.22f; break;
+        case BiomeType::DebrisField: palette[0] = 0x7a7568; palette[1] = 0x4f4b44; palette[2] = 0xb0a898; density = 0.16f; break;
+        case BiomeType::Trojan: palette[0] = 0x8a8178; palette[1] = 0x6a645c; palette[2] = 0xa39a8e; density = 0.3f; break;
+        case BiomeType::Ring: palette[0] = 0xd8cfae; palette[1] = 0xb8b090; palette[2] = 0xf0e8cc; density = 0.5f; break;
+        case BiomeType::IonStorm: palette[0] = 0x8fc8ff; palette[1] = 0xe8f4ff; palette[2] = 0x4a7cd8; density = 0.6f; soft = true; break;
+        case BiomeType::Corona: palette[0] = 0xffa030; palette[1] = 0xffd060; palette[2] = 0xff6a20; density = 0.7f; soft = true; break;
+        case BiomeType::Anomaly: palette[0] = 0xc080ff; palette[1] = 0x80e0ff; palette[2] = 0xffffff; density = 0.35f; soft = true; break;
+        default: palette[0] = 0x202030; palette[1] = 0x504060; palette[2] = 0x100818; density = 0.6f; soft = true; break;
+        }
+        const int radius = std::clamp(int(node.extent * NominalPerMapUnit / 3.0f), 3, 40);
+        Cells cells;
+        for (int x = -radius; x <= radius; ++x)
+            for (int z = -radius; z <= radius; ++z) {
+                const float distance = std::sqrt(float(x * x + z * z)) / float(radius);
+                if (distance > 1.0f) continue;
+                const auto noise = hash(static_cast<std::uint32_t>(x * 73856093 ^ z * 19349663 ^ int(node.id) * 83492791));
+                const float chance = soft ? density * std::sqrt(1.0f - distance) : density;
+                if (float(noise & 0xff) / 255.0f < chance)
+                    cells.add({x, int((noise >> 12) % 2), z}, scale(palette[(noise >> 16) % 3], 0.8f + 0.4f * float((noise >> 20) & 0xf) / 15.0f));
+            }
+        if (cells.voxels.empty()) cells.add({0, 0, 0}, palette[0]);
         return cells;
     }
 
@@ -123,6 +198,16 @@ namespace {
             cells.add({sign * 4, 1, 0}, light);
             cells.add({0, 1, sign * 4}, light);
         }
+        return cells;
+    }
+
+    // A landing pad on a short arm; its lit end (local -z) points at the sun.
+    Cells dock() {
+        Cells cells;
+        const std::uint32_t hull = 0xaab4c0, pad = 0x3d5f8f, light = 0xffd86b, stripe = 0xe8ecf2;
+        for (int z = 0; z <= 4; ++z) cells.add({0, 0, z}, hull);
+        for (int x = -2; x <= 2; ++x) for (int z = -5; z <= -1; ++z) cells.add({x, 0, z}, (x == 0 || z == -3) ? stripe : pad);
+        for (const int x : {-2, 2}) for (const int z : {-5, -1}) cells.add({x, 1, z}, light);
         return cells;
     }
 
@@ -221,8 +306,10 @@ namespace {
 // The objects belong to the World scenario that was just loaded, which owns and clears them.
 void ConquestMapView::clear() {
     m_nodes.clear();
+    m_docks.clear();
     m_fleets.clear();
     m_hits.clear();
+    m_flares.clear();
     m_effectFrameSet = false;
 }
 
@@ -230,13 +317,15 @@ namespace {
     mapspace::Frame frameOf(const ConquestSession& session) { return {session.viewCenter(), session.viewZoom()}; }
 
     constexpr float SunBase = 0.5f;
-    constexpr int FineDetail = 2;   // planets are rebuilt with this many times the voxels per axis when zoomed in
 }
 
 void ConquestMapView::syncNode(World& world, const ConquestSession& session, const Node& node) {
-    const bool wanted = node.kind == NodeKind::Sun || session.nodeShown(node);
+    // The solar corona is drawn as flares by updateEffects instead of as a static cloud.
+    const bool corona = node.kind == NodeKind::Biome && node.biome == BiomeType::Corona;
+    const bool wanted = !corona && (node.kind == NodeKind::Sun || session.nodeShown(node));
     auto& slot = m_nodes[node.id];
     const bool fine = node.kind == NodeKind::Planet && session.detailed();
+    const bool biome = node.kind == NodeKind::Biome;
     if (slot.object.valid() && (!wanted || slot.tag != std::uint32_t(fine))) remove(world, slot.object);
     if (!wanted) return;
     const auto frame = frameOf(session);
@@ -245,14 +334,20 @@ void ConquestMapView::syncNode(World& world, const ConquestSession& session, con
         float emissive = 0.0f;
         switch (node.kind) {
         case NodeKind::Sun: cells = sun(11); emissive = SunBase; break;
-        case NodeKind::Planet: cells = planet(node.id, (node.id % 3 == 0 ? 9 : 7) * (fine ? FineDetail : 1)); break;
-        case NodeKind::Moon: cells = planet(node.id + 1, 5); break;
+        case NodeKind::Planet: cells = planet(node.id, Looks[node.look % LookCount], bodyRadius(node, fine)); break;
+        case NodeKind::Moon: cells = planet(node.id + 1, Looks[node.id % 2 ? 2 : 7], 5); break;
+        case NodeKind::Biome:
+            cells = cloud(node);
+            emissive = node.biome == BiomeType::Nebula ? 0.3f : node.biome == BiomeType::IonStorm || node.biome == BiomeType::Corona ? 0.6f : 0.0f;
+            break;
         case NodeKind::Station: cells = baseLayout(node.base); break;
         case NodeKind::Belt: cells = belt(node.id); break;
         case NodeKind::JumpPoint: cells = jumpPoint(); emissive = 1.0f; break;
         case NodeKind::Wreck: cells = belt(node.id); break;
         }
         auto* object = makeObject(world, cells, VoxelScale, mapspace::toWorld(node.position, frame), node.name.c_str(), emissive);
+        // Worlds are lit as spheres: a day side toward the sun and a dark side away from it.
+        if (node.kind == NodeKind::Planet || node.kind == NodeKind::Moon) object->setRoundness(0.9f);
         spawn(world, object);
         slot.object = makeHandle(object);
         slot.tag = fine;
@@ -263,12 +358,61 @@ void ConquestMapView::syncNode(World& world, const ConquestSession& session, con
     if (node.kind == NodeKind::Station) size *= node.base == BaseType::Outpost ? 0.5f : 0.34f;
     if (node.kind == NodeKind::Moon) size *= 0.6f;
     if (node.kind == NodeKind::Wreck) size *= 0.35f;
-    if (fine) size /= FineDetail;
+    if (node.kind == NodeKind::Planet) size *= bodyScale(node, fine);
+    if (biome) size *= 3.0f;
     auto* object = slot.object.get();
     object->transform().setScale(size);
+    if (node.kind == NodeKind::Planet) {
+        // Planets spin; their pace differs a little from one to the next.
+        const float turn = session.world().time() * (0.12f + 0.04f * float(node.id % 4));
+        object->transform().setOrientation(glm::angleAxis(turn, glm::vec3(0, 1, 0)));
+        syncDock(world, session, node);
+    }
     // The sun pulses slowly; the extra emissiveness on top of its base glows through the bloom.
     if (node.kind == NodeKind::Sun) object->setEmissiveness(0.25f + 0.25f * std::sin(session.world().time() * 1.6f));
-    move(*object, mapspace::toWorld(node.position, frame));
+    auto where = mapspace::toWorld(node.position, frame);
+    if (biome) where.y -= 4.0f;   // clouds lie below everything else
+    move(*object, where);
+}
+
+void ConquestMapView::syncDock(World& world, const ConquestSession& session, const Node& node) {
+    auto& slot = m_docks[node.id];
+    if (!slot.object.valid()) {
+        auto* object = makeObject(world, dock(), VoxelScale, glm::vec3(0), (node.name + " DOCK").c_str(), 0.0f);
+        spawn(world, object);
+        slot.object = makeHandle(object);
+    }
+    const auto frame = frameOf(session);
+    const float distance = glm::length(node.position);
+    const glm::vec2 sunward = distance > 1e-4f ? -node.position / distance : glm::vec2(0, -1);
+    // The pad rests on the surface; small worlds get a smaller one.
+    const float size = VoxelScale * frame.zoom * std::clamp(node.radius * NominalPerMapUnit / 14.0f, 0.2f, 0.5f);
+    auto* object = slot.object.get();
+    object->transform().setScale(size);
+    object->transform().setOrientation(glm::angleAxis(std::atan2(-sunward.x, -sunward.y), glm::vec3(0, 1, 0)));
+    move(*object, mapspace::toWorld(node.position + sunward * node.radius, frame));
+}
+
+VoxelLighting ConquestMapView::lighting(const ConquestSession& session) {
+    // A lamp hangs a little above the plane, so surfaces seen from above face it.
+    constexpr float LampHeight = 0.12f;
+    const auto frame = frameOf(session);
+    const float scale = frame.zoom * mapspace::unit();
+    const auto map = mapLighting(session);
+    VoxelLighting lighting;
+    lighting.enabled = true;
+    lighting.sunPosition = mapspace::toWorld(map.sun, frame);
+    lighting.sunColor = map.sunColor;
+    lighting.sunElevation = map.sunElevation;
+    lighting.ambient = map.ambient;
+    for (const auto& lamp : map.lamps) {
+        VoxelLighting::Lamp lit;
+        lit.radius = lamp.radius * scale;
+        lit.position = mapspace::toWorld(lamp.position, frame) + glm::vec3(0, lit.radius * LampHeight, 0);
+        lit.color = lamp.color;
+        lighting.lamps.push_back(lit);
+    }
+    return lighting;
 }
 
 void ConquestMapView::build(World& world, const ConquestSession& session) {
@@ -367,17 +511,66 @@ void ConquestMapView::updateEffects(World& world, const ConquestSession& session
     m_effectFrameSet = true;
     if (delta <= 0.0f) return;
 
-    // Corona: embers leave the sun's surface and drift outward.
-    m_sunTimer += delta;
-    if (!session.detailed() && m_sunTimer > 0.06f) {
-        m_sunTimer = 0;
-        for (const auto& entry : session.world().nodes()) {
-            if (entry.second.kind != NodeKind::Sun) continue;
-            const float angle = random(0.0f, 6.2831853f);
-            const glm::vec3 out(std::cos(angle), 0.0f, std::sin(angle));
-            const auto center = mapspace::toWorld(entry.second.position, frame);
-            puff(world, center + out * (11.0f * VoxelScale * frame.zoom), out * random(12.0f, 30.0f),
-                random(0, 1) > 0.5f ? 0xffb347 : 0xffe066, 1.0f, 1, 3.0f * frame.zoom, 0.1f, 1.6f);
+    // The sun: sparks leave its surface, and now and then a flare arches over it and falls back.
+    {
+        constexpr float PI = 3.14159265f;
+        using S = MapEffectSettings;
+        const auto flare = [&](std::size_t field) { return m_effects->value(S::SunFlares, field); };
+        const auto spark = [&](std::size_t field) { return m_effects->value(S::SunSparks, field); };
+        const Node* sun = nullptr;
+        for (const auto& entry : session.world().nodes())
+            if (entry.second.kind == NodeKind::Sun) sun = &entry.second;
+        if (sun) {
+            const auto center = mapspace::toWorld(sun->position, frame);
+            const float radius = 11.0f * VoxelScale * frame.zoom;
+            // Flares reach out as far as the corona does.
+            float reach = radius * 2.2f;
+            for (const auto& entry : session.world().nodes())
+                if (entry.second.kind == NodeKind::Biome && entry.second.biome == BiomeType::Corona)
+                    reach = std::max(reach, entry.second.extent * mapspace::unit() * frame.zoom);
+            const auto onCircle = [&](float angle, float distance) {
+                return center + glm::vec3(std::cos(angle), 0.0f, std::sin(angle)) * distance;
+            };
+
+            const float sparkRate = spark(S::SparkRate);
+            if (sparkRate > 0) {
+                // A long frame spawns a few at most, so a stall does not release a burst.
+                m_sunTimer = std::min(m_sunTimer + delta, 4.0f / sparkRate);
+                for (; m_sunTimer >= 1.0f / sparkRate; m_sunTimer -= 1.0f / sparkRate) {
+                    const float angle = random(0.0f, 2.0f * PI);
+                    const glm::vec3 out(std::cos(angle), 0.0f, std::sin(angle));
+                    puff(world, onCircle(angle, radius * 1.02f), out * spark(S::SparkSpeed) * random(0.67f, 1.33f) * frame.zoom,
+                        random(0, 1) > 0.5f ? 0xffb347 : 0xffe066, 1.0f, 1, spark(S::SparkSize) * frame.zoom, 0.1f,
+                        spark(S::SparkLife));
+                }
+            }
+
+            m_flareTimer -= delta;
+            if (m_flareTimer <= 0 && m_flares.size() < static_cast<std::size_t>(flare(S::FlareCount))) {
+                const float shortest = flare(S::FlareIntervalMin);
+                m_flareTimer = random(shortest, std::max(shortest, flare(S::FlareIntervalMax)));
+                const float span = glm::radians(flare(S::FlareSpan)) * random(0.6f, 1.4f) * (random(0, 1) > 0.5f ? 1.0f : -1.0f);
+                const float height = std::min(1.0f, flare(S::FlareReach) / 100.0f * random(0.55f, 1.45f));
+                m_flares.push_back({random(0.0f, 2.0f * PI), span, height, 0.0f,
+                    flare(S::FlareDuration) * random(0.8f, 1.25f), 0});
+            }
+            const int samples = static_cast<int>(flare(S::FlareDetail));
+            for (auto it = m_flares.begin(); it != m_flares.end();) {
+                it->age += delta;
+                const int upTo = std::min(samples, int(it->age / it->duration * float(samples)));
+                for (; it->emitted < upTo; ++it->emitted) {
+                    const float t = (float(it->emitted) + 0.5f) / float(samples);
+                    const float angle = it->angle + it->span * t;
+                    const float lift = std::sin(PI * t);
+                    const glm::vec3 out(std::cos(angle), 0.0f, std::sin(angle));
+                    // Hot white-yellow at the feet, deeper orange where the loop peaks.
+                    const int color = lift > 0.75f ? 0xff8a2a : lift > 0.35f ? 0xffb347 : 0xfff1a8;
+                    puff(world, onCircle(angle, radius * 1.03f + (reach - radius * 1.03f) * it->height * lift),
+                        out * random(2.0f, 8.0f) * frame.zoom, color, 1.0f, 1, flare(S::FlareSize) * frame.zoom, 0.05f,
+                        flare(S::FlareTrail) / 100.0f * it->duration);
+                }
+                it = it->age >= it->duration ? m_flares.erase(it) : it + 1;
+            }
         }
     }
 
@@ -402,7 +595,8 @@ void ConquestMapView::updateEffects(World& world, const ConquestSession& session
         for (const auto& combat : session.world().pendingCombats()) {
             const auto* first = session.world().fleet(combat.first);
             const auto* second = session.world().fleet(combat.second);
-            if (first && second) duels.emplace_back(first, second);
+            if (first && second && session.fleetVisible(combat.first) && session.fleetVisible(combat.second))
+                duels.emplace_back(first, second);
         }
         // Fights of the world: every fleet in one shoots at one of another faction's.
         for (const auto& entry : session.world().fleets()) {
@@ -413,7 +607,8 @@ void ConquestMapView::updateEffects(World& world, const ConquestSession& session
                 if (other.second.engagement == fleet.engagement && other.first != entry.first &&
                     majorFaction(other.second.faction) != majorFaction(fleet.faction) && (!enemy || (m_shots + other.first) % 3 == 0))
                     enemy = &other.second;
-            if (enemy && !fleet.player) duels.emplace_back(&fleet, enemy);
+            if (enemy && !fleet.player && session.fleetVisible(entry.first) && session.fleetVisible(enemy->id))
+                duels.emplace_back(&fleet, enemy);
         }
         for (const auto& duel : duels) {
             const auto* first = duel.first;
@@ -455,6 +650,11 @@ void ConquestMapView::update(World& world, const ConquestSession& session) {
         if (!restarted && session.world().node(it->first)) { ++it; continue; }
         remove(world, it->second.object);
         it = m_nodes.erase(it);
+    }
+    for (auto it = m_docks.begin(); it != m_docks.end();) {
+        if (!restarted && session.world().node(it->first) && session.nodeShown(*session.world().node(it->first))) { ++it; continue; }
+        remove(world, it->second.object);
+        it = m_docks.erase(it);
     }
     if (restarted) {
         for (auto& entry : m_fleets) remove(world, entry.second.object);

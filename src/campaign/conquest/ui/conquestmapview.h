@@ -7,7 +7,9 @@
 #include <glm/glm.hpp>
 
 #include "campaign/conquest/conquestworld.h"
+#include "conquestmapeffects.h"
 #include "utils/handle/handle.h"
+#include "voxel/voxellighting.h"
 
 class World;
 class WorldObject;
@@ -28,6 +30,10 @@ public:
     void build(World& world, const ConquestSession& session);
     // Follows fleets and ownership; call every frame while the map is shown.
     void update(World& world, const ConquestSession& session);
+    // The tunable effect values; without any the defaults apply. The pointer must outlive the view.
+    void setEffects(const MapEffectSettings* effects) { m_effects = effects ? effects : &m_defaultEffects; }
+    // The sun, the ambient glow and the lamps of visible bases for the camera the session shows.
+    static VoxelLighting lighting(const ConquestSession& session);
 
 private:
     struct Entry {
@@ -36,6 +42,7 @@ private:
     };
 
     std::map<NodeId, Entry> m_nodes;
+    std::map<NodeId, Entry> m_docks;   // the landing dock on each planet's sunward side
     std::map<FleetId, Entry> m_fleets;
     unsigned m_generation = 0;
 
@@ -46,7 +53,16 @@ private:
     };
     std::vector<Hit> m_hits;
     std::mt19937 m_random{1};
-    float m_effectTime = 0, m_sunTimer = 0, m_trailTimer = 0, m_shotTimer = 0;
+    // A solar flare: a loop of plasma that rises from the sun's surface at `angle` and arches over to
+    // `angle + span`, `height` (0..1) of the way out to the edge of the corona, drawn as a head of small particles that travels along the arch.
+    struct Flare {
+        float angle, span, height, age, duration;
+        int emitted;
+    };
+    std::vector<Flare> m_flares;
+    MapEffectSettings m_defaultEffects;
+    const MapEffectSettings* m_effects = &m_defaultEffects;
+    float m_effectTime = 0, m_sunTimer = 0, m_flareTimer = 0, m_trailTimer = 0, m_shotTimer = 0;
     glm::vec2 m_effectCenter{0};
     float m_effectZoom = 1.0f;
     bool m_effectFrameSet = false;
@@ -57,6 +73,7 @@ private:
 
     void placeCamera(World& world);
     void syncNode(World& world, const ConquestSession& session, const Node& node);
+    void syncDock(World& world, const ConquestSession& session, const Node& node);
     void syncFleet(World& world, const ConquestSession& session, FleetId id, const Fleet& fleet);
     void clear();
 };

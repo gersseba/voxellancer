@@ -1,0 +1,63 @@
+# Inventory, trade and armoury concept
+
+One station UI serves campaign bases and the F3 virtual base (unlimited funds,
+everything on the shelf; only Weapons and Equipment are listed there).
+
+## Cargo space
+
+Cargo is counted in fiftieths (`ConquestSession::CargoScale = 50`); a hold has
+whole spaces.
+
+| Item | Space |
+|---|---|
+| Commodity unit | 1 |
+| Captured pilot | 1 (`CaptiveSpace`) |
+| Gun, launcher | 1/10 |
+| Rocket, reactor / shield / thruster part, mod | 1/50 |
+
+Shield, reactor and thruster parts are one voxel each; stacks of the same kind and
+tier merge.
+
+## Rockets
+
+A launcher holds 50 spaces (`rockets::LauncherCapacity`). Rocket sizes are 1
+(barrage) to 5 (torpedo); the bay is full when the sizes of the loaded rockets
+add up to 50. Rockets are loaded from the hold in the armoury and unloaded back.
+
+## Trade screen
+
+Vendor wares left, own hold right. Filters (Commodities, Weapons, Rockets /
+Equipment, Pilots) apply to both sides. Clicking moves one unit into a pending
+trade (right click ten); the bottom bar shows buying, selling, balance and the
+hold after the trade. Confirm sells first and then buys, so freed space can be
+reused. Pilots can only be sold (ransomed).
+
+## Armoury
+
+The ship is drawn as faint voxels; shield (blue), energy (yellow) and thruster
+(orange) voxels are drawn brighter, mounts are numbered.
+
+- **Mount:** lists guns and mods from the hold that fit; click to fit, Remove fit
+  returns the gun.
+- **Shield / energy / thrusters:** lists the parts in the hold. Each has a slider
+  from 0 to the voxel count and an Assign button. Upgrading replaces the weakest
+  voxels, downgrading the strongest; replaced parts return to the hold, so tiers
+  can be mixed. The hull's tier cap still applies.
+- **Rockets:** fit a launcher, then load rockets with a slider within the free bay.
+
+The part mixes are stored per ship and saved and replicated with it (the save
+format changed).
+
+## Screenshots
+
+`tools/conquest-ui-test.sh test/ui-scripts/conquest-inventory.txt` writes the
+trade and armoury frames to `/tmp/vlshots`.
+
+## Fleet crew
+
+- The player is a captain (`CrewMember` seed 0): no wage, no cargo space, cannot be dismissed. The ship that holds the player is the player-controlled ship and is rotated to the front of the fleet.
+- Crew not on a ship wait in the fleet cargo and take one space each. A hire needs an open place for the role on any ship or a free cargo space; otherwise it fails before paying.
+- Armoury: the green crucial voxel (or CREW button) lists the ship's crew with UNASSIGN and the available crew (including YOU) with ASSIGN, limited by the roles the hull needs. Unassigning needs cargo space (except for the player).
+- Shipyard: ships for sale on the left, the fleet with its crew status on the right. Bought ships come without crew; a sold ship's crew goes to the hold (the sale is refused if the hold would overflow).
+- `undockProblem()` blocks undocking until the player is aboard a ship and every ship is fully crewed; the UI greys out UNDOCK and the message line names the ship and missing roles. The virtual base (F3) is exempt.
+- Commands `AssignCrew` and `UnassignCrew` carry the actions over the wire.

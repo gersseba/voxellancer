@@ -31,7 +31,7 @@
 #include "scripting/scriptable.h"
 #include "scripting/gameplayscript.h"
 
-#include "scenarios/battlescenario.h"
+#include "campaign/conquest/conquestcombatscenario.h"
 #include "voxeleffect/voxelparticleengine.h"
 #include "voxeleffect/voxelexplosiongenerator.h"
 #include "voxel/voxel.h"
@@ -52,6 +52,7 @@ go_bandit([](){
         PropertyManager::instance()->load("data/voxels.ini", "voxels");
         PropertyDirectory("data/worldobjects").read();
         PropertyDirectory("data/equipment/engines").read();
+        PropertyDirectory("data/equipment/shields").read();
         PropertyDirectory("data/equipment/weapons").read();
         PropertyDirectory("data/equipment/projectiles").read();
 
@@ -137,10 +138,10 @@ go_bandit([](){
 
         it("populates scenarios through their owning world", [&]() {
             World serverWorld(World::Mode::Server);
-            BattleScenario scenario(serverWorld);
+            ConquestCombatScenario scenario(serverWorld, ConquestCombatScenario::skirmish());
             scenario.load();
 
-            AssertThat(serverWorld.ships().size(), Equals(8));
+            AssertThat(serverWorld.ships().size(), Equals(10));
             AssertThat(World::instance()->ships().size(), Equals(0));
             serverWorld.update(1.0f / 60.0f);
             const std::uint64_t tickBeforeReset =
@@ -154,7 +155,7 @@ go_bandit([](){
                 Equals(tickBeforeReset));
             AssertThat(World::instance()->ships().size(), Equals(0));
             scenario.reset();
-            AssertThat(serverWorld.ships().size(), Equals(8));
+            AssertThat(serverWorld.ships().size(), Equals(10));
             bool reusedEntityId = false;
             for (Ship* ship : serverWorld.ships()) {
                 const auto entityId = serverWorld.entityId(ship);

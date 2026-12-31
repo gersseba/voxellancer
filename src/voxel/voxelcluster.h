@@ -54,6 +54,9 @@ public:
     // 1 draws the cluster solid; less dithers it away, 0 hides it.
     float fade() const { return m_fade; }
     void setFade(float fade) { m_fade = fade; }
+    // How much a lit scene shades the cluster as a sphere around its centre instead of as cubes (0..1).
+    float roundness() const { return m_roundness; }
+    void setRoundness(float roundness) { m_roundness = roundness; }
 
 
 protected:
@@ -64,6 +67,7 @@ protected:
     std::unique_ptr<VoxelClusterBounds> m_bounds;
     float m_emissiveness;
     float m_fade = 1.0f;
+    float m_roundness = 0.0f;
     std::uint64_t m_voxelRevision;
     Transform m_transform;
 };

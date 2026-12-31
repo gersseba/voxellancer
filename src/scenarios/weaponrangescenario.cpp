@@ -1,7 +1,10 @@
 #include "weaponrangescenario.h"
 
+#include "campaign/conquest/conquestloadout.h"
+
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 
 #include <glm/gtc/constants.hpp>
@@ -26,48 +29,48 @@
 #include "voxeleffect/voxelparticleengine.h"
 #endif
 
-WeaponRangeScenario::WeaponRangeScenario(World& world) : BaseScenario(world) {
+namespace {
+    CombatSetup rangeSetup(std::optional<ShipLoadout> fighter = {}) {
+        CombatSetup setup;
+        CombatShipSetup target;
+        target.loadout = conquest::stockLoadout("capital");
+        target.name = "C306 practice target";
+        target.side = CombatSide::Hostile;
+        target.position = glm::vec3(0, 0, -300);
+        target.yaw = glm::half_pi<float>();
+        target.tracked = true;
+        target.unarmed = true;
+        target.ai.passive = true;
+        setup.ships.push_back(target);
+
+        CombatShipSetup player;
+        player.loadout = fighter ? *fighter : conquest::stockLoadout("bolt");
+        player.name = "Weapon range fighter";
+        player.side = CombatSide::Player;
+        player.invulnerable = true;
+        // Without a fit, selectGun mounts the one gun being tested.
+        player.unarmed = !fighter;
+        player.unlimitedEnergy = true;
+        setup.ships.push_back(player);
+        return setup;
+    }
+}
+
+WeaponRangeScenario::WeaponRangeScenario(World& world) : CombatScenario(world, rangeSetup()) {
+}
+
+WeaponRangeScenario::WeaponRangeScenario(World& world, ShipLoadout fighter):
+    CombatScenario(world, rangeSetup(std::move(fighter))), m_fitted(true) {
 }
 
 void WeaponRangeScenario::populateWorld() {
-#ifndef VOXELLANCER_HEADLESS_SERVER
-    if (m_world->hasPresentation()) m_world->particleEngine().clear();
-#endif
-    auto& factions = m_world->factionMatrix();
-    factions.getRelationToPlayer(factions.pirateFaction()).setFriendliness(-100);
-
-    auto* target = worldObjectBuilder("capital").buildShip();
-    target->transform().setPosition(glm::vec3(0, 0, -300));
-    target->transform().setOrientation(
-        glm::angleAxis(glm::half_pi<float>(), glm::vec3(0, 1, 0)));
-    target->info().setName("CAPITAL practice target");
-    target->info().setShowOnHud(true);
-    target->info().setCanLockOn(true);
-    target->character()->setFaction(factions.pirateFaction());
-    for (const auto& mount : target->components().hardpoints()) mount->setWeapon(nullptr);
-    m_target = target->handle<Ship>();
-    m_world->god().scheduleSpawn(target);
-
-    auto* player = worldObjectBuilder("bolt").buildShip();
-    player->info().setName("Weapon range fighter");
-    player->info().setInvulnerable(true);
-    player->character()->setFaction(factions.playerFaction());
-    player->components().configureWeaponEnergy(0, 0, 0);
-    for (const auto& mount : player->components().hardpoints()) mount->setWeapon(nullptr);
-    m_player = player->handle<Ship>();
-    m_world->god().scheduleSpawn(player);
-    selectGun(0);
-#ifndef VOXELLANCER_HEADLESS_SERVER
-    if (m_world->hasPresentation()) {
-        m_world->player().setShip(player);
-        m_world->player().setTarget(nullptr);
-    }
-#endif
+    CombatScenario::populateWorld();
+    if (!m_fitted) selectGun(0);
 }
 
 void WeaponRangeScenario::selectGun(std::size_t index) {
     if (index >= GunCount) throw std::out_of_range("Unknown weapon range gun.");
-    auto* player = m_player.get();
+    auto* player = playerShip();
     if (!player) throw std::logic_error("Weapon range player ship is unavailable.");
     const std::string key = gunKey(index);
     const std::string name = gunName(index);

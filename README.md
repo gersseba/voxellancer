@@ -126,9 +126,9 @@ benchmarks, the browser build, and a server-only build.
 | Tool | What it does |
 |---|---|
 | [VXL Viewer](tools/vscode-vxl/README.md) | VS Code extension that shows `.vxl` models in 3D (install steps below) |
-| Ship viewer | Desktop app for browsing all ships in the game's renderer; see [ship authoring](doc/10_ship_authoring.md#ship-viewer) |
+| Ship viewer | Desktop app for browsing all ships in the game's renderer; see [ship authoring](doc/16_ship_authoring.md#ship-viewer) |
 | [`ship-designs.py`](tools/ship-designs.py) | Checks and renders ship models, and converts between CSV and `.vxl` |
-| Weapon range and armory | Press **F2** in the game to try and tune weapons and effects live; see the [guide](doc/11_developer_tools.md) |
+| Weapon range and virtual base | Press **F3** in the game to try gear and tune weapons and effects live; see the [guide](doc/17_developer_tools.md) |
 | [`run-web.py`](tools/run-web.py) | Builds and serves the browser version locally; `--effect-lab` shows a single combat effect |
 | [`capture-effects.mjs`](tools/capture-effects.mjs) | Captures combat effects frame by frame as PNGs |
 | [`agent-check.cmake`](tools/agent-check.cmake) | Builds, tests, and runs the game, servers, and benchmarks |
@@ -147,7 +147,7 @@ code --install-extension ../../build/vxl-viewer.vsix
 ```
 
 Then open any `.vxl` file in VS Code, for example
-`data/worldobjects/ships/anvil/anvil.vxl`. Drag to turn the model, scroll to
+`data/worldobjects/ships/bolt/bolt.vxl`. Drag to turn the model, scroll to
 zoom, and press **F** to switch between visual and functional colors.
 
 ## Documentation
@@ -155,8 +155,8 @@ zoom, and press **F** to switch between visual and functional colors.
 - [How to play](doc/1_howto.md)
 - [Build instructions](doc/3_buildinstructions.md)
 - [Engine and client/server architecture](doc/5_engine_architecture.md)
-- [Ship authoring and voxel formats](doc/10_ship_authoring.md)
-- [Weapon range, effect tools, and settings](doc/11_developer_tools.md)
+- [Ship authoring and voxel formats](doc/16_ship_authoring.md)
+- [Weapon range, effect tools, and settings](doc/17_developer_tools.md)
 - [Lua API](doc/2_luaapi.md)
 - [Weapons, shields, and damage](doc/6_weapons_and_shields_concept.md)
 - [Dogfight AI](doc/7_dogfight_ai.md)

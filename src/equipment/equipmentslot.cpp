@@ -20,6 +20,7 @@ std::list<std::string> EquipmentSlot::mountables() const {
 }
 
 bool EquipmentSlot::mountable(const std::string& name) const {
+    if (m_unrestricted) return true;
     std::map<std::string, bool>::const_iterator i = m_mountables.find(name);
     return i == m_mountables.end() ? false : i->second;
 }
@@ -27,6 +28,10 @@ bool EquipmentSlot::mountable(const std::string& name) const {
 void EquipmentSlot::setMountable(const std::string& name, bool mountable) {
     m_mountables[name] = mountable;
 }
+
+bool EquipmentSlot::unrestricted() const { return m_unrestricted; }
+
+void EquipmentSlot::setUnrestricted(bool unrestricted) { m_unrestricted = unrestricted; }
 
 WorldObjectComponents* EquipmentSlot::components() {
     return m_components;

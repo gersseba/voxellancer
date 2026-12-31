@@ -1,5 +1,6 @@
 #include "gameplayinput.h"
-#include "scenarios/aicomparisonscenario.h"
+#include "campaign/conquest/conquestcombatscenario.h"
+#include "scenarios/aiduelscenario.h"
 #include "scenarios/weaponrangescenario.h"
 
 #include <GL/glew.h>
@@ -25,7 +26,7 @@ void GamePlayInput::onResizeEvent(const unsigned int width, const unsigned int h
 
 void GamePlayInput::onKeyEvent(int key, int scancode, int action, int mods) {
     if (action == GLFW_PRESS) {
-        if (key == GLFW_KEY_F2 || m_gamePlay.scene().developerConsoleVisible()) {
+        if (key == GLFW_KEY_F3 || m_gamePlay.scene().virtualBaseVisible()) {
             m_gamePlay.scene().stationKey(key);
             return;
         }
@@ -40,23 +41,20 @@ void GamePlayInput::onKeyEvent(int key, int scancode, int action, int mods) {
                     range->reset();
                     return;
                 }
-                if (key >= GLFW_KEY_1 && key <= GLFW_KEY_8) {
-                    range->selectNumber(static_cast<unsigned>(key - GLFW_KEY_0));
-                    return;
-                }
             }
         }
-        if (auto* comparison = m_gamePlay.aiComparison()) {
+        if (auto* duel = m_gamePlay.aiDuel()) {
+            // Every duel is its own scene, so switching loads another one.
+            std::size_t next = duel->index();
             if (key == GLFW_KEY_COMMA || key == GLFW_KEY_PERIOD) {
+                const auto count = AiDuelScenario::DuelCount;
+                next = (next+(key == GLFW_KEY_COMMA ? count-1 : 1))%count;
+            } else if (key >= GLFW_KEY_0 && key <= GLFW_KEY_9) {
+                next = key == GLFW_KEY_0 ? 9 : key-GLFW_KEY_1;
+            } else next = AiDuelScenario::DuelCount;
+            if (next < AiDuelScenario::DuelCount) {
                 if (m_gamePlay.freecamActive()) m_gamePlay.setFreecamActive(false);
-                const auto count = AiComparisonScenario::PairCount;
-                const auto step = key == GLFW_KEY_COMMA ? count-1 : 1;
-                comparison->watchPair((comparison->watchedPair()+step)%count);
-                return;
-            }
-            if (key >= GLFW_KEY_0 && key <= GLFW_KEY_9) {
-                if (m_gamePlay.freecamActive()) m_gamePlay.setFreecamActive(false);
-                comparison->watchPair(key == GLFW_KEY_0 ? 9 : key-GLFW_KEY_1);
+                m_gamePlay.loadAiDuel(next);
                 return;
             }
         }
@@ -70,7 +68,7 @@ void GamePlayInput::onKeyEvent(int key, int scancode, int action, int mods) {
             return;
         }
 
-        if (key == GLFW_KEY_F) {
+        if (key == GLFW_KEY_F && !m_gamePlay.running().spectating()) {
             m_gamePlay.setFreecamActive(!m_gamePlay.freecamActive());
         }
 
@@ -82,11 +80,10 @@ void GamePlayInput::onKeyEvent(int key, int scancode, int action, int mods) {
             m_gamePlay.scene().setWorldTreeRendererEnabled(!m_gamePlay.scene().worldTreeRendererEnabled());
         }
 
-        // F3 and F7 are the scenarios 2 and 6; the other F keys have none.
-        if ((key == GLFW_KEY_F3 || key == GLFW_KEY_F7) &&
+        if ((key == GLFW_KEY_F6 || key == GLFW_KEY_F7) &&
             (!m_gamePlay.game()->mainMenuEnabled() ||
              m_gamePlay.running().localScenarioActive())) {
-            m_gamePlay.loadScenario(key - GLFW_KEY_F1);
+            m_gamePlay.loadScenario(key == GLFW_KEY_F6 ? ConquestCombatScenario::SkirmishId : ConquestCombatScenario::PracticeId);
         }
     }
 }

@@ -224,35 +224,48 @@ void UiPainter::lines(const std::vector<glm::vec2>& points, glm::vec4 color) {
     m_array->drawArrays(GL_LINES, 0, static_cast<GLsizei>(points.size()));
 }
 
-void UiPainter::background(glow::Texture& texture, glm::vec4 b) {
+void UiPainter::image(glow::Texture& texture, glm::vec4 b, glm::vec2 uvScale, glm::vec2 uvCenter) {
     if (!m_backgroundProgram) {
         m_backgroundProgram = new glow::Program();
         m_backgroundProgram->attach(createShaderFromFile(GL_VERTEX_SHADER, "data/shader/ui/stationbackground.vert"),
             createShaderFromFile(GL_FRAGMENT_SHADER, "data/shader/ui/stationbackground.frag"));
     }
+    m_backgroundProgram->use();
+    m_backgroundProgram->setUniform("panelBounds", glm::vec4(b.x * 2 - 1, 1 - (b.y + b.w) * 2, b.z * 2, b.w * 2));
+    m_backgroundProgram->setUniform("background", 0);
+    m_backgroundProgram->setUniform("uvScale", uvScale);
+    m_backgroundProgram->setUniform("uvCenter", uvCenter);
+    glActiveTexture(GL_TEXTURE0);
+    texture.bind();
+    m_quad->draw();
+}
+
+void UiPainter::background(glow::Texture& texture, glm::vec4 b) {
     glm::vec2 scale(1.0f);
     if (b.z > 0 && b.w > 0) {
         const float panelAspect = m_aspect * b.z / b.w, imageAspect = 688.0f / 384.0f;
         if (panelAspect < imageAspect) scale.x = panelAspect / imageAspect;
         else scale.y = imageAspect / panelAspect;
     }
-    m_backgroundProgram->use();
-    m_backgroundProgram->setUniform("panelBounds", glm::vec4(b.x * 2 - 1, 1 - (b.y + b.w) * 2, b.z * 2, b.w * 2));
-    m_backgroundProgram->setUniform("background", 0);
-    m_backgroundProgram->setUniform("uvScale", scale);
-    m_backgroundProgram->setUniform("uvCenter", glm::vec2(0.5f));
-    glActiveTexture(GL_TEXTURE0);
-    texture.bind();
-    m_quad->draw();
+    image(texture, b, scale, glm::vec2(0.5f));
 }
 
-glow::ref_ptr<glow::Texture> UiPainter::loadBackground(const std::string& path) {
-    glow::ref_ptr<glow::Texture> texture = new glow::Texture(GL_TEXTURE_2D);
-    if (!DdsTexture::loadImage2d(texture, path))
-        throw std::runtime_error("Could not load station background: " + path);
-    texture->setParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    texture->setParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    texture->setParameter(GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    texture->setParameter(GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    return texture;
+void UiPainter::tile(glow::Texture& texture, glm::vec4 bounds, glm::ivec2 tile, glm::ivec2 tiles) {
+    const glm::vec2 scale = 1.0f / glm::vec2(tiles);
+    image(texture, bounds, scale, (glm::vec2(tile) + 0.5f) * scale);
 }
+
+namespace {
+    glow::ref_ptr<glow::Texture> loadImage(const std::string& path, GLint filter) {
+        glow::ref_ptr<glow::Texture> texture = new glow::Texture(GL_TEXTURE_2D);
+        if (!DdsTexture::loadImage2d(texture, path)) throw std::runtime_error("Could not load image: " + path);
+        texture->setParameter(GL_TEXTURE_MIN_FILTER, filter);
+        texture->setParameter(GL_TEXTURE_MAG_FILTER, filter);
+        texture->setParameter(GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        texture->setParameter(GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        return texture;
+    }
+}
+
+glow::ref_ptr<glow::Texture> UiPainter::loadBackground(const std::string& path) { return loadImage(path, GL_LINEAR); }
+glow::ref_ptr<glow::Texture> UiPainter::loadIcons(const std::string& path) { return loadImage(path, GL_NEAREST); }

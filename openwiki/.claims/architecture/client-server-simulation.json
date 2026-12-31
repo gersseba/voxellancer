@@ -1,14 +1,22 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:32010d40fe3b83926c940eed716375a035d823215ede33a8b4c81314e4192adb",
+  "pageVersion": "sha256:689b43bef129fa8fb899180ebf5f60af104de52ffe8ef9aa8863282afa543347",
   "claims": [
     {
       "id": "claim_1b5445dac428483f8da8f963c9100068",
-      "statement": "Ordinary Contracts singleplayer starts its sibling authoritative server on demand from the main menu and connects asynchronously; pre-GLFW synchronous connection remains for non-menu benchmark paths.",
+      "statement": "Menu-driven singleplayer and multiplayer spawn a sibling voxellancer-server via LocalServerProcess and connect asynchronously without blocking the menu; a synchronous pre-GLFW connection remains only for non-menu benchmark and probe paths.",
       "evidence": [
         {
-          "resource": "repo://src/main.cpp#L495-L622",
-          "version": "repo-lines-v1:sha256:7a83368a7ca2498063b93e92b2292b56bf2d67b2317d7aee2866c7aeae3095b5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTI4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJmZDYyZWJmYjFiZWFjYWVkZjU0NDg0ZDJlNDY5NjMxNmIzZThkYjZmMDYxZmIwMWNmYWQzM2RkZWQ3YjU4N2UyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI2MDc2MmYwMmZlOTE2M2Y5ODg4ZjgyYzhlOTMxNmUzZjgzNzVlZjQyMDcyMWMzMzU4MTlmZjUxMDIyZDY1ZjM3IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzMjY2YTRhYzRjOTM5ZWM2OTY3YWJjNzEwMDk1YjhjYmEyN2E1MjU3ZmNmZjI4N2Q5NWZiNDI3ZTgyNjgwNjg3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJkYTlmODZkMjhlNzg0ZjlmZDMxZmI3MmQxNWY2MGNiY2VhYWZkZDY2OWNiZDViNmRhNzg4OGEwMjMzMjFlYmI5In0"
+          "resource": "repo://src/client/localserverprocess.cpp",
+          "version": "repo-file-v1:sha256:acc220d428893af533c034f05ca32b616f07190b58b5d3825c46aac976781a67"
+        },
+        {
+          "resource": "repo://src/main.cpp#L412-L422",
+          "version": "repo-lines-v1:sha256:0eb304c7e518b9d39e580659db77551659ef1c90ffe0b45cf45686ed394ee107:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRjNGRkOGZlMGZmNTI3MGI0MmNkZWJjOWYzZDBhYzc3M2Y5ZTg0MWZhMmYzZjllNzRmZTgzNDRlZmU4M2I3OTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiMGZjZGVmYjJhOWVlMGU3NTU0OTBlNjQ4MTVkNWJiYWUzZmE2NTkwYmY0MTk2ODQ1YjcyN2YzYmZjMmRkYzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdkYzU4MjA5YWRiYzU0YjYwMjEzOGRlNGFmMjc5YjZlOTRkNTljZjJlNjZmZDI3ZjAwZjM4NjM3ZDhjZjFkZmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlhNjNiYjM0MDdmMTA1Yjc3NDVmN2ZkOTNiYTUxNzhmMDAyMThmOTliYTI5N2E5YmFhMzc3OGE4NjA5Nzg3NTgifQ"
+        },
+        {
+          "resource": "repo://src/main.cpp#L535-L625",
+          "version": "repo-lines-v1:sha256:cd5f2e373210b8873517a1407f4cca7da67d6bd0ff218543006045e026a85e3b:eyJzZWxlY3RlZExpbmVDb3VudCI6OTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViNDdkNjY2OGFiYWRmMDM2ZGI0NmIxY2I4NzhlYWUwNzgyNmFkOGJmNDhkMDU2NzVhOTY0MDFmN2NlZjk1MTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0NzBhNGFmOTgyZWNlN2EwNDhlZjk5NmQwYzVkNjY3OTg3MTg3ZmQ0ZDRlNTJkNjkzZWE4ZGZjNjhiZWE0ZTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ5NzI0MmZlZjMwNjgxNDk1OGJhZDdiNTQyZDA0YTg5MmIwZWJkZTQ5MjgzNWNkZjRlMWU3YWRiOTQ2ZDRhZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI2OWZjYTY4YTZmZjBiZGQ1NzUwMjA2NWY1NjU2ZGVkNzM1Njk3YWZkY2ZiMDA0M2NiOGI4NTMyMzkwMzYxMWQifQ"
         }
       ]
     },
@@ -17,7 +25,7 @@
       "statement": "During normal server operation, the main loop advances the SimulationSession and polls TcpServer sequentially on the same thread.",
       "evidence": [
         {
-          "resource": "repo://src/server/main.cpp#L453-L483",
+          "resource": "repo://src/server/main.cpp#L461-L491",
           "version": "repo-lines-v1:sha256:454bfe309268c76b7869e2050ade8a5cdca2ac0d18a061743666505799e6796a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1ZWMyYTllNGQwZmVmY2EwMjFmMmU0NjBhMzc4ZGZiOTM3ODY5ODk2ZTBmMDljOGFhNzNlNTFlOTI5ZjY5NzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY0YWQ2YWI2NTk2YTM4Yjc1Y2EzMDNiNThmM2I4ZDdjYjJiYTlkNjViZmI4MWFhNTBiMTBhMWM0Yzg0Y2U5YjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRhYTEyZDI2ZDdhYjBkNTZlZTEzNzEzNjJhMjdlYWE3MDRjN2M4ZDhiMTQzNjI0N2MwMzc0ZDI2NjdmOTNmY2EifQ"
         }
       ]
@@ -38,37 +46,37 @@
     },
     {
       "id": "claim_ad1be1135526476b801e9a575c5b897c",
-      "statement": "The TCP listener binds to loopback, supports at most 16 clients, defaults to a 650-unit interest radius and emits snapshots every two simulation ticks; benchmark and Contracts paths select their own radii.",
+      "statement": "The TCP listener binds to loopback by default (all interfaces only when constructed with anyInterface), supports at most 16 clients, defaults to a 650-unit interest radius and emits snapshots every two simulation ticks; the benchmark/large-combat path selects a 1500-unit radius.",
       "evidence": [
         {
-          "resource": "repo://src/server/main.cpp#L548-L552",
-          "version": "repo-lines-v1:sha256:f9b7b84826d1242fa605818e3d9d223820e1bab454ba86f34b0e48ae16c2f9d5:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWJkMThmMzhhYmU0NmZjZjFhNTIzN2NmMTVlMGI2NzkzNThiZjBkY2YwOTJlZmE5ODFmN2IwMzc1OGIyN2FhZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWJhMjEzZTVmNjVkOWM0MGVmODJjOWEyMDU1OWVlZDBkN2U5ZDhiMzY4MjUyOTlhYmRkOWQ4ODJjMjQ3MmYwNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGY2M2NjMzA0OTQ2NzAzMzVmNTkwOTBmMTRiNTg5MmU3Nzc1NjlhMGI5MTFhYjE5ZTZiNmEwZmMyYThkMzdmNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDk4NzQ5OTViMmYwNjgxYzVmZTJkNjIxOTY3ZmQyZWI2OTA1YWQxYTcyZjZkNWU3YWJiNmI0ZDM0YTY0MWZmZiJ9"
+          "resource": "repo://src/server/main.cpp#L639-L639",
+          "version": "repo-lines-v1:sha256:56a227c32d66bd44191a05565c59a85a0dae4716ed12707c3b05dca0c1a3c401:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTZhMjI3YzMyZDY2YmQ0NDE5MWEwNTU2NWM1OWE4NWEwZGFlNDcxNmVkMTI3MDdjM2IwNWRjYTBjMWEzYzQwMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTZhMjI3YzMyZDY2YmQ0NDE5MWEwNTU2NWM1OWE4NWEwZGFlNDcxNmVkMTI3MDdjM2IwNWRjYTBjMWEzYzQwMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGY2M2NjMzA0OTQ2NzAzMzVmNTkwOTBmMTRiNTg5MmU3Nzc1NjlhMGI5MTFhYjE5ZTZiNmEwZmMyYThkMzdmNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjFjZjFkMDkxZDQxNDNhYjM1YWY1Njk3M2IwNTQyMjNmY2M3OTQ2N2VkZmVmNDc3MmVhZmU4MDY1MDI2ODc1MSJ9"
         },
         {
-          "resource": "repo://src/server/tcpserver.cpp#L147-L203",
-          "version": "repo-lines-v1:sha256:83185cba01459a66ccada4ccaf848037b4a5fdcbb1dc4a7b028bea6a04b9fa4e:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2MGEwNzFkNjUzNmYwNDhiOGJjMzAyZGRkZTc1YzJlYjhiYWZiMDQ5Yjg1ZDU0MTE4OGFiZTYxZjI5MGY5MmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU2MzdjN2RkODcwNjM4NmI5ZTg1MWU0ZGVlMTllZWU0MTM3YTBhODllZjNkOTk2OTY5NzJjNTM0Y2ZlYzQ0ZTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUifQ"
+          "resource": "repo://src/server/tcpserver.cpp#L148-L203",
+          "version": "repo-lines-v1:sha256:07e98ad32001dac56a3f698ee3905b5588c3df35f9ff86f2375e31a6ac81fffd:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4Njk0ODk4YWM5NWUwNjJmOWY4MjYwMjcwNTdiOWJiNGVkZWQ0YWQyMTY5YWEyNWQ3MDkxNDJmYWQxZjNhMDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhkMmMxOTliMTkzZDdjMzhmMTNmOGU5ZTliMjNmZTIwMzI5MDA0YWQ3ZmQ1MjU1YjY4MTg4ZDJiODNjNjBiMDYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA5YmNhZDQwMmNiYWMxYzQwMDc1ZDY5NDY2MzZiNGI4NWU5ZTI1NGViOTE1ZDA4NWJhNzgzNzYzZGU0MzExMzYifQ"
         },
         {
-          "resource": "repo://src/server/tcpserver.h",
-          "version": "repo-file-v1:sha256:2fcb677c92688aafdb60e00b3b4d42d6c4510dd472b964883da1482abea8f06f"
+          "resource": "repo://src/server/tcpserver.h#L27-L27",
+          "version": "repo-lines-v1:sha256:b91c0b03500922bc8f8d527a334aac0593c701c45a05460ff80968737b37531b:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjkxYzBiMDM1MDA5MjJiYzhmOGQ1MjdhMzM0YWFjMDU5M2M3MDFjNDVhMDU0NjBmZjgwOTY4NzM3YjM3NTMxYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjkxYzBiMDM1MDA5MjJiYzhmOGQ1MjdhMzM0YWFjMDU5M2M3MDFjNDVhMDU0NjBmZjgwOTY4NzM3YjM3NTMxYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTM3YjhjMWJlYmQ2MmIyMzBkNWM3NzgxY2Y1NzA5YjY3ZmM2YjVkZDY3YTBmMmEzYTJkOTQ2ZWI3MGNiYzcyZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODY5MzA4ODIzNjUxYmI5ZjMwOWZiYTNkZmI1ZjhkZDAwYzcxZjZkOTU3ZTk1ODcxMTA2NzNmYWY1NWY2MjRlMyJ9"
         }
       ]
     },
     {
       "id": "claim_a02589a59a3944889aad3bd237c8a5c3",
-      "statement": "TCP frames have a four-byte little-endian payload length and protocol packets carry version and message type; the current version is 37 and mismatched versions are rejected.",
+      "statement": "TCP frames have a four-byte little-endian payload length and protocol packets carry a version byte and a message-type byte; the current version is 39 and mismatched versions are rejected rather than negotiated.",
       "evidence": [
         {
-          "resource": "repo://src/protocol/serverprotocol.h#L1-L28",
-          "version": "repo-lines-v1:sha256:5a2b789efe78872c9dec99fb5ac2ad300b106638f61ba69f0b1ed63c57397875:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzYWRmMTA2ZDk1Yjg5MzRmNjkwOTQzZjI5MjEzMDhiOTBiZTViNzY2YzRjOGJhMjUwYzc5MmRlNTY0MDAyMDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNjYjU1NzNlYzkwMmI5MTljYmEzZDU5YmI3OTlmYWM1ZTExY2Y1YjQ5NTIzZDdmNjI4NTBmN2NiNGIwN2EyZDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZmZDU2MzdiNWFjNzZkNzdiYjdjNjY5ZjRlNDgxZjg4NDMzMjNkYjYwNjJkZmE5YTViODYzNTYxNjVmYWIwYTgifQ"
+          "resource": "repo://src/client/tcpclient.cpp#L321-L322",
+          "version": "repo-lines-v1:sha256:3830dcffc00ef03c1c6428a38b971a76a61b6ddffb1ab820ac3f7c02c0765d41:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzM1MThjMzIyMWE3MjRhNWE3OGUyNDRmNDNhYzRhMGQzZWQ3YjIxZTM2ZGRlYTM0MzNkMzZmN2Y3ODFmZDRmMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGFmNjAwMGMwODNlMjlhNjJiMDNmY2ZkNmRmYjFmMGU4NDk0ZmFhYTM0MDg5ZjA1M2UxMWQ4N2U3NjVmMWI5MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjBlNDJiMGUwZTBkNjc4NjFkMjNmYzM1Y2E3MmZmNGQyOGY1OWZkNDYyZTY5NzY2NzVlZGRlZTcxNzNkZDEwOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWI4NDlkMmU4MTA0N2ZlODA2YzJkY2YwMWNjYmI4ZTU2MmJkOTk0ZWM4MWZkNmJiYjBiNDgwZGFhMzRkYTU0YyJ9"
         },
         {
-          "resource": "repo://src/server/tcpserver.cpp#L27-L52",
-          "version": "repo-lines-v1:sha256:efec095cd21fed5ebb0684338a87104828129c068400db6d42023f6cb1f19058:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczZjE4ZWZmMmM5MDExM2Y3MmY5OTU0MmE1Zjc0YjIwODk5NzQ2ZmFiNjgxYTgzZmQyMjcyOTk5YWRkMzU3MzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU3Yjc3ZDQ0YTJhYjJhMmU4YzMwY2JlNDEwODZmYTQ2ZWQ1ZTdmYmQ3OWYyMjFhNzI5M2ZhM2U2ODljZmQ1NjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIyMzZlZmRjNDAyNWY2OTA4MTY1YWQ3NzIxMjdmZmY2YTczMzZmODM0OWFmZTY5ZjZjZDExNGNkMTgwZjQ2NmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM4NjBmNzhmMzIzNzFkMzEzMTIxMjMxYWU2MTEyMDM3NWM0M2NlNzg5NjdhODY3OWMyMWYwYzhjZDE4MzA1NDgifQ"
+          "resource": "repo://src/protocol/serverprotocol.h#L19-L19",
+          "version": "repo-lines-v1:sha256:248896b04b3dcf2db1086cac5fadfb315219dae682e3c30caf7ed037b7ebbf00:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjQ4ODk2YjA0YjNkY2YyZGIxMDg2Y2FjNWZhZGZiMzE1MjE5ZGFlNjgyZTNjMzBjYWY3ZWQwMzdiN2ViYmYwMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjQ4ODk2YjA0YjNkY2YyZGIxMDg2Y2FjNWZhZGZiMzE1MjE5ZGFlNjgyZTNjMzBjYWY3ZWQwMzdiN2ViYmYwMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmEwYjg5MWM5MTJlNzk4YzdhOTY1NjhlZTkxYTExOTdmNWNjYWY4YjkwMjM4MTU4MWYxYTcyYjkyNmYyZTYwMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDhmNjZkZmIzNzRjNjRlMWM4MTU2YTRjZjkzOGM0MDk2Zjg3OGMzNWY5MGU0OTNlOWY2MjhmZjFkZjI1ZGE5ZSJ9"
         },
         {
-          "resource": "repo://src/server/tcpserver.cpp#L450-L467",
-          "version": "repo-lines-v1:sha256:c23ea17776644ad699d4ef036b339bae37321aa6db97bf1ec29c6f98f728e12f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjNzAwYzRjNDIxNmNiOGViZmNlOWU0ZTIwZTk0M2FkYzkzMmFiZmI2NmJlYWMwYjE2NmE3ZWRhNDk4YTNlZTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI0YTM2NWE5MGVjMTFlOTA0MzI3NTJjZjkzNzZlYzVlZDM2YjgwYmE1ZThlNjg1NGZjZjk4OTcwZDMwNDQ0NjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFjNWUwZjFlMTU3M2Y0NjVlN2UwNGQ1NTIzNWNiYzEwNTJjNzcwODM3MDE3MjI0ZWIzODlhZjVlNWY2YTM1ZTcifQ"
+          "resource": "repo://src/server/tcpserver.cpp#L45-L56",
+          "version": "repo-lines-v1:sha256:cb5a030d24f3623920f95d8bd8786f09fa20f12a619ee2776f6a48be34c7ecab:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI5Y2VkY2Y2MmUxM2Q3ZTMyY2MzZTBlODE0MWE0ZmNhYmQwZTY5ZjdlZjM3ZDNiYjY1YTVkZmE1ZGQxMDAwOGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA2MmUzY2IzNDMyNTkxMzAxMTcyMTdiZDQ1ZjdmOTAyYmY2ZTlkZmFjODkyZTQxZjA5ZjRkMmY5ZmE2NjQ3MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNiMmQ3Y2UzNjgyN2ZjZmY4MzlmZDYxNmYwMjQ5MGY1NDU1N2QxY2I3ZjlmZjI2YjQ0YzZmZmViZDJkY2IzYjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxMzliNDU5MjJkMzI3YjE4NTNlYjE3YzJjOTlmMTBiZWE0MDNmMmI0MGQ0MjhlNWE5NjNmOGVjNDZlNGY4Y2EifQ"
         }
       ]
     },
@@ -77,11 +85,11 @@
       "statement": "Per-connection interest-filtered snapshot deltas are accompanied by full voxel/equipment content on first visibility and separate subsequent equipment and authoritative event messages.",
       "evidence": [
         {
-          "resource": "repo://src/server/tcpserver.cpp#L644-L744",
+          "resource": "repo://src/server/tcpserver.cpp#L661-L761",
           "version": "repo-lines-v1:sha256:938214cbd40db4f299efebd13d3fab49a5433bc9cec941cb4e0d50b2f986cf7f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI2YWFlYmM4MGI3MzJkOTM5ZDU4ZjNkZDYwODY3ZThkZTdmNmQ3NjRhOGU0MmFjMzVhZGIwMTMyNTI0M2I4ZWVhIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI3Njk2MmZmN2UyNjA3ZTBhZTNhMjE2MDVjM2EyMjJkOGJlZTcxZDIyMzBhMWMwOTNlNWI3N2MwMWM1NWIwYjNhIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI5ZDBjZGExNGMyMzNkNzFlYzFjYzE1OTQ3OTA3ZDI0ZWU4OWRkNjY2YjlmNWMwMTAwOWQyYmU3ZDJhYmQ0MjA3In0"
         },
         {
-          "resource": "repo://src/server/tcpserver.cpp#L745-L930",
+          "resource": "repo://src/server/tcpserver.cpp#L762-L947",
           "version": "repo-lines-v1:sha256:b805cee2b3fdecfe310c333d81d17f6cede3cf78e62548507d725034f75bd590:eyJzZWxlY3RlZExpbmVDb3VudCI6MTg2LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJkZDg0ZGJlMzY0YTIwMDRmZDBmY2Q3NWMzMjYwMDMzMzdkMDNjYmMwNDgxMDg2OGViYzBjZmI0MmM5YTU4NjZkIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxMWJkMDgwNDQ4ZTM1ODRhOTgzNjlkNmMxOTNiZWI1MTNlZDU4ZDFjODE2ZGJhODljZGZlYjJkOTZhY2JkZmM3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJhYzg2NWRlZmQwZjFkNDE0ZjM2MTk3Yjg0YmZmZmFhMGUwOTIzNDgyYzIzNDg5NDc4YWVhMDY2OWM2YWE2YWRiIn0"
         }
       ]
@@ -91,15 +99,15 @@
       "statement": "The graphical client schedules remote input two simulation ticks ahead; the server validates queued commands for their assigned actor and applies accepted state at simulation tick boundaries, while replicated world state remains server-owned.",
       "evidence": [
         {
-          "resource": "repo://src/gamestate/gameplay/running/gameplayrunning.cpp#L35-L60",
+          "resource": "repo://src/gamestate/gameplay/running/gameplayrunning.cpp#L30-L55",
           "version": "repo-lines-v1:sha256:b0b3f4ecd06d61eeb554fd8a7bf875eca8e264f9e31e34cad6ebc58cf43370df:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmMDRkOTljMGY1ZDM1MjFmNjdmN2M1ODdkMjBkZDM1OTJhNTAyNGI5MDM1MjllMWU0Njg4NDRmN2ZhZTgxMzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM1MjQxODRlMWYzODY2Mzk2YTYxN2Y2MmQ4NTI2M2MxZDA5MWYxN2RkNjQxYjNiNDk0NDYyMzJkOWIyMjU5YmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZiZGIwMGY3N2MyYWEwYzI2MGUwMjQwNGQ2OGQzZTczMmE2NWY3ZDE5MzM5YzcyZGQxNmQwNTNiYmZkMDkwYzMifQ"
         },
         {
-          "resource": "repo://src/server/tcpserver.cpp#L511-L538",
-          "version": "repo-lines-v1:sha256:375c53b9a37b1c2815f3623b4a230513c4c1f6099bebd19161e86abb23b9a29b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0YWU3OGI1NWNjMzY1OTQyOTljYjM2MTZjMzcyZTcwYTY1NDA2MGM4MmNhZTNhNDgxOTJkNGJiZjU1OGZlZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MjJjNDJjZDE5YzZkMDNkODA4YzQ1MjcyMDU1MjgyNWI3ZWExYzViNDkxYjIxODUxMWNhYzc0MTVjZjlkOWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUyZDA2ZDg3Nzg4ZGVjNmMxMGUzMDA2ZDQ2MzBjNGUwMmY4YWNiMmIyYTRiZWM4Y2MzNjMzNDk2OWM3OWE0MjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNhY2M4NmM5OWFkYmVlM2YxODIxOGYzMmIxZTVlMzFkMWEzYWUwNjZjZWJjMDk3ZWMwMDUyNjEwNDMxZGEyYTMifQ"
+          "resource": "repo://src/server/tcpserver.cpp#L522-L555",
+          "version": "repo-lines-v1:sha256:a03c74b0293e2b0b17275950f749c19661ffb943db8864f600461b62baa6ef79:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0YWU3OGI1NWNjMzY1OTQyOTljYjM2MTZjMzcyZTcwYTY1NDA2MGM4MmNhZTNhNDgxOTJkNGJiZjU1OGZlZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MjJjNDJjZDE5YzZkMDNkODA4YzQ1MjcyMDU1MjgyNWI3ZWExYzViNDkxYjIxODUxMWNhYzc0MTVjZjlkOWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUyZDA2ZDg3Nzg4ZGVjNmMxMGUzMDA2ZDQ2MzBjNGUwMmY4YWNiMmIyYTRiZWM4Y2MzNjMzNDk2OWM3OWE0MjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNhY2M4NmM5OWFkYmVlM2YxODIxOGYzMmIxZTVlMzFkMWEzYWUwNjZjZWJjMDk3ZWMwMDUyNjEwNDMxZGEyYTMifQ"
         },
         {
-          "resource": "repo://src/simulation/simulationsession.cpp#L261-L337",
+          "resource": "repo://src/simulation/simulationsession.cpp#L273-L349",
           "version": "repo-lines-v1:sha256:c40da71b9d00a60657d4aba5a78364337a5718e7949f5a32c6927ba279ff69c9:eyJzZWxlY3RlZExpbmVDb3VudCI6NzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViNjBkMDZlNTgyZTE1YWJkNmRhN2IyZmI5NDFlMTM0YWI3MjJkZmMyNzMxODRjY2ZhZmQzNGNmNWVjY2M4MjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc5ZTM1NGFiZmFjMDg4Njc5OTNiNjk1NzU1OTUzYWQwYTA5YWY5YzllYjNjZGE2YjRiZWFiYTM1ZjQ1NjAxMzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcwZTMzNjc3MzI1M2Q1Y2VhMDk4YmJiZWI0ZDc4YjAzMjFjNTYzOWIxMTRlOGE0ZTA2OGYyYzJiYTQ3NDRiOWEifQ"
         }
       ]
@@ -127,15 +135,15 @@
       "statement": "On resynchronization, the client clears old replica/event queues and ignores state-dependent messages and delta baselines until a full snapshot arrives; the server clears snapshot/equipment baselines and rate-limits resync requests.",
       "evidence": [
         {
-          "resource": "repo://src/client/tcpclient.cpp#L138-L175",
+          "resource": "repo://src/client/tcpclient.cpp#L139-L176",
           "version": "repo-lines-v1:sha256:77b737384ad4f56384b17e6218f253fd4582ea7153400a5bee8ee89748e6fdf2:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwMjRlYzk3Y2Y5OGE2N2Q0NWM1MWVkOTljYTFmNmQzMWU1ZWRlZDFkMzA3YWU1NmNmNjhmYmY5ZDVlYjQ0MGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxZDg2ZDM3NzJhMTVjMzc4Nzk1OTlkN2M1NWM3OTlhOGQ3ZTE0MjkxNTI4MmQ0NGZkYjkzYTgxMmY1NDhmMDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYyMzRhYjhhMzcxM2JmMWEzODYyOGZkNjcxNmNlZDdkNWRhYTViMWFhMzg3NjZjYTYwMzA5YjQxY2NjODk5OWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2YmI1N2JjM2E3MWIzNjA2YmNiNGMzNTk2MzdkYTA5MjQwZDYzYTdmYTllZjYwNjM4MWM0ZDcwZDNkMzM4MjEifQ"
         },
         {
-          "resource": "repo://src/client/tcpclient.cpp#L307-L410",
-          "version": "repo-lines-v1:sha256:2edbd10dab68584fd9ecc165cdb594adc30bce32fac60d916cfe3fd9206d083f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI4ZGIzMzljMTdkNGNjNTRlNzBjNGZjZmVjYjYxMWJiOWU3ZDM2M2YyNWIxOGUwOTIzYTFkMzA2Y2M5NTkyNGU1IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJiNGEzNjVhOTBlYzExZTkwNDMyNzUyY2Y5Mzc2ZWM1ZWQzNmI4MGJhNWU4ZTY4NTRmY2Y5ODk3MGQzMDQ0NDY5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlYzg2YjNiODJkYjU4OGE1NmU0MmM3YzhkYzQzNTJjZThhZjdmMDFiMzg3ZjgxNTVjNjI3YmRiOTBmNWJiMDYyIn0"
+          "resource": "repo://src/client/tcpclient.cpp#L308-L402",
+          "version": "repo-lines-v1:sha256:52803662931a35ad82f0ae0b5f92e876d42b1ec1fe06604818b5c35e662a5420:eyJzZWxlY3RlZExpbmVDb3VudCI6OTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhkYjMzOWMxN2Q0Y2M1NGU3MGM0ZmNmZWNiNjExYmI5ZTdkMzYzZjI1YjE4ZTA5MjNhMWQzMDZjYzk1OTI0ZTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI0YTM2NWE5MGVjMTFlOTA0MzI3NTJjZjkzNzZlYzVlZDM2YjgwYmE1ZThlNjg1NGZjZjk4OTcwZDMwNDQ0NjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVjODZiM2I4MmRiNTg4YTU2ZTQyYzdjOGRjNDM1MmNlOGFmN2YwMWIzODdmODE1NWM2MjdiZGI5MGY1YmIwNjIifQ"
         },
         {
-          "resource": "repo://src/server/tcpserver.cpp#L490-L510",
+          "resource": "repo://src/server/tcpserver.cpp#L501-L521",
           "version": "repo-lines-v1:sha256:0d043559099b053ec3500c2ea07f95e0042430e85a5305f4884a6d6063c309ad:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MjJjNDJjZDE5YzZkMDNkODA4YzQ1MjcyMDU1MjgyNWI3ZWExYzViNDkxYjIxODUxMWNhYzc0MTVjZjlkOWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2OTgyNTE3OTI0ZmU4ZDNlMTU2NjcxMTViMWY1YTIwMThlMGQ1NWNlNWEwMDFiMWUyZDVlMzFiOGIyNDEyMmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlkMjJmMjgzZmMyZjUyZjhkYTkyZjYzYTBlM2Y1NTJiZDczZmEyMTdiOTRhMjRmNWFhOGZlYmUwNGY1ODBkZGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ0MjdjODZkZWNiMDdlYTg3ZTRlNGU5ZWUzOGYzNDY0NDFmNDAzMGY2NjU4NDg2YmRkMzA4NmFkYjNlMTE3MDgifQ"
         }
       ]
@@ -145,7 +153,7 @@
       "statement": "The server listener binds only to the local host, so this executable path is not a remote internet-hosting endpoint.",
       "evidence": [
         {
-          "resource": "repo://src/server/tcpserver.cpp#L183-L192",
+          "resource": "repo://src/server/tcpserver.cpp#L184-L193",
           "version": "repo-lines-v1:sha256:5930611508fe04cf6f86508894f8a08b5ec50e87cd2c0f4608d8f9746e2483c1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhNTI1ZDhkNTdiNDk1YzQwNzg0NGU2MDNiMDliNGNiOGFhYzljMTQwYjkyYzM2ZDg0NzY5NTJhNDA3M2RjYTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI5YTM4YjYzMjAwOWY4OWE3MDVhNjQ1M2MwOGIzMTFlMTUwZjZmZDJmYTRmMGYwNzc2YjJjNTIxODNlNGNkNGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNiNDcxODk4ZGQzNWE1NDM4YTc4MjVkMWZiMjBkY2QwYjJiOTJkY2U4MzBiMmI5M2Y4YTRhMzdkZTUwY2Y4YjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ5MjJhODExNjRiM2NjNGJmMzNiMDE0MjI3ZjVlNjQyNjNhNDU5YTNhZDY5Mjg0ZGRkMDg0ZTMxMDkwYzcyNDUifQ"
         }
       ]
@@ -155,12 +163,12 @@
       "statement": "A target-player lobby waits before scenario population and simulation, then assigns distinct valid actors and sends initial snapshots when the world starts.",
       "evidence": [
         {
-          "resource": "repo://src/server/main.cpp#L553-L611",
-          "version": "repo-lines-v1:sha256:cf13d5045b7faf64b468a2218d852c6cc4fec5d1160618a23aa59203bc58f128:eyJzZWxlY3RlZExpbmVDb3VudCI6NTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwNTE2YmY4MGUxZTZlNTExMTlkY2QyZjc2OTVmMzJmNjg1ZTZiYjcyNTZkZDdkZTczM2FjZTY1MTJmMjViNDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2NDUzNDBjM2I3NDc4YjEzODBjNTgwNDViM2M2ZTdhZTE0N2JhNzhkNmQzYzYzZDg5MGE4NTRhZDBiNGUzZGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA2MDQ1OWQ0ZmU3ZDkzMmMyZWFmNmI5MDg0NWE3NzU4MTUyOWQ0NzgyMWFlMTIyMjhlZDIzZmQzY2I1Nzc3NGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE5MzU4NzdjMDJhNTMzODczOGZmZTZjMDg3OGMzOTlmYzY1NGNkOGQzN2FjNjg4YjcyODFmMjg4Yjg0MThmMzcifQ"
+          "resource": "repo://src/server/main.cpp#L641-L716",
+          "version": "repo-lines-v1:sha256:dcff9c27193415435902511882298bc84865961b337e951b5cce9f4c415f238d:eyJzZWxlY3RlZExpbmVDb3VudCI6NzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViYTIxM2U1ZjY1ZDljNDBlZjgyYzlhMjA1NTllZWQwZDdlOWQ4YjM2ODI1Mjk5YWJkZDlkODgyYzI0NzJmMDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxMzg3MWZjNTBjZDIzNTRhZmY5MDA1NTVmMWU2NTBhNmY4OGUwOTkyNjBlMzhhOGEyMTc3Yzg1NzUxNjFmZDYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiZjM2OTdlYzIwYjg4ODhlMDMyMjdjMWFjNjk5MmRlNTYzM2U2ZDRlYzM5MWU5OGQwMWJmZjQ5ZDhmZGYxY2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQzZmFlNTcxYTE5NGM1MmQzMDJkZmE3YzI0NjkyODdmYzQxZjI0NGU0YjVkMGMxMzU1MWRjNTk1ZWNhYmNlYTYifQ"
         },
         {
           "resource": "repo://src/server/tcpserver.cpp#L254-L304",
-          "version": "repo-lines-v1:sha256:97732fa2638386a94e3ca08688754f05727cb8f5977aa93f15e50423eec414b2:eyJzZWxlY3RlZExpbmVDb3VudCI6NTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5NmFhMGQxMzA0Y2I0NTY4NDA1NTM1NzZjNzA2NmJkZDUzMzkzMzQxYmYzYWNlN2Q5YmQyNzMwNDg1Y2U3NTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdiMjlmOGVkOGViYzMxN2FjYWE2N2Q1MGQwNzY1ZjVkNTA5NjQ0ZTAyNjM0YmQwNWZjNWE2YzBjOWFiZTRkZmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNkNjY2MDM0OTFkYjYwZTIyZmI3NjE3YzJmMTEzN2MzY2QyOGQ3ZWIwMjBiNWM5MjEwZjQ1YmI4MWI4NzM1NGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ0MTUyYzljYzk2Y2NkNGViYWEzZjUxMmU0MDhjZmI5Y2M4YWVlNWEyMGU2NTA5MWU1ODQyZDM4NTM2MjE1MzkifQ"
+          "version": "repo-lines-v1:sha256:3293311c06b51f3afc5bff4f3442acc8d488a486e7c46f81d30bc6651d3b8099:eyJzZWxlY3RlZExpbmVDb3VudCI6NTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiZDM1NzM2MWVmZjMzZTU2MDEzYjJlYzFlZWJlNmU1YWM2MjQwYmNjNDQzNzkxM2U2MGQ5YzBhNWI2NGM1YmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM5OTQ4ZjIyYjNlNjU0NWM1ODQyNmJhMDczNzQ1Mzk5NjkwMTZjMGNhODFmNGQ0OWU4NTE2ZjU2MjFjNmQ2N2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUxMDNiMTcxMjU4NjM1MzliOWEzOGJhYzgxNjNjYWRiNjZiYTMwMzQ0YTEyMzM1MjdjMzA1OGU1OWNlM2VlMjAifQ"
         }
       ]
     },
@@ -169,32 +177,12 @@
       "statement": "The CMake-built voxellancer-client executable is a headless transport/integration probe and is distinct from the graphical voxellancer executable.",
       "evidence": [
         {
-          "resource": "repo://CMakeLists.txt#L330-L344",
+          "resource": "repo://CMakeLists.txt#L329-L343",
           "version": "repo-lines-v1:sha256:bea9af050d4f81a5414365ca1f4fd918ae9130a28edc6911e111e57ef1906da7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAwYjZkMmRmZWMyYWNlNGJiYmEyNjFlMzIxODU1ODJmOWJkNmZjMjA0ZGRhZDExMmUyN2FlNDIxNDJmMTg1ZDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5MTZmODZlNTUwZDZhYjQyZjhlZWI0MTZlOGNkYTNkYTdlNGZlNDhlMDE2NWIyYjZhNjI0ZDhhMmVmZjFjYWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ1MDU3ZTQwNTdiNWY0ZTQ4NTdiYzhmZTQyMDc3NDI2N2NmYzhiM2ZkNWE4MmJhM2FhODAzNDliMjgxN2JjOTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjViNmI2ZTk5NzIxNmZlN2UwOGQ5MDIzZDQzYjU0YjQ3MjYxYzZiY2M1MTdkMDRjOGYxZjZhOTU3MTU2MTM3NTQifQ"
         },
         {
           "resource": "repo://src/client/main.cpp#L1-L75",
           "version": "repo-lines-v1:sha256:81f41375df132b734b171a35018047c0edc3229e38f8d245a95c094b78ccda68:eyJzZWxlY3RlZExpbmVDb3VudCI6NzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0ZjYzMWJkMjBmODc1YWUxMzgwOTJmNWRkYWY0YTFmMGMzYTk2MTY4ZGQ5MGI4ZDQ2ZDBhNDBlNzZhZTNkZDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2YmFiNDYxM2FlZWViZjA2NGY5MDdiNTMxOTYyZGMxMWI2ZjNjZjYxNjg0YmEzZjNlMjA1ODVjZTBmMzE3ZWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYzMjQ3ZjRhNThhMTYyN2Y0MTY4YjIxNGFhOTZkOGIzZTk3YTNjOTJlNjRhNjllNmExNjE4MGQ5MWQ5OWJmYjcifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_b27eaedd0bf24a84b131ca9db8080757",
-      "statement": "Browser Contracts preserves server authority with a separate server World and SimulationSession connected to TcpClient through paired LocalStreams rather than TCP.",
-      "evidence": [
-        {
-          "resource": "repo://src/client/localcontractsession.cpp",
-          "version": "repo-file-v1:sha256:f22b3e61ed6ba1b28a8d0f9909d04a1a2d14a18f5a76a1c32c24f2db8b2671b2"
-        }
-      ]
-    },
-    {
-      "id": "claim_e8b0b52b501e4d68a36f2ae706f5680d",
-      "statement": "Solo Contracts checkpoints record station progression and surviving cells rather than an in-progress fight or individual voxel HP.",
-      "evidence": [
-        {
-          "resource": "repo://src/campaign/contracts/contractrun.cpp#L208-L252",
-          "version": "repo-lines-v1:sha256:644cf9a78c99d79020d145141485c4dcf585a688a6353a52bce9d14370ba5b9b:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzZjU2OGM0ZTcxZGIxMmM4YjYyMjU3MmQ4ZDRkYmFmM2I4ODdmYjE3MzMwMWJhZmY0ODU3NzJjNmMzOGY5NTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxYTNhMDUzM2Q0MDZkMWQwOGRiMmRjMDI2OWUyNGQ4YjdiMGM0OGY4MWMzOTBjYWIwNjFjYjk0MmRhNWI0MGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI5OTAyNDhkMjE5NTI5N2IxY2ZlZmVjOGE5NTBiMzM4YTJmZWM5ZmY0YTBjM2UyMDRkYTc2NzM1NTg3ZDVjMDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMwNjEyMjY2YjBkOWI4ZDQxOWZkZjdjYTkxZGIwMTcyMjY2Yjc3NTM5NmU1MjYwZTdiYjk1NDJjMmU4NzFjZGYifQ"
         }
       ]
     }

@@ -43,7 +43,7 @@ go_bandit([]() {
             AssertThat(menu.visible(), Equals(false));
         });
 
-        it("exposes the standalone test scenario IDs", []() {
+        it("exposes the combat scenario IDs", []() {
             const std::array<int, 5> ids{{2,6,8,9,10}};
             for (std::size_t i = 0; i < ids.size(); ++i) {
                 AssertThat(ScenarioMenuEntries[i].id, Equals(ids[i]));

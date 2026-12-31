@@ -1,3 +1,5 @@
+#include <algorithm>
+
 #include <glow/Shader.h>
 #include <glow/Texture.h>
 #include <glow/VertexArrayObject.h>
@@ -30,10 +32,16 @@ VoxelRenderer::VoxelRenderer() :
     m_voxelMesh(new VoxelMesh()),
     m_modelMatrixUniform(nullptr),
     m_emissivenessUniform(nullptr),
-    m_fadeUniform(nullptr)
+    m_fadeUniform(nullptr),
+    m_roundnessUniform(nullptr),
+    m_centerUniform(nullptr)
 {
     glow::debug("Create Voxelrenderer");
     createAndSetupShaders();
+}
+
+void VoxelRenderer::setLighting(const VoxelLighting& lighting) {
+    m_lighting = lighting;
 }
 
 void VoxelRenderer::prepareDraw(const Camera& camera, bool withBorder) {
@@ -48,11 +56,34 @@ void VoxelRenderer::prepareDraw(const Camera& camera, bool withBorder) {
     m_emissivenessUniform = m_program->getUniform<float>("emissiveness");
 
     m_fadeUniform = m_program->getUniform<float>("fade");
+    m_roundnessUniform = m_program->getUniform<float>("roundness");
+    m_centerUniform = m_program->getUniform<glm::vec3>("clusterCenter");
 
     assert(m_modelMatrixUniform != nullptr);
     assert(m_emissivenessUniform != nullptr);
 
     m_program->use();
+
+    const bool lit = m_lighting.enabled;
+    m_program->setUniform("mapLit", lit ? 1 : 0);
+    if (lit) {
+        const int lamps = std::min<int>(int(m_lighting.lamps.size()), VoxelLighting::MaxLamps);
+        glm::vec4 positions[VoxelLighting::MaxLamps];
+        glm::vec3 colors[VoxelLighting::MaxLamps];
+        for (int i = 0; i < lamps; ++i) {
+            positions[i] = glm::vec4(m_lighting.lamps[i].position, m_lighting.lamps[i].radius);
+            colors[i] = m_lighting.lamps[i].color;
+        }
+        m_program->setUniform("sunPosition", m_lighting.sunPosition);
+        m_program->setUniform("sunColor", m_lighting.sunColor);
+        m_program->setUniform("sunElevation", m_lighting.sunElevation);
+        m_program->setUniform("mapAmbient", m_lighting.ambient);
+        m_program->setUniform("lampCount", lamps);
+        if (lamps > 0) {
+            glUniform4fv(m_program->getUniformLocation("lampPosition"), lamps, &positions[0].x);
+            glUniform3fv(m_program->getUniformLocation("lampColor"), lamps, &colors[0].x);
+        }
+    }
 
 #ifndef __EMSCRIPTEN__
     glProvokingVertex(GL_LAST_VERTEX_CONVENTION);
@@ -67,6 +98,8 @@ void VoxelRenderer::draw(VoxelCluster& cluster, glm::vec3 visualOffset) {
         glm::translate(glm::mat4(1),visualOffset) * model);
     m_emissivenessUniform->set(cluster.emissiveness());
     m_fadeUniform->set(cluster.fade());
+    m_roundnessUniform->set(cluster.roundness());
+    m_centerUniform->set(visualOffset + cluster.transform().position());
 
     VoxelRenderData* renderData = cluster.voxelRenderData();
 
@@ -83,6 +116,7 @@ void VoxelRenderer::afterDraw() {
     glActiveTexture(GL_TEXTURE0);
     m_program->release();
     m_prepared = false;
+    m_lighting = VoxelLighting();
 }
 
 bool VoxelRenderer::prepared() {

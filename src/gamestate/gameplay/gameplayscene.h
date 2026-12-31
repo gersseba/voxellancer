@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <optional>
 #include <unordered_map>
 #include <unordered_set>
@@ -28,17 +29,15 @@ class Ship;
 class Starfield;
 class VoxelCluster;
 class WorldTreeRenderer;
-#ifndef VOXELLANCER_HEADLESS_SERVER
 #include "protocol/serverprotocol.h"
 class HudOverlay;
 #include "ui/hud/combatcontacts.h"
 #include "ui/hud/combathud.h"
 #include "ui/hud/combattargets.h"
-class DeveloperConsole;
-namespace conquest { class ConquestMap; }
+class TuningModel;
+namespace conquest { class ConquestMap; class ConquestSession; }
 #include "voxeleffect/combateffects.h"
 class CombatEffectRenderer;
-#endif
 
 class GamePlayScene: public Scene {
 public:
@@ -50,7 +49,6 @@ public:
     bool worldTreeRendererEnabled() const;
     void setWorldTreeRendererEnabled(bool enabled);
     void setFps(float fps);
-#ifndef VOXELLANCER_HEADLESS_SERVER
     HudOverlay& hudOverlay();
     bool stationKey(int key);
     // Target cycling and panel toggles of the Conquest combat HUD; true when the key was used.
@@ -62,13 +60,15 @@ public:
     bool stationMouse(int button, int action, glm::vec2 pointer);
     void stationScroll(double offset);
     bool closeEquipment();
-    bool developerConsoleVisible() const;
+    bool virtualBaseVisible() const;
     void applyDeveloperConfiguration();
     // The target whose lead cue is under the crosshair; firing then leads it.
     std::optional<voxellancer::protocol::EntityId> leadTarget() const;
+    void openVirtualBase();
+    // Applies a changed fit by restarting the practice range with it.
+    void closeVirtualBase(bool apply);
     std::optional<CrosshairAim> remoteAimPoint(
         const glm::vec3& origin, const glm::vec3& direction) const;
-#endif
 
 
 protected:
@@ -82,9 +82,14 @@ protected:
 
     Property<glm::vec3> m_defaultLightDir;
     float m_fps;
-#ifndef VOXELLANCER_HEADLESS_SERVER
     mutable std::unique_ptr<HudOverlay> m_hudOverlay;
-    mutable std::unique_ptr<DeveloperConsole> m_developerConsole;
+    bool inCampaign() const;
+    // F3: the practice range's virtual base, the same station screen as the campaign's bases.
+    mutable std::unique_ptr<TuningModel> m_tuning;
+    std::unique_ptr<conquest::ConquestSession> m_virtualBase;
+    std::unique_ptr<conquest::ConquestMap> m_virtualMap;
+    bool m_virtualOpen = false;
+    std::string m_rangeFit;
     mutable bool m_worldPaused = false;
     mutable std::chrono::steady_clock::time_point m_worldChanged{};
     std::unique_ptr<CombatHud> m_combatHud;
@@ -136,7 +141,6 @@ protected:
     void selectCombatTarget(std::optional<voxellancer::protocol::EntityId> target);
     void updateCombatEffects();
     void drawEffectPreview() const;
-#endif
 
 
     void drawImpl(const Camera& camera) const override;

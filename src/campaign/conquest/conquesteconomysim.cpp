@@ -38,10 +38,7 @@ namespace {
 
     bool tradable(Good good) { return good != Good::Luxuries && good != Good::Contraband; }
 
-    bool lawfulOwner(FactionId owner) {
-        const auto* info = factionInfo(majorFaction(owner));
-        return info && info->alignment == Alignment::Lawful;
-    }
+    bool lawfulOwner(FactionId owner) { return lawAbiding(owner); }
 }
 
 void ConquestWorld::economyReport(NodeId node, std::string text) {

@@ -21,10 +21,13 @@ flat out vec3 f_normal;
 out vec3 f_color;
 out float f_emissiveness;
 out vec3 f_modelposition;
+out vec3 f_worldposition;
 
 
 void main() {
-    gl_Position = viewProjection * model * (vec4(v_vertex + v_position, 1.0));
+    vec4 world = model * vec4(v_vertex + v_position, 1.0);
+    gl_Position = viewProjection * world;
+    f_worldposition = world.xyz;
 
     f_normal = (model * vec4(v_normal, 0.0)).xyz;
 #ifdef GL_ES

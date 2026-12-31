@@ -15,7 +15,7 @@ CruiserFightTask::CruiserFightTask(BoardComputer* boardComputer, const std::vect
     FightTaskImplementation(boardComputer, targets)
 {
     m_state = State::IDLE;
-    m_maxRocketDistance = 150.0f;
+    m_closeRange = 150.0f;
     m_minEnemyDistance = 50.0f;
     m_stateChanged = false;
 }
@@ -58,14 +58,14 @@ void CruiserFightTask::selectPrimaryTarget() {
     const float currentDistance = currentTarget
         ? targetDistance()
         : std::numeric_limits<float>::infinity();
-    const bool currentCanFireRockets = currentTarget && currentDistance < m_maxRocketDistance;
+    const bool currentIsClose = currentTarget && currentDistance < m_closeRange;
     Handle<WorldObject> selectedTarget = currentTarget
         ? nearestTarget(std::nullopt, currentDistance * 0.75f)
         : nearestTarget(std::nullopt, std::numeric_limits<float>::max());
 
-    if (selectedTarget.get() && currentCanFireRockets &&
+    if (selectedTarget.get() && currentIsClose &&
         WorldObjectGeometryHelper::sphereToSphereDistance(
-            boardComputer()->worldObject(), selectedTarget.get()) >= m_maxRocketDistance) {
+            boardComputer()->worldObject(), selectedTarget.get()) >= m_closeRange) {
         selectedTarget = Handle<WorldObject>();
     }
 

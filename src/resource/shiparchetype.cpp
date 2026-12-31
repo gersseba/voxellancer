@@ -5,7 +5,7 @@
 const std::vector<std::string>& shiparchetype::all() {
     static const std::vector<std::string> archetypes = {
         "Fighter", "Interceptor", "Gunship", "Courier", "Corvette",
-        "Freighter", "Miner", "Frigate", "Cruiser"
+        "Freighter", "Miner", "Frigate", "Cruiser", "HeavyFighter", "Bomber", "Battleship"
     };
     return archetypes;
 }

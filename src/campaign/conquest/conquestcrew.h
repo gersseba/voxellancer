@@ -18,6 +18,12 @@ struct CrewMember {
     bool operator==(const CrewMember& other) const { return role == other.role && seed == other.seed; }
 };
 
+// The player is a crew member too: a captain with seed 0 who costs no wage and no cargo space. The ship the
+// player serves on is the one the player flies.
+constexpr std::uint32_t PlayerSeed = 0;
+inline bool isPlayer(const CrewMember& member) { return member.seed == PlayerSeed; }
+inline CrewMember playerMember() { return {static_cast<std::uint8_t>(CrewRole::Captain), PlayerSeed}; }
+
 using CrewNeeds = std::array<unsigned, CrewRoleCount>;
 // The crew a hull of this archetype needs, by role.
 CrewNeeds crewRequired(const std::string& archetype);

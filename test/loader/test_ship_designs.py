@@ -47,7 +47,7 @@ class ShipLayoutTest(unittest.TestCase):
         for name in ships.DESIGNS:
             with self.subTest(name=name):
                 _, voxels = ships.read_cluster(ships.ship_csv(name))
-                ships.check_layout(name, voxels, ships.weapon_directions(name))
+                ships.check_layout(name, voxels, ships.weapon_directions(name), central=False)
 
     def test_functional_colors_are_distinct_per_type_and_ignore_visuals(self):
         colors = ships.functional_colors({

@@ -4,7 +4,7 @@ okf_version: "0.2"
 
 # Files
 
-- [Voxellancer quickstart](quickstart.md) - Routes contributors to relevant architecture, content, scripting, and validation documentation and summarizes the current build workflow.
+- [Quickstart](quickstart.md) - Repository orientation and task-routing map — what Voxellancer is, how to build, run and test it, and which wiki page to read for each kind of change.
 
 # Directories
 

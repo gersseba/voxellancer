@@ -26,6 +26,10 @@ float fleetRating(const FleetShips& ships);
 // every further ship slows the fleet down a little. 1 for a lone fighter.
 float fleetSpeedFactor(const FleetShips& ships);
 
+// How nimble a fleet is, 1 for a lone fighter: the most cumbersome hull sets it, and it scales how
+// quickly the fleet accelerates and how tightly it can turn.
+float fleetHandling(const FleetShips& ships);
+
 // Ships for a fleet of a sub faction: its role decides which archetypes it fields, its major
 // faction which hulls, and the budget (in rating) how many. Always at least one ship, the
 // strongest first. Hulls and loadouts are drawn from `random`.

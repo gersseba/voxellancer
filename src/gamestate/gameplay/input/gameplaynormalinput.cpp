@@ -76,7 +76,7 @@ GamePlayNormalInput::GamePlayNormalInput(GamePlay& gamePlay) :
 
     m_actions(),
 
-    m_inputConfigurator(new InputConfigurator(&m_actions, &m_secondaryInputValues, &m_deadzoneGamepad, &World::instance()->player().hud())),
+    m_inputConfigurator(new InputConfigurator(&m_actions, &m_secondaryInputValues, &m_deadzoneGamepad, &m_gamePlay.world().player().hud())),
     m_fireUpdate(false),
     m_rocketUpdate(false),
     m_centerCrosshair(false),
@@ -144,11 +144,11 @@ void GamePlayNormalInput::onMouseButtonEvent(int button, int action, int mods) {
 }
 
 void GamePlayNormalInput::update(float deltaSec) {
-    if (m_gamePlay.scene().developerConsoleVisible()) {
+    if (m_gamePlay.scene().virtualBaseVisible()) {
         m_fireUpdate = false;
         m_rocketUpdate = false;
-        World::instance()->player().move(glm::vec3(0));
-        World::instance()->player().rotate(glm::vec3(0));
+        m_gamePlay.world().player().move(glm::vec3(0));
+        m_gamePlay.world().player().rotate(glm::vec3(0));
         return;
     }
     if (gameWindowFocused()) {
@@ -186,13 +186,13 @@ void GamePlayNormalInput::applyUpdates() {
     if (firePrimary && !remotePreviewActive) {
         const auto target = m_gamePlay.scene().leadTarget();
         // fire checks for existence of ship
-        World::instance()->player().fire(target ? World::instance()->worldObject(*target) : nullptr);
+        m_gamePlay.world().player().fire(target ? m_gamePlay.world().worldObject(*target) : nullptr);
     }
     m_fireUpdate = false;
 
     if (m_rocketUpdate && !remotePreviewActive &&
-        World::instance()->player().ship()) {
-        World::instance()->player().ship()->components().launchRocket(World::instance()->player().ship()->targetObject());
+        m_gamePlay.world().player().ship()) {
+        m_gamePlay.world().player().ship()->components().launchRocket(m_gamePlay.world().player().ship()->targetObject());
     }
     const bool fireRockets = m_rocketUpdate;
     m_rocketUpdate = false;
@@ -206,7 +206,6 @@ void GamePlayNormalInput::applyUpdates() {
     const bool suspendAutoLevel = m_mouseControl ||
         (glfwGetMouseButton(glfwGetCurrentContext(), GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS &&
             m_currentTimePressed > m_maxClickTime);
-#ifndef VOXELLANCER_HEADLESS_SERVER
     m_gamePlay.running().submitRemoteInput(
         m_moveUpdate,
         m_rotateUpdate,
@@ -214,13 +213,12 @@ void GamePlayNormalInput::applyUpdates() {
         suspendAutoLevel,
         fireRockets
     );
-#endif
 
-    World::instance()->player().move(
+    m_gamePlay.world().player().move(
         remotePreviewActive ? glm::vec3(0.0f) : m_moveUpdate);
     m_moveUpdate = glm::vec3(0);
 
-    World::instance()->player().rotate(
+    m_gamePlay.world().player().rotate(
         remotePreviewActive ? glm::vec3(0.0f) : m_rotateUpdate,
         remotePreviewActive || suspendAutoLevel);
     m_rotateUpdate = glm::vec3(0);
@@ -240,7 +238,7 @@ void GamePlayNormalInput::processMouseUpdate(float deltaSec) {
 
     bool pressed = glfwGetMouseButton(glfwGetCurrentContext(), GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
 
-    World::instance()->player().hud().setFiring(pressed);
+    m_gamePlay.world().player().hud().setFiring(pressed);
 
     glm::vec2 mousePos(x, y);
     if (glm::length(m_lastMousePos - mousePos) > 0.01f) {
@@ -249,7 +247,7 @@ void GamePlayNormalInput::processMouseUpdate(float deltaSec) {
     }
 
     if (m_centerCrosshair) {
-        World::instance()->player().hud().centerCrosshair();
+        m_gamePlay.world().player().hud().centerCrosshair();
     } else {
         placeCrossHair(x, y);
     }
@@ -280,7 +278,7 @@ void GamePlayNormalInput::processMouseUpdate(float deltaSec) {
 }
 
 void GamePlayNormalInput::resetHeadOrientation() {
-    World::instance()->player().cameraHead().setRelativeOrientation(glm::quat());
+    m_gamePlay.world().player().cameraHead().setRelativeOrientation(glm::quat());
 }
 
 void GamePlayNormalInput::addActionsToVector() {
@@ -292,7 +290,7 @@ void GamePlayNormalInput::addActionsToVector() {
 }
 
 void GamePlayNormalInput::processFireActions() {
-    World::instance()->player().hud().setFiring(getInputValue(&fireAction) > 0.001);
+    m_gamePlay.world().player().hud().setFiring(getInputValue(&fireAction) > 0.001);
 
     if (getInputValue(&fireAction)) {
         m_fireUpdate = true;
@@ -314,5 +312,5 @@ void GamePlayNormalInput::processTargetSelectActions() {
 void GamePlayNormalInput::placeCrossHair(double winX, double winY) {
     int width, height;
     glfwGetWindowSize(glfwGetCurrentContext(), &width, &height);
-    World::instance()->player().hud().setCrossHairOffset(glm::vec2((winX - (width/2))/(width/2), -(winY - (height/2))/(height/2)));
+    m_gamePlay.world().player().hud().setCrossHairOffset(glm::vec2((winX - (width/2))/(width/2), -(winY - (height/2))/(height/2)));
 }

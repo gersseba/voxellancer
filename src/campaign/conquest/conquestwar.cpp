@@ -1,5 +1,6 @@
 // The strategic layer of the world: crime and heat, strikes on criminal bases, and the wars
 // between the lawful factions with their assaults and captures.
+#include <random>
 #include "conquestworld.h"
 
 #include <algorithm>
@@ -34,7 +35,7 @@ namespace {
 
     bool lawful(FactionId faction) {
         const auto* info = factionInfo(majorFaction(faction));
-        return info && info->alignment == Alignment::Lawful;
+        return info && info->alignment == Alignment::Good;
     }
 }
 
@@ -47,16 +48,48 @@ float ConquestWorld::defenseOf(NodeKind kind) const {
     }
 }
 
+const char* treatyName(Treaty treaty) {
+    switch (treaty) {
+    case Treaty::War: return "WAR";
+    case Treaty::Peace: return "PEACE";
+    case Treaty::Trade: return "TRADE AGREEMENT";
+    case Treaty::Alliance: return "ALLIANCE";
+    }
+    return "";
+}
+
+float treatyRelation(Treaty treaty) {
+    switch (treaty) {
+    case Treaty::War: return -60.0f;
+    case Treaty::Peace: return 0.0f;
+    case Treaty::Trade: return 30.0f;
+    case Treaty::Alliance: return 80.0f;
+    }
+    return 0.0f;
+}
+
+Treaty treatyOfRelation(float value) {
+    if (hostileValue(value)) return Treaty::War;
+    return value < 20 ? Treaty::Peace : value < 60 ? Treaty::Trade : Treaty::Alliance;
+}
+
+Treaty ConquestWorld::treaty(FactionId a, FactionId b) const {
+    const auto found = m_treaties.find(pairOf(a, b));
+    return found != m_treaties.end() ? found->second : treatyOfRelation(factionRelation(a, b));
+}
+
+void ConquestWorld::setTreaty(FactionId a, FactionId b, Treaty treaty) {
+    if (fixedRelation(a, b)) return;
+    m_treaties[pairOf(a, b)] = treaty;
+}
+
 float ConquestWorld::relation(FactionId a, FactionId b) const {
-    const float base = factionRelation(a, b);
-    const auto found = m_relations.find(pairOf(a, b));
-    if (found == m_relations.end() || majorFaction(a) == majorFaction(b)) return base;
-    return std::clamp(base + found->second, -MaxStanding, MaxStanding);
+    if (fixedRelation(a, b)) return factionRelation(a, b);
+    return treatyRelation(treaty(a, b));
 }
 
 void ConquestWorld::setRelation(FactionId a, FactionId b, float value) {
-    if (majorFaction(a) == majorFaction(b)) return;
-    m_relations[pairOf(a, b)] = std::clamp(value, -MaxStanding, MaxStanding) - factionRelation(a, b);
+    setTreaty(a, b, treatyOfRelation(value));
 }
 
 unsigned ConquestWorld::raids(FactionId criminal, FactionId victim) const {
@@ -72,7 +105,7 @@ void ConquestWorld::report(std::string text) {
 // A raider fleet that beats a lawful one heats up the area and counts towards a strike.
 void ConquestWorld::raid(const Fleet& winner, const Fleet& loser, NodeId) {
     const auto* raider = factionInfo(winner.faction);
-    if (!raider || raider->alignment != Alignment::Criminal || raider->role != Role::Raider || !lawful(loser.faction)) return;
+    if (!raider || raider->alignment != Alignment::Evil || raider->role != Role::Raider || !lawAbiding(loser.faction)) return;
     const auto victim = majorFaction(loser.faction);
     ++m_raids[{winner.faction, victim}];
     ++m_stats.raids;
@@ -147,6 +180,7 @@ bool ConquestWorld::startOperation(Mission kind, FactionId attacker, NodeId targ
 
 void ConquestWorld::think() {
     thinkStrikes();
+    thinkDiplomacy();
     thinkWars();
     thinkReprisals();
 }
@@ -172,7 +206,35 @@ void ConquestWorld::thinkStrikes() {
     }
 }
 
-// Lawful rivals drift apart until they are at war; at war each side picks the enemy base that
+// Factions do not keep score of each other. Now and then a pair that is free to choose changes
+// its state: peace turns into a trade agreement or a war, trade into an alliance, and so on.
+void ConquestWorld::thinkDiplomacy() {
+    std::vector<FactionId> majors;
+    for (const auto major : majorFactions())
+        if (major != faction::Ashen) majors.push_back(major);
+    for (std::size_t i = 0; i < majors.size(); ++i)
+        for (std::size_t j = i + 1; j < majors.size(); ++j) {
+            const auto a = majors[i], b = majors[j];
+            if (fixedRelation(a, b) || std::uniform_real_distribution<float>(0, 1)(m_random) >= TreatyChance) continue;
+            const auto before = treaty(a, b);
+            const auto roll = static_cast<unsigned>(m_random() % 100);
+            auto after = before;
+            switch (before) {
+            case Treaty::Peace: after = roll < 40 ? Treaty::War : Treaty::Trade; break;
+            case Treaty::Trade: after = roll < 15 ? Treaty::War : roll < 45 ? Treaty::Alliance : Treaty::Peace; break;
+            case Treaty::Alliance: after = roll < 70 ? Treaty::Peace : Treaty::Trade; break;
+            case Treaty::War: after = Treaty::Peace; break;
+            }
+            setTreaty(a, b, after);
+            if (after == Treaty::War) ++m_stats.wars;
+            if (before == Treaty::War) ++m_stats.ceasefires;
+            report(after == Treaty::War ? std::string(factionName(a)) + " AND " + factionName(b) + " ARE AT WAR"
+                : before == Treaty::War ? std::string(factionName(a)) + " AND " + factionName(b) + " MAKE PEACE"
+                : std::string(factionName(a)) + " AND " + factionName(b) + ": " + treatyName(after));
+        }
+}
+
+// At war each side picks the enemy base that
 // is worth the most and the cheapest to take and marches on it.
 void ConquestWorld::thinkWars() {
     std::vector<FactionId> majors;
@@ -181,14 +243,7 @@ void ConquestWorld::thinkWars() {
     for (std::size_t i = 0; i < majors.size(); ++i)
         for (std::size_t j = i + 1; j < majors.size(); ++j) {
             const auto a = majors[i], b = majors[j];
-            if (!atWar(a, b)) {
-                setRelation(a, b, relation(a, b) - RivalryDrift);
-                if (atWar(a, b)) {
-                    ++m_stats.wars;
-                    report(std::string(factionName(a)) + " AND " + factionName(b) + " ARE AT WAR");
-                }
-                continue;
-            }
+            if (!atWar(a, b)) continue;
             // A faction that cannot pay for its fleets any more makes peace.
             if (treasury(a) < ExhaustedTreasury || treasury(b) < ExhaustedTreasury) {
                 setRelation(a, b, CeasefireRelation);
@@ -319,12 +374,16 @@ void ConquestWorld::capture(NodeId id, FactionId attacker) {
     const auto previous = node.owner;
     node.holder = 0;
     node.formerOwner = 0;
-    node.owner = node.kind == NodeKind::Planet ? attacker : garrisonFaction(attacker);
+    const auto rightful = majorFaction(node.rightful);
+    const bool restored = isGood(majorFaction(attacker)) && rightful && rightful != majorFaction(attacker) &&
+        !isGood(rightful) && !isEvil(rightful) && node.kind != NodeKind::Planet;
+    node.owner = restored ? node.rightful : node.kind == NodeKind::Planet ? attacker : garrisonFaction(attacker);
     for (auto& slot : m_slots)
         if (slot.home == id) slot.count = 0;
-    addPatrol(garrisonFaction(attacker), 3.0f, id, 1, false);
+    addPatrol(restored ? node.rightful : garrisonFaction(attacker), 3.0f, id, 1, false);
     ++m_stats.captures;
-    report(std::string(factionName(attacker)) + " CAPTURED " + node.name + " FROM " + factionName(previous));
+    if (restored) report(std::string(factionName(attacker)) + " FREED " + node.name + " FROM " + factionName(previous) + " AND RETURNED IT TO " + factionName(rightful));
+    else report(std::string(factionName(attacker)) + " CAPTURED " + node.name + " FROM " + factionName(previous));
 }
 
 // A faction that lost a base to the player marches to take it back once it is hostile to the holder.

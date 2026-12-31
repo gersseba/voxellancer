@@ -3,6 +3,7 @@
 #include <cmath>
 #include <glow/logging.h>
 
+#include <random>
 #include <stdexcept>
 
 #include "ai/basictasks/splitrockettask.h"
@@ -15,7 +16,6 @@
 
 #include "utils/geometryhelper.h"
 #include "utils/safenormalize.h"
-#include "utils/randfloatpool.h"
 
 #include "voxeleffect/voxelexplosiongenerator.h"
 
@@ -26,6 +26,12 @@
 
 #include "worldobject/worldobject.h"
 
+
+namespace {
+    float randomize(std::mt19937& random, float value, float randomization) {
+        return value * std::uniform_real_distribution<float>(1.0f - randomization, 1.0f + randomization)(random);
+    }
+}
 
 SplitRocket::SplitRocket(World& world):
     Rocket(world),
@@ -134,11 +140,16 @@ void SplitRocket::spawnChildren() {
         // The children share the warhead; the blast volume is divided too, so each still hits as hard at its centre.
         const float childWarhead = warheadDamage() / m_childrenCount;
         const float childBlast = splashRadius() / std::cbrt(static_cast<float>(m_childrenCount));
+        // Seeded by the rocket's identity and the tick, so a split is the same on every peer replaying it.
+        const auto id = owningWorld->entityId(this);
+        std::mt19937 random(static_cast<std::uint32_t>(
+            (id ? id->index * 2654435761u + id->generation * 40503u : 0u) +
+            static_cast<std::uint32_t>(owningWorld->simulationTickIndex()) * 69069u));
         for (int i = 0; i < m_childrenCount; i++) {
             WorldObject* child =
                 WorldObjectBuilder(m_childrenType, *owningWorld).build();
 
-            float splitAngle = RandFloatPool::randomize(m_splitAngle, m_splitAngleRandomization);
+            float splitAngle = randomize(random, m_splitAngle, m_splitAngleRandomization);
 
             glm::quat circleOrientation = glm::angleAxis(2 * glm::pi<float>() * i / m_childrenCount, glm::vec3(0, 0, -1));
             glm::quat splitOrientation = glm::angleAxis(splitAngle, glm::vec3(1, 0, 0));
@@ -150,7 +161,7 @@ void SplitRocket::spawnChildren() {
             child->transform().setOrientation(launchOrientation);
             child->transform().setPosition(rocketPosition);
 
-            setChildSpeed(child, launchOrientation);
+            setChildSpeed(child, launchOrientation, random);
 
             if (child->objectType() == WorldObjectType::Rocket) {
                 static_cast<Rocket*>(child)->setCreator(m_creator);
@@ -174,14 +185,14 @@ void SplitRocket::spawnChildren() {
     }
 }
 
-void SplitRocket::setChildSpeed(WorldObject* child, const glm::quat& launchOrientation) {
+void SplitRocket::setChildSpeed(WorldObject* child, const glm::quat& launchOrientation, std::mt19937& random) {
     Speed speed(physics().speed());
 
     speed.setDirectional(launchOrientation * glm::vec3(0, 0, -1) * glm::length(speed.directional()));
 
     if (normalizeable(speed.directional())) {
         glm::vec3 boostDirection = glm::normalize(speed.directional());
-        glm::vec3 boost = boostDirection * RandFloatPool::randomize(m_childrenSpeedBoost, m_childrenSpeedBoostRandomization);
+        glm::vec3 boost = boostDirection * randomize(random, m_childrenSpeedBoost, m_childrenSpeedBoostRandomization);
         speed.setDirectional(speed.directional() + boost);
     }
 

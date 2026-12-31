@@ -54,8 +54,7 @@ EnginePower Engine::power() const {
     if (components && components->handling().defined() && components->worldObject()) {
         const Physics& physics = components->worldObject()->physics();
         return components->handling().power(ShipHandling::engineThrust(equipmentKey()),
-            components->handlingEngineSlots(), physics.maxMass(),
-            physics.directionalDampening(), physics.angularDampening());
+            components->handlingEngineSlots(), physics.maxMass(), physics.angularDampening());
     }
     return m_power;
 }

@@ -41,12 +41,43 @@ namespace {
 
 std::uint8_t clampMk(unsigned mk) { return static_cast<std::uint8_t>(std::clamp<unsigned>(mk, 1, MaxMk)); }
 
-float power(unsigned mk) { return std::pow(1.25f, static_cast<float>(clampMk(mk) - 1)); }
+namespace {
+    Curves& storedCurves() {
+        static Curves value;
+        return value;
+    }
 
-float gunEnergy(unsigned mk) { return std::pow(0.94f, static_cast<float>(clampMk(mk) - 1)); }
+    float grow(float factor, unsigned mk) { return std::pow(factor, static_cast<float>(clampMk(mk) - 1)); }
+}
+
+const Curves& curves() { return storedCurves(); }
+
+void setCurves(const Curves& curves) { storedCurves() = curves; }
+
+float shieldPower(unsigned mk) { return grow(curves().shieldGrowth, mk); }
+
+float reactorPower(unsigned mk) { return grow(curves().energyGrowth, mk); }
+
+float thrusterPower(unsigned mk) { return grow(curves().thruster, mk); }
+
+std::uint32_t priceForVoxels(std::uint32_t base, unsigned mk, unsigned voxels) {
+    return static_cast<std::uint32_t>(std::lround(static_cast<double>(price(base, mk)) * voxels * curves().voxelPrice));
+}
+
+float gunDamage(unsigned mk) { return grow(curves().gunDamage, mk); }
+
+float gunEnergy(unsigned mk) { return grow(curves().gunEnergy, mk); }
+
+float rocketDamage(unsigned mk) { return grow(curves().rocketDamage, mk); }
+
+float rocketRange(unsigned mk) { return grow(curves().rocketRange, mk); }
+
+float rocketHoming(unsigned mk) { return grow(curves().rocketHoming, mk); }
+
+float rocketCost(unsigned mk) { return grow(curves().rocketCost, mk); }
 
 std::uint32_t price(std::uint32_t base, unsigned mk) {
-    const double raw = base * std::pow(3.0, clampMk(mk) - 1);
+    const double raw = base * std::pow(static_cast<double>(curves().price), clampMk(mk) - 1);
     return static_cast<std::uint32_t>(std::lround(raw / 5.0) * 5);
 }
 

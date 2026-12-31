@@ -9,28 +9,13 @@
 #include <vector>
 
 #include "conquestcalendar.h"
+#include "conquestcommand.h"
 #include "conquesteconomy.h"
 #include <glm/vec2.hpp>
 
 #include "conquestworld.h"
 
 namespace conquest {
-
-// Everything a player can ask of the game. A remote client sends these to the server session,
-// which validates and executes them.
-enum class CommandKind : std::uint8_t {
-    Travel, TravelTo, Dock, Undock, Buy, Sell, BuyShip, SellShip, BuyGear, SellGear,
-    AcceptJob, BeginCombat, Retreat, AutoResolve, Acknowledge, DebugEndCombat, Intercept, Attack, LeaveContact,
-    FitGear, UnfitGear, Refit, Hire, Dismiss, DebugGrant, Options, Salvage, Claim,
-    BuyRocket, SellRocket, MoveRocket, Demand, RansomCaptives, JoinFight,   // JoinFight: a = Assist kind (the host acts on it)
-    Escort, JoinEngagement
-};
-
-struct Command {
-    CommandKind kind = CommandKind::Undock;
-    std::int32_t a = 0, b = 0, c = 0;
-    float x = 0, y = 0;
-};
 
 // What the combat layer has to play when the player's fleet meets another fleet.
 struct CombatBriefing {
@@ -71,16 +56,15 @@ public:
     // Longest simulated step per update call; a slow frame is not allowed to skip through the map.
     static constexpr float MaxStepSeconds = 0.1f;
     static constexpr unsigned MaxWave = 8, MaxActiveJobs = 3, OffersPerStation = 3;
-    // A captive takes this much room in the hold (a unit of cargo takes one).
-    static constexpr unsigned CaptiveSpace = 3;
+    // The hold is counted in fiftieths of a space: a unit of cargo or a captive takes one space (CargoScale), a
+    // weapon a tenth, and a rocket, shield, reactor or thruster part, or a mod, a fiftieth.
+    static constexpr unsigned CargoScale = 50, CaptiveSpace = 1;
     static constexpr std::uint32_t StartCredits = 800;
     // Fitting targets besides the hardpoints 0..n-1.
-    static constexpr int ShieldSlot = 100, ReactorSlot = 101, LauncherSlot = 102;
+    static constexpr int ShieldSlot = 100, ReactorSlot = 101, LauncherSlot = 102, ThrusterSlot = 103, CrewSlot = 104;
 
     explicit ConquestSession(std::uint32_t seed = 1);
-    // A replica of a session running elsewhere; send receives every command the player issues.
-    using CommandSink = std::function<void(const Command&)>;
-    explicit ConquestSession(CommandSink send);
+    virtual ~ConquestSession() = default;
 
     // Another player of the campaign of `primary`: shares its world and wrecks, with a fleet, wallet
     // and jobs of its own. The world is ticked by the primary only (see tickWorld()).
@@ -93,9 +77,8 @@ public:
     void leave() { m_world.removePlayer(m_player); }
     bool debugCommands() const { return m_debugCommands; }
 
-    bool remote() const { return static_cast<bool>(m_send); }
-    // Runs a command as the (single) player of this session; only on a real session.
-    bool execute(const Command& command);
+    // Runs a command as the (single) player of this session; a replica has no rules to run it by.
+    virtual bool execute(const Command& command);
     // Changes whenever the layout of nodes known to the player changes; the layout is resent then.
     unsigned layoutRevision() const { return m_layoutRevision; }
     void writeLayout(wire::Writer& out) const;
@@ -110,7 +93,7 @@ public:
     bool save(wire::Writer& out) const;
     bool load(wire::Reader& in, float awaySeconds);
 
-    void update(float deltaSeconds);
+    virtual void update(float deltaSeconds);
     // With several players on one world, the host advances the world once with tickWorld() and then
     // hands the resulting events to every session's advance() that is on the map. The world must
     // not run while any player is in a briefing or fight (see fighting()).
@@ -146,7 +129,7 @@ public:
     // The escort mission of this player, if any (a replica gets it with the state).
     const EscortMission* escortMission() const;
     // Contact: starts escorting the convoy that was reached (only the player's own ward).
-    bool escortContact();
+    virtual bool escortContact();
     // Fleets that joined the played fight: the ships of the enemy's reinforcements, and the outcomes of the
     // friendly fleets that fought beside the player (reported when the fight ends).
     void reinforce(unsigned hostiles);
@@ -155,17 +138,17 @@ public:
 
     // Only on the map: sail to a node (following it along its orbit) or to any point in space.
     // False if the node is unknown or cannot be a destination.
-    bool travel(NodeId destination);
-    bool travelTo(glm::vec2 point);
+    virtual bool travel(NodeId destination);
+    virtual bool travelTo(glm::vec2 point);
     // Join either side of a live AI engagement and convert it into a played combat.
-    bool joinEngagement(std::uint32_t engagement, bool firstSide);
+    virtual bool joinEngagement(std::uint32_t engagement, bool firstSide);
     // Only on the map: sail up to another fleet and follow it. On arrival the mode becomes
     // Contact, offering attackContact() and leaveContact().
-    bool intercept(FleetId target);
+    virtual bool intercept(FleetId target);
     FleetId contactFleet() const { return m_contact; }
     // Contact: opens a fight against the fleet (a standing penalty if its owners were not hostile).
-    bool attackContact();
-    void leaveContact();
+    virtual bool attackContact();
+    virtual void leaveContact();
     // What a fleet of traders, miners or smugglers can be made to give up when the player demands it: the cargo
     // it carries (a good and an amount, derived from the fleet, no simulation behind it) or a ransom. `chance`
     // is that it gives in, the higher the stronger the player's fleet is against it; otherwise it fights.
@@ -185,13 +168,13 @@ public:
     // Cargo can only be made out (hover card, scan) from this close to a fleet.
     static constexpr float ScanRange = 0.2f;
     // Contact: scans the fleet's hold. Customs of lawful bases scan the player's the same way when docking.
-    bool scanContact();
+    virtual bool scanContact();
     // Contact: demands the cargo (ransom false) or a ransom (true). A fleet that gives in is left alone
     // for a while, a lawful victim thinks worse of the player; one that refuses opens fire.
-    bool demandContact(bool ransom);
+    virtual bool demandContact(bool ransom);
     // The camera on the map, one continuous zoom: fully out shows the whole system, closer in it follows
     // the player's fleet (plus a pan). The view is local to a client and not part of the game state.
-    static constexpr float MinZoom = 1.0f, MaxZoom = 5.0f;
+    static constexpr float MinZoom = 0.09f, MaxZoom = 5.0f;
     glm::vec2 viewCenter() const { return m_viewCenter; }
     float viewZoom() const { return m_viewZoom; }
     void zoomView(float factor);
@@ -212,18 +195,23 @@ public:
     bool fleetLabelled(FleetId id) const { return fleetReveal(id) >= 1.0f; }
     bool fleetKnown(FleetId id) const;
     static float sightRange(const Fleet& fleet);
+    float sightOf(const Fleet& fleet) const;
     static float revealOf(float distance, float range);
 
     // Docking: only an idle fleet at a trading node that is not held by an enemy.
     bool canDock() const;
-    bool dock();
-    void undock();
+    virtual bool dock();
+    // A base outside the map for trying gear: one ship of the hull, unlimited funds and every item of every tier on
+    // the shelf. Undocking leaves it like any other base.
+    void enterVirtualBase(std::uint8_t hull);
+    bool virtualBase() const { return m_virtualBase; }
+    virtual void undock();
     // A hidden wreck, once found, can be salvaged once for rare gear; a base of someone else can
     // be stormed with the whole fleet and then pays its yearly tax to the player.
     bool canSalvage() const;
-    bool salvage();
+    virtual bool salvage();
     bool canClaim() const;
-    bool claim();
+    virtual bool claim();
     NodeId dockedAt() const { return m_dock; }
     Tab tab() const { return m_tab; }
     void setTab(Tab tab) { m_tab = tab; }
@@ -242,26 +230,40 @@ public:
     // What the docked base pays for one captive of this faction (0: it does not want them). Their own faction
     // pays a ransom, a lawful base a bounty for criminals, and a freeport of the outlaws takes anybody cheaply.
     std::uint32_t ransomPrice(FactionId captive) const;
-    bool ransomCaptives(FactionId captive, unsigned count);
+    virtual bool ransomCaptives(FactionId captive, unsigned count);
+    // Whole spaces in use (rounded up) and in total; cargoLoad() counts fiftieths of a space.
     unsigned cargoUsed() const;
     unsigned cargoCapacity() const;
-    bool buy(Good good, unsigned amount);
-    bool sell(Good good, unsigned amount);
+    unsigned cargoLoad() const;
+    // Fiftieths of a space still free; a virtual base has no limit.
+    unsigned cargoFree() const;
+    virtual bool buy(Good good, unsigned amount);
+    virtual bool sell(Good good, unsigned amount);
 
     const std::vector<OwnedShip>& ships() const { return m_ships; }
     // The hulls the docked station's owner builds and sells.
     std::vector<std::uint8_t> shipsForSale() const;
-    bool buyShip(std::uint8_t hull);
-    bool sellShip(std::size_t index);
+    virtual bool buyShip(std::uint8_t hull);
+    virtual bool sellShip(std::size_t index);
 
-    // The armoury: gear bought but not fitted. A weapon, shield or reactor of a Mk, or a mod.
+    // The armoury: gear bought but not fitted. A weapon, shield, reactor or thruster of a Mk, or a mod.
     struct Item {
-        enum Kind : std::uint8_t { Weapon, Shield, Reactor, Mod, Launcher };
+        enum Kind : std::uint8_t { Weapon, Shield, Reactor, Mod, Launcher, Thruster, Rocket };
         std::uint8_t kind = Weapon;
-        std::uint8_t id = 0;    // catalog id, energy tier, or gear::Mod for a mod
+        std::uint8_t id = 0;    // catalog id, energy or thruster tier, rocket type, or gear::Mod for a mod
         std::uint8_t mk = 1;
-        bool operator==(const Item& other) const { return kind == other.kind && id == other.id && mk == other.mk; }
+        // Shields, reactors and thrusters come as parts for one voxel each, and rockets one by one: a stack of
+        // `voxels` of them. Stacks of the same kind, id and Mk merge.
+        std::uint16_t voxels = ReferenceVoxels;
+        bool stacks() const { return kind == Shield || kind == Reactor || kind == Thruster || kind == Rocket; }
+        bool operator==(const Item& other) const {
+            return kind == other.kind && id == other.id && mk == other.mk && voxels == other.voxels;
+        }
     };
+    // Gear sized to a hull: the item for its shield, reactor or thruster voxels (other gear is unchanged).
+    static Item sizedFor(Item item, std::uint8_t hull);
+    // Fiftieths of a space the whole item (a stack counts all its parts) takes in the hold.
+    static unsigned spaceOf(const Item& item);
     const std::vector<Item>& inventory() const { return m_items; }
     // The docked station owner's stock (Mk I-IV and the mods of its faction family).
     std::vector<Item> armouryStock() const;
@@ -270,22 +272,31 @@ public:
     // Rockets: the rocket types (catalog ids) the docked base sells, by its type and the year, and the
     // purchase of rockets into a ship's bay (a rocket above the launcher's Mk is bought but not fired).
     std::vector<std::uint8_t> rocketStock() const;
-    std::uint32_t rocketBuyPrice(std::uint8_t type) const;
-    std::uint32_t rocketSellPrice(std::uint8_t type) const;
-    bool buyRocket(std::size_t ship, std::uint8_t type, unsigned count);
-    bool sellRocket(std::size_t ship, std::size_t stack, unsigned count);
+    std::uint32_t rocketBuyPrice(std::uint8_t type, unsigned launcherMk) const;
+    std::uint32_t rocketSellPrice(std::uint8_t type, unsigned launcherMk) const;
+    virtual bool buyRocket(std::size_t ship, std::uint8_t type, unsigned count);
+    virtual bool sellRocket(std::size_t ship, std::size_t stack, unsigned count);
     // Moves a stack one place earlier (-1) or later (+1) in the firing order.
-    bool moveRocket(std::size_t ship, std::size_t stack, int direction);
+    virtual bool moveRocket(std::size_t ship, std::size_t stack, int direction);
     // After a fight: the rockets each fielded ship (in fieldedShips() order) has left.
     void applyRocketsLeft(const std::vector<std::vector<rockets::Stack>>& left);
-    bool buyGear(std::size_t stockIndex);
-    bool sellGear(std::size_t inventoryIndex);
+    // Shields, reactors and thrusters are made for the ship they are bought for.
+    virtual bool buyGear(std::size_t stockIndex, std::size_t forShip = 0);
+    virtual bool sellGear(std::size_t inventoryIndex);
+    // The trade screen's transfers: `count` units of a stock item bought, or of an inventory item sold. A unit is
+    // one weapon, mod or launcher, or one part or rocket of a stack.
+    virtual bool buyItems(std::size_t stockIndex, unsigned count);
+    virtual bool sellItems(std::size_t inventoryIndex, unsigned count);
+    // Puts `count` parts of an inventory stack into the voxels of the shield, reactor or thruster slot. The voxels
+    // that give way go back to the inventory: the weakest ones when upgrading, the strongest when downgrading.
+    virtual bool assignParts(std::size_t ship, int slot, std::size_t inventoryIndex, unsigned count);
+    // Moves rockets between the inventory and the ship's launcher (the bay holds LauncherCapacity spaces).
+    virtual bool loadRockets(std::size_t ship, std::size_t inventoryIndex, unsigned count);
+    virtual bool unloadRockets(std::size_t ship, std::size_t stack, unsigned count);
     // Fits the item to a hardpoint (slot), ShieldSlot or ReactorSlot; the old part returns to the inventory.
-    bool fitGear(std::size_t ship, int slot, std::size_t inventoryIndex);
+    virtual bool fitGear(std::size_t ship, int slot, std::size_t inventoryIndex);
     // Takes gear (what 0) or its mod (what 1) off a slot into the inventory; a reactor cannot be removed.
-    bool unfitGear(std::size_t ship, int slot, int what);
-    // Raises the hull grade: carries higher Mk gear and a bigger power budget.
-    bool refit(std::size_t ship);
+    virtual bool unfitGear(std::size_t ship, int slot, int what);
 
     // The bar: people looking for work. The list rotates every two years and differs by station; it
     // also holds crew rescued from wrecks (they ask for no fee).
@@ -297,9 +308,26 @@ public:
     std::uint32_t hireFee(const Offer& offer) const;
     // Pays the signing fee; the new crew member takes the first ship with an open place for the role,
     // or waits in the reserve.
-    bool hire(std::size_t offerIndex);
+    virtual bool hire(std::size_t offerIndex);
     // Sends a crew member away: from a ship, or (ship == ships().size()) from the reserve.
-    bool dismiss(std::size_t ship, std::size_t crewIndex);
+    virtual bool dismiss(std::size_t ship, std::size_t crewIndex);
+    // Moves somebody from the reserve (crew in the hold) to a place on the ship that is still open for their
+    // role. The player is a captain: the ship the player joins becomes the flagship that the player flies.
+    virtual bool assignCrew(std::size_t ship, std::size_t reserveIndex);
+    // Moves a crew member of the ship into the hold; they take a cargo space (the player does not).
+    virtual bool unassignCrew(std::size_t ship, std::size_t crewIndex);
+    // Why the fleet cannot leave the station (the player has no ship, or a ship lacks crew); empty if it can.
+    std::string undockProblem() const;
+    // Crew in the hold take one cargo space each; the player does not.
+    unsigned crewInHold() const;
+    // Faction membership: one at a time, joined at the bar of a base the faction owns, left for free.
+    // Members are welcome at the faction's bases and refused by its enemies.
+    FactionId membership() const { return m_world.member(m_player); }
+    FactionId barFaction() const;
+    bool canJoinFaction() const;
+    virtual bool joinFaction();
+    virtual bool leaveFaction();
+    static constexpr float JoinStanding = 20.0f;
     const std::vector<CrewMember>& crewReserve() const { return m_reserve; }
     // Ships that can leave the hangar: the flagship and every ship with a captain. These fight and
     // sail with the fleet; the others wait in the hangar.
@@ -315,20 +343,20 @@ public:
     const std::string& lootNote() const { return m_loot; }
 
     const std::vector<Job>& jobs() const { return m_jobs; }
-    bool acceptJob(std::uint32_t id);
+    virtual bool acceptJob(std::uint32_t id);
     unsigned activeJobs() const;
 
     const CombatBriefing* briefing() const { return m_briefing ? &*m_briefing : nullptr; }
-    void beginCombat();
+    virtual void beginCombat();
     // The fleet breaks off; only from the briefing.
-    void retreat();
+    virtual void retreat();
     // Settles the briefed fight without flying it; the whole fleet fights, no penalty.
-    void autoResolve();
+    virtual void autoResolve();
     // The enemy ships the combat layer has to spawn for the current briefing.
     std::vector<OwnedShip> hostileWave() const;
     // The flagship (first ship) is the one the player flies; allies are the other ships.
     void endCombat(bool flagshipAlive, unsigned alliesLeft, unsigned hostilesLeft);
-    void acknowledge();
+    virtual void acknowledge();
 
     // Joining another pilot's fight (the host decides who may). The session shows the combat view
     // without a briefing of its own; `endAssist` brings it back to the map.
@@ -342,13 +370,20 @@ public:
 
     // Testing shortcut: ends the running fight with a fixed result (a: 1 victory, 0 defeat). The
     // server only honours it when debug commands are enabled (host: VL_CONQUEST_DEBUG is set).
-    void debugEndCombat(bool victory);
+    virtual void debugEndCombat(bool victory);
+    // True while this session's own fight is running and can be ended early (not as a guest or assist).
+    bool canEndCombat() const { return m_mode == Mode::Combat && m_assist == Assist::None; }
+    // Ends the running fight now: the combat reports its current state and the campaign settles the rest
+    // (for now the enemy party counts as defeated). A replica asks the server; the host picks the request
+    // up through takeEndRequest().
+    virtual void requestEndCombat();
+    bool takeEndRequest() { const bool r = m_endRequested; m_endRequested = false; return r; }
     // Testing shortcut: adds credits (the server only honours it when debug commands are enabled).
-    void debugGrant(std::uint32_t credits);
+    virtual void debugGrant(std::uint32_t credits);
     void setDebugCommands(bool enabled) { m_debugCommands = enabled; }
     // The player's cheat settings: an invulnerable flagship in combat and unlimited funds (every purchase is
     // free). A replica sends them to the server when they change; the server reports them back in its state.
-    void setOptions(bool invulnerable, bool unlimitedFunds);
+    virtual void setOptions(bool invulnerable, bool unlimitedFunds);
     bool invulnerable() const { return m_invulnerable; }
     bool unlimitedFunds() const { return m_unlimitedFunds; }
     bool canAfford(std::uint32_t price) const { return m_unlimitedFunds || m_credits >= price; }
@@ -356,12 +391,62 @@ public:
 
     static const char* factionName(FactionId faction) { return conquest::factionName(faction); }
 
-private:
+protected:
+    // For ConquestReplica: an empty session that shows state it is given and runs no rules.
+    struct ReplicaTag {};
+    explicit ConquestSession(ReplicaTag);
+    // Moves the map on during update(): the authority ticks its world, a replica extrapolates.
+    virtual void advanceWorld(float deltaSeconds);
     void build();
     void resetPlayer();
     // A routed fleet in a shared campaign: the ships from before the fight, badly damaged, back at home.
     void recoverFleet();
-    bool send(const Command& command) const;
+    // Runs one decoded command on the authoritative session (see execute).
+    bool run(const cmd::Travel&);
+    bool run(const cmd::TravelTo&);
+    bool run(const cmd::Dock&);
+    bool run(const cmd::Undock&);
+    bool run(const cmd::Buy&);
+    bool run(const cmd::Sell&);
+    bool run(const cmd::BuyShip&);
+    bool run(const cmd::SellShip&);
+    bool run(const cmd::BuyGear&);
+    bool run(const cmd::SellGear&);
+    bool run(const cmd::AcceptJob&);
+    bool run(const cmd::BeginCombat&);
+    bool run(const cmd::Retreat&);
+    bool run(const cmd::AutoResolve&);
+    bool run(const cmd::Acknowledge&);
+    bool run(const cmd::Intercept&);
+    bool run(const cmd::Attack&);
+    bool run(const cmd::Escort&);
+    bool run(const cmd::LeaveContact&);
+    bool run(const cmd::Demand&);
+    bool run(const cmd::RansomCaptives&);
+    bool run(const cmd::FitGear&);
+    bool run(const cmd::UnfitGear&);
+    bool run(const cmd::BuyItems&);
+    bool run(const cmd::SellItems&);
+    bool run(const cmd::AssignParts&);
+    bool run(const cmd::LoadRockets&);
+    bool run(const cmd::UnloadRockets&);
+    bool run(const cmd::Hire&);
+    bool run(const cmd::Dismiss&);
+    bool run(const cmd::AssignCrew&);
+    bool run(const cmd::UnassignCrew&);
+    bool run(const cmd::JoinFaction&);
+    bool run(const cmd::LeaveFaction&);
+    bool run(const cmd::BuyRocket&);
+    bool run(const cmd::SellRocket&);
+    bool run(const cmd::MoveRocket&);
+    bool run(const cmd::JoinFight&);
+    bool run(const cmd::JoinEngagement&);
+    bool run(const cmd::Salvage&);
+    bool run(const cmd::Claim&);
+    bool run(const cmd::Options&);
+    bool run(const cmd::DebugGrant&);
+    bool run(const cmd::DebugEndCombat&);
+    bool run(const cmd::EndCombat&);
     float priceFactor(bool buying) const;
     void trade(float value);
     void updateView(float deltaSeconds);
@@ -373,6 +458,10 @@ private:
     std::uint32_t scaleReward(std::uint32_t reward) const;
     std::vector<std::size_t> fieldedIndices() const;
     void autoCrew();
+    // The first ship with an open place for the role, or ships().size().
+    std::size_t openPlace(std::uint8_t role) const;
+    // Makes sure the player serves somewhere: old data and a lost flagship leave the player in the hold.
+    void ensurePlayer();
     void refreshOffers();
     void payWages();
     void chargeYear();
@@ -411,11 +500,11 @@ private:
     std::vector<FleetOutcome> m_allyOutcomes;
     unsigned m_generation = 0;
     unsigned m_layoutRevision = 0;
-    CommandSink m_send;
     bool m_debugCommands = false;
     bool m_invulnerable = false, m_unlimitedFunds = false;
-    std::optional<std::int32_t> m_sentOptions;
+    bool m_virtualBase = false;
     std::optional<bool> m_forcedResult;
+    bool m_endRequested = false;
 
     std::uint32_t m_credits = 0;
     std::array<unsigned, GoodCount> m_cargo{};

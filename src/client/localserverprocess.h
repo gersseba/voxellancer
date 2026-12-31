@@ -5,6 +5,8 @@
 #include <filesystem>
 #include <string>
 
+#include "platform/childprocess.h"
+
 class LocalServerProcess {
 public:
     LocalServerProcess() = default;
@@ -26,10 +28,6 @@ public:
     const std::string& lastError() const;
 
 private:
-#ifdef _WIN32
-    void* m_processHandle = nullptr;
-#else
-    int m_processId = -1;
-#endif
+    platform::ChildProcess m_process;
     std::string m_lastError;
 };

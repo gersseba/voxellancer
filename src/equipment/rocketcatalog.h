@@ -49,7 +49,9 @@ float cooldownScale(unsigned launcherMk);
 float capacityBonus(unsigned launcherMk);
 // Price of a launcher of a Mk (follows gear::price).
 std::uint32_t launcherPrice(unsigned mk);
-// Rocket capacity of a hull archetype (the INI's archetype name) with a launcher of the given Mk.
+// Every launcher holds the same number of rocket spaces; a rocket takes 1 (barrage) to 5 (torpedo) of them.
+constexpr unsigned LauncherCapacity = 50;
+// Kept per hull archetype and Mk for callers; the capacity no longer depends on either.
 unsigned capacity(const std::string& archetype, unsigned launcherMk);
 // Whether the rocket fits the launcher.
 inline bool fires(unsigned launcherMk, const Type& rocket) { return launcherMk >= rocket.tier; }

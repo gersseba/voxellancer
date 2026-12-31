@@ -1,80 +1,190 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:bd85e9e7913cac49cd28d9a3bfcf1209bf8b75dd5f47861b9c0c11c7ef5c6bbf",
+  "pageVersion": "sha256:4e397aa012f6de3170105f3b568276051370a95a42ed558094ea6955c06b6f73",
   "claims": [
     {
       "id": "claim_7596200cd9a6412db2ee35e8b7dce247",
-      "statement": "CombatSpec and CombatRunner isolate scene setup and outcomes from campaign route, economy and reward policy.",
+      "statement": "The combat layer (CombatSpec/CombatRunner/CombatResult in src/combat/combat.h, with the CombatScenario BaseScenario subclass and combat::buildShip/formation helpers) is a self-contained encounter runner: a campaign or scenario supplies hostile and allied ships, AI settings, exit conditions and procedural cover, and reads back outcome, survivors, elapsed ticks and salvage; it knows nothing about credits, routes, economy or reward policy.",
       "evidence": [
         {
           "resource": "repo://src/combat/combat.cpp",
-          "version": "repo-file-v1:sha256:42f2fde6ca2b4555bd644926ea08da194411986f22dc0065702b5f15eccf9f23"
+          "version": "repo-file-v1:sha256:8bc75eb8ebfa2f29c25b3477f1644f8bfe3e2552fbd061b55b81017c64262cda"
         },
         {
           "resource": "repo://src/combat/combat.h",
-          "version": "repo-file-v1:sha256:2ca49c499e482786239ac56acf7a6327763848bc07403eb9063a850604499567"
-        }
-      ]
-    },
-    {
-      "id": "claim_e48dd6966e36427996a8d5c1eba83eaf",
-      "statement": "ContractsCampaign adapts ContractRun actions and status to the Campaign interface used by TcpServer; ContractRun owns loadouts and reward application.",
-      "evidence": [
-        {
-          "resource": "repo://src/campaign/contracts/contractrun.cpp#L1110-L1205",
-          "version": "repo-lines-v1:sha256:3cf5abee86e329c6e5a69661c4f273c08538c8e50bbeedf8e9cf2d76b688ed01:eyJzZWxlY3RlZExpbmVDb3VudCI6OTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyYjkxNmE5ZGU4MGFjMzkwMmY1YzFjYjU0OGU3OTViMGFmMTBkNTdlYmUyOGU2MmE5MmQ2NjBhOGQ1ZjJiNTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllMTFmMmRhMWNiYmE2NDFhYjgyNTBjZmZiYjkzMDRmNjQ0YTAzYmVlMWQxMDM3ZGNjZDI1MmUwZGMwZjY2OWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk5ZDI3Yjg5N2M1NWJiOWI5NmJiNDU2Y2FkMDc5NjkxYTZlMDJmNGUxZTlhMTEyNjIwYTJhOGI3OGRlMTUxNGYifQ"
+          "version": "repo-file-v1:sha256:4d8bd966c50486d92bb097e5df1becf957ba15d9aabe6bda4df82318268aecdd"
         },
         {
-          "resource": "repo://src/campaign/contracts/contractscampaign.cpp",
-          "version": "repo-file-v1:sha256:a6f3c1599989501274617d4c7d3bcf9ac09628eceb30857d0839702db87d5c38"
+          "resource": "repo://src/combat/combatscenario.h",
+          "version": "repo-file-v1:sha256:9a19fa4d19aed383af7f9dade5fcb22ac118f67557b13e73e0e95964faadd6cc"
+        },
+        {
+          "resource": "repo://src/combat/shipbuilder.h",
+          "version": "repo-file-v1:sha256:cec5c4586e27204941ddfdfca820bd0c8c82cbb9c3839c9da1616b9768155ca6"
         }
       ]
     },
     {
       "id": "claim_12301905bb194636acafa5be6a7b55ea",
-      "statement": "ConquestHost advances a one-player strategic session at fixed steps while connected and creates a separate authoritative combat arena with a temporary port.",
+      "statement": "ConquestHost advances the strategic session in fixed 1/30-second steps while the host player is connected and, when a session enters combat, creates a separate authoritative combat arena (a CombatInstance with its own world, SimulationSession and combat TcpServer) on an ephemeral port.",
       "evidence": [
         {
-          "resource": "repo://src/campaign/conquest/conquestarena.cpp#L35-L104",
-          "version": "repo-lines-v1:sha256:a9e56a0e418d87fdb1e9a0ce29395c5891b7e492686faa01a144a1fabefa2a3c:eyJzZWxlY3RlZExpbmVDb3VudCI6NzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmMjkyYjUxNTBhYjJhNDllMmIzMGM3MzY4YWJjYzM4ZThiNjBiN2JkNTQ5ZTg2NzcyZmNjYzMyZjM3ODQxMGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcyNGVmMjc0YjcyZDA5ZTYzZmVkNTg1NDk3MzRlMGU0Y2I2MTVmNTQ0OTVmNmU0Zjc0NzdmMzcwODMzNDZjYjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRmODY5MjFkODliZmVkY2I4ODA4NGIwMWJiY2VkYzBmOWMyZmY4Y2EzYTRkNmJkMDNmMzFlYzZlMzg4NDEwZmYifQ"
+          "resource": "repo://src/campaign/conquest/conquestarena.cpp#L48-L123",
+          "version": "repo-lines-v1:sha256:d8610df74f3250e5b1f9288da216c615584e48926f38a8d8eb45634323f214cf:eyJzZWxlY3RlZExpbmVDb3VudCI6NzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1ZjIyMzVmNzRiYjEyMTQ4NzIzYTRiZDdjYjdiNjYzZjY4YzgwMzdiYTRhYzYyNWZjMGM5MGY2NjgwYTk2Y2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI1Y2RhMmUwNDgxODg4MWIxZDY3NmE3NGIwOGQ2NWU3OGUzMTY5MTJhZWMxMmMxMzMwYTliOWJlYjBkYzVhNTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM2ZWM0NmE5NzE1ZmRlMTk1NmNmYTdjYTUwNjc1NGMwMzFiMzIzNTM1ZjFhYjBhZjU1ZTg2MDU3Yzc4N2U5ODQifQ"
         },
         {
-          "resource": "repo://src/campaign/conquest/conquesthost.cpp#L78-L190",
-          "version": "repo-lines-v1:sha256:4eb16d14d88f8e7858d4e8f1379ffb0b2382ef269a2e6131e0eb9525b266af1d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI5NDNlNjM5NzJhNjg4NTQyYTVjMzQ4ZGMzZTVlOThkYjA0ZmU5YTVlZDIxMGE3ODA0NWNjZjkxMzI0MjZkOTM3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIwZmM1ZDhlYzdkNTNhOTE5MzMyNTY2M2RjMGU3Y2JmYmQ4M2U4N2RmNzdlMWM5NjZiNjY1N2ZlNjU3ODQwZTBkIn0"
+          "resource": "repo://src/campaign/conquest/conquesthost.cpp#L435-L483",
+          "version": "repo-lines-v1:sha256:451afe9267ff2f000a5c72fd04072621159f8c6448511c1b3044dbb581da4ab0:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5OGRhMDZkMjU1ZDI3ZWRkNTNkMTNiNzA5NzkwZjkyOTk5NGJhZjMxYTE3NDdlYjgyZDdhMWIxYzdiMjZiYzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlkYTUzNDc4ZWRmZDAxMjlhOGUzZGYxYTkyMWRkNDJlOWY5OTkyYmYxMjZjYmU2OTFhZDY1MWFlMDU4NDM3ZDkifQ"
         }
       ]
     },
     {
       "id": "claim_09774038349b4e508592c81dce716a6b",
-      "statement": "ConquestArena waits for a client before simulation; a never-joined encounter preserves fleets, while a joined player's disconnect loses the flagship.",
+      "statement": "ConquestArena does not simulate before a player joins; a fight nobody joins within the time-out finishes with both fleets preserved (neverJoined, flagship counted alive), whereas a player who drops after joining is counted as having lost the flagship.",
       "evidence": [
         {
-          "resource": "repo://src/campaign/conquest/conquestarena.cpp#L66-L123",
-          "version": "repo-lines-v1:sha256:cb1c218dee107396935a41e210216d69582102a1fa22855208cdc200cc37a600:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY4MzBmZWQ5ZmYzYjMxMTUzYTJmYzUyNWFkMTBhZjIzYmQ1ZGUwNzVlZTBjMTdiNTk3ZTIyMTEyNzBkYWVjMjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI5YTcxYjRhY2ZmNDJlZTQ4MDFhZWUzODAxMzYwYTQ2NGU2NjkyOTViZjk2MWUzNTcxZjQ3ZWFiNTg5MWQwYmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmYzVkOGVjN2Q1M2E5MTkzMzI1NjYzZGMwZTdjYmZiZDgzZTg3ZGY3N2UxYzk2NmI2NjU3ZmU2NTc4NDBlMGQifQ"
+          "resource": "repo://src/campaign/conquest/conquestarena.cpp#L94-L148",
+          "version": "repo-lines-v1:sha256:80b8181209eca45915935d72cf8b1e6f7ef19dad8b1af7f23175c40893685d8c:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQwNmJkMTYyMmJhODY2ZDIxNTc3ZjM1ZDBjZjAzMjhjODUyMjVkMTY3Zjk1MGQyMTE2Njc4YmQxNGUyZjUyYjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNkNDQ1Nzg3MmFiNDgxNjAzYTQyNThhYTQ4NTdlNGExMDZmZjZjN2E1ZjMzMDY5ZjVjZjgyYjRmNzdjOGE4OGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRiZDhjNzUyZjc3NWVjNmQ2Yjc4ODk0ZWZkZTQ0ZGE1NzMwMDcyZDVjNWU1MDhmYjY1ZDc2NzkxY2RhNWI5NWIifQ"
         }
       ]
     },
     {
       "id": "claim_fab49dd5d2974c41ae285cd8d2faff92",
-      "statement": "ConquestHost uses versioned saves, connected-play autosaving and a temporary output file; invalid saves leave the newly built campaign and save errors are not consistently reported.",
+      "statement": "ConquestHost persists the campaign with a magic number and save version, autosaves when a player docks and every 30 seconds of connected play, writes through a temporary file renamed over the save, saves on destruction only if somebody played, and removes the save when the campaign is lost for good; an unreadable save leaves the newly built campaign and write or rename failures are not surfaced.",
       "evidence": [
         {
-          "resource": "repo://src/campaign/conquest/conquesthost.cpp#L17-L79",
-          "version": "repo-lines-v1:sha256:f4e7bf826c0823a2c49d31181e49e2cc1b612e27a26506c16c14c3050a78cef8:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3OThiZmY0NzcyZjA5MGRlNmM4Mjk0NmUwMDg0ZTUwOTg3MjdjOWJjNDBmNzdhNGI2MzViODZhNjQ0Mjg4YTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhNDE2MjgzMTRjMDI0YjZlNTUwN2FiMjljN2Q2ZTMzYzkyNTQ1NjM0ZGM2NzE4YjliZDY2ZjhhMzJjZThmMmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE1OWZkNTIyZjgzZTk3N2FjMWI3OGNkMzkwNWIwMTIxZjM4N2Y0YWZjNjQ1Yjk5NmY3NzZmNDBjNjcyZTg0MmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkwMmU3Njk3Nzk4N2I1ZTY1ZmI2ZTQxMzU4MGFjNWVkYWMxMWRmMWE3Mjc2ZjMzODg3ZDRhZTk1MzAwOWIxNDIifQ"
+          "resource": "repo://src/campaign/conquest/conquesthost.cpp#L17-L101",
+          "version": "repo-lines-v1:sha256:f02763fc18751891488730406e2ea47f7d45d8b0205bcb1551e816524cd4bb06:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmMDRkOTljMGY1ZDM1MjFmNjdmN2M1ODdkMjBkZDM1OTJhNTAyNGI5MDM1MjllMWU0Njg4NDRmN2ZhZTgxMzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM3NWFjYmQ4OGEzOGY5YzFiOWM5NWIwMzcxMjFmNGFiZmMyNDhjYTMxODM5MGI5ZGQ1NDA2M2RhZWY4OWI4YmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIyYWQwYmMwZWExMjQxOTNmYmY4NjFjZmFhYWIyNjE4ODgzOGVlY2QxYzU5Mjk1ZTRlYWFjNGE5MjU3OGNiOWUifQ"
         },
         {
-          "resource": "repo://src/campaign/conquest/conquesthost.cpp#L172-L190",
-          "version": "repo-lines-v1:sha256:9fd4a4401a0f3a471ae0d8b1f462509d1222bba5b8f3d4cb53d1ef4d2f7a932d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkzNDYyZDViZjMzNzFkMDc4YWMwNmNmNWRmYjcyZjc3ZGIyYTUwYWY5NzgyODk1MTEyOTc1ZThhNTE1YTMyOWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ5OTM1NmJmZDMxZTViNDY3ZDUxYzA2MGE5MGQ0MDNkYWQ4NTJjODAyMTZkYTkyY2FjYzExYjk4M2NiY2RjNmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmYzVkOGVjN2Q1M2E5MTkzMzI1NjYzZGMwZTdjYmZiZDgzZTg3ZGY3N2UxYzk2NmI2NjU3ZmU2NTc4NDBlMGQifQ"
+          "resource": "repo://src/campaign/conquest/conquesthost.cpp#L508-L544",
+          "version": "repo-lines-v1:sha256:be82a301a3e82b91ce92e8d67e15c8de8675c3bc9d695ed15ed8c0eb77ab3057:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkzNDYyZDViZjMzNzFkMDc4YWMwNmNmNWRmYjcyZjc3ZGIyYTUwYWY5NzgyODk1MTEyOTc1ZThhNTE1YTMyOWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ2ZGQ0Mzg1NWZkNzVhZTg3ZmJmN2QwMWMzYTRhNDRhODdhYTNhNzY0MTA5OTAzM2U3MDVjZTdmNjIzZWE1NjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmYzVkOGVjN2Q1M2E5MTkzMzI1NjYzZGMwZTdjYmZiZDgzZTg3ZGY3N2UxYzk2NmI2NjU3ZmU2NTc4NDBlMGQifQ"
         }
       ]
     },
     {
-      "id": "claim_35ac488e9ea34151b3a65fa6285e4454",
-      "statement": "The campaign boundary check keeps combat variant-neutral and restricts campaign includes to explicit integration seams.",
+      "id": "claim_463b25d345f641bb90c3f0ae31cf9787",
+      "statement": "ConquestWorld simulates the strategic solar system (orbiting nodes, sailing fleets, faction wars, treasuries, patrols and crime/heat) only while a player fleet is on the map; fleet meetings are auto-resolved with resolveBattle/LiveBattle unless a player is involved, in which case a PendingCombat locks both fleets until the played fight reports back via completeCombat or a time-out expires, and catchUp replays up to MaxAwaySeconds of idle time on load.",
       "evidence": [
         {
-          "resource": "repo://tools/check-contract-boundary.cmake",
-          "version": "repo-file-v1:sha256:46bf570c6eab3862198a2036063eaf0f40b41487d7e4f7bed01c2f8e83048cda"
+          "resource": "repo://src/campaign/conquest/conquestbattle.h",
+          "version": "repo-file-v1:sha256:5dce625829b258e93b030ffb4903cbb2e4fda725b476f47bf01b9ef4acdae11f"
+        },
+        {
+          "resource": "repo://src/campaign/conquest/conquestworld.cpp#L336-L410",
+          "version": "repo-lines-v1:sha256:9739858d55614180bf5ca617330114f8199d728324898ae3ecc1716082d6da2c:eyJzZWxlY3RlZExpbmVDb3VudCI6NzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhmMTM5NGU5NTk2YTg1NTdlZjAwMGZjMTBmMWVhNDI5MzkwOTlhNTUzOGJiYmUyOGQxOWNjNTlkMmE4OTljN2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwMjRlNDk2ZjhhNGZhNTIwZGRiNmIwYWMwNmVhM2NmZDZjNWQwZmEyOWViZDg3YzBiMWY0YWVkMzgyMGRlM2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImViZTBmOWYxNzU1N2FkMTU4MDg5NjlkZmY1OTU0N2Y1NmU3ZmU2MmE0MjdkMjgyYzdkNzZkNTY5MjE5MDAxMTEifQ"
+        },
+        {
+          "resource": "repo://src/campaign/conquest/conquestworld.h#L292-L411",
+          "version": "repo-lines-v1:sha256:8bda021eae6c10921021668f36f88b15fecb1559798ce334b55599f10e0b7d60:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlYWYyMmNmMDczMjU5MmMyNDcxNDFjYmU2MWVmYTExMDEyNjEyZjVhMzEyMmI5YWY5YmJhZjUyZjU3MjRkMTk0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzYmFiMjFiOWZlMjNhZmQxOTYxMzFmMjlmMTk4NDk4NzFlMDZhNWJiOGRlZDI3OTMwOGY4NzFlNGJiNzJmN2FjIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIzZjMwYzVkNTQ5MzZmYzdkY2IwZGJiYWRhYzY2NjNkMDA2MzI4Y2ZlNmQ5YjI0NDNhZWE1ZTQ4YTI3NzZkYTcwIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_ac7af0ce190b4206a3824d520ad59aa4",
+      "statement": "ConquestSession holds one player's fleet, credits, cargo, captives, equipment, crew and jobs and a mode machine (Map, Docked, Briefing, Combat, Report, Contact, Ended) in which the world only advances in Map mode; a briefing can be flown or auto-resolved, and endCombat settles the result (loot, jobs, Report or Ended mode, routed-fleet recovery in a shared campaign).",
+      "evidence": [
+        {
+          "resource": "repo://src/campaign/conquest/conquestsession.cpp#L577-L740",
+          "version": "repo-lines-v1:sha256:d797b49a2c5fa2885d458e73bdd9bef2414b47539e9ef95c2ca412dc84bc8ab0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTY0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI2YjViNjM2ZTk5MWZhOGIzOTJmODFlMGRlMjIwMTc3OTMwNTQ2MWJhNmJhOWRhZDNmNTgyODVlMmIyYzk0M2JiIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhYjE0Y2Y4MmE2ZmIxMDdmZTI1MWQ1ZTcyOGUxOGJmMWM1NWI1NDg5NmQ4ZTljZWZhZjg0OTAyMjdiMWRmNDAwIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIyYTFkZmM2NDkwNmY3YTE1YzNiYTY4N2I2Mjc4OGI0NmQyM2QzNzZmNjgyMmI2OWQ2MzY2NzYxYmQ4MzdjMmJiIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJkYWJmMjhmZGZlYTQ0MWM2NzRjNWVkNWExMWM2YWQ0ZGY3MmM3ZmY4OGZmYjNmNDA1Zjg5NGRkZjdjMmJjNWE1In0"
+        },
+        {
+          "resource": "repo://src/campaign/conquest/conquestsession.h#L35-L101",
+          "version": "repo-lines-v1:sha256:6ef630d6f22af879216358f780a7dff8a64a282657d05828525eae919ae78b88:eyJzZWxlY3RlZExpbmVDb3VudCI6NjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjIyY2YwNzMyNTkyYzI0NzE0MWNiZTYxZWZhMTEwMTI2MTJmNWEzMTIyYjlhZjliYmFmNTJmNTcyNGQxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEzYmZjMWE1OTcxYzhiZmRmYjBjZWY5MGQ1NzQxMjIzNzM0YTJhYTkwYjFkMmMzZmZhZmIyZTA4MDRjYzNkYmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY4Y2UzNTRiOTI5ZmQzZDQ2Yjg2OTVmMzI5NDRkYTU1MWI3ZTNmZmE2Mzk1YzZlYTliZDllNTE2ZjE2ZjNiOWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYxMDEyODNhZjgwNGNhMDE1YTIyYjhmODU3ZWJjMDM3MDY0MGYwMzAyZWNhYzYyMGQ3NjE0Y2RiMjRmNTFhM2MifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_00bc6ff971a6488fbe6d066bd2d5de18",
+      "statement": "ConquestHost runs the whole update loop per call (accept, per-peer receive of Hello/Ready/Command, detach, world steps, combat hand-off, then publish of layout on revision change and state every 0.05 s with command acknowledgements and the combat port, halted flag and join offers), keeps one session per greeted identity, and closes the link on a malformed message; runConquest in the server executable calls update in real time, waits up to two minutes for the first player and stops when the host has left.",
+      "evidence": [
+        {
+          "resource": "repo://src/campaign/conquest/conquesthost.cpp#L160-L348",
+          "version": "repo-lines-v1:sha256:7b1b3a8ae9e1fe05d13653168046d6768d29b15f2bb0043c555bda88e947dbcf:eyJzZWxlY3RlZExpbmVDb3VudCI6MTg5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlYTQxNjI4MzE0YzAyNGI2ZTU1MDdhYjI5YzdkNmUzM2M5MjU0NTYzNGRjNjcxOGI5YmQ2NmY4YTMyY2U4ZjJiIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIwMDhkMmIxZmJjODRjMWE1NjBjMGZiMGJiMmI1YWFkYzNiMWE5NGY5ODI0N2U4ZDYwOTUxNmU2MjJhZDE2ZmVhIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI1MGZlNTE5NDY4MjU3MDc5NWUxOTM5ZTgzZjFhOWM0YWYxNGE4NTZlNTU0MDBlMTA1MzU1YjZiNWE1YTFmYTZiIn0"
+        },
+        {
+          "resource": "repo://src/server/main.cpp#L495-L511",
+          "version": "repo-lines-v1:sha256:1d3385c4435936c55fb844d60738c363b91d53e784c260c437ccf518cd6cf80d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU4NmRhNmI0ZGNlZDNmYTI1NTdjMDVjZTE0MWM4OWI1YzJkODJlODgxYzRlYzZlNDc1NzM5OWZhMGU2MzU5M2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhN2E0YTQ0NDRiNzI4MjA5YTZlZWZhZWVmYWY4MTc4MTk0MDU5NmUwNDM2ZGIyODkxYTE4ODEzZmQyZTU0YjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjExOTllYWU4Y2U5OGNjZDg5NzM1MmFmZTk1MWE5OTljMGVmMDljNDkxNWRlNWNiMjE1ZDllYzUyYWQxZjcwZjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc0NjgyNGFlYTIyYThjYTljNzZkYWFiMWY4ODZhM2U0NzM4NjhkNmY2NjI1YzVjYWU4ZDAwYmExYjg5ZjdkYTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6329fe91793c4ab0b9752d584c366ddc",
+      "statement": "On the client, ConquestClient keeps a ConquestReplica (a ConquestSession subclass that runs no rules: actions become typed Commands sent to the host and the answer is the next state, with only the mode change predicted locally), and GamePlay presents the map (ui/conquestmap*) or docked station screens (ui/conqueststation.h) from the session's mode, joining a fight by connecting to the announced combat port.",
+      "evidence": [
+        {
+          "resource": "repo://src/campaign/conquest/conquestclient.h",
+          "version": "repo-file-v1:sha256:3dbef3f153a8f36a2f47f1b56ac6cd541629cb5dab32db10ae7a6bcdc88a4653"
+        },
+        {
+          "resource": "repo://src/campaign/conquest/conquestreplica.h",
+          "version": "repo-file-v1:sha256:47c30cac014b9e99b92ec81ce469a0f2ef78c65a5152fdbbfcbf8ba6526cb9fa"
+        },
+        {
+          "resource": "repo://src/campaign/conquest/ui/conquestmap.h",
+          "version": "repo-file-v1:sha256:3e83a95e0357b7da25277b78c8bb24a570cf1ac7d4fa777fd96fc48bfdd99ca7"
+        },
+        {
+          "resource": "repo://src/campaign/conquest/ui/conqueststation.h",
+          "version": "repo-file-v1:sha256:93b2e552ea0c19ce5e52ada7573b888f74b9820b6a7e38fa107e94b907b20390"
+        },
+        {
+          "resource": "repo://src/gamestate/gameplay/gameplay.cpp#L242-L348",
+          "version": "repo-lines-v1:sha256:e4a4df9ceeee0dbbfd7665aa83b8484b31ce0762e7acdcb7d6fa2a80f338884d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzOTlkZGM0NDQ5Y2UwOTU2MDYyNjQxZjMyZmM4YmZmOTU1NGZiNDY4NGRlZDgxZjZhOWM4OGU2MWEwOGNhYjJhIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIzMWZjMzViYzY0ZWFmMzgzZGYwYTA4MTQ5ZDhjMjhjMGQwOWNjMGM5OTY4NDM3YWUxMzg3ZGZkYTEwMzAzOTAxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJiZTkwZTg0YzU4ZTRmOTM1NzNlZTI0YWJlNDFhMDNiNzY4NjVkOWYwZWExZmYwM2UwMTg5NDFiY2QxMWEyMGM3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiMTA5OTM0YTAyMDUyOWZlMmMwYjgzOWUxZmJhNmRjNjFkMmFmZGNiZGQzNjdkZDFjMTgxZGQxMTZiZjQ5NjJkIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_ea6a31515c0f4c50a4bf1bba6771fdb0",
+      "statement": "RemoteCombatInstance moves a fight into a separate process over a loopback control link: the host launches the same executable with --combat-instance, sends the encoded plan (conquestarenaplan.h) and receives periodic status reports, so the campaign only ever sends messages to the fight and reads its latest reported state; a combat process that stops answering counts the fight as lost.",
+      "evidence": [
+        {
+          "resource": "repo://src/campaign/conquest/combatinstance.h",
+          "version": "repo-file-v1:sha256:3fe0e0f6a8cc03912f4d9b3b7a1b4a1e8eec747d3ee170c4b7226758f0289364"
+        },
+        {
+          "resource": "repo://src/campaign/conquest/conquestarenaplan.h",
+          "version": "repo-file-v1:sha256:016bf385acdfb1959c8143aac3fada7e6928438bb0eeed0e33bdf6ac717deb03"
+        },
+        {
+          "resource": "repo://src/campaign/conquest/remotecombat.cpp#L127-L383",
+          "version": "repo-lines-v1:sha256:92c54d3636ec22e510f959ba1cecc9011f6afb50a08b98d63fe7043e133a80d0:eyJzZWxlY3RlZExpbmVDb3VudCI6MjU3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlOGUxZTgzN2M5MzJjZTk4MmExNzA4NjhmMjcwYjE1MjM3ODc4YzlmNmRkY2Y1MDMyOWYzZTZiNjBmMDdhY2IzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxOWU3NjM1NWNmMTE5OTQ4MGMzZjk5ODM2YjE0ODZjODQxZDg5MWZhYWQ5MDRjNjA4ZTA5MzAyMmQzNzU3YWVlIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIwZmM1ZDhlYzdkNTNhOTE5MzMyNTY2M2RjMGU3Y2JmYmQ4M2U4N2RmNzdlMWM5NjZiNjY1N2ZlNjU3ODQwZTBkIn0"
+        },
+        {
+          "resource": "repo://src/campaign/conquest/remotecombat.h",
+          "version": "repo-file-v1:sha256:0767be45f61a02d36589be767c52d12e36101d5dfdf1edc97aa3c042e8ccadca"
+        }
+      ]
+    },
+    {
+      "id": "claim_31a37df04303455082985c885ae9bca7",
+      "statement": "ConquestBalance is the headless balance harness: it simulates whole worlds (simulateConquest) and scripted player progressions (simulateProgression over Swarm/Elite/Mixed/Steady spending policies) and reports fleet, treasury, economy and engagement statistics used by the server's conquest-balance scenario.",
+      "evidence": [
+        {
+          "resource": "repo://src/campaign/conquest/conquestbalance.h",
+          "version": "repo-file-v1:sha256:6c6a950fd5c06b5ac99e3e128f006e1ced7875f4401325862848577e84140d62"
+        },
+        {
+          "resource": "repo://src/server/main.cpp#L600-L613",
+          "version": "repo-lines-v1:sha256:d1c355aa6fb7ff4ea86749ff5c8bfd7025dd21d502da1107ac5344e1c7f7565e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlYmY1MzY0NDJiOTdmODRlMjNhMDg5ZjhkZWY2NzU5NDQ1YTlhODJkODlkNDdiYWE2MDU0OTU5NDViZmEzYmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZmNGQyZTgyOTJkYzc0MGFhNTFjNDRkMDU2NWZkYzZlMzcwZTA4MWZiNjI0ZDQ1OGUwM2Q5YTFmMDJiNzE0NDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRiZTllZjk5NmExMDk4ODgwNDg4NWYyZGI4NTcwYTljNzBkMDg0NzFiZmU0MTIwZTY5NDI4YWRiOTFjODViZjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRiZTllZjk5NmExMDk4ODgwNDg4NWYyZGI4NTcwYTljNzBkMDg0NzFiZmU0MTIwZTY5NDI4YWRiOTFjODViZjYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3885e3e7fcf64fa580c2ff80965ec77b",
+      "statement": "Focused tests cover the layers: test/combat/testcombat.cpp exercises the CombatRunner outcomes, abort, time limit, salvage, scenario AI/groups/listeners and ship handling; test/campaign/testconquest.cpp covers world timing, contacts, economy, crew, wars, save/load, replica and balance; test/campaign/testconquestnetwork.cpp drives host and client over real sockets including the lobby, command replication, world pausing, joining fights, per-player saves, join time-out and the remote combat process protocol.",
+      "evidence": [
+        {
+          "resource": "repo://test/campaign/testconquest.cpp",
+          "version": "repo-file-v1:sha256:ab42ba65aa2833d00431acd0b2b3a0b7f4ab2bb96e4bb46daea868a7a53f6917"
+        },
+        {
+          "resource": "repo://test/campaign/testconquestnetwork.cpp",
+          "version": "repo-file-v1:sha256:03b10c9c4a9f7c9c32832e69c67d025ff19a22ad7a6de1a6c1cd5b3f1e05a5ec"
+        },
+        {
+          "resource": "repo://test/combat/testcombat.cpp",
+          "version": "repo-file-v1:sha256:a61c06a23622ffb7721b17a74e1abbe7421ffc9948ec5ab6d3276bf3436cb233"
         }
       ]
     }

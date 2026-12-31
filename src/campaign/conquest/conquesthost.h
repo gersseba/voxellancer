@@ -11,7 +11,7 @@
 
 #include <SFML/Network/TcpListener.hpp>
 
-#include "conquestarena.h"
+#include "combatinstance.h"
 #include "conquestconnection.h"
 #include "conquestsession.h"
 
@@ -22,7 +22,7 @@ namespace conquest {
 // combat server this player flies in, 0 when there is none, and whether the world is halted by
 // somebody else's fight) and Lobby (who is connected, who is ready, whether the game has started).
 enum class Message : std::uint8_t { Hello = 0, Command = 1, Layout = 2, State = 3, Combat = 4, Lobby = 5, Ready = 6 };
-constexpr std::uint8_t ProtocolVersion = 17;
+constexpr std::uint8_t ProtocolVersion = 21;
 constexpr std::uint16_t DefaultMultiplayerPort = 27802;
 constexpr std::size_t MaxPlayers = 8;
 
@@ -46,6 +46,9 @@ public:
     ~ConquestHost();
 
     std::uint16_t port() const { return m_port; }
+    // Fights are run by a process of their own (this executable with --combat-instance) instead of in
+    // this one. If such a process cannot be started the fight runs here.
+    void setCombatProcess(std::string executable) { m_combatProcess = std::move(executable); }
     // The host (the only player of a single-player game) is connected.
     bool playerConnected() const;
     // True once the host has been connected and left again.
@@ -106,7 +109,8 @@ private:
     sf::TcpListener m_listener;
     std::uint16_t m_port = 0;
     std::vector<Peer> m_peers;
-    std::unique_ptr<ConquestArena> m_arena;
+    std::unique_ptr<CombatInstance> m_arena;
+    std::string m_combatProcess;
     ConquestSession* m_fighting = nullptr;
     bool m_allDocked = false;
     // The world waits while every pilot is docked or in a fight.

@@ -18,7 +18,8 @@ namespace {
         if (name.size() == 1 && name[0] >= '0' && name[0] <= '9') return GLFW_KEY_0 + (name[0] - '0');
         static const std::map<std::string, int> named{{"ENTER", GLFW_KEY_ENTER}, {"SPACE", GLFW_KEY_SPACE},
             {"TAB", GLFW_KEY_TAB}, {"UP", GLFW_KEY_UP}, {"DOWN", GLFW_KEY_DOWN}, {"ESC", GLFW_KEY_ESCAPE},
-            {"F2", GLFW_KEY_F2}};
+            {"F2", GLFW_KEY_F2}, {"F3", GLFW_KEY_F3}, {"LEFT", GLFW_KEY_LEFT}, {"RIGHT", GLFW_KEY_RIGHT},
+            {"BACKSPACE", GLFW_KEY_BACKSPACE}, {"PAGE_DOWN", GLFW_KEY_PAGE_DOWN}};
         const auto found = named.find(name);
         return found == named.end() ? -1 : found->second;
     }
@@ -77,7 +78,6 @@ std::map<std::string, std::string> UiScript::state(Game& game) const {
     result["offers"] = std::to_string(session->barOffers().size());
     result["fielded"] = std::to_string(session->fieldedShips().size());
     result["items"] = std::to_string(session->inventory().size());
-    if (!session->ships().empty()) result["grade0"] = std::to_string(session->ships()[0].grade);
     if (!session->ships().empty() && !session->ships()[0].weapons.empty())
         result["weapon0"] = std::to_string(session->ships()[0].weapons[0]);
     if (const auto fleet = session->playerFleet()) {

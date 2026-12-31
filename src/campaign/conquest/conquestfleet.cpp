@@ -12,20 +12,20 @@ namespace conquest {
 namespace {
     struct Power { const char* archetype; float power; };
     constexpr Power Powers[]{
-        {"Fighter", 1.0f}, {"Interceptor", 1.0f}, {"Gunship", 2.5f}, {"Corvette", 4.0f},
-        {"Frigate", 8.0f}, {"Cruiser", 20.0f}, {"Courier", 0.3f}, {"Freighter", 0.6f}, {"Miner", 0.4f}};
+        {"Fighter", 1.0f}, {"HeavyFighter", 2.3f}, {"Bomber", 2.3f}, {"Gunship", 4.0f}, {"Corvette", 8.0f},
+        {"Battleship", 25.0f}, {"Courier", 0.3f}, {"Freighter", 0.6f}, {"Miner", 0.4f}};
 
     struct Pick { const char* archetype; int weight; };
     using Recipe = std::vector<Pick>;
 
     const Recipe& recipeOf(Role role) {
-        static const Recipe police{{"Interceptor", 3}, {"Fighter", 3}, {"Gunship", 1}};
-        static const Recipe military{{"Fighter", 2}, {"Gunship", 2}, {"Corvette", 2}, {"Frigate", 1}, {"Cruiser", 1}};
+        static const Recipe police{{"Fighter", 3}, {"HeavyFighter", 2}, {"Gunship", 1}};
+        static const Recipe military{{"Fighter", 2}, {"HeavyFighter", 2}, {"Bomber", 1}, {"Gunship", 2}, {"Corvette", 2}, {"Battleship", 1}};
         static const Recipe trader{{"Freighter", 3}, {"Courier", 2}, {"Corvette", 1}};
         static const Recipe miner{{"Miner", 3}, {"Freighter", 1}};
-        static const Recipe raider{{"Fighter", 3}, {"Interceptor", 2}, {"Gunship", 2}, {"Corvette", 1}, {"Frigate", 1}};
-        static const Recipe smuggler{{"Courier", 3}, {"Interceptor", 1}, {"Freighter", 1}};
-        static const Recipe enforcer{{"Gunship", 2}, {"Corvette", 2}, {"Fighter", 2}, {"Frigate", 1}};
+        static const Recipe raider{{"Fighter", 3}, {"HeavyFighter", 2}, {"Gunship", 2}, {"Corvette", 1}, {"Bomber", 1}};
+        static const Recipe smuggler{{"Courier", 3}, {"Fighter", 1}, {"Freighter", 1}};
+        static const Recipe enforcer{{"Gunship", 2}, {"Corvette", 2}, {"Fighter", 2}, {"Bomber", 1}};
         switch (role) {
         case Role::Police: return police;
         case Role::Military: return military;
@@ -44,7 +44,11 @@ namespace {
     }
 }
 
-float shipPower(std::uint8_t hull) { return archetypePower(hullInfo(hull).archetype); }
+// A larger variant of a class is stronger: +25% per size step.
+float shipPower(std::uint8_t hull) {
+    const auto& info = hullInfo(hull);
+    return archetypePower(info.archetype) * (1.0f + 0.25f * static_cast<float>(info.variant - 1));
+}
 
 float fleetRating(const FleetShips& ships) {
     float rating = 0;
@@ -54,15 +58,24 @@ float fleetRating(const FleetShips& ships) {
 
 float fleetSpeedFactor(const FleetShips& ships) {
     if (ships.empty()) return 1.0f;
-    float slowest = 2.0f;
+    // The starting ship's maxSpeed is the reference; nothing is faster than map speed 10.
+    static const float reference = hullInfo(hullByKey("swift")).speed;
+    float slowest = 1.0f;
+    for (const auto& ship : ships) slowest = std::min(slowest, hullInfo(ship.hull).speed / reference);
+    return slowest / (1.0f + 0.05f * static_cast<float>(ships.size() - 1));
+}
+
+float fleetHandling(const FleetShips& ships) {
+    if (ships.empty()) return 1.0f;
+    float clumsiest = 2.0f;
     for (const auto& ship : ships) {
         const std::string archetype = hullInfo(ship.hull).archetype;
-        const float pace = archetype == "Interceptor" ? 1.1f : archetype == "Gunship" ? 0.9f
-            : archetype == "Corvette" ? 0.8f : archetype == "Miner" ? 0.75f : archetype == "Freighter" ? 0.7f
-            : archetype == "Frigate" ? 0.65f : archetype == "Cruiser" ? 0.5f : 1.0f;
-        slowest = std::min(slowest, pace);
+        const float handling = archetype == "Fighter" ? 1.2f : archetype == "Gunship" || archetype == "HeavyFighter" ? 0.9f
+            : archetype == "Corvette" || archetype == "Bomber" ? 0.8f : archetype == "Miner" ? 0.6f : archetype == "Freighter" ? 0.5f
+            : archetype == "Battleship" ? 0.3f : 1.0f;
+        clumsiest = std::min(clumsiest, handling);
     }
-    return slowest / (1.0f + 0.05f * static_cast<float>(ships.size() - 1));
+    return clumsiest / (1.0f + 0.03f * static_cast<float>(ships.size() - 1));
 }
 
 namespace {
@@ -71,8 +84,8 @@ namespace {
         switch (home) {
         case BaseType::Hub: return is("Freighter") || is("Courier") || is("Miner") ? 3 : 1;
         case BaseType::Yard: return is("Freighter") ? 2 : is("Gunship") ? 2 : 1;
-        case BaseType::Military: return is("Cruiser") ? 3 : is("Frigate") || is("Corvette") || is("Gunship") ? 2 : 1;
-        case BaseType::Settlement: return is("Miner") || is("Fighter") || is("Interceptor") ? 2 : 1;
+        case BaseType::Military: return is("Battleship") ? 3 : is("Bomber") || is("Corvette") || is("Gunship") ? 2 : 1;
+        case BaseType::Settlement: return is("Miner") || is("Fighter") || is("HeavyFighter") ? 2 : 1;
         default: return 1;
         }
     }
@@ -98,6 +111,9 @@ FleetShips composeFleet(FactionId faction, float budget, std::mt19937& random, B
                     }
             if (!options.empty() || !ships.empty()) break;
         }
+        // A faction whose roster has none of the classes the recipe asks for fields what it has.
+        if (options.empty() && ships.empty())
+            for (const auto hull : hulls) { options.push_back({hull, 1}); ++total; }
         if (options.empty()) break;
         int roll = static_cast<int>(random() % static_cast<unsigned>(total));
         for (const auto& option : options) {

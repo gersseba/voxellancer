@@ -12,6 +12,11 @@
 #include <glm/gtc/quaternion.hpp>
 
 #include "ai/basictasks/fighttask.h"
+#include "campaign/conquest/conquestcombatscenario.h"
+#include "campaign/conquest/conquestloadout.h"
+#include "combat/combat.h"
+#include "factions/factionmatrix.h"
+#include "factions/factionrelation.h"
 #include "ai/character.h"
 #include "ai/squad.h"
 #include "ai/squadlogic.h"
@@ -20,7 +25,6 @@
 #ifndef VOXELLANCER_HEADLESS_SERVER
 #include "player.h"
 #endif
-#include "resource/worldobjectbuilder.h"
 #include "utils/handle/handle.h"
 #include "voxel/voxel.h"
 #include "world/god.h"
@@ -82,84 +86,50 @@ namespace {
     }
 }
 
-LargeCombatScenario::LargeCombatScenario(
-    World& world,
-    int shipsPerTeam,
-    int squadSize
-) :
-    BaseScenario(world),
-    m_shipsPerTeam(shipsPerTeam),
-    m_squadSize(squadSize)
-{
-    validateShipsPerTeam(m_shipsPerTeam);
-    if (m_squadSize < 0 || m_squadSize > m_shipsPerTeam) {
-        throw std::invalid_argument(
-            "Benchmark squad size must be between 0 and the team size.");
-    }
-}
-
-void LargeCombatScenario::populateWorld() {
-    populateLargeCombat();
-}
-
-void LargeCombatScenario::populateLargeCombat() {
-    std::mt19937 generator(PlacementSeed);
-    std::normal_distribution<float> directionComponent(0.0f, 1.0f);
-    std::uniform_real_distribution<float> radiusDistribution(0.0f, 1.0f);
-    std::vector<Ship*> teams[2];
-    // The player fights on the blue side.
-    auto& factions = m_world->factionMatrix();
-    factions.getRelationToPlayer(factions.pirateFaction()).setFriendliness(-100);
-    const float clusterRadius = std::max(LargeCombatClusterRadius,
-        LargeCombatMinimumShipSpacing * std::sqrt(static_cast<float>(m_shipsPerTeam)));
-
-    for (int team = 0; team < 2; ++team) {
-        std::vector<glm::vec3> positions;
-        positions.reserve(m_shipsPerTeam);
-        for (int i = 0; i < m_shipsPerTeam; ++i) {
-            Ship* ship = WorldObjectBuilder("bolt", *m_world).buildShip();
-            const float yaw = team == 0 ? -glm::half_pi<float>() : glm::half_pi<float>();
-            const glm::vec3 position = randomClusterPosition(
-                team, generator, directionComponent, radiusDistribution, positions, clusterRadius);
-
-            positions.push_back(position);
-            ship->transform().setPosition(position);
-            ship->transform().setOrientation(glm::angleAxis(yaw, glm::vec3(0, 1, 0)));
-            ship->info().setName(team == 0 ? "benchmark_blue" : "benchmark_red");
-            ship->character()->setFaction(team == 0 ? factions.playerFaction() : factions.pirateFaction());
-            ship->info().setShowOnHud(false);
-            ship->info().setCanLockOn(false);
-
-            teams[team].push_back(ship);
-            m_world->god().scheduleSpawn(ship);
+namespace {
+    CombatSetup largeCombatSetup(World& world, int shipsPerTeam, int squadSize) {
+        validateShipsPerTeam(shipsPerTeam);
+        if (squadSize < 0 || squadSize > shipsPerTeam) {
+            throw std::invalid_argument(
+                "Benchmark squad size must be between 0 and the team size.");
         }
-    }
+        std::mt19937 generator(LargeCombatScenario::PlacementSeed);
+        std::normal_distribution<float> directionComponent(0.0f, 1.0f);
+        std::uniform_real_distribution<float> radiusDistribution(0.0f, 1.0f);
+        const float clusterRadius = std::max(LargeCombatClusterRadius,
+            LargeCombatMinimumShipSpacing * std::sqrt(static_cast<float>(shipsPerTeam)));
+        const ShipLoadout fit = conquest::stockLoadout("swift");
 
-    for (int team = 0; team < 2; ++team) {
-        std::vector<Handle<WorldObject>> targets;
-        for (Ship* target : teams[1 - team]) {
-            targets.push_back(target->handle<WorldObject>());
-        }
-        for (Ship* ship : teams[team]) {
-            ship->character()->setTask(std::make_shared<FightTask>(
-                ship->boardComputer(), targets));
-        }
-        if (m_squadSize > 0) {
-            for (int first = 0; first < m_shipsPerTeam; first += m_squadSize) {
-                const std::shared_ptr<Squad> squad = std::make_shared<Squad>();
-                const int end = std::min(first + m_squadSize, m_shipsPerTeam);
-                for (int member = first; member < end; ++member) {
-                    teams[team][member]->squadLogic()->joinSquad(squad);
-                }
+        // Blue fights as the allies, red as the hostiles: both teams are plain combat ships.
+        CombatSetup setup;
+        for (int team = 0; team < 2; ++team) {
+            std::vector<glm::vec3> positions;
+            positions.reserve(shipsPerTeam);
+            for (int i = 0; i < shipsPerTeam; ++i) {
+                CombatShipSetup ship;
+                ship.position = randomClusterPosition(
+                    team, generator, directionComponent, radiusDistribution, positions, clusterRadius);
+                positions.push_back(ship.position);
+                ship.loadout = fit;
+                ship.name = team == 0 ? "benchmark_blue" : "benchmark_red";
+                ship.side = team == 0 ? CombatSide::Ally : CombatSide::Hostile;
+                ship.yaw = team == 0 ? -glm::half_pi<float>() : glm::half_pi<float>();
+                ship.tracked = false;
+                ship.ai.archetype = AiArchetype::Fighter;
+                if (squadSize > 0) ship.squad = i / squadSize;
+                setup.ships.push_back(std::move(ship));
             }
         }
+        // The player flies the first blue ship; the rest of the team fights beside it.
+        if (world.hasPresentation()) {
+            setup.ships.front().side = CombatSide::Player;
+            setup.ships.front().position = glm::vec3(-200.0f, 0.0f, 0.0f);
+        }
+        return setup;
     }
+}
 
-#ifndef VOXELLANCER_HEADLESS_SERVER
-    if (m_world->hasPresentation()) {
-        Ship* playerShip = teams[0].front();
-        playerShip->transform().setPosition(glm::vec3(-200.0f, 0.0f, 0.0f));
-        m_world->player().setShip(playerShip);
-    }
-#endif
+LargeCombatScenario::LargeCombatScenario(World& world, int shipsPerTeam, int squadSize) :
+    CombatScenario(world, largeCombatSetup(world, shipsPerTeam, squadSize))
+{
 }

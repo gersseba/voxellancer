@@ -1,5 +1,6 @@
 #include "mover.h"
 #include "hullpenetration.h"
+#include "physics/impactfeel.h"
 #include "splash.h"
 #ifndef VOXELLANCER_HEADLESS_SERVER
 #include "voxeleffect/combateffects.h"
@@ -38,13 +39,14 @@
 
 namespace {
     // Pushes and turns the target by an impulse that acts at the point.
-    void applyImpulse(WorldObject& target, const glm::vec3& impulse, const glm::vec3& point) {
+    // spin scales how much of the push turns the target.
+    void applyImpulse(WorldObject& target, const glm::vec3& impulse, const glm::vec3& point, float spin = 1) {
         const auto old = target.physics().speed();
         const float radius = target.bounds().sphere(target.transform()).radius();
         const float inertia = target.physics().mass() * std::max(1.0f, radius * radius);
         target.physics().setSpeed(
             Speed(old.directional() + impulse / target.physics().mass(),
-                  old.angular() + glm::cross(point - target.position(), impulse) / inertia));
+                  old.angular() + glm::cross(point - target.position(), impulse) / inertia * spin));
     }
 }
 
@@ -294,6 +296,16 @@ void Mover::moveProfiledProjectile(Projectile &projectile, float deltaSec, unsig
             applyImpulse(*target, profile.mass * (remainingVelocity - nextVelocity), point);
             remainingVelocity = nextVelocity;
         };
+        // The push of a hit, by what it did: the harder the shot, the further the target is shoved along it.
+        const auto push = [&](float damage, float scale) {
+            const auto& feel = ImpactFeel::get();
+            const float mass = target->physics().mass();
+            if (profile.physical || mass <= 0 || scale <= 0 || damage < feel.minDamage) return;
+            auto impulse = glm::normalize(direction) * (damage * scale);
+            const float change = glm::length(impulse) / mass;
+            if (change > feel.maxPush) impulse *= feel.maxPush / change;
+            applyImpulse(*target, impulse, point, feel.spin);
+        };
         if (!m_world.worldLogic().canDamage(*target)) {
             stopped = true;
         } else if (contact.shield) {
@@ -301,6 +313,7 @@ void Mover::moveProfiledProjectile(Projectile &projectile, float deltaSec, unsig
             const float overflow = contact.shield->compensate(incoming);
             if (incoming > 0) target->components().noteShipHit(m_world.deltaSec());
             projectile.impactBudget = overflow / profile.shield;
+            push(incoming - overflow, ImpactFeel::get().shieldPush);
             if (incoming > overflow)
                 m_world.worldLogic().recordShieldHit(*target, contact.cell,
                     target->transform().inverseApplyTo(point), projectile.impactColor(), incoming - overflow);
@@ -308,6 +321,7 @@ void Mover::moveProfiledProjectile(Projectile &projectile, float deltaSec, unsig
             transferMomentum(stopped ? 0 : projectile.impactBudget);
         } else {
             const float budgetBefore = projectile.impactBudget;
+            push(profile.normal * budgetBefore, ImpactFeel::get().hullPush);
             m_world.worldLogic().recordProjectileImpact(projectile,point,-direction,target->transform().scale());
 #ifndef VOXELLANCER_HEADLESS_SERVER
             if (m_world.hasPresentation()) {

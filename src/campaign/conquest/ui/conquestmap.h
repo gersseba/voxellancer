@@ -26,6 +26,8 @@ public:
     bool mouse(int button, int action, glm::vec2 pointer, ConquestSession& session);
     // The mouse wheel zooms the map.
     void scroll(double offset, ConquestSession& session);
+    // The docked screen, made on first use.
+    ConquestStation& station();
 
 private:
     std::function<void()> m_engage;

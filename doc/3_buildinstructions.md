@@ -44,7 +44,10 @@ exit code. Options are passed as `-D<NAME>=<value>` before `-P`:
 | `GENERATOR` | CMake generator for a new build directory |
 | `VCPKG_ROOT` | vcpkg checkout, overriding discovery |
 | `SQUAD_SIZE` | 1–400, `MultiplayerLargeCombat` only |
+| `SUITE` | `all` (default), `client`, `campaign` or `combat`: build and run `all_tests`, `client_tests`, `campaign_server_tests` or `combat_server_tests` on their own, e.g. `-DSUITE=campaign` |
 | `ARGS` / `TEST_ARGS` | extra `;`-separated game or `all_tests` arguments, e.g. `-DTEST_ARGS=--only=Shield` |
+
+The test executables stop a hung run after `VL_TEST_TIMEOUT` seconds (default 600, 0 turns it off).
 
 vcpkg is located from `-DVCPKG_ROOT`, the `VCPKG_ROOT` or
 `VCPKG_INSTALLATION_ROOT` environment variables, the toolchain of an existing
@@ -270,7 +273,7 @@ build `all_tests` manually and run it from the repository root.
 `test/ui-scripts/` (default `conquest-smoke.txt`), saves frames as PNG in `/tmp/vlshots`
 and prints a PASS/FAIL log. It is driven by `VL_SCRIPT` and `VL_SHOT_DIR` (see
 `src/ui/uiscript.h` for the commands: `conquest`, `wait`, `key`, `click`, `expect`, `shot`,
-`dump`, `quit`) and does nothing when `VL_SCRIPT` is unset. Add a `wait 0.5` before a `shot`
+`dump`, `quit`; `test/ui-scripts/conquest-inventory.txt` captures the trade and armoury screens) and does nothing when `VL_SCRIPT` is unset. Add a `wait 0.5` before a `shot`
 so a frame is drawn after the previous command. It needs a display and takes a window focus.
 
 ## Headless server only

@@ -13,12 +13,17 @@ key D
 wait 1
 expect mode Docked
 shot 02_market
-# Buy 1 of the first good with Enter, then sell it with S.
+# Move the first good to the hold with a click and confirm with Enter, then sell it back the same way.
+click 0.2 0.29
+wait 0.3
+shot 03_trade_pending
 key ENTER
 wait 0.5
 expect cargoUsed 1
-shot 03_market_bought
-key S
+shot 03_trade_bought
+click 0.67 0.29
+wait 0.3
+key ENTER
 wait 0.5
 expect cargoUsed 0
 key 2
@@ -33,7 +38,7 @@ key 4
 wait 0.5
 expect tab 3
 shot 06_hangar
-key 6
+key 5
 wait 0.5
 expect tab 5
 shot 07_bar

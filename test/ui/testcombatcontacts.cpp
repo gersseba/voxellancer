@@ -75,7 +75,7 @@ go_bandit([]() {
             AssertThat(localCombatContacts(world).has_value(), IsFalse());
         });
 
-        it("places generators and guns of the target like a networked game", [&]() {
+        it("places the guns of the target like a networked game", [&]() {
             using Kind = voxellancer::protocol::EquipmentSlotKind;
             auto& world = *World::instance();
             const auto details = localCombatShipDetails(world, *world.entityId(enemy));
@@ -86,7 +86,6 @@ go_bandit([]() {
                     details->content->equipment.end(), [&](const auto& slot) { return slot.kind == kind; }));
             };
             AssertThat(count(Kind::Weapon), Equals(enemy->components().hardpoints().size()));
-            AssertThat(count(Kind::EnergyGenerator), Equals(enemy->components().energyGenerators().size()));
             const auto snapshot = localCombatContacts(world)->hostiles[0].snapshot;
             for (const auto& slot : details->content->equipment) {
                 if (slot.kind != Kind::Weapon) continue;

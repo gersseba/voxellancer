@@ -7,6 +7,7 @@
 #include <glow/ref_ptr.h>
 
 #include "etc/contextdependant.h"
+#include "voxel/voxellighting.h"
 
 
 namespace glow {
@@ -23,6 +24,8 @@ class VoxelMesh;
 
 class VoxelRenderer : public ContextDependant {
 public:
+    // The lighting for the next prepareDraw only; afterDraw returns to the classic lighting.
+    void setLighting(const VoxelLighting& lighting);
     void prepareDraw(const Camera& camera, bool withBorder = true);
     void draw(VoxelCluster& cluster, glm::vec3 visualOffset = glm::vec3(0));
     void afterDraw();
@@ -42,6 +45,9 @@ protected:
     glow::Uniform<glm::mat4>* m_modelMatrixUniform;
     glow::Uniform<float>* m_emissivenessUniform;
     glow::Uniform<float>* m_fadeUniform;
+    glow::Uniform<float>* m_roundnessUniform;
+    glow::Uniform<glm::vec3>* m_centerUniform;
+    VoxelLighting m_lighting;
 
     static std::weak_ptr<VoxelRenderer> s_instance;
 

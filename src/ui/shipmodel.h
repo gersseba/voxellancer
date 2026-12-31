@@ -8,10 +8,13 @@
 
 // The voxels of a model file for presenting it outside of the world: colours, weapon mounts and extent.
 struct ShipModel {
+    // What a voxel is to the outfitter of a ship.
+    enum class Part : uint8_t { Hull, Mount, Shield, Energy, Thruster, Crew };
     struct Voxel {
         glm::ivec3 cell;
         uint32_t color;      // Paint, 0xRRGGBB.
         uint32_t functional; // Colour of the voxel's role, see data/voxels.ini.
+        Part part = Part::Hull;
     };
 
     std::vector<Voxel> voxels;
