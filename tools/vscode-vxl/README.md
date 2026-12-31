@@ -6,9 +6,10 @@ running `tools/ship-designs.py`.
 
 ## Install
 
-From this folder, with Node.js installed:
+From this folder, with Node.js and CMake installed:
 
 ```sh
+cmake -E make_directory ../../build
 npm run package
 code --install-extension ../../build/vxl-viewer.vsix
 ```

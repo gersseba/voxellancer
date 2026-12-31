@@ -26,7 +26,7 @@ weapon range.
 The local simulation pauses while the console is open. Edits apply live;
 **SAVE GUN** persists only the selected gun across restart/reload.
 Unsaved edits are discarded on restart and do not change a remote server. See the
-[developer armory guide](../README.md#weapon-test-range).
+[developer armory guide](11_developer_tools.md#weapon-test-range).
 
 Catalog guns come in two kinds. Drilling guns (heavy autocannon, railgun) keep
 **PROPAGATION RADIUS**, **DEGREES** and **FRACTION**: leftover damage after a

@@ -39,6 +39,7 @@ exit code. Options are passed as `-D<NAME>=<value>` before `-P`:
 | `MODE` | `Test` (default) or `Run` |
 | `RUN` | `StartServer`, `StartClient` (default for `Run`), `LocalServer`, `ShieldShowcase`, `AiComparison`, `WeaponRange`, `LocalLargeCombat`, `MultiplayerLargeCombat` |
 | `CONFIG` | `Release` (default) or `Debug` |
+| `LTO` | `ON` for a production build with link-time optimization (Windows, `Release`). The game runs faster, but every rebuild takes longer, so it uses its own `-lto` build directory. For a manual CMake build, pass `-DVOXELLANCER_LTO=ON` |
 | `BUILD_DIR` | build directory; defaults to `build/macos` on macOS and `build/agent-vcpkg-stable` elsewhere (an existing `build/agent-vcpkg-vs<N>-stable` is reused on Windows) |
 | `GENERATOR` | CMake generator for a new build directory |
 | `VCPKG_ROOT` | vcpkg checkout, overriding discovery |
@@ -271,3 +272,31 @@ and prints a PASS/FAIL log. It is driven by `VL_SCRIPT` and `VL_SHOT_DIR` (see
 `src/ui/uiscript.h` for the commands: `conquest`, `wait`, `key`, `click`, `expect`, `shot`,
 `dump`, `quit`) and does nothing when `VL_SCRIPT` is unset. Add a `wait 0.5` before a `shot`
 so a frame is drawn after the previous command. It needs a display and takes a window focus.
+
+## Headless server only
+
+To build the server without graphical or audio dependencies, disable the
+client and vcpkg's default `client` feature:
+
+```powershell
+cmake -S . -B build/server-headless `
+  -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
+  -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON `
+  -DVOXELLANCER_BUILD_CLIENT=OFF
+cmake --build build/server-headless --config Release
+```
+
+This builds the server, `server_tests`, and `protocol_tests`; `all_tests` is
+not configured. `protocol_tests` links no graphics, audio, or networking
+libraries and is also available as a target in the standard configuration.
+
+Run the server from the repository root, for example with a battle scenario
+that waits for two players:
+
+```powershell
+.\build\server-headless\Release\voxellancer-server.exe --scenario battle --listen-port 27801 --target-players 2
+```
+
+`--target-players` accepts 1 to 16. Without it, the scenario starts
+immediately. Connect graphical clients with `voxellancer -multiplayer-client`;
+give a second one `-benchmark-client-id client-2`.

@@ -23,7 +23,7 @@ or use an existing ship's geometry as the new design.
   `<name>.ini` and the text design `design.md`. Older ships have `reference.png`
   and `generation.json` instead; leave those as they are. Do not overwrite or
   replace existing ships or change scenarios unless requested.
-- Review `README.md`'s voxel CSV section, `data/voxels.ini`,
+- Review the voxel CSV section of `doc/10_ship_authoring.md`, `data/voxels.ini`,
   `tools/ship-designs.py`, comparable `data/worldobjects/ships/*/*.ini` files, and
   `src/resource/worldobjectbuilder.cpp`. The current source and data are
   authoritative if conventions change.
@@ -68,7 +68,7 @@ into the design before changing the model.
 ## 3. Build and iterate the voxel ship
 
 - Author an original 3D model in `data/worldobjects/ships/<name>/<name>.vxl`, following the
-  current typed format documented in `README.md` (author as CSV or via `write_cluster`, stored as `.vxl`; `ship-designs.py pack` converts). `#TGRRGGBB` stores one
+  current typed format documented in `doc/10_ship_authoring.md` (author as CSV or via `write_cluster`, stored as `.vxl`; `ship-designs.py pack` converts). `#TGRRGGBB` stores one
   type, group and independent visual RGB per cell; `#00000000` is empty.
   Avoid black hull cells that encode as empty. Maintain separate functional
   and visual colors; consult `data/voxels.ini` for the functional mapping.
