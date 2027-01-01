@@ -39,6 +39,8 @@ public:
     void stopAll();
 
     static SoundManager* current();
+    // Silences everything for this run, whatever the audio settings say. Call before sounds are created.
+    static void silence();
 
 
 protected:
@@ -64,5 +66,6 @@ protected:
     bool muted(Category category) const;
 
     static SoundManager* s_current;
+    static bool s_silenced;
 };
 

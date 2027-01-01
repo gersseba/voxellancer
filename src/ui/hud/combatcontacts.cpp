@@ -11,10 +11,8 @@
 #include "property/property.h"
 #include "simulation/entitystate.h"
 #include "voxel/specialvoxels/hardpointvoxel.h"
-#include "voxel/voxelaimselection.h"
 #include "voxel/voxelclusterbounds.h"
 #include "world/world.h"
-#include "worldobject/helper/hardpointaimhelper.h"
 #include "worldobject/ship.h"
 #include "worldobject/worldobjectcomponents.h"
 #include "worldobject/worldobjectinfo.h"
@@ -31,19 +29,14 @@ std::string combatContactName(const std::string& definitionKey) {
         Property<std::string>::get(definitionKey + ".general.contactName", "ENEMY");
 }
 
-std::optional<glm::vec3> combatLeadPoint(const std::vector<CombatGun>& guns,
-    const EntitySnapshot& own, const EntitySnapshot& target, const CombatShipDetails& targetDetails) {
-    if (!targetDetails.content) return std::nullopt;
-    VoxelAimSelection selection(targetDetails.center);
-    for (const auto& voxel : targetDetails.content->voxels) selection.consider(voxel.cell);
-    if (!selection.cell()) return std::nullopt;
-    const glm::vec3 targetPoint = targetDetails.cellPosition(target, *selection.cell());
+std::optional<HardpointAimHelper::Intercept> combatLead(const std::vector<CombatGun>& guns,
+    const EntitySnapshot& own, const EntitySnapshot& target, const glm::vec3& offset) {
     for (const auto& gun : guns) {
-        const auto point = HardpointAimHelper::interceptPoint(gun.muzzle, targetPoint,
-            target.directionalVelocity - own.directionalVelocity,
+        const auto hit = HardpointAimHelper::intercept(gun.muzzle, target.position, offset,
+            target.directionalVelocity - own.directionalVelocity, target.angularVelocity,
             gun.speed, gun.lifetime, gun.range, gun.spawnOffset);
-        if (point && glm::dot(glm::normalize(*point - gun.muzzle), gun.direction) >=
-            std::cos(gun.fieldOfAim)) return point;
+        if (hit && glm::dot(glm::normalize(hit->point - gun.muzzle), gun.direction) >=
+            std::cos(gun.fieldOfAim)) return hit;
     }
     return std::nullopt;
 }

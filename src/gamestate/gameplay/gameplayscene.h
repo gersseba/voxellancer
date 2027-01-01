@@ -12,7 +12,6 @@
 #include <glm/glm.hpp>
 
 #include "display/scene.h"
-#include "geometry/voxelray.h"
 
 #include "property/property.h"
 
@@ -34,6 +33,7 @@ class HudOverlay;
 #include "ui/hud/combatcontacts.h"
 #include "ui/hud/combathud.h"
 #include "ui/hud/combattargets.h"
+#include "ui/hud/leadaim.h"
 class TuningModel;
 namespace conquest { class ConquestMap; class ConquestSession; }
 #include "voxeleffect/combateffects.h"
@@ -62,8 +62,8 @@ public:
     bool closeEquipment();
     bool virtualBaseVisible() const;
     void applyDeveloperConfiguration();
-    // The target whose lead cue is under the crosshair; firing then leads it.
-    std::optional<voxellancer::protocol::EntityId> leadTarget() const;
+    // The enemy voxel under the crosshair that firing then leads, picked as set by gameplay.aimMode.
+    std::optional<LeadAim> leadAim() const;
     void openVirtualBase();
     // Applies a changed fit by restarting the practice range with it.
     void closeVirtualBase(bool apply);
@@ -107,12 +107,14 @@ protected:
     std::unordered_set<std::uint64_t> m_pendingRemoteContentKeys;
     bool m_remotePreviewWasActive = false;
     bool m_remoteContentSyncNeeded = true;
-    struct LeadCue {
+    // The selected target where the shots will meet it, as last drawn.
+    struct LeadGhost {
         voxellancer::protocol::EntityId actor;
         voxellancer::protocol::EntityId target;
-        glm::vec3 point;
+        HullPose pose;
     };
-    mutable std::optional<LeadCue> m_leadCue;
+    mutable std::optional<LeadGhost> m_leadGhost;
+    mutable HullOutline m_ghostOutline;
     struct ShieldSurfaceCache {
         const VoxelCluster* cluster = nullptr;
         std::uint64_t voxelRevision = 0;
@@ -126,7 +128,14 @@ protected:
     // Sources of the combat HUD: server snapshots in a networked game, otherwise the local world.
     std::optional<CombatContacts> combatContacts() const;
     std::optional<CombatShipDetails> combatShipDetails(voxellancer::protocol::EntityId id) const;
-    std::vector<CombatGun> combatGuns(const CombatContact& own, const CombatShipDetails& details) const;
+    std::vector<CombatGun> combatGuns(const CombatContact& own) const;
+    // The live hull of a contact and a number that changes with its shape.
+    struct ContactHull {
+        const VoxelCluster* cluster = nullptr;
+        std::uint64_t revision = 0;
+    };
+    ContactHull contactHull(voxellancer::protocol::EntityId id) const;
+    void drawLeadGhost(const Camera& camera, const CombatContact& target, CombatHudFrame& frame) const;
     void drawCombatContacts(const Camera& camera) const;
     void drawTargetModules(const Camera& camera, const voxellancer::protocol::EntitySnapshot& target,
         const CombatShipDetails& details, const glm::vec2& legend) const;

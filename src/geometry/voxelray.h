@@ -7,11 +7,6 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 
-struct CrosshairAim {
-    glm::vec3 point;
-    bool hitVoxel;
-};
-
 // The ray direction is normalized in world space; the returned distances are world units.
 inline std::optional<glm::vec2> voxelRayInterval(const glm::vec3& origin,
     const glm::vec3& direction, const glm::vec3& position,

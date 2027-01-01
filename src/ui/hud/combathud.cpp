@@ -131,6 +131,20 @@ std::optional<voxellancer::protocol::EntityId> CombatHud::contactAt(
 }
 namespace { constexpr float OwnShipOverlapRange = 40.0f; }
 
+void CombatHud::drawAim(const CombatHudFrame& frame) {
+    const glm::vec3 color(0.56f, 0.95f, 1.0f);
+    // Single lines are too thin to see, more so with supersampling.
+    constexpr float Step = 0.0013f; // Of the clip space height.
+    std::vector<glm::vec2> shifted(frame.ghost.size());
+    for (const glm::vec2 offset : {glm::vec2(0, 0), glm::vec2(1, 0), glm::vec2(-1, 0), glm::vec2(0, 1), glm::vec2(0, -1)}) {
+        std::transform(frame.ghost.begin(), frame.ghost.end(), shifted.begin(), [&](const glm::vec2& point) {
+            return point + offset * glm::vec2(Step / m_aspect, Step);
+        });
+        m_painter.lines(shifted, glm::vec4(color, frame.ghostOpacity));
+    }
+    if (frame.aimed) m_painter.brackets(*frame.aimed, 0.018f, color);
+}
+
 void CombatHud::drawMarkers(const CombatHudFrame& frame) {
     for (const auto& contact : frame.contacts) {
         const bool selected = frame.selected && *frame.selected == contact.id;
@@ -255,6 +269,7 @@ void CombatHud::drawOwnStatus(const CombatHudShip& own) {
 void CombatHud::draw(const CombatHudFrame& frame) {
     m_painter.draw([&]() {
         m_aspect = m_painter.aspect();
+        drawAim(frame);
         drawMarkers(frame);
         drawList(frame);
         drawPanel(frame);

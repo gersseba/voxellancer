@@ -37,6 +37,10 @@ bool CommandLineParser::showIntro() const {
     return !isSet("nointro");
 }
 
+bool CommandLineParser::mute() const {
+    return isSet("mute");
+}
+
 bool CommandLineParser::serverPreview() const {
     return isSet("server-preview");
 }
@@ -89,6 +93,7 @@ void CommandLineParser::checkHelp() {
         glow::debug("  -fullscreen  fullscreen mode");
         glow::debug("  -stereo      stereo rendering");
         glow::debug("  -nointro     [dev] don't show the intro");
+        glow::debug("  -mute        start without any sound; saved settings stay as they are");
         glow::debug("  -server-preview  show interpolated snapshots from 127.0.0.1:27800");
         glow::debug("  -multiplayer-client  connect a visible client to 127.0.0.1:27801");
         glow::debug("  Default: main menu");

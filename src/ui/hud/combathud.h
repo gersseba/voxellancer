@@ -37,6 +37,9 @@ struct CombatHudFrame {
     std::optional<voxellancer::protocol::EntityId> selected;
     CombatHudShip own;
     std::optional<CombatHudShip> target;
+    std::vector<glm::vec2> ghost; // Lines in clip space: the target's outline where shots will meet it.
+    float ghostOpacity = 1.0f;
+    std::optional<glm::vec2> aimed; // Crosshair position while the guns lead what is under it.
 };
 
 // Unified combat HUD: target brackets and edge arrows, enemy list, ship status panel and own
@@ -74,6 +77,7 @@ private:
         float width, bool right = false);
     void brackets(glm::vec2 center, float halfHeight, glm::vec3 color);
     void arrow(glm::vec2 position, float size, glm::vec3 color);
+    void drawAim(const CombatHudFrame& frame);
     void drawMarkers(const CombatHudFrame& frame);
     void drawList(const CombatHudFrame& frame);
     void drawPanel(const CombatHudFrame& frame);

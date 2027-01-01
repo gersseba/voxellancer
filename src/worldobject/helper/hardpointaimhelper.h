@@ -1,6 +1,7 @@
 #pragma once
 
 #include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
 #include <optional>
 
 
@@ -16,7 +17,20 @@ class WorldObject;
 class HardpointAimHelper {
 public:
     HardpointAimHelper(Hardpoint* hardpoint, WorldObject* targetObject,
-        bool accountForSpawnOffset = false, bool aimAtVoxel = false);
+        bool accountForSpawnOffset = false, bool aimAtVoxel = false,
+        const std::optional<glm::ivec3>& cell = std::nullopt); // Or the survivor nearest to it; default: nearest the center.
+
+    struct Intercept {
+        glm::vec3 point;
+        float time;
+    };
+    // Meets a point that sits at the offset from the center of a moving, turning target.
+    static std::optional<Intercept> intercept(const glm::vec3& muzzle,
+        const glm::vec3& center, const glm::vec3& offset, const glm::vec3& relativeVelocity,
+        const glm::vec3& angularVelocity, float speed, float lifetime, float range,
+        float spawnOffset = 0.0f);
+    // The world space turn of a target within the time.
+    static glm::quat rotationIn(const glm::vec3& angularVelocity, float time);
     static std::optional<glm::vec3> interceptPoint(const glm::vec3& muzzle,
         const glm::vec3& targetPosition, const glm::vec3& relativeVelocity,
         float speed, float lifetime, float range, float spawnOffset = 0.0f);
@@ -35,6 +49,9 @@ public:
 
 
 protected:
+    static std::optional<float> interceptTime(const glm::vec3& muzzle,
+        const glm::vec3& targetPosition, const glm::vec3& relativeVelocity,
+        float speed, float lifetime, float range, float spawnOffset);
     float bulletTravelTime(const glm::vec3& point);
     glm::vec3 targetPositionIn(float deltaSec);
     float bulletSpeedInDirection(const glm::vec3& direction);
@@ -49,6 +66,8 @@ protected:
     glm::vec3 m_hardpointPosition;
 
     glm::vec3 m_targetPosition;
+    glm::vec3 m_targetOffset{0.0f}; // Of the aimed voxel from the target's center.
+    glm::vec3 m_targetAngularSpeed{0.0f};
     glm::vec3 m_targetSpeed;
 
     float m_bulletSpeed;

@@ -254,15 +254,15 @@ fewer hits; judge outcomes and hull damage alongside contact rates.
 
 The AI computes lead per gun using its muzzle position, projectile speed,
 lifetime, and range. A slow plasma mortar generally needs more lead than a
-fast railgun against the same crossing target. The player's HUD shows one
-gun's lead as a cue, aimed at a surviving voxel near the target's center of
-mass rather than empty space. Firing on the marker requests
-[a separate intercept for each gun](../src/worldobject/worldobjectcomponents.cpp),
-computed by the server in networked play. Guns without a valid shot do not
-fire; manual aiming away from the marker still uses one crosshair point.
-This baseline does not cover mixed-speed loadouts or the player aiming
-experience with them. Lead assumes constant velocity and the current hull
-orientation; subsequent acceleration or rotation can still cause a miss.
+fast railgun against the same crossing target. The player's crosshair picks a
+hull voxel, on the lead ghost or on the ship itself (`gameplay.aimMode`, see
+[leadaim.h](../src/ui/hud/leadaim.h)). Firing requests
+[a separate intercept for each gun](../src/worldobject/worldobjectcomponents.cpp)
+to that voxel, computed by the server in networked play, so mixed-speed
+loadouts converge on it. The ghost is drawn for the first gun that can reach
+the target. Guns without a valid shot do not fire; manual aiming away from the
+target still uses one crosshair point. Player lead assumes constant velocity
+and turn rate; subsequent acceleration can still cause a miss.
 
 ### Suggested pilot presets
 

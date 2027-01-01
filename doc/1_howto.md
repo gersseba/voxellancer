@@ -163,7 +163,7 @@ that are loaded the same way. See doc/13_inventory_concept.md.
 
 Conquest fights use a unified combat HUD. Every enemy has red corner brackets
 (an arrow on the screen edge when off screen); the selected enemy has larger
-amber brackets or arrow, a name/distance label and the lead cue for aiming.
+amber brackets or arrow, a name/distance label and the lead ghost for aiming.
 The bottom-left list shows enemies by distance with hull bars, the bottom-right
 panel renders the selected enemy's ship in role colours (red voxels are already
 destroyed) with hull and shield, and the bottom-centre bars show your shield,
@@ -178,11 +178,17 @@ destroyed target passes the selection to the nearest remaining enemy.
   Empty-space fire converges at the shortest equipped gun range; a nearer
   voxel under the crosshair takes priority, excluding your own ship. Gun
   limits, obstacles, projectile lifetime, and movement may prevent a hit.
-  Otherwise, line up the lead marker before firing and each gun will lead the target
-  independently. A cyan `+` marks the lead point of your selected target and
-  changes to `(+)` when you are lined up. The cue aims near the
-  center of mass at a surviving hull voxel; sudden movement or rotation can
-  still make a shot miss. The first run's
+  To hit a moving enemy, pick the part of the ship you want to hit. Every gun
+  then computes its own lead to that voxel, so guns of different projectile
+  speeds all meet it; guns that cannot reach it hold fire. Cyan brackets around
+  the crosshair show that a voxel is picked. **Settings > Gun aiming** chooses how:
+  - **Lead ghost** (default): a cyan outline of the selected target shows where
+    your shots will meet it, including its turn. Aim at a part of the outline to
+    hit that part of the ship.
+  - **Aim at ship**: point at the ship itself, selected or not, and the guns
+    lead for you.
+  Aiming slightly beside the hull still counts (`gameplay.aimMargin`, degrees).
+  Sudden changes of course can still make a shot miss. The first run's
   opening attack also shows a lead-alignment prompt and an energy reminder.
 * Right Mouse - click to select target / hold to change direction
 * M - market at a base; free mouse cursor during flight
@@ -228,6 +234,7 @@ only for debugging:
 	  -fullscreen  fullscreen mode
 	  -stereo      stereo rendering
 	  -nointro     skip the intro
+	  -mute        start without any sound; saved settings stay as they are
 	  -server-preview  connect to a local authoritative server
 	  -multiplayer-client  connect to the server on 127.0.0.1:27801
 	  -local-singleplayer  start a local authoritative battle server (or benchmark)

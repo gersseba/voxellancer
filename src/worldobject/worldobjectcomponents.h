@@ -2,7 +2,10 @@
 
 #include <list>
 #include <memory>
+#include <optional>
 #include <vector>
+
+#include <glm/glm.hpp>
 
 #include "equipment/enginepower.h"
 #include "equipment/gear.h"
@@ -95,7 +98,10 @@ public:
      */
     void fireAtPoint(const glm::vec3& point, bool checkFriendlyFire);
     void fireGunsAtCrosshair(const glm::vec3& point, bool checkFriendlyFire);
-    void fireGunsWithLead(WorldObject& target, bool checkFriendlyFire);
+    // Every gun computes its own intercept, so guns of different speeds all meet the same voxel:
+    // the given one (or the survivor nearest to it), otherwise the one nearest the center of mass.
+    void fireGunsWithLead(WorldObject& target, bool checkFriendlyFire,
+        const std::optional<glm::ivec3>& cell = std::nullopt);
 
     // The rocket launcher mount: a bay of rockets fired from the ship's nose, the target optional.
     // launchRocket fires the next rocket in inventory order (false while cooling down or empty);
@@ -162,7 +168,7 @@ private:
 
 protected:
     void fireGuns(const glm::vec3& point, WorldObject* leadTarget, bool checkFriendlyFire,
-        bool compensateVelocity = false);
+        bool compensateVelocity = false, const std::optional<glm::ivec3>& leadCell = std::nullopt);
     WorldObject* m_worldObject;
 
     std::list<std::shared_ptr<EngineSlot>> m_engineSlots;

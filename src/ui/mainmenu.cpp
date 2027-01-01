@@ -31,6 +31,8 @@ namespace {
         {"Antialiasing","vfx","antialiasing","Smooth jagged edges. SSAA costs more GPU time than FXAA.",
             {{"ssaa","SSAA"},{"fxaa","FXAA"},{"none","Off"}}},
         {"Flight HUD","vfx","drawhud","Show aiming, target and flight status overlays.",{}},
+        {"Gun aiming","gameplay","aimMode","Lead ghost: aim at an outline of the target drawn where your shots will meet it. Aim at ship: point at the ship itself and the guns lead for you.",
+            {{"GHOST","Lead ghost"},{"DIRECT","Aim at ship"}}},
         {"Invulnerability","general","playerShipUndestroyable","Prevent the player ship from being destroyed.",{}},
         {"Unlimited funds (Conquest)","general","unlimitedFunds","Make Conquest purchases free.",{}},
         {"Music","audio","musicEnabled","Enable background music.",{}},

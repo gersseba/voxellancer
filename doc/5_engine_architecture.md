@@ -235,7 +235,7 @@ simulation and network polling on the same thread.
 The transport is an SFML TCP stream. TCP provides reliable, ordered delivery;
 there is no separate unreliable snapshot channel. Each application frame has a
 four-byte little-endian payload length followed by a packet with protocol
-version 39 and a message-type byte. There is no version negotiation: peers with
+version 40 and a message-type byte. There is no version negotiation: peers with
 different protocol versions reject each other's packets.
 
 On connection, the server assigns a generation-protected entity ID for a ship,
@@ -265,16 +265,19 @@ The fire point is an offset in ship-relative axes, measured in world units
 independently of mesh scale. The client sends changed aim while firing, even
 without a new snapshot. For manual fire, the server transforms the point using
 its current ship pose. The client raycasts through the crosshair against
-non-owner voxels, choosing the nearest voxel within the shortest equipped gun
+non-owner voxels (bullets in flight excepted), choosing the nearest voxel within the shortest equipped gun
 range, or the range itself when the ray is clear. Manual fire compensates each
 profiled gun for inherited shooter velocity when an intercept is possible.
-When no nearer voxel is under the crosshair and it is lined up with the lead marker, the client instead
-sets `FireWithLead` alongside `FirePrimary` and sends the cue's generational
-target ID. The server resolves that target and computes one intercept per gun
+When the crosshair picks an enemy voxel (`GamePlayScene::leadAim`, on the lead
+ghost or on the ship itself as set by `gameplay.aimMode`), the client instead
+sets `FireWithLead` alongside `FirePrimary`, sends the generational target ID
+and puts the voxel's cell in `firePoint`. The server resolves that target and
+cell, or the surviving voxel nearest to it, and computes one intercept per gun
 from current simulation state; missing or ineligible targets do not fall back
 to manual fire. Hardpoint aiming limits, cooldowns, line-of-fire checks, and
 collisions remain authoritative.
-Non-finite, zero, and more-than-10,000-unit fire points are rejected.
+Non-finite and more-than-10,000-unit fire points are rejected, as are zero ones
+without `FireWithLead`.
 
 Remote solo and co-op clients use existing weapon-fire, shield-hit, and
 voxel-damage events for combat audio. The mixer combines cues from the same

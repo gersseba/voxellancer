@@ -197,6 +197,8 @@ go_bandit([]() {
             AssertThat(encodeInputCommand(command, packet), IsFalse());
             command.buttons |= FirePrimary;
             AssertThat(encodeInputCommand(command, packet), IsTrue());
+            command.firePoint = glm::vec3(0); // A cell of the target, not a direction.
+            AssertThat(encodeInputCommand(command, packet), IsTrue());
             command.target = EntityId{2, 0};
             AssertThat(encodeInputCommand(command, packet), IsFalse());
             command.target = {};

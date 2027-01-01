@@ -62,6 +62,7 @@
 #include "world/helper/effecteventqueue.h"
 #include "factions/factionmatrix.h"
 #include "world/world.h"
+#include "worldobject/helper/hardpointaimhelper.h"
 #include "worldobject/ship.h"
 #include "world/worldlogic.h"
 #include "worldobject/worldobjectcomponents.h"
@@ -1122,7 +1123,6 @@ go_bandit([]() {
             InputCommand command{1};
             command.tick = session.tickIndex();
             command.buttons = FirePrimary | FireWithLead;
-            command.firePoint = glm::vec3(-60, 0, -300); // Not the assisted aim.
             command.target = pilots[1];
             ++command.target.generation;
             AssertThat(session.submitInputCommand(pilots[0], command), Equals(InputCommandResult::Queued));
@@ -1134,6 +1134,7 @@ go_bandit([]() {
             VoxelAimSelection selection(target.transform().center());
             for (const auto& entry : target.voxelMap()) selection.consider(entry.first);
             AssertThat(selection.cell().has_value(), IsTrue());
+            command.firePoint = glm::vec3(*selection.cell());
             const glm::vec3 targetStart = target.transform().applyTo(glm::vec3(*selection.cell()));
             const glm::vec3 targetVelocity = target.physics().speed().directional();
             ++command.sequence;
@@ -1159,6 +1160,78 @@ go_bandit([]() {
             }
             AssertThat(directions.size(), Equals(std::size_t(2)));
             AssertThat(glm::distance(directions[0], directions[1]) > 0.02f, IsTrue());
+        });
+
+        it("brings guns of every speed to the chosen voxel of a crossing and turning target", []() {
+            using namespace voxellancer::protocol;
+            loadSimulationData();
+            World::reset(false);
+            WorldResetGuard resetGuard;
+            auto& world = *World::instance(World::Mode::Server);
+            const auto pilots = createPilots(world, 2);
+            auto& shooter = *world.worldObject(pilots[0]);
+            auto& target = *world.worldObject(pilots[1]);
+            const glm::quat forward(1, 0, 0, 0);
+            shooter.updateTransformAndGeode(glm::vec3(0), forward);
+            target.updateTransformAndGeode(glm::vec3(0, 0, -250), forward);
+            // The voxel farthest from the center turns the most.
+            glm::ivec3 cell(0);
+            float farthest = -1;
+            for (const auto& entry : target.voxelMap()) {
+                const float distance = glm::distance(glm::vec3(entry.first), target.transform().center());
+                if (distance > farthest) { farthest = distance; cell = entry.first; }
+            }
+            AssertThat(farthest > 2.0f, IsTrue());
+            SimulationSession session(world);
+            InputCommand command{0};
+            command.buttons = FirePrimary | FireWithLead;
+            command.firePoint = glm::vec3(cell);
+            command.target = pilots[1];
+            auto& mounts = shooter.components().hardpoints();
+            std::set<float> speeds;
+            std::set<WorldObject*> seen;
+            for (const char* gun : {"pulselaser", "heavyautocannon", "plasmamortar", "kineticrailgun"}) {
+                for (const auto& mount : mounts) mount->setWeapon(nullptr);
+                mounts.front()->setWeapon(std::shared_ptr<Weapon>(WeaponBuilder(gun).build()));
+                shooter.components().refillWeaponEnergy();
+                shooter.updateTransformAndGeode(glm::vec3(0), forward);
+                target.updateTransformAndGeode(glm::vec3(0, 0, -250), forward);
+                shooter.physics().setSpeed(Speed(glm::vec3(-10, 0, 0), glm::vec3(0)));
+                target.physics().setSpeed(Speed(glm::vec3(40, 5, 0), glm::vec3(0.3f, 1.0f, 0)));
+                const auto turn = target.physics().speed().angular();
+                const auto move = target.physics().speed().directional();
+                const glm::vec3 center = target.position();
+                const glm::vec3 offset = target.transform().applyTo(glm::vec3(cell)) - center;
+                ++command.sequence;
+                command.tick = session.tickIndex();
+                AssertThat(session.submitInputCommand(pilots[0], command), Equals(InputCommandResult::Queued));
+                session.advance(SimulationTickRunner::TickDurationSeconds);
+
+                bool fired = false;
+                for (auto* object : world.worldObjects()) {
+                    if (object->objectType() != WorldObjectType::Bullet || !seen.insert(object).second) continue;
+                    fired = true;
+                    const auto velocity = object->physics().speed().directional();
+                    const auto spawn = object->position() -
+                        velocity * static_cast<float>(SimulationTickRunner::TickDurationSeconds);
+                    const float speed = Property<float>(
+                        Property<std::string>(std::string(gun) + ".general.bullet").get() + ".general.speed").get();
+                    speeds.insert(speed);
+                    float closest = std::numeric_limits<float>::infinity(), impact = 0;
+                    for (float time = 0; time < 1.2f; time += 0.0005f) {
+                        const glm::vec3 voxel = center + move * time +
+                            HardpointAimHelper::rotationIn(turn, time) * offset;
+                        const float distance = glm::distance(spawn + velocity * time, voxel);
+                        if (distance < closest) { closest = distance; impact = time; }
+                    }
+                    const float scatter = glm::length(velocity) * impact * std::tan(glm::radians(Property<float>(
+                        Property<std::string>(std::string(gun) + ".general.bullet").get() + ".impact.scatter", 0.0f).get()));
+                    AssertThat(impact > 0.1f, IsTrue());
+                    AssertThat(closest < 0.3f + scatter, IsTrue());
+                }
+                AssertThat(fired, IsTrue());
+            }
+            AssertThat(speeds.size() >= 3, IsTrue());
         });
 
         it("hits a hollow stationary hull with assisted fire instead of shooting through its center", []() {

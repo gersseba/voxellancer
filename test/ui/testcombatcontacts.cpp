@@ -11,8 +11,12 @@
 #include "player.h"
 #include "property/propertydirectory.h"
 #include "property/propertymanager.h"
+#include "equipment/weapons/bullet.h"
 #include "resource/worldobjectbuilder.h"
 #include "ui/hud/combatcontacts.h"
+#include "ui/hud/leadaim.h"
+#include "utils/aimer.h"
+#include "voxel/voxel.h"
 #include "world/god.h"
 #include "world/world.h"
 #include "worldobject/helper/hardpointaimhelper.h"
@@ -94,19 +98,48 @@ go_bandit([]() {
             }
         });
 
+        it("leads the enemy under the crosshair past bullets in flight, but not past other objects", [&]() {
+            auto& world = *World::instance();
+            const auto id = *world.entityId(enemy);
+            const glm::vec3 eye(0, 0, 60);
+            const glm::vec3 cell = enemy->transform().applyTo(glm::vec3(enemy->voxelMap().begin()->first));
+            const Ray ray = Ray::fromTo(eye, cell);
+            Aimer aimer(own);
+            const LeadAim lead{id, enemy->voxelMap().begin()->first};
+            const auto between = [&](WorldObject* object) {
+                object->transform().setPosition(glm::mix(eye, cell, 0.7f));
+                world.god().scheduleSpawn(object);
+                world.god().spawn();
+            };
+            AssertThat(aimer.aim(ray).hitVoxel, IsTrue());
+            AssertThat(aimer.aim(ray).object, Equals(id));
+            AssertThat(lead.goesBefore(aimer.aim(ray)), IsTrue());
+            between(WorldObjectBuilder("pulselaser_bullet", world).buildBullet());
+            AssertThat(aimer.aim(ray).object, Equals(id));
+            auto* rock = new WorldObject();
+            rock->addVoxel(new Voxel(glm::ivec3(0), 0xffffff, 1, 100));
+            between(rock);
+            AssertThat(aimer.aim(ray).hitVoxel, IsTrue());
+            AssertThat(aimer.aim(ray).object == id, IsFalse());
+            AssertThat(lead.goesBefore(aimer.aim(ray)), IsFalse());
+            AssertThat((LeadAim{id, {}, true}.goesBefore(aimer.aim(ray))), IsTrue());
+        });
+
         it("leads a moving target like the guns do, with tuned guns too", [&]() {
             auto& world = *World::instance();
-            enemy->physics().setSpeed(Speed({8, 0, 0}, {0, 0, 0}));
-            const auto lead = [&]() {
+            enemy->physics().setSpeed(Speed({8, 0, 0}, {0, 0.5f, 0}));
+            const glm::ivec3 cell = enemy->voxelMap().begin()->first;
+            const auto lead = [&]() -> std::optional<glm::vec3> {
                 const auto contacts = localCombatContacts(world);
-                return combatLeadPoint(localCombatGuns(*own), contacts->own.snapshot,
-                    contacts->hostiles[0].snapshot,
-                    *localCombatShipDetails(world, contacts->hostiles[0].snapshot.id));
+                const auto& target = contacts->hostiles[0].snapshot;
+                const auto hit = combatLead(localCombatGuns(*own), contacts->own.snapshot, target,
+                    enemy->transform().applyTo(glm::vec3(cell)) - target.position);
+                return hit ? std::optional<glm::vec3>(hit->point) : std::nullopt;
             };
             const auto expected = [&]() {
                 for (const auto& mount : own->components().hardpoints()) {
                     if (!mount->weapon()) continue;
-                    HardpointAimHelper helper(mount.get(), enemy, true, true);
+                    HardpointAimHelper helper(mount.get(), enemy, true, true, cell);
                     if (helper.isHittable() && mount->inFieldOfAim(helper.point()))
                         return std::optional<glm::vec3>(helper.point());
                 }
@@ -114,7 +147,7 @@ go_bandit([]() {
             };
             const auto before = lead();
             AssertThat(before.has_value(), IsTrue());
-            AssertThat(before->x > enemy->position().x + 0.1f, IsTrue());
+            AssertThat(before->x > enemy->transform().applyTo(glm::vec3(cell)).x + 0.1f, IsTrue());
             AssertThat(glm::distance(*before, *expected()) < 1e-2f, IsTrue());
             for (const auto& mount : own->components().hardpoints()) {
                 if (auto* gun = dynamic_cast<Gun*>(mount->weapon().get())) gun->setBulletSpeed(gun->bulletSpeed() * 2);

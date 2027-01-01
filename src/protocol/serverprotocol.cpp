@@ -214,7 +214,8 @@ bool validInputCommand(const InputCommand& command) {
         std::isfinite(command.firePoint.x) &&
         std::isfinite(command.firePoint.y) &&
         std::isfinite(command.firePoint.z) &&
-        glm::dot(command.firePoint, command.firePoint) > 1e-8f &&
+        // A led target cell may be the grid origin; a point to fire at needs a direction.
+        (targetRequired || glm::dot(command.firePoint, command.firePoint) > 1e-8f) &&
         glm::dot(command.firePoint, command.firePoint) <=
             MaxFirePointDistance * MaxFirePointDistance &&
         (command.buttons & ~ValidInputButtons) == 0 &&

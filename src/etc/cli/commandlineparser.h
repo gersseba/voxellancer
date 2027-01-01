@@ -16,6 +16,7 @@ public:
     bool stereoView() const;
     bool fullScreen() const;
     bool showIntro() const;
+    bool mute() const;
     bool serverPreview() const;
     bool multiplayerClient() const;
     bool localSingleplayer() const;

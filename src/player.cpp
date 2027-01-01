@@ -11,6 +11,7 @@
 #include "gamestate/gameplay/gameplay.h"
 
 #include "ui/hud/hud.h"
+#include "ui/hud/leadaim.h"
 
 #include "utils/aimer.h"
 #include "utils/safenormalize.h"
@@ -70,12 +71,13 @@ HUD& Player::hud() {
     return *m_hud;
 }
 
-void Player::fire(WorldObject* leadTarget) {
+void Player::fire(const std::optional<LeadAim>& lead) {
     if (ship()) {
         const Ray crosshair = Ray::fromTo(cameraHead().position(), m_hud->crosshairPosition());
         const auto aim = m_aimer->aim(crosshair);
-        if (!aim.hitVoxel && leadTarget)
-            m_ship->components().fireGunsWithLead(*leadTarget, false);
+        WorldObject* target = lead ? m_world.worldObject(lead->target) : nullptr;
+        if (target && lead->goesBefore(aim))
+            m_ship->components().fireGunsWithLead(*target, false, lead->cell);
         else
             m_ship->components().fireGunsAtCrosshair(aim.point, false);
     }

@@ -233,7 +233,8 @@ void SimulationSession::applyInputCommands(std::uint64_t tick) {
             if ((command->buttons & FirePrimary) != 0) {
                 if ((command->buttons & FireWithLead) != 0) {
                     if (auto* target = m_world.worldObject(command->target))
-                        ship->components().fireGunsWithLead(*target, false);
+                        ship->components().fireGunsWithLead(*target, false,
+                            glm::ivec3(glm::round(command->firePoint)));
                 } else {
                     ship->components().fireGunsAtCrosshair(
                         ship->position() + ship->orientation() * command->firePoint, false);

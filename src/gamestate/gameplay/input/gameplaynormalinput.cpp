@@ -27,6 +27,7 @@
 #include "input/windowfocus.h"
 
 #include "ui/hud/hud.h"
+#include "ui/hud/leadaim.h"
 
 #include "utils/safenormalize.h"
 
@@ -184,9 +185,8 @@ void GamePlayNormalInput::applyUpdates() {
         m_gamePlay.running().remotePreviewActive();
 
     if (firePrimary && !remotePreviewActive) {
-        const auto target = m_gamePlay.scene().leadTarget();
         // fire checks for existence of ship
-        m_gamePlay.world().player().fire(target ? m_gamePlay.world().worldObject(*target) : nullptr);
+        m_gamePlay.world().player().fire(m_gamePlay.scene().leadAim());
     }
     m_fireUpdate = false;
 

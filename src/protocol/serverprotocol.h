@@ -16,7 +16,7 @@
 namespace voxellancer {
 namespace protocol {
 
-constexpr std::uint8_t ProtocolVersion = 39;
+constexpr std::uint8_t ProtocolVersion = 40;
 constexpr std::size_t EntityIdPacketSize = 10;
 constexpr std::size_t InputCommandPacketSize = 52;
 constexpr float MaxFirePointDistance = 10000.0f;
@@ -236,6 +236,7 @@ struct InputCommand {
     std::uint16_t buttons = 0;
     EntityId target;
     // Ship-relative axes in world units, independent of steering and mesh scale.
+    // With FireWithLead it is the cell of the target that every gun leads instead.
     glm::vec3 firePoint{0.0f, 0.0f, -1000.0f};
 
     bool operator==(const InputCommand& other) const;

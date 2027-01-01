@@ -127,13 +127,14 @@ void WorldObjectComponents::fireGunsAtCrosshair(const glm::vec3& point, bool che
     fireGuns(point, nullptr, checkFriendlyFire, true);
 }
 
-void WorldObjectComponents::fireGunsWithLead(WorldObject& target, bool checkFriendlyFire) {
+void WorldObjectComponents::fireGunsWithLead(WorldObject& target, bool checkFriendlyFire,
+    const std::optional<glm::ivec3>& cell) {
     if (&target != m_worldObject && target.info().canLockOn())
-        fireGuns(glm::vec3(0), &target, checkFriendlyFire);
+        fireGuns(glm::vec3(0), &target, checkFriendlyFire, false, cell);
 }
 
 void WorldObjectComponents::fireGuns(const glm::vec3& point, WorldObject* leadTarget,
-    bool checkFriendlyFire, bool compensateVelocity) {
+    bool checkFriendlyFire, bool compensateVelocity, const std::optional<glm::ivec3>& leadCell) {
     if (m_hardpoints.empty()) return;
     // Rotate after spending, not empty attempts, so recharge timing cannot starve the same mount.
     const float energyBefore = m_weaponEnergy;
@@ -144,7 +145,7 @@ void WorldObjectComponents::fireGuns(const glm::vec3& point, WorldObject* leadTa
         if (hardpoint->weapon()) {
             Gun& gun = dynamic_cast<Gun&>(*hardpoint->weapon().get());
             if (leadTarget) {
-                HardpointAimHelper aim(hardpoint.get(), leadTarget, true, true);
+                HardpointAimHelper aim(hardpoint.get(), leadTarget, true, true, leadCell);
                 if (aim.isHittable()) gun.fireAtPoint(aim.point(), checkFriendlyFire);
             } else if (compensateVelocity) {
                 const auto aim = HardpointAimHelper::interceptPoint(
