@@ -658,23 +658,66 @@ void GamePlayScene::drawEffectPreview() const {
     });
 }
 
-std::optional<voxellancer::protocol::EntityId> GamePlayScene::leadTarget() const {
-    if (!m_leadCue || !m_combatContacts || m_leadCue->actor != m_combatContacts->own.snapshot.id ||
-        m_gamePlay.freecamActive() || !Property<bool>("vfx.drawhud")) {
-        return std::nullopt;
+GamePlayScene::ContactHull GamePlayScene::contactHull(voxellancer::protocol::EntityId id) const {
+    if (!m_gamePlay.running().remotePreviewActive()) {
+        const WorldObject* object = m_gamePlay.world().worldObject(id);
+        return object ? ContactHull{object, object->voxelRevision()} : ContactHull{};
     }
+    const auto proxy = m_remoteVoxelProxyIndex.find(remoteEntityKey(id));
+    return proxy != m_remoteVoxelProxyIndex.end() && proxy->second->cluster
+        ? ContactHull{proxy->second->cluster.get(), proxy->second->geometryRevision} : ContactHull{};
+}
+
+namespace {
+    HullPose hullPose(const voxellancer::protocol::EntitySnapshot& ship, const VoxelCluster& hull) {
+        return {ship.position, ship.orientation, ship.scale, hull.transform().center()};
+    }
+}
+
+std::optional<LeadAim> GamePlayScene::leadAim() const {
+    if (!m_combatContacts || m_gamePlay.freecamActive()) return std::nullopt;
     auto& player = m_gamePlay.world().player();
-    // Both the cue and the crosshair are tested as viewing directions.
     const glm::vec3 origin = player.cameraHead().position();
-    const glm::vec3 cue = m_leadCue->point - origin;
-    const glm::vec3 crosshair = player.hud().crosshairPosition() - origin;
-    const float alignment = glm::dot(cue, crosshair);
-    constexpr float cosTolerance = 0.9997f; // About 1.4 degrees.
-    if (alignment > 0 && alignment * alignment >=
-        cosTolerance * cosTolerance * glm::dot(cue, cue) * glm::dot(crosshair, crosshair)) {
-        return m_leadCue->target;
+    const glm::vec3 direction = glm::normalize(player.hud().crosshairPosition() - origin);
+    const float margin = glm::radians(Property<float>("gameplay.aimMargin", 0.6f).get());
+    const auto& own = m_combatContacts->own.snapshot;
+    const auto& hostiles = m_combatContacts->hostiles;
+
+    if (aimMode() == AimMode::Ghost) {
+        if (!m_leadGhost || m_leadGhost->actor != own.id) return std::nullopt;
+        const auto hull = contactHull(m_leadGhost->target);
+        if (!hull.cluster) return std::nullopt;
+        const auto pick = pickHullVoxel(*hull.cluster, m_leadGhost->pose, origin, direction, margin);
+        if (!pick) return std::nullopt;
+        return LeadAim{m_leadGhost->target, pick->cell, pick->exact};
     }
-    return std::nullopt;
+
+    std::optional<LeadAim> best;
+    float nearest = 0; // Voxels right under the crosshair go before those within the margin.
+    const voxellancer::protocol::EntitySnapshot* ship = nullptr;
+    glm::vec3 offset(0);
+    for (const auto& contact : hostiles) {
+        const auto& snapshot = contact.snapshot;
+        const auto hull = contactHull(snapshot.id);
+        if (!hull.cluster) continue;
+        // Skip ships that are nowhere near the line of sight.
+        const glm::vec3 sight = snapshot.position - origin;
+        const float depth = glm::dot(sight, direction);
+        if (glm::length(sight - direction * depth) > contact.radius * 2 + std::abs(depth) * std::tan(margin)) continue;
+        const auto pose = hullPose(snapshot, *hull.cluster);
+        const auto pick = pickHullVoxel(*hull.cluster, pose, origin, direction,
+            m_selectedTarget == snapshot.id ? margin : 0.0f);
+        if (!pick) continue;
+        const float distance = pick->exact ? pick->distance : std::numeric_limits<float>::max();
+        if (best && nearest <= distance) continue;
+        best = LeadAim{snapshot.id, pick->cell};
+        nearest = distance;
+        ship = &snapshot;
+        offset = pose.offset(glm::vec3(pick->cell));
+    }
+    // Out of reach of every gun they fire straight ahead instead of not at all.
+    if (best && !combatLead(combatGuns(m_combatContacts->own), own, *ship, offset)) return std::nullopt;
+    return best;
 }
 
 std::optional<CrosshairAim> GamePlayScene::remoteAimPoint(
@@ -699,8 +742,10 @@ std::optional<CrosshairAim> GamePlayScene::remoteAimPoint(
     const Ray ray(origin, direction);
     float nearest = range;
     float aimDistance = range;
+    voxellancer::protocol::EntityId object;
     for (const auto& snapshot : m_gamePlay.running().remoteReplicaSnapshots()) {
-        if (snapshot.id == actor->id) continue;
+        if (snapshot.id == actor->id ||
+            snapshot.kind == voxellancer::protocol::EntitySnapshot::Kind::Bullet) continue;
         const auto proxy = m_remoteVoxelProxyIndex.find(remoteEntityKey(snapshot.id));
         if (proxy == m_remoteVoxelProxyIndex.end() || !proxy->second->cluster) continue;
         auto& cluster = *proxy->second->cluster;
@@ -711,11 +756,12 @@ std::optional<CrosshairAim> GamePlayScene::remoteAimPoint(
                 transform.orientation(), transform.scale(), transform.center(), entry.first, range);
             if (hit && hit->x < nearest) {
                 nearest = hit->x;
+                object = snapshot.id;
                 aimDistance = (hit->x + hit->y) * 0.5f;
             }
         }
     }
-    return CrosshairAim{origin + direction * aimDistance, nearest < range};
+    return CrosshairAim{origin + direction * aimDistance, nearest < range, object};
 }
 
 std::optional<CombatContacts> GamePlayScene::combatContacts() const {
@@ -731,7 +777,8 @@ std::optional<CombatContacts> GamePlayScene::combatContacts() const {
         return CombatContact{snapshot,
             content != contents.end() ? content->definitionKey : std::string(),
             proxy != m_remoteVoxelProxyIndex.end() && proxy->second->cluster
-                ? proxy->second->cluster->bounds().sphere().radius() : 0.0f};
+                ? proxy->second->cluster->bounds().sphere().radius() : 0.0f,
+            content != contents.end() ? content->pilotMarks : 0u};
     };
     CombatContacts contacts{contact(*actor), {}};
     for (const auto& snapshot : running.remoteReplicaSnapshots()) {
@@ -757,15 +804,16 @@ std::optional<CombatShipDetails> GamePlayScene::combatShipDetails(voxellancer::p
         proxy->second->cluster->transform().center()};
 }
 
-std::vector<CombatGun> GamePlayScene::combatGuns(const CombatContact& own,
-    const CombatShipDetails& details) const {
+std::vector<CombatGun> GamePlayScene::combatGuns(const CombatContact& own) const {
     if (!m_gamePlay.running().remotePreviewActive()) {
         Ship* ship = m_gamePlay.world().player().ship();
         return ship ? localCombatGuns(*ship) : std::vector<CombatGun>();
     }
     std::vector<CombatGun> guns;
+    const auto details = combatShipDetails(own.snapshot.id);
+    if (!details) return guns;
     auto& offsets = m_remoteVoxelProxyIndex.at(remoteEntityKey(own.snapshot.id))->projectileOffsets;
-    for (const auto& slot : details.content->equipment) {
+    for (const auto& slot : details->content->equipment) {
         if (slot.kind != voxellancer::protocol::EquipmentSlotKind::Weapon ||
             slot.equipmentKey.empty()) continue;
         const std::string bullet = Property<std::string>(slot.equipmentKey + ".general.bullet");
@@ -780,7 +828,7 @@ std::vector<CombatGun> GamePlayScene::combatGuns(const CombatContact& own,
         }
         const std::string group = own.definitionKey + ".hardpointGroup" + std::to_string(slot.group) + ".";
         guns.push_back({
-            details.cellPosition(own.snapshot, slot.cell),
+            details->cellPosition(own.snapshot, slot.cell),
             own.snapshot.orientation * glm::normalize(Property<glm::vec3>(group + "direction").get()),
             Property<float>(group + "fieldOfAim"),
             Property<float>(bullet + ".general.speed"),
@@ -791,8 +839,34 @@ std::vector<CombatGun> GamePlayScene::combatGuns(const CombatContact& own,
     return guns;
 }
 
+void GamePlayScene::drawLeadGhost(const Camera& camera, const CombatContact& target,
+    CombatHudFrame& frame) const {
+    const auto& own = m_combatContacts->own;
+    const auto hull = contactHull(target.snapshot.id);
+    if (!hull.cluster) return;
+    const auto lead = combatLead(combatGuns(own), own.snapshot, target.snapshot, glm::vec3(0));
+    if (!lead) return;
+    HullPose pose = hullPose(target.snapshot, *hull.cluster);
+    pose.position = lead->point;
+    pose.orientation = HardpointAimHelper::rotationIn(target.snapshot.angularVelocity, lead->time) * pose.orientation;
+    m_leadGhost = LeadGhost{own.snapshot.id, target.snapshot.id, pose};
+
+    m_ghostOutline.update(*hull.cluster, hull.revision);
+    const auto lines = m_ghostOutline.lines(pose, camera.eye());
+    for (std::size_t i = 0; i + 1 < lines.size(); i += 2) {
+        const glm::vec4 from = camera.viewProjection() * glm::vec4(lines[i], 1.0f);
+        const glm::vec4 to = camera.viewProjection() * glm::vec4(lines[i + 1], 1.0f);
+        if (from.w <= 0.01f || to.w <= 0.01f) continue;
+        frame.ghost.push_back(glm::vec2(from) / from.w);
+        frame.ghost.push_back(glm::vec2(to) / to.w);
+    }
+    // Recedes where it would only trace the ship itself.
+    const float apart = glm::distance(pose.position, target.snapshot.position) / std::max(target.radius, 1.0f);
+    frame.ghostOpacity = glm::mix(0.35f, 1.0f, glm::clamp(apart, 0.0f, 1.0f));
+}
+
 void GamePlayScene::drawCombatContacts(const Camera& camera) const {
-    m_leadCue.reset();
+    m_leadGhost.reset();
     m_hudContacts.clear();
     if (!Property<bool>("vfx.drawhud") || !combatHud() || !m_combatContacts ||
         m_gamePlay.freecamActive()) return;
@@ -811,26 +885,24 @@ void GamePlayScene::drawCombatContacts(const Camera& camera) const {
             glm::distance(own.snapshot.position, snapshot.position), marker.position, marker.onScreen,
             snapshot.hullFraction, snapshot.shieldFraction,
             glm::min(0.25f, contact.radius * camera.projection()[1][1] * 0.5f /
-                std::max(glm::distance(camera.eye(), snapshot.position), 1.0f))});
+                std::max(glm::distance(camera.eye(), snapshot.position), 1.0f)), contact.pilotMarks});
         if (m_selectedTarget != snapshot.id) continue;
 
         targetDetails = combatShipDetails(snapshot.id);
         frame.target = combatHudShip(contact, targetDetails, false);
         if (!targetDetails) continue;
+        if (aimMode() == AimMode::Ghost) drawLeadGhost(camera, contact, frame);
         if (marker.onScreen && frame.contacts.back().distance < 450) {
-            drawTargetModules(camera, snapshot, *targetDetails, marker.position);
+            // Modules are marked where they have to be aimed at.
+            auto aimed = snapshot;
+            if (m_leadGhost) {
+                aimed.position = m_leadGhost->pose.position;
+                aimed.orientation = m_leadGhost->pose.orientation;
+            }
+            drawTargetModules(camera, aimed, *targetDetails, marker.position);
         }
-        if (!ownDetails) continue;
-        const auto point = combatLeadPoint(combatGuns(own, *ownDetails),
-            own.snapshot, snapshot, *targetDetails);
-        if (!point) continue;
-        const auto lead = projectContactMarker(camera.viewProjection() * glm::vec4(*point, 1.0f));
-        if (!lead.onScreen) continue;
-        m_leadCue = LeadCue{own.snapshot.id, snapshot.id, *point};
-        UiFont::instance()->drawScreen(leadTarget() ? "(+)" : "+",
-            CombatHud::clearOfOwnShip(lead.position) - glm::vec2(0.0f, 0.012f),
-            0.024f, glm::vec4(0.56f, 0.95f, 1.0f, 1.0f), FontAlign::CENTER);
     }
+    if (leadAim()) frame.aimed = m_gamePlay.world().player().hud().crosshairScreen();
     std::sort(frame.contacts.begin(), frame.contacts.end(),
         [](const auto& a, const auto& b) { return a.distance < b.distance; });
     m_combatHud->draw(frame);
@@ -881,6 +953,7 @@ CombatHudShip GamePlayScene::combatHudShip(const CombatContact& contact,
     ship.definitionKey = contact.definitionKey;
     if (details) ship.voxels = &details->content->voxels;
     if (!own) ship.title = combatContactName(contact.definitionKey);
+    ship.pilotMarks = own ? 0 : contact.pilotMarks;
     return ship;
 }
 
@@ -1127,7 +1200,7 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
         if (!waitingForRemoteWorld) {
             drawCombatContacts(visualCamera);
         } else {
-            m_leadCue.reset();
+            m_leadGhost.reset();
         }
         m_hudOverlay->drawBackground();
         m_hudOverlay->drawText(camera);

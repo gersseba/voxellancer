@@ -46,7 +46,7 @@ void FighterFightTask::update(float deltaSec) {
             break;
         case State::ENGAGE:
             if (angleToTarget(primaryTarget) > 45.0f) {
-                boardComputer()->moveTo(worldObject->transform().position() + glm::vec3(0, 0, -1) * worldObject->transform().orientation());
+                boardComputer()->moveTo(worldObject->transform().position() + worldObject->transform().orientation() * glm::vec3(0, 0, -1));
                 boardComputer()->rotateTo(primaryTarget->transform().position());
             } else {
                 boardComputer()->rotateTo(primaryTarget->transform().position());
@@ -195,7 +195,7 @@ glm::vec3 FighterFightTask::findRandomEvasionPoint() {
         -1.0f
     );
     point *= 3 * m_minEnemyDistance;
-    point = point * worldObject->transform().orientation();
+    point = worldObject->transform().orientation() * point;
     point += worldObject->transform().position();
     return point;
 }

@@ -259,6 +259,7 @@ void GamePlayRunning::queueRemoteInput(
     command.roll = quantizeInputAxis(aim.z);
     if (suspendAutoLevel)
         command.buttons |= voxellancer::protocol::SuspendAutoLevel;
+    const auto lead = firePrimary || fireRockets ? m_gamePlay->scene().leadAim() : std::nullopt;
     if (firePrimary) {
         Ship* ship = m_gamePlay->world().player().ship();
         if (ship == nullptr) {
@@ -281,19 +282,16 @@ void GamePlayRunning::queueRemoteInput(
             command.firePoint *= voxellancer::protocol::MaxFirePointDistance / distance;
         }
         command.buttons |= voxellancer::protocol::FirePrimary;
-        if (!aimPoint->hitVoxel) {
-            if (const auto target = m_gamePlay->scene().leadTarget()) {
-                command.buttons |= voxellancer::protocol::FireWithLead;
-                command.target = *target;
-            }
+        if (lead && lead->goesBefore(*aimPoint)) {
+            command.buttons |= voxellancer::protocol::FireWithLead;
+            command.target = lead->target;
+            command.firePoint = glm::vec3(lead->cell);
         }
     }
     if (fireRockets) {
         // Rockets can be fired without a target; a locked or leading target lets them home.
         command.buttons |= voxellancer::protocol::FireSecondary;
-        if (!command.target.valid()) {
-            if (const auto target = m_gamePlay->scene().leadTarget()) command.target = *target;
-        }
+        if (!command.target.valid() && lead) command.target = lead->target;
     }
     const bool inputChanged = !m_lastRemoteInputCommand ||
         command.moveX != m_lastRemoteInputCommand->moveX ||

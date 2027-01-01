@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <unordered_set>
+#include <vector>
 #include <set>
 
 #include "worldtreehint.h"
@@ -21,7 +22,8 @@ public:
 
     bool areGeodesNear();
 
-    std::unordered_set<WorldTreeGeode*> nearGeodes();
+    // Every geode once, in the order of the tree: what follows from it must not depend on memory addresses.
+    std::vector<WorldTreeGeode*> nearGeodes();
 
     bool areVoxelsIntersecting();
     std::unordered_set<Voxel*> intersectingVoxels();

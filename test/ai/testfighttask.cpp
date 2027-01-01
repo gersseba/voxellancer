@@ -86,19 +86,21 @@ go_bandit([]() {
             World::reset(false);
         });
 
-        it("loads ship types and maps them to default fight archetypes", []() {
+        it("flies every ship by the doctrine of its class unless told otherwise", []() {
             World world(World::Mode::Server);
             Ship* fighter = WorldObjectBuilder("bolt", world).buildShip();
             Ship* cruiser = WorldObjectBuilder("capital", world).buildShip();
 
             AssertThat(fighter->shipType(), Equals(ShipType::Fighter));
             AssertThat(cruiser->shipType(), Equals(ShipType::Cruiser));
+            AssertThat(fighter->shipClass() == ShipClass::Fighter, IsTrue());
+            AssertThat(cruiser->shipClass() == ShipClass::Battleship, IsTrue());
             AssertThat(
                 FightTask(fighter->boardComputer(), {}).archetype(),
-                Equals(AiArchetype::Fighter));
+                Equals(AiArchetype::Doctrine));
             AssertThat(
                 FightTask(cruiser->boardComputer(), {}).archetype(),
-                Equals(AiArchetype::Cruiser));
+                Equals(AiArchetype::Doctrine));
 
             delete fighter;
             delete cruiser;
@@ -401,6 +403,21 @@ go_bandit([]() {
             AssertThat(components.weaponEnergy(),
                 EqualsWithDelta(20.0f*0.6f - pulse->energyCost(),0.0001f));
             world.god().spawn();
+        });
+
+        it("sends a fighter that breaks off ahead of itself on every heading", []() {
+            for (int step = 0; step < 8; ++step) {
+                World world(World::Mode::Server);
+                auto* owner = buildTarget(world, "bolt", glm::vec3(0));
+                const auto heading = glm::angleAxis(glm::radians(45.0f * step), glm::vec3(0, 1, 0));
+                owner->transform().setOrientation(heading);
+                auto* target = buildTarget(world, "bolt", heading * glm::vec3(0, 0, -60));
+                world.god().spawn();
+                FightTask task(owner->boardComputer(), {target->handle<WorldObject>()}, AiArchetype::Fighter);
+                advanceTasks(world, {&task}, 40);
+                const auto thrust = glm::normalize(owner->boardComputer()->engineState().directional());
+                AssertThat(thrust.z < -0.9f, IsTrue());
+            }
         });
 
         it("isolates one experiment variable per duel and mirrors the inputs", []() {

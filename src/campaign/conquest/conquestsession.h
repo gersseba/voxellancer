@@ -60,7 +60,7 @@ public:
     // weapon a tenth, and a rocket, shield, reactor or thruster part, or a mod, a fiftieth.
     static constexpr unsigned CargoScale = 50, CaptiveSpace = 1;
     static constexpr std::uint32_t StartCredits = 800;
-    // Fitting targets besides the hardpoints 0..n-1.
+    // Fitting targets besides the hardpoints 0..n-1; CrewSlot + n is the n-th crew station.
     static constexpr int ShieldSlot = 100, ReactorSlot = 101, LauncherSlot = 102, ThrusterSlot = 103, CrewSlot = 104;
 
     explicit ConquestSession(std::uint32_t seed = 1);
@@ -278,8 +278,6 @@ public:
     virtual bool sellRocket(std::size_t ship, std::size_t stack, unsigned count);
     // Moves a stack one place earlier (-1) or later (+1) in the firing order.
     virtual bool moveRocket(std::size_t ship, std::size_t stack, int direction);
-    // After a fight: the rockets each fielded ship (in fieldedShips() order) has left.
-    void applyRocketsLeft(const std::vector<std::vector<rockets::Stack>>& left);
     // Shields, reactors and thrusters are made for the ship they are bought for.
     virtual bool buyGear(std::size_t stockIndex, std::size_t forShip = 0);
     virtual bool sellGear(std::size_t inventoryIndex);
@@ -313,10 +311,16 @@ public:
     virtual bool dismiss(std::size_t ship, std::size_t crewIndex);
     // Moves somebody from the reserve (crew in the hold) to a place on the ship that is still open for their
     // role. The player is a captain: the ship the player joins becomes the flagship that the player flies.
-    virtual bool assignCrew(std::size_t ship, std::size_t reserveIndex);
+    // `station` is the crew voxel to serve at; whoever holds it moves into the hold. Without one it is the first
+    // free station of their role.
+    virtual bool assignCrew(std::size_t ship, std::size_t reserveIndex, std::size_t station = NoStation);
     // Moves a crew member of the ship into the hold; they take a cargo space (the player does not).
     virtual bool unassignCrew(std::size_t ship, std::size_t crewIndex);
-    // Why the fleet cannot leave the station (the player has no ship, or a ship lacks crew); empty if it can.
+    // Injured crew recover by real time, docked or not. Once fit they return to the station that is kept for them,
+    // if it is repaired and the fleet is not in a fight.
+    void heal(float seconds);
+    // Why the fleet cannot leave the station (the player is aboard no ship); empty if it can. Ships without a
+    // captain stay in the hangar, any other station may be empty.
     std::string undockProblem() const;
     // Crew in the hold take one cargo space each; the player does not.
     unsigned crewInHold() const;
@@ -354,8 +358,9 @@ public:
     virtual void autoResolve();
     // The enemy ships the combat layer has to spawn for the current briefing.
     std::vector<OwnedShip> hostileWave() const;
-    // The flagship (first ship) is the one the player flies; allies are the other ships.
-    void endCombat(bool flagshipAlive, unsigned alliesLeft, unsigned hostilesLeft);
+    // The flagship (first ship) is the one the player flies; allies are the other ships. The report is about the
+    // fleet as fieldedShips() sent it in; without one nothing is known but the losses.
+    void endCombat(bool flagshipAlive, unsigned alliesLeft, unsigned hostilesLeft, const FleetReport& report = {});
     virtual void acknowledge();
 
     // Joining another pilot's fight (the host decides who may). The session shows the combat view
@@ -365,8 +370,9 @@ public:
     // True if this player's fleet is within half the detection range of the other player's fleet.
     bool closeToFight(const ConquestSession& other) const;
     Assist assisting() const { return m_assist; }
-    // `alive` and `rockets` describe the fleet that fought (fielded order) when it was sent into the fight.
-    void endAssist(const std::vector<bool>& alive, const std::vector<std::vector<rockets::Stack>>& rockets);
+    // The report is about the fleet that was sent into the fight (fielded order).
+    // `won`: every enemy is gone, see loseShips.
+    void endAssist(const FleetReport& report, bool won);
 
     // Testing shortcut: ends the running fight with a fixed result (a: 1 victory, 0 defeat). The
     // server only honours it when debug commands are enabled (host: VL_CONQUEST_DEBUG is set).
@@ -458,6 +464,21 @@ protected:
     std::uint32_t scaleReward(std::uint32_t reward) const;
     std::vector<std::size_t> fieldedIndices() const;
     void autoCrew();
+    // What became of the people at destroyed stations.
+    struct Casualties {
+        unsigned dead = 0, injured = 0;
+        std::string text() const;   // " 1 CREW DEAD, 2 INJURED.", or empty
+    };
+    // Settles a fight: rockets and destroyed stations of the ships that came back, and the loss of the others.
+    Casualties settleFleet(const FleetReport& report, const std::vector<std::size_t>& fielded, const std::vector<std::size_t>& lost, bool won);
+    // The same when a fight was not played: how much hull is left per fielded ship decides how likely a station was hit.
+    Casualties settleFleet(const std::vector<float>& health, const std::vector<std::size_t>& fielded, std::vector<std::size_t>& lost, bool won);
+    // Marks stations as destroyed and decides what became of the people there. The player is never hurt.
+    void loseStations(OwnedShip& ship, std::uint32_t stations, Casualties& casualties);
+    // Dead, or injured and into the hold.
+    bool wound(CrewMember member, Casualties& casualties);
+    // Sends the people who are fit again back to the stations kept for them; returns how many.
+    unsigned returnCrew();
     // The first ship with an open place for the role, or ships().size().
     std::size_t openPlace(std::uint8_t role) const;
     // Makes sure the player serves somewhere: old data and a lost flagship leave the player in the hold.
@@ -465,8 +486,10 @@ protected:
     void refreshOffers();
     void payWages();
     void chargeYear();
-    // Removes ships; each of their crew survives with a chance and returns to the reserve. Returns the dead.
-    unsigned loseShips(std::vector<std::size_t> lost);
+    // Removes ships. Whoever holds the field picks up the people whose stations are intact, and they wait in the hold
+    // unhurt; the crew of a ship lost in a defeat is wounded as if every station was hit. `stations`: a bit per
+    // destroyed station by index into `m_ships`; a ship that is not in it counts as wholly destroyed.
+    void loseShips(std::vector<std::size_t> lost, const std::map<std::size_t, std::uint32_t>& stations, bool won, Casualties& casualties);
     void rollLoot(const FleetShips& destroyed, FactionId faction);
     // Moves the accepted jobs of a kind against `faction` on by `count`; returns what was paid.
     std::string advanceJobs(JobKind kind, FactionId faction, unsigned count);
@@ -484,8 +507,7 @@ protected:
     bool m_shared = false;
     Assist m_assist = Assist::None;
     NodeId m_home = 0;
-    struct Snapshot { std::vector<OwnedShip> ships; std::vector<CrewMember> reserve; };
-    Snapshot m_beforeCombat;
+    std::vector<OwnedShip> m_beforeCombat;
     Mode m_mode = Mode::Map;
     Tab m_tab = Tab::Market;
     NodeId m_dock = 0;

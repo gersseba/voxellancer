@@ -53,16 +53,20 @@ CrosshairAim Aimer::aim(const Ray& ray) {
         m_worldObject->collisionDetector().geode()->hint(), nullptr);
     float nearest = range;
     float aimDistance = range;
+    const WorldObject* target = nullptr;
     for (Voxel* voxel : query.intersectingVoxels()) {
         WorldObject* object = voxel->voxelTreeNode()->voxelTree()->worldObject();
-        if (object == m_worldObject) continue;
+        if (object == m_worldObject || object->objectType() == WorldObjectType::Bullet) continue;
         const auto& transform = object->transform();
         const auto hit = voxelRayInterval(ray.origin(), direction, transform.position(),
             transform.orientation(), transform.scale(), transform.center(), voxel->cell(), range);
         if (hit && hit->x < nearest) {
             nearest = hit->x;
+            target = object;
             aimDistance = (hit->x + hit->y) * 0.5f;
         }
     }
-    return {ray.origin() + direction * aimDistance, nearest < range};
+    const auto id = target ? m_worldObject->world()->entityId(target) : std::nullopt;
+    return {ray.origin() + direction * aimDistance, target != nullptr,
+        id ? *id : voxellancer::protocol::EntityId{}};
 }

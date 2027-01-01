@@ -98,6 +98,7 @@ struct AiDuelState {
 namespace {
     CombatSetup duelSetup(World& world, const AiDuelScenario::Duel& duel, std::size_t index) {
         CombatSetup setup;
+        setup.seed = 0;   // populateWorld gives both duelists matching streams
         setup.timeLimitTicks = static_cast<std::uint64_t>(
             AiDuelScenario::DurationSeconds*SimulationTickRunner::TickRate);
         for (int position = 0; position < 2; ++position) {
@@ -188,6 +189,7 @@ const char* AiDuelScenario::behaviourName(AiArchetype archetype) {
     case AiArchetype::Fighter: return "FIGHTER";
     case AiArchetype::Cruiser: return "CRUISER";
     case AiArchetype::Interceptor: return "INTERCEPTOR";
+    case AiArchetype::Doctrine: return "DOCTRINE";
     }
     throw std::invalid_argument("Unknown AI flight behaviour.");
 }

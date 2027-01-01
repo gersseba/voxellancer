@@ -1,6 +1,7 @@
 #include <bandit/bandit.h>
 
 #include "campaign/conquest/conquestarena.h"
+#include "campaign/conquest/conquestarenaplan.h"
 #include "campaign/conquest/conquestbalance.h"
 #include "campaign/conquest/conquestbattle.h"
 #include "campaign/conquest/conquestclient.h"
@@ -1826,7 +1827,7 @@ go_bandit([] {
             world.god().spawn();
             AssertThat(world.worldObjects().size(), Equals(before + 1));
             AssertThat(scenario.playerShip()->components().launchRocket(nullptr), IsFalse());   // cooling down
-            AssertThat(scenario.rocketsLeft().front().front().count, Equals(std::uint16_t(2)));
+            AssertThat(scenario.report().rockets.front().front().count, Equals(std::uint16_t(2)));
             scenario.clear();
             World::reset(false);
         });
@@ -1937,14 +1938,15 @@ go_bandit([] {
     });
 
     describe("the fleet crew", [] {
-        it("keeps a bought ship crewless, blocks undocking, and moves the player's ship to the front", [&] {
+        it("keeps a bought ship crewless, leaves it in the hangar when undocking, and moves the player's ship to the front", [&] {
             loadData();
             ConquestSession session;
             session.dock();
             AssertThat(session.undockProblem().empty(), IsTrue());
             AssertThat(session.buyShip(hullByKey("shuttle")), IsTrue());
             AssertThat(session.ships().back().crew.empty(), IsTrue());
-            AssertThat(session.undockProblem().empty(), IsFalse());
+            AssertThat(session.undockProblem().empty(), IsTrue());
+            AssertThat(session.fieldedShips().size(), Equals(1u));
 
             const auto shuttle = session.ships().back().hull;
             AssertThat(session.unassignCrew(0, 0), IsTrue());
@@ -1969,6 +1971,244 @@ go_bandit([] {
             AssertThat(session.cargoLoad(), Equals(load));  // the player takes no cargo space
             AssertThat(session.assignCrew(0, 0), IsTrue());
             AssertThat(session.undockProblem().empty(), IsTrue());
+        });
+    });
+
+    describe("crew stations", [] {
+        before_each([] { loadData(); });
+
+        // A flagship of the player and a battleship whose crew is complete.
+        const auto fleet = [] {
+            auto flagship = newShip(0);
+            flagship.playerOwned = true;
+            board(flagship, playerMember(), 0);
+            auto large = newShip(hullByKey("capital"));
+            large.playerOwned = true;
+            crewUp(large, PilotRank::Veteran, 7);
+            return std::make_pair(flagship, large);
+        };
+
+        it("crews the ships of other fleets completely, and the same way for the same seed", [&] {
+            const FleetShip ship{hullByKey("capital"), 0, 0.5f, PilotRank::Veteran};
+            const auto a = crewedShip(ship, 5), b = crewedShip(ship, 5), c = crewedShip(ship, 6);
+            AssertThat(a.crew.size(), Equals(stationCount("Battleship")));
+            AssertThat(fullyCrewed(a), IsTrue());
+            AssertThat(a.crew == b.crew, IsTrue());
+            AssertThat(a.crew == c.crew, IsFalse());
+            AssertThat(a.condition, Equals(0.5f));
+            AssertThat(pilotOf(a) == PilotRank::Veteran, IsTrue());
+            AssertThat(pilotOf(crewedShip(ship, 5, 1)) == PilotRank::Ace, IsTrue());
+            for (std::size_t station = 0; station < a.crew.size(); ++station)
+                AssertThat(static_cast<CrewRole>(memberAt(a, station)->role) == stationRole("Battleship", station), IsTrue());
+        });
+
+        it("gives a fight the skill at every station and nobody's name", [&] {
+            auto ship = fleet().second;
+            for (auto& member : ship.crew) {
+                if (member.station == 1) member.rank = PilotRank::Rookie;
+                if (member.station == 2) member.rank = PilotRank::Ace;
+            }
+            ship.crew.erase(std::find_if(ship.crew.begin(), ship.crew.end(), [](const CrewMember& member) { return member.station == 3; }));
+            const Force force(std::vector<OwnedShip>{ship});
+            AssertThat(force.ships[0].crew.empty(), IsTrue());
+            const auto& stations = force.ai[0].stations;
+            AssertThat(stations.size(), Equals(std::size_t(8)));
+            AssertThat(stations[1].skill.accuracy, Equals(PilotProfile::of(PilotRank::Rookie).accuracy));
+            AssertThat(stations[2].skill.accuracy, Equals(PilotProfile::of(PilotRank::Ace).accuracy));
+            AssertThat(stations[1].manned && stations[2].manned && !stations[3].manned, IsTrue());
+            ConquestCombatScenario::Plan plan;
+            plan.fleet = plan.hostileShips = {ship};
+            const auto copy = decodePlan(encodePlan(plan));
+            AssertThat(copy.fleet[0].crew.empty() && copy.hostileShips[0].crew.empty(), IsTrue());
+            AssertThat(copy.hostileAi[0].stations[2].skill.accuracy, Equals(PilotProfile::of(PilotRank::Ace).accuracy));
+        });
+
+        it("reads the crews of older saves", [&] {
+            auto ship = newShip(hullByKey("capital"));
+            wire::Writer out;
+            putOwnedShips(out, {ship});
+            // What follows the crew list of a ship: destroyed stations and held places.
+            auto bytes = out.data();
+            bytes.resize(bytes.size() - 1 - 4 - 1);
+            wire::Writer old;
+            old.put(std::uint8_t(3));
+            for (const std::uint32_t seed : {11u, 12u, 13u}) {
+                old.put(static_cast<std::uint8_t>(seed == 11u ? CrewRole::Captain : CrewRole::Gunner));
+                old.put(seed);
+            }
+            bytes.insert(bytes.end(), old.data().begin(), old.data().end());
+            std::vector<OwnedShip> ships;
+            wire::Reader in(bytes);
+            getOwnedShips(in, ships);
+            AssertThat(ships[0].crew.size(), Equals(std::size_t(3)));
+            AssertThat(memberAt(ships[0], 0)->seed, Equals(11u));
+            AssertThat(memberAt(ships[0], 1)->seed, Equals(12u));
+            AssertThat(memberAt(ships[0], 2)->seed, Equals(13u));
+            AssertThat(memberAt(ships[0], 2)->rank == startingRank(13), IsTrue());
+        });
+
+        // Gives a session that fleet by way of its save.
+        const auto equip = [&](ConquestSession& session, std::uint32_t seed) {
+            ConquestSession source(seed);
+            wire::Writer before;
+            AssertThat(source.save(before), IsTrue());
+            auto bytes = before.data();
+            wire::Writer own, both;
+            putOwnedShips(own, source.ships());
+            const auto ships = fleet();
+            putOwnedShips(both, {ships.first, ships.second});
+            const auto found = std::search(bytes.begin(), bytes.end(), own.data().begin(), own.data().end());
+            AssertThat(found != bytes.end(), IsTrue());
+            const auto offset = found - bytes.begin();
+            bytes.erase(found, found + static_cast<std::ptrdiff_t>(own.data().size()));
+            bytes.insert(bytes.begin() + offset, both.data().begin(), both.data().end());
+            wire::Reader in(bytes);
+            AssertThat(session.load(in, 0), IsTrue());
+        };
+
+        // A battleship with its whole crew and the player as its captain, docked.
+        const auto staffed = [&](ConquestSession& session) {
+            session.enterVirtualBase(hullByKey("capital"));
+        };
+
+        it("assigns people to single stations and swaps them like guns", [&] {
+            ConquestSession session;
+            staffed(session);
+            const auto at = [&](std::size_t station) {
+                const auto* member = memberAt(session.ships()[0], station);
+                return member ? member->seed : 0u;
+            };
+            const auto indexAt = [&](std::size_t station) {
+                return static_cast<std::size_t>(memberAt(session.ships()[0], station) - session.ships()[0].crew.data());
+            };
+            const auto first = at(1), third = at(3);
+            AssertThat(session.unassignCrew(0, indexAt(1)), IsTrue());
+            AssertThat(at(1), Equals(0u));
+            AssertThat(session.crewReserve().front().station, Equals(NoStation));
+            AssertThat(session.assignCrew(0, 0, 4), IsFalse());   // an engineer's station
+            AssertThat(session.assignCrew(0, 0, 3), IsTrue());    // takes the place of the one there
+            AssertThat(at(3), Equals(first));
+            AssertThat(session.crewReserve().front().seed, Equals(third));
+            AssertThat(session.assignCrew(0, 0), IsTrue());       // the first free station of the role
+            AssertThat(at(1), Equals(third));
+            AssertThat(session.crewReserve().empty(), IsTrue());
+        });
+
+        it("rolls for the people at destroyed stations and brings the injured back once both have recovered", [&] {
+            unsigned dead = 0, injured = 0;
+            for (std::uint32_t seed = 1; seed <= 12; ++seed) {
+                ConquestSession session(seed);
+                equip(session, seed);
+                AssertThat(session.fieldedShips().size(), Equals(std::size_t(2)));
+
+                // A gunner and the navigator are hit; the player's own station too, but the player gets away.
+                const auto victim = memberAt(session.ships()[1], 2)->seed;
+                session.beginAssist(ConquestSession::Assist::Fleet);
+                session.endAssist({{true, true}, {{}, {}}, {1u, 1u << 2 | 1u << 6}}, true);
+                AssertThat(hasPlayer(session.ships()[0]), IsTrue());
+                const auto& ship = session.ships()[1];
+                AssertThat(ship.crew.size(), Equals(std::size_t(6)));
+                AssertThat(session.crewReserve().size(), Equals(ship.held.size()));
+                dead += 2 - static_cast<unsigned>(ship.held.size());
+                injured += static_cast<unsigned>(ship.held.size());
+                const bool survived = heldStation(ship, 2) != nullptr;
+                AssertThat(session.undockProblem().empty(), IsTrue());
+
+                // Well again, but the station is still a hole.
+                session.heal(InjurySeconds - 1);
+                for (const auto& member : session.crewReserve()) AssertThat(member.fit(), IsFalse());
+                session.heal(2);
+                AssertThat(memberAt(session.ships()[1], 2) == nullptr, IsTrue());
+                // The dock repairs it.
+                session.dock();
+                AssertThat(session.mode() == ConquestSession::Mode::Docked, IsTrue());
+                AssertThat(session.ships()[1].stationsLost, Equals(0u));
+                AssertThat(session.crewReserve().empty(), IsTrue());
+                AssertThat(session.ships()[1].held.empty(), IsTrue());
+                const auto* back = memberAt(session.ships()[1], 2);
+                AssertThat(back != nullptr, Equals(survived));
+                if (back) AssertThat(back->seed, Equals(victim));
+            }
+            AssertThat(dead > 0 && injured > dead / 2, IsTrue());
+        });
+
+        it("keeps a repaired station empty until its injured owner is well", [&] {
+            for (std::uint32_t seed = 1; seed < 20; ++seed) {
+                ConquestSession session(seed);
+                equip(session, seed);
+                session.beginAssist(ConquestSession::Assist::Fleet);
+                session.endAssist({{true, true}, {{}, {}}, {0u, 1u << 2}}, true);
+                if (!heldStation(session.ships()[1], 2)) continue;   // this one died
+                AssertThat(session.dock(), IsTrue());
+                AssertThat(session.ships()[1].stationsLost, Equals(0u));
+                AssertThat(memberAt(session.ships()[1], 2) == nullptr, IsTrue());
+                AssertThat(session.crewReserve().size(), Equals(std::size_t(1)));
+                AssertThat(session.assignCrew(1, 0, 2), IsFalse());
+                // The fleet may leave with the empty station, and a save keeps the injury.
+                AssertThat(session.undockProblem().empty(), IsTrue());
+                session.heal(100);
+                wire::Writer out;
+                AssertThat(session.save(out), IsTrue());
+                ConquestSession loaded;
+                wire::Reader in(out.data());
+                AssertThat(loaded.load(in, 0), IsTrue());
+                AssertThat(loaded.crewReserve()[0].injury, Equals(200.0f));
+                loaded.heal(201);
+                AssertThat(memberAt(loaded.ships()[1], 2) != nullptr, IsTrue());
+                AssertThat(loaded.crewReserve().empty(), IsTrue());
+                return;
+            }
+            AssertThat(false, IsTrue());
+        });
+
+        it("saves the crew of a lost ship at its intact stations if the battle is won", [&] {
+            unsigned dead = 0;
+            for (std::uint32_t seed = 1; seed <= 12; ++seed) {
+                ConquestSession session(seed);
+                equip(session, seed);
+                const auto victim = memberAt(session.ships()[1], 2)->seed;
+                const auto aboard = session.ships()[1].crew.size();
+                session.beginAssist(ConquestSession::Assist::Fleet);
+                session.endAssist({{true, false}, {{}, {}}, {0u, 1u << 2}}, true);
+                AssertThat(session.ships().size(), Equals(std::size_t(1)));
+                const auto& hold = session.crewReserve();
+                dead += static_cast<unsigned>(aboard - hold.size());
+                AssertThat(hold.size() + 1 >= aboard, IsTrue());
+                for (const auto& member : hold) AssertThat(member.fit(), Equals(member.seed != victim));
+            }
+            AssertThat(dead > 0 && dead < 12, IsTrue());
+        });
+
+        it("rolls for the whole crew of a lost ship if the battle is lost, but never for the player", [&] {
+            unsigned dead = 0, injured = 0;
+            for (std::uint32_t seed = 1; seed <= 12; ++seed) {
+                ConquestSession session(seed);
+                equip(session, seed);
+                const auto aboard = session.ships()[1].crew.size();
+                session.beginAssist(ConquestSession::Assist::Fleet);
+                session.endAssist({{true, false}, {{}, {}}, {0u, 0u}}, false);
+                const auto& hold = session.crewReserve();
+                for (const auto& member : hold) AssertThat(member.fit(), IsFalse());
+                injured += static_cast<unsigned>(hold.size());
+                dead += static_cast<unsigned>(aboard - hold.size());
+
+                // The flagship goes down in a defeat: the player takes over the ship that is left.
+                ConquestSession other(seed);
+                equip(other, seed);
+                other.beginAssist(ConquestSession::Assist::Fleet);
+                other.endAssist({{false, true}, {{}, {}}, {1u, 0u}}, false);
+                AssertThat(other.ships().size(), Equals(std::size_t(1)));
+                AssertThat(hasPlayer(other.ships()[0]), IsTrue());
+            }
+            AssertThat(dead > 0 && injured > dead / 2, IsTrue());
+        });
+
+        it("lets the player fly whatever became of their seat", [&] {
+            auto sessionFleet = fleet();
+            AssertThat(toAi(sessionFleet.first).stations.size(), Equals(std::size_t(1)));
+            AssertThat(toAi(sessionFleet.first).stations[0].manned, IsTrue());
+            sessionFleet.first.stationsLost = 1;   // the player flies on without their seat
+            AssertThat(toAi(sessionFleet.first).stations[0].manned, IsTrue());
         });
     });
 

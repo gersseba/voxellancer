@@ -104,6 +104,9 @@ struct Node {
 
 enum class Mission : std::uint8_t { None, Strike, Assault };
 
+// A fleet this notorious has a bounty on it, and its pilots fly one rank better.
+constexpr float BountyNotoriety = 3.0f;
+
 struct Fleet {
     FleetId id = 0;
     FactionId faction = 0;

@@ -189,6 +189,8 @@ apikey AiBindings::apiCreateFightTaskWithArchetype(
         aiArchetype = AiArchetype::Cruiser;
     } else if (archetype == "interceptor") {
         aiArchetype = AiArchetype::Interceptor;
+    } else if (archetype == "doctrine") {
+        aiArchetype = AiArchetype::Doctrine;
     } else {
         glow::warning(
             "AiBindings: Unknown fight-task archetype '%;'", archetype);

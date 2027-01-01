@@ -1,5 +1,7 @@
 #include "wrecker.h"
 
+#include <algorithm>
+
 #include "world/helper/worldobjectmodification.h"
 #include "worldobject/worldobject.h"
 #include "worldobject/worldobjectinfo.h"
@@ -11,13 +13,15 @@ void Wrecker::detectWreckedObjects(std::list<WorldObjectModification>& worldObje
     m_newWreckages.clear();
 
     for (WorldObjectModification& modification : worldObjectModifications) {
-        WorldObject* object = modification.worldObject();
-        if (object->isCrucialVoxelDestroyed()) {
-            m_wreckedObjects.push_back(object);
-            m_newWreckages.push_back(wreckFromObject(object));
-        }
+        detectWreckedObject(modification.worldObject());
     }
+}
 
+void Wrecker::detectWreckedObject(WorldObject* object) {
+    if (object->defeat() == DefeatCause::None ||
+        std::find(m_wreckedObjects.begin(), m_wreckedObjects.end(), object) != m_wreckedObjects.end()) return;
+    m_wreckedObjects.push_back(object);
+    m_newWreckages.push_back(wreckFromObject(object));
 }
 
 std::list<WorldObject*>& Wrecker::wreckedObjects() {

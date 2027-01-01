@@ -5,6 +5,7 @@
 #include <memory>
 
 #include "equipment/shieldtype.h"
+#include "shipclass.h"
 #include "worldobject.h"
 #include "property/property.h"
 
@@ -37,6 +38,9 @@ public:
 
     virtual void update(float deltaSec) override;
 
+    // A ship is beaten when it has lost most of its voxels or cannot fire any more, see doc/18_combat_ai_concept.md.
+    DefeatCause defeat() const override;
+
     void setTargetObject(WorldObject* target);
     WorldObject* targetObject();
 
@@ -48,6 +52,13 @@ public:
 
     ShipType shipType() const;
     void setShipType(ShipType shipType);
+
+    ShipClass shipClass() const;
+    void setShipClass(ShipClass shipClass);
+
+    // The AI pilot's rank as shown to players: 1 (Rookie) to 4 (Ace), 0 when nobody has a rank.
+    std::uint8_t pilotMarks() const { return m_pilotMarks; }
+    void setPilotMarks(std::uint8_t marks) { m_pilotMarks = marks; }
 
     ShieldType shieldType() const;
     void setShieldType(ShieldType shieldType);
@@ -62,7 +73,9 @@ protected:
     World* m_world;
     std::uint32_t m_aiUpdatePhase;
     ShipType m_shipType;
+    ShipClass m_shipClass = ShipClass::Fighter;
     ShieldType m_shieldType;
+    std::uint8_t m_pilotMarks = 0;
     bool m_playerControlled = false;
     bool m_autoLevelSuspended = false;
 

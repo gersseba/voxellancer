@@ -8,7 +8,7 @@
 #include "voxel/specialvoxels/hardpointvoxel.h"
 #include "voxel/specialvoxels/cockpitvoxel.h"
 #include "voxel/specialvoxels/fuelvoxel.h"
-#include "voxel/specialvoxels/crucialvoxel.h"
+#include "voxel/specialvoxels/crewvoxel.h"
 #include "voxel/specialvoxels/cargovoxel.h"
 #include "voxel/specialvoxels/shieldgeneratorvoxel.h"
 #include "voxel/specialvoxels/energygeneratorvoxel.h"
@@ -49,8 +49,8 @@ Voxel* ColorCoder::newTypedVoxel(const glm::ivec3& cell, uint32_t type, int grou
         voxel = new CockpitVoxel(cell, group);
     } else if (is("fuel")) {
         voxel = new FuelVoxel(cell, group);
-    } else if (is("crucial")) {
-        voxel = new CrucialVoxel(cell, group);
+    } else if (is("crew")) {
+        voxel = new CrewVoxel(cell, group);
     } else if (is("cargo")) {
         voxel = new CargoVoxel(cell, group);
     } else if (is("shieldGenerator")) {

@@ -12,7 +12,7 @@
         { type: 5, name: 'Engine slot', prefix: 0x000E, color: 0x0000FF },
         { type: 6, name: 'Fuel', prefix: 0x000F, color: 0xFF0000 },
         { type: 7, name: 'Energy generator', prefix: 0x0010, color: 0xFF9900 },
-        { type: 8, name: 'Crucial', prefix: 0xC00C, color: 0x00FFFF },
+        { type: 8, name: 'Crew', prefix: 0xC00C, color: 0x00FFFF },
         { type: 9, name: 'Cargo', prefix: 0x0011, color: 0xC8A050 }
     ];
     const BY_PREFIX = new Map(ROLES.filter(role => role.prefix).map(role => [role.prefix, role]));

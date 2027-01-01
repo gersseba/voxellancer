@@ -27,8 +27,13 @@ public:
     void setSkill(const ShootingSkill& skill);
     const ShootingSkill& skill() const { return m_skill; }
     void seed(std::uint32_t seed);
+    // The gunners aboard, the one for the preferred target first: they share the guns evenly and each shoots with
+    // their own skill. Without any, the ship's skill() fires every gun.
+    void setGunners(std::vector<ShootingSkill> gunners) { m_gunners = std::move(gunners); }
+    const std::vector<ShootingSkill>& gunners() const { return m_gunners; }
+    // With `split` every gunner after the first works on a target of their own, as long as there are any.
     void update(float deltaSec, std::vector<Handle<WorldObject>>& targets,
-        WorldObject* preferredTarget, bool fire = true);
+        WorldObject* preferredTarget, bool fire = true, bool split = false);
     std::optional<glm::vec3> aimPoint(const Hardpoint* mount) const;
     std::shared_ptr<ShotStatistics> statistics() const { return m_statistics; }
 
@@ -45,6 +50,7 @@ private:
 
     BoardComputer* m_computer;
     ShootingSkill m_skill;
+    std::vector<ShootingSkill> m_gunners;
     std::vector<Aim> m_aims;
     std::mt19937 m_random;
     std::normal_distribution<float> m_normal{0,1};

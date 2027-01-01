@@ -1,5 +1,6 @@
 #include "fighttask.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -8,33 +9,32 @@
 #include "ai/boardcomputer.h"
 #include "equipment/shield.h"
 #include "equipment/shieldslot.h"
+#include "voxel/specialvoxels/crewvoxel.h"
 #include "voxel/voxel.h"
 #include "worldobject/worldobjectcomponents.h"
 
 #include "ai/basictasks/fighterfighttask.h"
 #include "ai/basictasks/cruiserfighttask.h"
+#include "ai/basictasks/doctrinefighttask.h"
 #include "ai/basictasks/interceptorfighttask.h"
 
 namespace {
-    AiArchetype defaultArchetype(BoardComputer* boardComputer) {
+    BoardComputer* requireShip(BoardComputer* boardComputer) {
         if (boardComputer == nullptr) {
             throw std::invalid_argument("FightTask requires a board computer.");
         }
-        Ship* ship = dynamic_cast<Ship*>(boardComputer->worldObject());
-        if (ship == nullptr) {
+        if (dynamic_cast<Ship*>(boardComputer->worldObject()) == nullptr) {
             throw std::invalid_argument("FightTask requires a ship owner.");
         }
-        return ship->shipType() == ShipType::Fighter
-            ? AiArchetype::Fighter
-            : AiArchetype::Cruiser;
+        return boardComputer;
     }
 }
 
 FightTask::FightTask(BoardComputer* boardComputer, const std::vector<Handle<WorldObject>>& targets) :
     FightTask(
-        boardComputer,
+        requireShip(boardComputer),
         targets,
-        defaultArchetype(boardComputer))
+        AiArchetype::Doctrine)
 {
 }
 
@@ -56,6 +56,9 @@ FightTask::FightTask(
         break;
     case AiArchetype::Interceptor:
         m_task.reset(new InterceptorFightTask(boardComputer, targets));
+        break;
+    case AiArchetype::Doctrine:
+        m_task.reset(new DoctrineFightTask(requireShip(boardComputer), targets));
         break;
     }
 }
@@ -82,7 +85,10 @@ void FightTask::update(float deltaSec) {
     }
     m_engaged = true;
     m_task->update(deltaSec);
-    m_shooting.update(deltaSec,m_task->targets(),m_task->primaryTarget(),m_task->gunsEnabled());
+    m_shooting.setGunners(gunners());
+    auto* gunTargets = m_task->gunTargets();
+    m_shooting.update(deltaSec,gunTargets ? *gunTargets : m_task->targets(),m_task->primaryTarget(),
+        m_task->gunsEnabled(),m_task->splitsFire());
     if (auto* target = m_task->primaryTarget()) boardComputer()->shootRockets(target, m_shooting.skill().accuracy);
 }
 
@@ -132,6 +138,32 @@ bool FightTask::inCombat() const {
 
 void FightTask::engage() {
     m_engaged = true;
+}
+
+void FightTask::setPilot(PilotRank rank) {
+    m_pilot = rank;
+    m_task->setPilot(rank);
+}
+
+void FightTask::setFleet(const std::shared_ptr<FleetCommander>& fleet) {
+    m_task->setFleet(fleet);
+}
+
+// The best gunner left works on the primary target.
+std::vector<ShootingSkill> FightTask::gunners() {
+    const auto& posts = boardComputer()->worldObject()->components().crewStations(CrewRole::Gunner);
+    std::vector<const CrewVoxel*> stations(posts.begin(), posts.end());
+    std::stable_sort(stations.begin(), stations.end(),
+        [](const CrewVoxel* a, const CrewVoxel* b) { return a->station() < b->station(); });
+    std::vector<ShootingSkill> result;
+    for (const auto* station : stations) {
+        const auto index = static_cast<std::size_t>(station->station());
+        result.push_back(station->station() >= 0 && index < m_stations.size() ? m_stations[index].skill : m_shooting.skill());
+    }
+    const auto worth = [](const ShootingSkill& skill) { return skill.lead + skill.tracking + skill.accuracy; };
+    std::stable_sort(result.begin(), result.end(),
+        [&](const ShootingSkill& a, const ShootingSkill& b) { return worth(a) > worth(b); });
+    return result;
 }
 
 glm::vec2 FightTask::integrity() {

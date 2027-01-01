@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -8,6 +9,7 @@
 #include <vector>
 
 #include "ai/basictasks/fighttask.h"
+#include "ai/fleetcommander.h"
 #include "procedural/coverlayout.h"
 #include "protocol/serverprotocol.h"
 #include "world/god.h"
@@ -27,7 +29,9 @@ class World;
 struct CombatShip {
     std::unique_ptr<Ship> ship;
     AiArchetype archetype = AiArchetype::Interceptor;
+    PilotRank pilot = PilotRank::Regular;
     ShootingSkill skill = ShootingSkill::defaults();
+    std::vector<StationAi> stations;   // see FightTask::setStations
     // Unset: the spec's engagement range.
     std::optional<float> engagementRange;
     // No AI at all: the ship holds still (a practice target). It still counts as a hostile or ally.
@@ -35,6 +39,10 @@ struct CombatShip {
 };
 
 struct CombatSpec {
+    // Decides every random choice of the AI ships, see combat/fightseed.h.
+    std::uint64_t seed = 0;
+    // How the AI ships of each side fight together.
+    FleetStyle friendlyStyle, hostileStyle;
     // Success when every hostile is destroyed; with no hostiles the scene succeeds at once.
     std::vector<CombatShip> hostiles;
     // Friendly AI ships fighting alongside the players.
@@ -72,6 +80,8 @@ struct CombatResult {
     std::vector<CombatShipResult> players;
     // Equipment carried by destroyed hostiles when they were removed.
     std::vector<RemovedShipEquipment> salvage;
+    // How many ships of both sides were lost to each cause.
+    std::array<unsigned, DefeatCauseCount> defeats{};
 
     std::size_t hostilesRemaining() const { return hostilesTotal - hostilesDefeated; }
 };
@@ -123,6 +133,8 @@ public:
     // Gives an ally (or reinforcement) back to the AI after a player stopped flying it.
     void resumeAi(voxellancer::protocol::EntityId actor);
     const CombatResult& result() const { return m_result; }
+    // The crew stations a ship still had when it was removed (WorldObjectComponents::stationBits); unset if it was not.
+    std::optional<std::uint32_t> stationsAtLoss(voxellancer::protocol::EntityId actor) const;
     procedural::CoverLayout coverLayout() const { return m_spec.coverLayout; }
 
     // Removes every world object except the listed keepers, e.g. the scene's leftovers.
@@ -135,13 +147,17 @@ private:
     // How each AI ship was configured, so resumeAi hands a ship back to the same AI.
     std::vector<std::pair<voxellancer::protocol::EntityId, CombatShip>> m_ai;
     CombatSpec m_spec;
+    std::shared_ptr<FleetCommander> m_friendlyFleet, m_hostileFleet;
     std::uint64_t m_startTick = 0;
     bool m_started = false;
     CombatResult m_result;
+    std::vector<std::pair<voxellancer::protocol::EntityId, std::uint32_t>> m_stationsAtLoss;
 
     // Gives `ship` its FightTask; `config.ship` is not used. Returns null for a passive ship.
     std::shared_ptr<FightTask> assignAi(Ship* ship, const std::vector<Handle<WorldObject>>& targets,
         const CombatShip& config, bool engageNow);
+    // Gives a ship that is in the world its own random streams and its place in the fleet; call it after assignAi.
+    void enlist(Ship* ship);
     static CombatShip aiOf(const CombatShip& entry);
     void alertSquad();
     void collectSalvage();

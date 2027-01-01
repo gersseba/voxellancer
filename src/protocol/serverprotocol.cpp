@@ -214,7 +214,8 @@ bool validInputCommand(const InputCommand& command) {
         std::isfinite(command.firePoint.x) &&
         std::isfinite(command.firePoint.y) &&
         std::isfinite(command.firePoint.z) &&
-        glm::dot(command.firePoint, command.firePoint) > 1e-8f &&
+        // A led target cell may be the grid origin; a point to fire at needs a direction.
+        (targetRequired || glm::dot(command.firePoint, command.firePoint) > 1e-8f) &&
         glm::dot(command.firePoint, command.firePoint) <=
             MaxFirePointDistance * MaxFirePointDistance &&
         (command.buttons & ~ValidInputButtons) == 0 &&
@@ -1072,6 +1073,7 @@ bool encodeEntityContent(
         content.voxels.size() > MaxEntityVoxels ||
         content.equipment.size() > MaxEntityEquipmentStates ||
         content.definitionKey.size() > MaxEntityDefinitionKeyBytes ||
+        content.pilotMarks > MaxPilotMarks ||
         (content.shieldType != ShieldType::None && content.shieldType != ShieldType::Hull &&
          content.shieldType != ShieldType::Sphere)) {
         return false;
@@ -1104,6 +1106,7 @@ bool encodeEntityContent(
     writeU16(encoded.data() + 12, static_cast<std::uint16_t>(content.equipment.size()));
     encoded[14] = static_cast<std::uint8_t>(content.definitionKey.size());
     encoded[15] = static_cast<std::uint8_t>(content.shieldType);
+    encoded[16] = content.pilotMarks;
     std::size_t offset = EntityContentHeaderSize;
     std::copy(
         content.definitionKey.begin(),
@@ -1148,7 +1151,7 @@ DecodeError decodeEntityContent(
         return DecodeError::InvalidCount;
     }
     if (definitionKeyLength > MaxEntityDefinitionKeyBytes ||
-        data[15] > static_cast<std::uint8_t>(ShieldType::Sphere)) {
+        data[15] > static_cast<std::uint8_t>(ShieldType::Sphere) || data[16] > MaxPilotMarks) {
         return DecodeError::InvalidValue;
     }
     const std::size_t minimumSize =
@@ -1160,6 +1163,7 @@ DecodeError decodeEntityContent(
 
     EntityContentSnapshot decoded;
     decoded.shieldType = static_cast<ShieldType>(data[15]);
+    decoded.pilotMarks = data[16];
     decoded.id = EntityId{readU32(data + 2), readU32(data + 6)};
     if (!decoded.id.valid()) {
         return DecodeError::InvalidValue;

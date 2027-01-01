@@ -87,19 +87,19 @@ gradually using its engines outside combat; fight tasks remain three-dimensional
     int addFightTaskTarget(apikey flyToTask, apikey worldObject);
     apikey taskExecutor(apikey aiTask);
 
-`createFightTask(ship)` chooses `fighter` or `cruiser` from the ship's
-`[general] archetype` (Fighter, HeavyFighter and Bomber fly as `fighter`, every other class as `cruiser`). Scenario and mission scripts can override that choice
+`createFightTask(ship)` flies the doctrine of the ship's class
+([dogfight AI](7_dogfight_ai.md#doctrines-pilots-and-fleets)), which `"doctrine"` names explicitly. Scripts can choose an older behavior
 with `createFightTaskWithArchetype(ship, "fighter")` or
 `createFightTaskWithArchetype(ship, "cruiser")`. The opt-in
 `createFightTaskWithArchetype(ship, "interceptor")` uses relative-velocity
 range control, braking separation, and damped steering. `interceptor` is a
 flight archetype, not a new ship class.
 
-All three archetypes now use the same gun controller. Its independent,
+All archetypes use the same gun controller. Its independent,
 normalized skills default to `[aiShooting] lead`, `tracking`, and `accuracy`
 in [config.ini](../data/config.ini), currently 0.5 each. This intentionally
 replaces the former archetype-specific firing accuracy and acquisition delay;
-the default fighter/cruiser **flight** selection remains unchanged.
+it does not affect flight.
 
 `setFightTaskShootingSkill(task, lead, tracking, accuracy)` returns 0 on success
 or -1 with a warning for an unknown task or a non-finite/out-of-range value.
@@ -123,7 +123,7 @@ These skills apply to guns, not existing homing-rocket guidance. See the
 [AI comparison guide](7_dogfight_ai.md) for the sixteen-pair controlled
 evaluation scenario, calibration, and limitations.
 Ship definitions require an `archetype` (the hull class) in the `[general]` section;
-the fighter or cruiser flight AI follows from it. `maxSpeed` (units/s straight ahead), an optional
+the flight AI follows from it. `maxSpeed` (units/s straight ahead), an optional
 `acceleration` (units/s^2; default `maxSpeed` times the global dampening, and the
 hull's own drag is `acceleration / maxSpeed`) and `turnRate` (degrees/s) there set a
 hull's base handling independent of its mass and engine slot count; engines only scale it through an optional `thrust=` rating
@@ -190,4 +190,4 @@ Each ship's `[general] faction` names its roster.
  * shield generator: 0x000B
  * cockpit: 0x000C
  * fuel: 0x000F
- * crucial: 0xC00C
+ * crew: 0xC00C (the group is the role: 0 captain, 1 gunner, 2 engineer, 3 navigator, 4 tactician)

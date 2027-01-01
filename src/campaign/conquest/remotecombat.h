@@ -25,21 +25,20 @@ namespace conquest {
 namespace instancewire {
     // Bumped whenever a message below changes; Start carries it so a host and a combat executable
     // from different builds refuse each other instead of misreading the stream.
-    constexpr std::uint16_t ProtocolVersion = 1;
+    constexpr std::uint16_t ProtocolVersion = 2;
 
     enum class ToInstance : std::uint8_t { Start, AddAllies, AddHostiles, AddGuest, Force, Abort };
     enum class FromInstance : std::uint8_t { Ready, Failed, Status };
 
     struct GuestStatus {
         bool accepted = false, gone = true;
-        std::vector<bool> alive;
-        std::vector<std::vector<rockets::Stack>> rockets;
+        FleetReport fleet;
     };
     // Everything the host reads about the fight between two reports.
     struct Status {
         bool finished = false, neverJoined = false, running = false, wingmanFree = false, flagshipAlive = true;
         unsigned alliesSurvived = 0, hostilesRemaining = 0, pendingGuests = 0;
-        std::vector<std::vector<rockets::Stack>> rocketsLeft;
+        FleetReport fleet;
         std::map<std::uint32_t, std::vector<bool>> allies;   // by the number the host got from addAllies
         std::map<std::uint32_t, GuestStatus> guests;         // by the number the host got from addGuest
     };
@@ -73,16 +72,15 @@ public:
     bool flagshipAlive() const override { return !m_lost && m_status.flagshipAlive; }
     unsigned alliesSurvived() const override { return m_status.alliesSurvived; }
     unsigned hostilesRemaining() const override { return m_lost ? 0 : m_status.hostilesRemaining; }
-    std::vector<std::vector<rockets::Stack>> rocketsLeft() const override { return m_status.rocketsLeft; }
-    std::size_t addAllies(const std::vector<OwnedShip>& fleet) override;
+    FleetReport fleetReport() const override { return m_status.fleet; }
+    std::size_t addAllies(const Force& fleet) override;
     std::vector<bool> alliesAlive(std::size_t fleet) const override;
-    void addHostiles(const std::vector<OwnedShip>& ships) override;
+    void addHostiles(const Force& ships) override;
     bool wingmanFree() const override { return !m_lost && m_status.wingmanFree; }
-    std::optional<std::size_t> addGuest(Role role, const std::vector<OwnedShip>& fleet = {}) override;
+    std::optional<std::size_t> addGuest(Role role, const Force& fleet = Force()) override;
     std::size_t pendingGuests() const override;
     bool guestGone(std::size_t guest) const override;
-    std::vector<bool> guestShipsAlive(std::size_t guest) const override;
-    std::vector<std::vector<rockets::Stack>> guestRocketsLeft(std::size_t guest) const override;
+    FleetReport guestReport(std::size_t guest) const override;
 
     // The process stopped answering or ended without reporting a result: the fight counts as lost.
     bool lost() const { return m_lost; }

@@ -121,8 +121,8 @@ bool ConquestReplica::loadRockets(std::size_t ship, std::size_t inventoryIndex, 
     return send(cmd::LoadRockets{ship, inventoryIndex, count});
 }
 
-bool ConquestReplica::assignCrew(std::size_t ship, std::size_t reserveIndex) {
-    return send(cmd::AssignCrew{ship, reserveIndex});
+bool ConquestReplica::assignCrew(std::size_t ship, std::size_t reserveIndex, std::size_t station) {
+    return send(cmd::AssignCrew{ship, reserveIndex, station});
 }
 
 bool ConquestReplica::unassignCrew(std::size_t ship, std::size_t crewIndex) {

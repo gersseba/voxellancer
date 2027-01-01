@@ -36,6 +36,7 @@ players, and combat missions started on demand.
   `CombatResult`: outcome, hostiles defeated, surviving allies, elapsed ticks, each
   player's ship state and the equipment carried by destroyed hostiles. It knows
   nothing about campaigns, credits, routes or loot.
+  `CombatSpec::seed` decides all AI randomness of a fight (`combat/fightseed.h`), so a seed repeats it.
   `CombatSetup` / `CombatScenario` (`combatscenario.h`) describe a scenario as data
   and build it: each `CombatShipSetup` has a `ShipLoadout` (`shiploadout.h`: hull key, resolved gun/shield/
   reactor values, rockets; no campaign types, built by `combat::buildShip` in
@@ -56,7 +57,8 @@ players, and combat missions started on demand.
   calls `ConquestSession::requestEndCombat`, a replica sends `CommandKind::EndCombat`, and
   the host aborts the arena. The campaign gets the state as it stands through `endCombat`
   and, for now, counts the enemy party as defeated. A pilot whose flagship is lost
-  spectates (free camera, no HUD) while the fleet fights on.
+  spectates (free camera, no HUD) while the fleet fights on. The same holds for a guest who
+  joined with a fleet.
 - **Campaign interface** (`src/campaign/campaign.h`): what the server hosts around
   combat. A campaign builds specs, starts runners, turns results into rewards and
   its next state, and exchanges opaque action and status packets with its clients.
@@ -235,7 +237,7 @@ simulation and network polling on the same thread.
 The transport is an SFML TCP stream. TCP provides reliable, ordered delivery;
 there is no separate unreliable snapshot channel. Each application frame has a
 four-byte little-endian payload length followed by a packet with protocol
-version 39 and a message-type byte. There is no version negotiation: peers with
+version 40 and a message-type byte. There is no version negotiation: peers with
 different protocol versions reject each other's packets.
 
 On connection, the server assigns a generation-protected entity ID for a ship,
@@ -265,16 +267,19 @@ The fire point is an offset in ship-relative axes, measured in world units
 independently of mesh scale. The client sends changed aim while firing, even
 without a new snapshot. For manual fire, the server transforms the point using
 its current ship pose. The client raycasts through the crosshair against
-non-owner voxels, choosing the nearest voxel within the shortest equipped gun
+non-owner voxels (bullets in flight excepted), choosing the nearest voxel within the shortest equipped gun
 range, or the range itself when the ray is clear. Manual fire compensates each
 profiled gun for inherited shooter velocity when an intercept is possible.
-When no nearer voxel is under the crosshair and it is lined up with the lead marker, the client instead
-sets `FireWithLead` alongside `FirePrimary` and sends the cue's generational
-target ID. The server resolves that target and computes one intercept per gun
+When the crosshair picks an enemy voxel (`GamePlayScene::leadAim`, on the lead
+ghost or on the ship itself as set by `gameplay.aimMode`), the client instead
+sets `FireWithLead` alongside `FirePrimary`, sends the generational target ID
+and puts the voxel's cell in `firePoint`. The server resolves that target and
+cell, or the surviving voxel nearest to it, and computes one intercept per gun
 from current simulation state; missing or ineligible targets do not fall back
 to manual fire. Hardpoint aiming limits, cooldowns, line-of-fire checks, and
 collisions remain authoritative.
-Non-finite, zero, and more-than-10,000-unit fire points are rejected.
+Non-finite and more-than-10,000-unit fire points are rejected, as are zero ones
+without `FireWithLead`.
 
 Remote solo and co-op clients use existing weapon-fire, shield-hit, and
 voxel-damage events for combat audio. The mixer combines cues from the same
@@ -469,8 +474,8 @@ drilling shots. Radius zero damages only the struck voxel. Impacts carry
 Scatter is bounded to eight pellets and 32 physical sweep steps per projectile
 per tick. Resolved impacts reuse `Damager` and the removal/replication lifecycle.
 Removed voxels only mark their object dirty: `WorldLogic` runs `SplitDetector`
-on the dirty objects every `SplitIntervalSec` (0.1 s), while wrecking on a
-destroyed crucial voxel stays immediate. `tools/gun-impact-gallery.py` renders shots at a voxel
+on the dirty objects every `SplitIntervalSec` (0.1 s), while wrecking a
+beaten ship (`Ship::defeat`) stays immediate. `tools/gun-impact-gallery.py` renders shots at a voxel
 cube (0 and 45 degrees; dump with `VL_GUN_GALLERY=<file> all_tests --only="fires each gun config"`).
 See the [weapon reference](6_weapons_and_shields_concept.md) for values and limits.
 

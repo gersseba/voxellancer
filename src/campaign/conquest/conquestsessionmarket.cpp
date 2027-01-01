@@ -236,7 +236,10 @@ bool ConquestSession::sellShip(std::size_t index) {
         [](const CrewMember& member) { return !isPlayer(member); }));
     if (cargoLoad() + crew * CargoScale > capacity * CargoScale) return fail("SELL CARGO FIRST: THE HOLD WOULD OVERFLOW");
     m_credits += shipValue(m_ships[index]) / 2;
-    m_reserve.insert(m_reserve.end(), m_ships[index].crew.begin(), m_ships[index].crew.end());
+    for (auto member : m_ships[index].crew) {
+        member.station = NoStation;
+        m_reserve.push_back(member);
+    }
     m_ships.erase(m_ships.begin() + static_cast<std::ptrdiff_t>(index));
     syncStrength();
     m_message = "SHIP SOLD";
@@ -356,11 +359,6 @@ bool ConquestSession::moveRocket(std::size_t ship, std::size_t stack, int direct
     if (stack >= entries.size() || other < 0 || other >= static_cast<long>(entries.size())) return false;
     std::swap(entries[stack], entries[static_cast<std::size_t>(other)]);
     return true;
-}
-
-void ConquestSession::applyRocketsLeft(const std::vector<std::vector<rockets::Stack>>& left) {
-    const auto indices = fieldedIndices();
-    for (std::size_t i = 0; i < indices.size() && i < left.size(); ++i) m_ships[indices[i]].rocketStock = left[i];
 }
 
 std::vector<ConquestSession::Item> ConquestSession::armouryStock() const {

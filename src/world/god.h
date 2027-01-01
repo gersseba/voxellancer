@@ -5,6 +5,7 @@
 
 #include "spawnrequest.h"
 #include "protocol/serverprotocol.h"
+#include "worldobject/defeatcause.h"
 
 
 class WorldObject;
@@ -14,6 +15,8 @@ struct RemovedShipEquipment {
     std::vector<std::uint8_t> weapons;
     std::vector<std::uint8_t> shields;
     std::size_t energyGenerators = 0;
+    DefeatCause defeat = DefeatCause::None;
+    std::uint32_t stations = 0;   // the crew stations that were still there, see WorldObjectComponents::stationBits
 };
 
 /**

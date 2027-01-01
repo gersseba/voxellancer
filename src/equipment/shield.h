@@ -29,6 +29,8 @@ public:
 
     float regeneration() const;
     void setRegeneration(float regeneration);
+    // Share of the regeneration that is in effect, e.g. after engineers were lost.
+    void setRegenerationFactor(float factor);
     float rechargeDelay() const;
     float rechargeRemaining() const;
     void setRechargeDelay(float delay);
@@ -58,6 +60,7 @@ protected:
     float m_maxHP;
     float m_fullMaxHP = 0;
     float m_capacityFraction = 1;
+    float m_regenerationFactor = 1;
     ShieldSlot* m_shieldSlot;
     unsigned int m_hitCount;
     int m_maxHits;

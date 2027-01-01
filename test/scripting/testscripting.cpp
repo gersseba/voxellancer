@@ -34,6 +34,7 @@
 #include "campaign/conquest/conquestcombatscenario.h"
 #include "voxeleffect/voxelparticleengine.h"
 #include "voxeleffect/voxelexplosiongenerator.h"
+#include "voxel/specialvoxels/crewvoxel.h"
 #include "voxel/voxel.h"
 
 #include "world/god.h"
@@ -300,8 +301,8 @@ go_bandit([](){
             });
 
             it("can poll destruction", [&]() {
-                ship->addVoxel(new Voxel(glm::ivec3(1, 2, 3)));
-                ship->setCrucialVoxel(glm::ivec3(1, 2, 3));
+                auto* captain = new CrewVoxel(glm::ivec3(1, 2, 3), 0);
+                captain->addToObject(ship.get());
                 script->loadString(R"(
                     onWorldObjectDestroyed(playerShip(), "callback")
                 )");
@@ -309,15 +310,13 @@ go_bandit([](){
                 World::instance()->eventPoller().update(1.0f);
                 AssertThat(script->debugStatus(), Equals(""));
 
-                ship->removeVoxel(ship->crucialVoxel());
+                ship->removeVoxel(captain);
                 World::instance()->eventPoller().update(1.0f);
                 AssertThat(script->debugStatus(), Equals("callback!"));
             });
 
             it("can poll destruction on deleted ship", [&]() {
-                ship->addVoxel(new Voxel(glm::ivec3(1, 2, 3)));
-
-                ship->setCrucialVoxel(glm::ivec3(1, 2, 3));
+                (new CrewVoxel(glm::ivec3(1, 2, 3), 0))->addToObject(ship.get());
                 script->loadString(R"(
                     onWorldObjectDestroyed(playerShip(), "callback")
                 )");

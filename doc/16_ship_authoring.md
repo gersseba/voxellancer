@@ -57,9 +57,9 @@ typed format; legacy files must be converted first:
 
 - **Typed** (header `width,height,depth,typed`): each token is `#TGRRGGBB`.
   `T` is the voxel type (`0` hull, `1` armor, `2` shield generator, `3` cockpit,
-  `4` weapon mount, `5` engine slot, `6` fuel, `7` energy generator, `8` crucial, `9` cargo;
+  `4` weapon mount, `5` engine slot, `6` fuel, `7` energy generator, `8` crew, `9` cargo;
   see `type` in `data/voxels.ini`), `G` is the hardpoint or engine-slot group
-  (0-15), and `RRGGBB` is the visual color used in game. Empty mounts and engine
+  (0-15) or the crew role (0 captain, 1 gunner, 2 engineer, 3 navigator, 4 tactician), and `RRGGBB` is the visual color used in game. Empty mounts and engine
   slots show their layout color; mounted weapons and engines use their own visuals.
   `#00000000` is empty.
 - **Legacy** (three-value header): `#RRGGBBAA`, alpha ignored. Module voxels are

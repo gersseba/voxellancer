@@ -1,3 +1,4 @@
+#include <vector>
 #include <bandit/bandit.h>
 
 #include <iostream>
@@ -93,15 +94,15 @@ go_bandit([]() {
             worldTree->insert(c);
 
             aabb = AABB(glm::vec3(-100, -100, -100), glm::vec3(100, 100, 100));
-            std::unordered_set<WorldTreeGeode*> q1 = WorldTreeQuery(worldTree, &aabb).nearGeodes();
+            std::vector<WorldTreeGeode*> q1 = WorldTreeQuery(worldTree, &aabb).nearGeodes();
             AssertThat(q1.size(), Equals(5));
 
             aabb = AABB(glm::vec3(-98, -98, -98), glm::vec3(100, 100, 100));
-            std::unordered_set<WorldTreeGeode*> q2 = WorldTreeQuery(worldTree, &aabb).nearGeodes();
+            std::vector<WorldTreeGeode*> q2 = WorldTreeQuery(worldTree, &aabb).nearGeodes();
             AssertThat(q2.size(), Equals(4));
 
             aabb = AABB(glm::vec3(-45, 2, 4), glm::vec3(55, 25, 40));
-            std::unordered_set<WorldTreeGeode*> q3 = WorldTreeQuery(worldTree, &aabb).nearGeodes();
+            std::vector<WorldTreeGeode*> q3 = WorldTreeQuery(worldTree, &aabb).nearGeodes();
             AssertThat(q3.size(), Equals(3));
         });
 
@@ -124,22 +125,21 @@ go_bandit([]() {
             worldTree->insert(a);
 
             aabb = AABB(glm::vec3(55, 25, 29), glm::vec3(56, 26, 36));
-            std::unordered_set<WorldTreeGeode*> q1 = WorldTreeQuery(worldTree, &aabb).nearGeodes();
+            std::vector<WorldTreeGeode*> q1 = WorldTreeQuery(worldTree, &aabb).nearGeodes();
             AssertThat(q1.size(), Equals(1));
-            AssertThat(q1.find(a) != q1.end(), Equals(true));
+            AssertThat(q1.front() == a, Equals(true));
 
             a->setAABB(IAABB(glm::ivec3(-10, 40, 30), glm::ivec3(0, 50, 35)));
             worldTree->aabbChanged(a);
 
             aabb = AABB(glm::vec3(-9, 41, 31), glm::vec3(-8, 42, 32));
-            std::unordered_set<WorldTreeGeode*> q2 = WorldTreeQuery(worldTree, &aabb).nearGeodes();
+            std::vector<WorldTreeGeode*> q2 = WorldTreeQuery(worldTree, &aabb).nearGeodes();
             AssertThat(q2.size(), Equals(1));
-            AssertThat(q2.find(a) != q2.end(), Equals(true));
+            AssertThat(q2.front() == a, Equals(true));
 
             aabb = AABB(glm::vec3(55, 25, 29), glm::vec3(56, 26, 36));
-            std::unordered_set<WorldTreeGeode*> q3 = WorldTreeQuery(worldTree, &aabb).nearGeodes();
+            std::vector<WorldTreeGeode*> q3 = WorldTreeQuery(worldTree, &aabb).nearGeodes();
             AssertThat(q3.size(), Equals(0));
-            AssertThat(q3.find(a) == q3.end(), Equals(true));
 
             delete e1, e2, a;
         });

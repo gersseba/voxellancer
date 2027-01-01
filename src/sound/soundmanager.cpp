@@ -15,6 +15,7 @@ extern "C" void setWebSoundListener(float x, float y, float z);
 #endif
 
 SoundManager* SoundManager::s_current;
+bool SoundManager::s_silenced = false;
 static const int CLEANUP_PERIOD = 100;
 
 SoundManager::SoundManager() :
@@ -50,7 +51,12 @@ void SoundManager::setListener(const glm::vec3& p, const glm::quat& orientation)
 #endif
 }
 
+void SoundManager::silence() {
+    s_silenced = true;
+}
+
 bool SoundManager::muted(Category category) const {
+    if (s_silenced) return true;
     return category == Category::Music ? !m_musicEnabled :
         category == Category::Effects ? !m_effectsEnabled : false;
 }

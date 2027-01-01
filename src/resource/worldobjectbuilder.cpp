@@ -123,17 +123,12 @@ Ship* WorldObjectBuilder::buildShip() {
     if (m_world == nullptr) {
         throw std::logic_error("Building a ship requires an explicit world.");
     }
-    // The flight AI follows the archetype: fighters, heavy fighters and bombers fly as fighters, everything
-    // else as a cruiser.
-    const std::string archetypeName = archetype(m_name);
-    ShipType parsedShipType;
-    if (archetypeName == "Fighter" || archetypeName == "HeavyFighter" || archetypeName == "Bomber") {
-        parsedShipType = ShipType::Fighter;
-    } else if (!archetypeName.empty()) {
-        parsedShipType = ShipType::Cruiser;
-    } else {
-        throw std::invalid_argument("Ship '" + m_name + "' needs a general.archetype.");
+    const auto shipClass = shipClassByName(archetype(m_name));
+    if (!shipClass) {
+        throw std::invalid_argument("Ship '" + m_name + "' needs a general.archetype with the name of a ship class.");
     }
+    const ShipType parsedShipType = *shipClass == ShipClass::Fighter || *shipClass == ShipClass::HeavyFighter ||
+        *shipClass == ShipClass::Bomber ? ShipType::Fighter : ShipType::Cruiser;
     const std::string shieldType = Property<std::string>(
         m_name + ".general.shield_type");
     ShieldType parsedShieldType;
@@ -149,13 +144,14 @@ Ship* WorldObjectBuilder::buildShip() {
     }
     Ship* ship = makeWorldObject<Ship>(*m_world);
     ship->setShipType(parsedShipType);
+    ship->setShipClass(*shipClass);
     ship->setShieldType(parsedShieldType == ShieldType::None ? ShieldType::None : m_world->shieldShape());
     ship->components().configureWeaponEnergy(
         Property<float>(m_name + ".general.weaponEnergyCapacity", 0),
         Property<float>(m_name + ".general.weaponEnergyRegeneration", 0),
         Property<float>(m_name + ".general.weaponEnergyDelay", 0));
-    if (ship->crucialVoxel() == nullptr) {
-        glow::warning("WorldObjectBuilder: ship %; has no crucial voxel", m_name);
+    if (ship->components().crewPosts(CrewRole::Captain) == 0) {
+        glow::warning("WorldObjectBuilder: ship %; has no captain voxel", m_name);
     }
     if (ship->cockpitVoxels().empty()) {
         glow::warning("WorldObjectBuilder: ship %; has no cockpit voxel(s)", m_name);

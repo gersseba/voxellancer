@@ -9,6 +9,7 @@
 #include "campaign/conquest/conquesteconomy.h"
 #include "resource/clusterloader.h"
 #include "resource/colorcoder.h"
+#include "campaign/conquest/conquestcrew.h"
 #include "voxel/specialvoxels/hardpointvoxel.h"
 #include "resource/shiparchetype.h"
 #include "resource/worldobjectbuilder.h"
@@ -120,7 +121,9 @@ go_bandit([]() {
                 World world(World::Mode::Server);
                 std::unique_ptr<Ship> ship(WorldObjectBuilder(name, world).buildShip());
                 AssertThat(ship->cockpitVoxels().empty(), IsFalse());
-                AssertThat(ship->crucialVoxel() != nullptr, IsTrue());
+                const auto crew = conquest::crewRequired(conquest::hullInfo(static_cast<std::uint8_t>(hull)).archetype);
+                for (std::size_t role = 0; role < CrewRoleCount; ++role)
+                    AssertThat(ship->components().crewPosts(static_cast<CrewRole>(role)), Equals(std::size_t(crew[role])));
                 AssertThat(ship->components().shieldGenerators().size() >= 3, IsTrue());
                 AssertThat(ship->components().hardpoints().empty(), IsFalse());
                 for (const auto& slot : ship->components().hardpoints()) AssertThat(slot->weapon() != nullptr, IsTrue());

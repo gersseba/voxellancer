@@ -10,7 +10,7 @@ namespace {
     // Role names in data/voxels.ini, matched against the typed voxel type id.
     const char* const Roles[] = {
         "default", "armor", "shieldGenerator", "cockpit", "hardpoint",
-        "engineSlot", "fuel", "energyGenerator", "crucial", "cargo"
+        "engineSlot", "fuel", "energyGenerator", "crew", "cargo"
     };
 
     uint32_t typedColor(const TypedVoxel& voxel) {

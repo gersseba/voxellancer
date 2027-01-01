@@ -181,7 +181,10 @@ voxellancer::protocol::EntityContentSnapshot entityContent(
     content.id = id;
     content.definitionKey = worldObject.info().definitionKey();
     if (worldObject.objectType() == WorldObjectType::Ship)
+    {
         content.shieldType = static_cast<Ship&>(worldObject).shieldType();
+        content.pilotMarks = static_cast<Ship&>(worldObject).pilotMarks();
+    }
     content.voxels.reserve(worldObject.voxelMap().size());
     for (const auto& entry : worldObject.voxelMap()) {
         const Voxel* voxel = entry.second;

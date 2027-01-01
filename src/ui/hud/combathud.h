@@ -19,6 +19,7 @@ struct CombatHudContact {
     bool onScreen = false;
     float hull = 1, shield = 0;
     float halfSize = 0; // Of the ship itself, as a share of the screen height.
+    unsigned pilotMarks = 0; // Rank of its pilot, 1 (Rookie) to 4 (Ace); 0 shows nothing.
 };
 
 struct CombatHudShip {
@@ -30,6 +31,7 @@ struct CombatHudShip {
     // Rockets aboard and how far the launcher has recovered (1 = ready); shown while there are rockets.
     unsigned rocketRounds = 0;
     float rocketReady = 1.0f;
+    unsigned pilotMarks = 0;
 };
 
 struct CombatHudFrame {
@@ -37,6 +39,9 @@ struct CombatHudFrame {
     std::optional<voxellancer::protocol::EntityId> selected;
     CombatHudShip own;
     std::optional<CombatHudShip> target;
+    std::vector<glm::vec2> ghost; // Lines in clip space: the target's outline where shots will meet it.
+    float ghostOpacity = 1.0f;
+    std::optional<glm::vec2> aimed; // Crosshair position while the guns lead what is under it.
 };
 
 // Unified combat HUD: target brackets and edge arrows, enemy list, ship status panel and own
@@ -59,6 +64,10 @@ public:
     static std::vector<ShipPreview::Cell> damageCells(const ShipModel& model,
         const std::vector<voxellancer::protocol::EntityVoxelState>& voxels);
 
+    // What the ship can no longer do because of the crew it has lost, empty if everybody lives.
+    static std::string crewLosses(const ShipModel& model,
+        const std::vector<voxellancer::protocol::EntityVoxelState>& voxels);
+
 private:
     bool m_listMinimized = false, m_panelMinimized = false, m_showOwn = false;
     float m_aspect = 1.6f;
@@ -73,7 +82,10 @@ private:
     void text(const std::string& value, glm::vec2 position, float height, glm::vec3 color,
         float width, bool right = false);
     void brackets(glm::vec2 center, float halfHeight, glm::vec3 color);
+    // One to four small bars, right-aligned at `position`.
+    void rankMarks(unsigned marks, glm::vec2 position, float height, glm::vec3 color);
     void arrow(glm::vec2 position, float size, glm::vec3 color);
+    void drawAim(const CombatHudFrame& frame);
     void drawMarkers(const CombatHudFrame& frame);
     void drawList(const CombatHudFrame& frame);
     void drawPanel(const CombatHudFrame& frame);

@@ -59,6 +59,19 @@ void Ship::update(float deltaSec) {
     }
 }
 
+DefeatCause Ship::defeat() const {
+    const auto& parts = *m_components;
+    const bool large = parts.startedWithGunners();
+    // A player is the captain of the ship they fly, so it is beaten with them whatever its size.
+    const bool needsCaptain = !large || m_playerControlled;
+    if (lostVoxelFraction() >= Property<float>::get("gameplay.defeatVoxelLoss", 0.7f)) return DefeatCause::Hull;
+    if (large && parts.crew(CrewRole::Gunner) == 0) return DefeatCause::Gunners;
+    if (needsCaptain && !parts.hasCaptain()) return DefeatCause::Captain;
+    if (parts.lostAllGuns()) return DefeatCause::Guns;
+    if (parts.lostAllEnergy()) return DefeatCause::Energy;
+    return DefeatCause::None;
+}
+
 void Ship::setPlayerControlled(bool controlled) {
     m_playerControlled = controlled;
 }
@@ -101,6 +114,14 @@ ShipType Ship::shipType() const {
 
 void Ship::setShipType(ShipType shipType) {
     m_shipType = shipType;
+}
+
+ShipClass Ship::shipClass() const {
+    return m_shipClass;
+}
+
+void Ship::setShipClass(ShipClass shipClass) {
+    m_shipClass = shipClass;
 }
 
 ShieldType Ship::shieldType() const {

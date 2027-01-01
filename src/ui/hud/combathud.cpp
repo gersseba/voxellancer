@@ -1,6 +1,7 @@
 #include "combathud.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <exception>
 #include <iomanip>
@@ -12,6 +13,7 @@
 #include "resource/worldobjectbuilder.h"
 #include "ui/contactmarker.h"
 #include "ui/uifont.h"
+#include "ai/doctrine.h"
 #include "utils/vec3hash.h"
 
 namespace {
@@ -131,6 +133,45 @@ std::optional<voxellancer::protocol::EntityId> CombatHud::contactAt(
 }
 namespace { constexpr float OwnShipOverlapRange = 40.0f; }
 
+void CombatHud::drawAim(const CombatHudFrame& frame) {
+    const glm::vec3 color(0.56f, 0.95f, 1.0f);
+    // Single lines are too thin to see, more so with supersampling.
+    constexpr float Step = 0.0013f; // Of the clip space height.
+    std::vector<glm::vec2> shifted(frame.ghost.size());
+    for (const glm::vec2 offset : {glm::vec2(0, 0), glm::vec2(1, 0), glm::vec2(-1, 0), glm::vec2(0, 1), glm::vec2(0, -1)}) {
+        std::transform(frame.ghost.begin(), frame.ghost.end(), shifted.begin(), [&](const glm::vec2& point) {
+            return point + offset * glm::vec2(Step / m_aspect, Step);
+        });
+        m_painter.lines(shifted, glm::vec4(color, frame.ghostOpacity));
+    }
+    if (frame.aimed) m_painter.brackets(*frame.aimed, 0.018f, color);
+}
+
+std::string CombatHud::crewLosses(const ShipModel& model,
+        const std::vector<voxellancer::protocol::EntityVoxelState>& voxels) {
+    std::array<unsigned, CrewRoleCount> posts{}, alive{};
+    for (const auto& voxel : model.voxels) {
+        if (voxel.part != ShipModel::Part::Crew) continue;
+        const auto role = static_cast<std::size_t>(voxel.role);
+        ++posts[role];
+        alive[role] += std::any_of(voxels.begin(), voxels.end(),
+            [&](const auto& state) { return state.cell == voxel.cell; });
+    }
+    std::string losses;
+    for (std::size_t role = 0; role < CrewRoleCount; ++role) {
+        if (alive[role] == posts[role]) continue;
+        losses += (losses.empty() ? "" : "  ") + std::string(CrewRoleNames[role]);
+        if (posts[role] > 1) losses += " " + std::to_string(alive[role]) + "/" + std::to_string(posts[role]);
+    }
+    return losses.empty() ? losses : "LOST: " + losses;
+}
+
+void CombatHud::rankMarks(unsigned marks, glm::vec2 position, float height, glm::vec3 color) {
+    const float width = 0.3f * height / m_aspect;
+    for (unsigned i = 0; i < marks; ++i)
+        rectangle({position.x - width * (1.0f + 1.8f * static_cast<float>(i)), position.y, width, height}, color);
+}
+
 void CombatHud::drawMarkers(const CombatHudFrame& frame) {
     for (const auto& contact : frame.contacts) {
         const bool selected = frame.selected && *frame.selected == contact.id;
@@ -176,6 +217,7 @@ void CombatHud::drawList(const CombatHudFrame& frame) {
         text(std::to_string(i + 1) + " " + contact.name, {ListX + 0.014f, y + 0.007f}, 0.015f, color, 0.13f);
         text(distanceText(contact.distance), {ListX + ListWidth - 0.01f, y + 0.007f}, 0.013f,
             selected ? Selected : Muted, 0.07f, true);
+        rankMarks(contact.pilotMarks, {ListX + ListWidth - 0.062f, y + 0.008f}, 0.011f, color);
         const float barWidth = ListWidth - 0.024f;
         bar({ListX + 0.014f, y + RowHeight - 0.011f, barWidth, 0.004f}, contact.hull, Hostile);
     }
@@ -211,6 +253,16 @@ void CombatHud::drawPanel(const CombatHudFrame& frame) {
     const glm::vec4 area{PanelX + 0.01f, top + HeaderHeight + 0.004f, PanelWidth - 0.02f, 0.19f};
     outline(area, Surface * 2.0f);
     drawShip(ship, area);
+    if (ship.pilotMarks > 0 && ship.pilotMarks <= PilotRankCount) {
+        std::string rank = PilotRankNames[ship.pilotMarks - 1];
+        std::transform(rank.begin(), rank.end(), rank.begin(), [](unsigned char c) { return std::toupper(c); });
+        text(rank + " PILOT", {area.x + 0.008f, area.y + 0.008f}, 0.013f, accent, 0.15f);
+        rankMarks(ship.pilotMarks, {area.x + area.z - 0.008f, area.y + 0.008f}, 0.013f, accent);
+    }
+    if (ship.voxels && !ship.definitionKey.empty()) {
+        const auto losses = crewLosses(model(ship.definitionKey), *ship.voxels);
+        if (!losses.empty()) text(losses, {area.x + 0.008f, area.y + area.w - 0.046f}, 0.012f, glm::vec3(1, 0.72f, 0.3f), area.z - 0.016f);
+    }
     if (!frame.target && !own) return;
     text(frame.target ? "B  " + std::string(own ? "SHOW TARGET" : "SHOW OWN SHIP") : "NO TARGET",
         {area.x + 0.008f, area.y + area.w - 0.026f}, 0.012f, Muted, 0.2f);
@@ -244,6 +296,10 @@ void CombatHud::drawOwnStatus(const CombatHudShip& own) {
     row("SHIELD", own.shield, Accent);
     row("HULL", own.hull, HullColor);
     if (own.hasEnergy) row("ENERGY", own.energy, own.energy < 0.25f ? glm::vec3(1, 0.72f, 0.3f) : Energy);
+    if (own.voxels && !own.definitionKey.empty()) {
+        const auto losses = crewLosses(model(own.definitionKey), *own.voxels);
+        if (!losses.empty()) text(losses, {x + 0.012f, top - 0.022f}, 0.014f, glm::vec3(1, 0.72f, 0.3f), width);
+    }
     if (own.rocketRounds) {
         const bool ready = own.rocketReady >= 1.0f;
         text("ROCKETS", {x + 0.012f, y}, 0.013f, Muted, 0.06f);
@@ -255,6 +311,7 @@ void CombatHud::drawOwnStatus(const CombatHudShip& own) {
 void CombatHud::draw(const CombatHudFrame& frame) {
     m_painter.draw([&]() {
         m_aspect = m_painter.aspect();
+        drawAim(frame);
         drawMarkers(frame);
         drawList(frame);
         drawPanel(frame);

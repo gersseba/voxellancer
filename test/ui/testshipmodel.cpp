@@ -49,6 +49,25 @@ go_bandit([]() {
             }
         });
 
+        it("names the crew a ship has lost", []() {
+            const auto model = ShipModel::load(WorldObjectBuilder::clusterPath("capital"));
+            std::vector<voxellancer::protocol::EntityVoxelState> states;
+            bool gunner = false;
+            for (const auto& voxel : model.voxels) states.push_back({voxel.cell});
+            AssertThat(CombatHud::crewLosses(model, states), Equals(std::string()));
+            states.clear();
+            for (const auto& voxel : model.voxels) {
+                const bool crew = voxel.part == ShipModel::Part::Crew;
+                if (crew && voxel.role == CrewRole::Captain) continue;
+                if (crew && voxel.role == CrewRole::Gunner && !gunner) {
+                    gunner = true;
+                    continue;
+                }
+                states.push_back({voxel.cell});
+            }
+            AssertThat(CombatHud::crewLosses(model, states), Equals(std::string("LOST: CAPTAIN  GUNNER 2/3")));
+        });
+
         it("places cells on the screen where the preview draws them", []() {
             ShipView view;
             view.area = {0.2f, 0.4f, 0.3f, 0.2f};

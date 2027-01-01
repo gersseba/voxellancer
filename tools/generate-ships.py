@@ -8,6 +8,7 @@ Usage:
                           --shield N --cargo N  write the configuration of a new ship, then generate it
   tools/generate-ships.py --refit key,key       keep the saved model and only re-place the special voxels
                                                 (after reshaping a ship by hand, or after changing its stats)
+  tools/generate-ships.py --crew key,key        keep the saved model and only re-place the crew stations
   --write-config                                also rewrite the ship INI (otherwise an existing one is kept)
 
 Configuration: the ship INI (data/worldobjects/ships/<key>/<key>.ini) gives faction, class, speed and turn;
@@ -44,7 +45,11 @@ ARMOR, SHIELD, COCKPIT, HARDPOINT, ENGINE, FUEL, GENERATOR, CARGO = 0x0A00, 0x0B
 NEIGHBORS = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
 # Base stat of one module voxel at Mk I (data/equipment/shield.ini and energy.ini [base]).
 VOXEL_ENERGY, VOXEL_SHIELD = 20, 20
-CRUCIAL = 0xC00C00
+CREW = 0xC00C00  # the group is the role
+CAPTAIN, GUNNER, ENGINEER, NAVIGATOR, TACTICIAN = range(5)
+# Crew besides the captain, as crewRequired() in src/campaign/conquest/conquestcrew.cpp has it; a test compares them.
+CREW_ROLES = {"Gunship": (GUNNER,), "Freighter": (ENGINEER,), "Corvette": (GUNNER, ENGINEER, NAVIGATOR),
+              "Battleship": (GUNNER,) * 3 + (ENGINEER,) * 2 + (NAVIGATOR, TACTICIAN)}
 GLASS = 0x66CCFF
 GUNMETAL = 0x30343A
 
@@ -318,14 +323,50 @@ def place_weapons(ship, length):
             group += 1
 
 
+def interior_of(cells):
+    return {c for c, code in cells.items() if code == HULL and all(
+        (c[0] + dx, c[1] + dy, c[2] + dz) in cells for dx, dy, dz in NEIGHBORS)}
+
+
+def place_crew(ship, color=None):
+    """A station for everyone besides the captain, apart from each other so that one hit does not take two: gunners
+    along the sides, engineers aft, the navigator forward, the tactician behind the captain. Returns the cells."""
+    cells = ship.cells
+    free = interior_of(cells) or {c for c, code in cells.items() if code == HULL}
+    low, high = ([pick(c[i] for c in cells) for i in range(3)] for pick in (min, max))
+    size = [high[i] - low[i] for i in range(3)]
+    taken = [c for c, code in cells.items() if code >> 8 == CREW >> 8]
+    placed = []
+    roles = CREW_ROLES.get(ship.klass, ())
+    for role in sorted(set(roles)):
+        count = roles.count(role)
+        for index in range(count):
+            spread = index - (count - 1) / 2
+            side = 0 if count == 1 else 0.2 * (1 if index % 2 else -1)
+            along = {GUNNER: -0.15 + 0.2 * (spread + (count > 1)), ENGINEER: 0.28, NAVIGATOR: -0.32, TACTICIAN: 0.14}[role]
+            want = ((low[0] + high[0]) / 2 + side * size[0], (low[1] + high[1]) / 2,
+                    (low[2] + high[2]) / 2 + along * size[2])
+
+            def distance(a, b):
+                return sum((a[i] - b[i]) ** 2 for i in range(3))
+
+            apart = next(pool for gap in (16, 9, 4, 1, 0) for pool in
+                         [[c for c in free if all(distance(c, t) >= gap for t in taken)]] if pool)
+            cell = min(apart, key=lambda c: (distance(c, want), c))
+            free.discard(cell)
+            taken.append(cell)
+            placed.append(cell)
+            ship.put(cell, CREW | role, ship.visuals[cell] if color is None else color)
+    return placed
+
+
 def place_special(ship):
-    """The special voxels of the configuration: crucial, energy, shield, fuel and cargo, in clusters inside the hull."""
+    """The special voxels of the configuration: crew, energy, shield, fuel and cargo, in clusters inside the hull."""
     cells = ship.cells
     xs = [x for x, _, _ in cells]
     zs = [z for _, _, z in cells]
     xc, zc = (min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2
-    interior = {c for c, code in cells.items() if code == HULL and all(
-        (c[0] + dx, c[1] + dy, c[2] + dz) in cells for dx, dy, dz in NEIGHBORS)}
+    interior = interior_of(cells)
     secondary = shade(ship.palette["secondary"], 0.8)
 
     def grow(free, count, key, code, color):
@@ -351,7 +392,8 @@ def place_special(ship):
     free = set(interior)
     core = min(free or interior, key=lambda c: (abs(c[0] - xc) + abs(c[1]) * 1.5 + abs(c[2] - zc) * 0.6, c))
     free.discard(core)
-    ship.put(core, CRUCIAL, secondary)
+    ship.put(core, CREW | CAPTAIN, secondary)
+    free.difference_update(place_crew(ship, secondary))
     need = ship.hull["modules"]
     # generators sit aft, shields forward, cargo and fuel in between; each as a few big blocks
     grow(free, need["energy"], lambda c: (-c[2], abs(c[0]), c[1]), GENERATOR, secondary)
@@ -552,7 +594,7 @@ def refit(hull, palette):
     key = hull["key"]
     _, voxels, visuals = designs.read_cluster(ROOT / "data/worldobjects/ships" / key / f"{key}.vxl", True)
     ship = Ship(hull, palette, STYLES[hull["faction"]], random.Random(key))
-    module_prefixes = {SHIELD >> 8, GENERATOR >> 8, FUEL >> 8, CARGO >> 8, CRUCIAL >> 8}
+    module_prefixes = {SHIELD >> 8, GENERATOR >> 8, FUEL >> 8, CARGO >> 8, CREW >> 8}
     for cell, code in voxels.items():
         if code >> 8 in module_prefixes or code >> 8 not in designs.ROLE_PREFIXES:
             ship.put(cell, HULL, visuals[cell] if code >> 8 not in module_prefixes else palette["hull"])
@@ -562,12 +604,28 @@ def refit(hull, palette):
     return ship
 
 
+def station_crew(hull, palette):
+    """Gives the saved model of a ship its crew stations and leaves everything else, paint included, as it is."""
+    key = hull["key"]
+    path = ROOT / "data/worldobjects/ships" / key / f"{key}.vxl"
+    dimensions, voxels, visuals = designs.read_cluster(path, True)
+    ship = Ship(hull, palette, STYLES[hull["faction"]], random.Random(key))
+    for cell, code in voxels.items():
+        crew = code >> 8 == CREW >> 8 and code != CREW | CAPTAIN
+        ship.put(cell, HULL if crew or code >> 8 not in designs.ROLE_PREFIXES else code, visuals[cell])
+    place_crew(ship)
+    designs.write_cluster(path, dimensions, ship.cells, ship.visuals)
+    return ship
+
+
 def check_ship(hull, voxels, ship):
     key = hull["key"]
     designs.check_layout(key, voxels, designs.weapon_directions(key), central=False)
     assert designs.connected(voxels), f"{key}: hull is not connected"
     hardpoints = sum(1 for code in voxels.values() if code >> 8 == 0x0D)
     assert hardpoints == int(hull["mounts"]), f"{key}: {hardpoints} hardpoints"
+    crew = sorted(code & 255 for code in voxels.values() if code >> 8 == CREW >> 8)
+    assert crew == sorted((CAPTAIN, *CREW_ROLES.get(hull["class"], ()))), f"{key}: crew stations {crew}"
     for name, prefix in (("energy", 0x10), ("shield", 0x0B), ("cargo", 0x11)):
         built = sum(1 for code in voxels.values() if code >> 8 == prefix)
         assert built == hull["modules"][name], f"{key}: {built} {name} voxels, wanted {hull['modules'][name]}"
@@ -582,6 +640,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--only", default="", help="ship keys to generate; default is the whole roster")
     parser.add_argument("--refit", default="", help="keys of ships whose special voxels are re-placed in their saved model")
+    parser.add_argument("--crew", default="", help="keys of ships whose crew stations are re-placed in their saved model")
     parser.add_argument("--write-config", action="store_true", help="rewrite the ship INI too")
     parser.add_argument("--sheet", default="")
     parser.add_argument("--create", default="", help="key of a new ship to configure and generate")
@@ -595,6 +654,14 @@ def main():
         args.only, args.write_config = args.create, True
     refits = set(filter(None, args.refit.split(",")))
     only = set(filter(None, args.only.split(","))) | refits
+    for key in filter(None, args.crew.split(",")):
+        hull = load_hull(key)
+        palette = {name: rgb(factions[hull["faction"]][name]) for name in ("hull", "secondary", "accent")}
+        ship = station_crew(hull, palette)
+        check_ship(hull, ship.cells, ship)
+        print(f"{key:12} {hull['class']:13} crew {1 + len(CREW_ROLES.get(hull['class'], ()))}")
+    if args.crew and not only:
+        return
     sheet = []
     for key in sorted(only) if only else roster_keys():
         hull = load_hull(key)

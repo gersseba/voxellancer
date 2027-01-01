@@ -4,7 +4,9 @@
 
 [FightTask](../src/ai/basictasks/fighttask.cpp) updates a flight behavior, then
 one shared [ShootingController](../src/ai/shootingcontroller.cpp). Choosing
-`fighter`, `cruiser`, or `interceptor` does not choose aiming skill.
+a behavior does not choose aiming skill. Ships fly the
+[doctrine of their class](#doctrines-pilots-and-fleets) by default; the three
+behaviors below fit any hull and remain for scripts and comparisons.
 
 - **Fighter:** original approach/engage pursuit and random close-range escape
   waypoint; sign-based turning and no gun firing during escape.
@@ -34,7 +36,6 @@ Everything runs in the existing authoritative AI update order; there is no new
 threading or client-authoritative damage. Subsequent flight trajectories can
 still differ because hits destroy engines or because physical weapon recoil
 changes velocity. That is a physical consequence, not aim controlling steering.
-This is not general obstacle avoidance or team tactical coordination.
 
 ## Three continuous skills
 
@@ -94,8 +95,8 @@ hit or suppresses collision damage.
 Normal NPCs use `[aiShooting] lead`, `tracking`, and `accuracy` in
 [config.ini](../data/config.ini), currently **0.5 each**. This intentionally
 replaces the old fighter's biased error and interceptor's automatic perfect
-shooting with one common, tunable skill model. Default flight archetype mapping
-is still unchanged.
+shooting with one common, tunable skill model. Campaign ships use the skill of
+their pilot's rank instead ([pilots.ini](../data/ai/pilots.ini)).
 
 In C++:
 
@@ -113,7 +114,7 @@ setFightTaskShootingSkill(task, 0.7, 0.4, 0.6)
 addFightTaskTarget(task, opponent)
 ```
 
-`createFightTask(ship)` still selects fighter/cruiser from the ship's `archetype`.
+`createFightTask(ship)` flies the doctrine of the ship's class.
 
 ## Sixteen controlled duels
 
@@ -254,15 +255,15 @@ fewer hits; judge outcomes and hull damage alongside contact rates.
 
 The AI computes lead per gun using its muzzle position, projectile speed,
 lifetime, and range. A slow plasma mortar generally needs more lead than a
-fast railgun against the same crossing target. The player's HUD shows one
-gun's lead as a cue, aimed at a surviving voxel near the target's center of
-mass rather than empty space. Firing on the marker requests
-[a separate intercept for each gun](../src/worldobject/worldobjectcomponents.cpp),
-computed by the server in networked play. Guns without a valid shot do not
-fire; manual aiming away from the marker still uses one crosshair point.
-This baseline does not cover mixed-speed loadouts or the player aiming
-experience with them. Lead assumes constant velocity and the current hull
-orientation; subsequent acceleration or rotation can still cause a miss.
+fast railgun against the same crossing target. The player's crosshair picks a
+hull voxel, on the lead ghost or on the ship itself (`gameplay.aimMode`, see
+[leadaim.h](../src/ui/hud/leadaim.h)). Firing requests
+[a separate intercept for each gun](../src/worldobject/worldobjectcomponents.cpp)
+to that voxel, computed by the server in networked play, so mixed-speed
+loadouts converge on it. The ghost is drawn for the first gun that can reach
+the target. Guns without a valid shot do not fire; manual aiming away from the
+target still uses one crosshair point. Player lead assumes constant velocity
+and turn rate; subsequent acceleration can still cause a miss.
 
 ### Suggested pilot presets
 
@@ -292,6 +293,107 @@ turns or target switches, and **accuracy** for spread once aim has settled.
 Then retest with the scenario's actual guns, shields, and enemy count. In
 particular, try a crossing pass with the slowest gun before reusing a preset
 tuned on Pulse I.
+
+## Doctrines, pilots and fleets
+
+Three layers decide how a ship flies and whom it attacks. None of them changes engines or guns.
+
+**Doctrine** ([doctrine.h](../src/ai/doctrine.h), [doctrines.ini](../data/ai/doctrines.ini)): one of eight flight styles
+per ship class, flown by [DoctrineFightTask](../src/ai/basictasks/doctrinefighttask.cpp). The preferred range is a share
+of the distance at which half of the ship's gun damage still reaches, so it follows the loadout.
+
+| Class | Style |
+|---|---|
+| Fighter | Works its way behind the target; breaks away when it is under fire itself |
+| HeavyFighter | Head-on passes at full speed, a long way out, back |
+| Bomber | Approach, fire with the nose on the target, break off, return from another side; prefers large ships |
+| Gunship | Between its ward and the enemy; alone it circles with its side half turned |
+| Corvette | Nose on the enemy at long range |
+| Battleship | Slowly to gun range, then only turns; one target per living gunner |
+| Courier | Flees on a weaving course and turns for a short attack now and then |
+| Freighter, Miner | Moves away or behind cover; turns its guns on whoever comes close |
+
+Nobody can leave a fight, so fleeing ships bend their course around the place where they started. Cargo ships that face
+only cargo ships fight. Every style steers through the [flight controller](../src/ai/flightcontroller.h), which limits
+thrust and turning to what the engines have and avoids friends, large ships and cover.
+
+**Pilot rank** ([pilots.ini](../data/ai/pilots.ini)): Rookie, Regular, Veteran or Ace. It sets reaction time, precision,
+judgement of targets, obedience, when a damaged ship pulls back, and the shooting skill. Ranks are rolled when a fleet is
+composed and kept with it; a captain's rank follows from their seed.
+
+**Fleet tactic** ([fleetcommander.h](../src/ai/fleetcommander.h)): one commander per side gives every ship a job once per
+second: wing pairs, battle line, focus fire, hit and run, swarm or convoy. The campaign picks the tactic by faction
+(`conquest::fleetStyle`), a less usual one in a quarter of the fights. Losing the leader leaves a fleet confused for a
+few seconds unless a tactician is left. What a ship loses with each crew member and when it is beaten is described in
+[crew stations and defeat](18_combat_ai_concept.md#crew-stations-and-defeat).
+
+## Fight seed
+
+Every fight has one seed for all AI randomness ([fightseed.h](../src/combat/fightseed.h)). Each ship takes separate
+streams for its start position, flight and shooting from it. Without a seed in its setup a fight draws a new one and
+logs it; `VL_FIGHT_SEED=<number>` repeats it, and the test executables set it to 1. Campaign fights also move each AI
+ship up to 40 U and 10 degrees from its formation place; the player's ship starts where it always did.
+
+The same seed gives the same AI-only fight on the same build. The simulation must therefore never let an order of
+memory addresses decide anything: iterate by entity ID or in insertion order. A fight with a player in it still
+depends on the player's input and its timing.
+
+## Team matches over many seeds
+
+`ai-match` plays two teams of roster ships over many seeds, each seed once from either side, and reports wins,
+duration, survivors, hull left and close calls between friends. All ships have shooting skill 0.5, stock guns and
+the rockets of their class. A fight still open after 180 seconds counts as undecided.
+
+```sh
+build/macos/voxellancer-server --scenario ai-match --team-a "swift*4" --team-b capital --seeds 50
+```
+
+`hull:fighter`, `hull:cruiser` and `hull:interceptor` choose a behavior, `hull:ace` and the other ranks a pilot (without
+changing the shooting skill). `--tactic-a` and `--tactic-b` take a fleet tactic, `independent` by default. `--first-seed`
+and `--jobs` are optional. The `FLIGHT` lines describe how each side flew.
+
+### Doctrines against the older behaviors
+
+Same hull on both sides, 50 fights per row (seeds 1-25). Range is between the centers of the ships; closing and leaving
+are shares of the time.
+
+| Doctrine | Against | Wins / losses / undecided | Range | Speed | Nose on target | Closing | Leaving |
+|---|---|---:|---:|---:|---:|---:|---:|
+| swift (fighter) | swift:fighter | 50 / 0 / 0 | 106 | 43% | 74% | 41% | 6% |
+| lance (heavy fighter) | lance:fighter | 31 / 14 / 5 | 310 | 74% | 48% | 48% | 34% |
+| charge (bomber) | charge:fighter | 31 / 3 / 16 | 212 | 46% | 49% | 42% | 8% |
+| guardian (gunship) | guardian:cruiser | 0 / 1 / 49 | 88 | 20% | 10% | 0% | 0% |
+| warden (corvette) | warden:cruiser | 0 / 0 / 50 | 115 | 16% | 100% | 0% | 0% |
+| capital (battleship) | capital:cruiser | 25 / 22 / 3 | 219 | 2% | 100% | 0% | 1% |
+| shuttle (courier) | swift:fighter | 1 / 23 / 26 | 340 | 63% | 11% | 10% | 62% |
+| atlas (freighter) | swift:fighter | 48 / 0 / 2 | 200 | 16% | 72% | 0% | 1% |
+
+The new fighter always beats the old one, which flies straight on and does not shoot while it breaks away, but it
+loses to the Interceptor (8 / 32 / 10), which stands still and never takes its nose off the target.
+
+### Baseline before the doctrines
+
+Measured with the former default behaviors (fighter or cruiser) and the hulls of that time, 100 fights per row (seeds 1-50). It is the reference for the
+[combat AI concept](18_combat_ai_concept.md).
+
+| A | B | A wins | B wins | Undecided | Seconds | Close calls per fight, A / B |
+|---|---|---:|---:|---:|---:|---:|
+| swift | swift | 39 | 44 | 17 | 27 | - |
+| lance | lance | 45 | 47 | 8 | 7 | - |
+| charge (bomber) | charge | 30 | 21 | 49 | 11 | - |
+| guardian (gunship) | guardian | 35 | 32 | 33 | 128 | - |
+| warden (corvette) | warden | 1 | 0 | 99 | 180 | - |
+| capital (battleship) | capital | 51 | 47 | 2 | 30 | - |
+| shuttle (courier) | shuttle | 15 | 14 | 71 | 163 | - |
+| atlas (freighter) | atlas | 4 | 0 | 96 | 179 | - |
+| borer (miner) | borer | 0 | 0 | 100 | 180 | - |
+| bolt:fighter | bolt:interceptor | 16 | 75 | 9 | 30 | - |
+| charge | capital | 0 | 100 | 0 | 11 | - |
+| 4 swift | capital | 0 | 99 | 1 | 54 | 0.19 / - |
+| guardian, 3 swift | cutthroat, 3 needle, raider | 29 | 15 | 56 | 151 | 0.34 / 1.01 |
+| 2 atlas, 2 shuttle | 2 scrapper | 74 | 7 | 19 | 70 | 2.93 / 0.11 |
+
+Undecided includes fights in which both sides were destroyed.
 
 ## Focused validation
 

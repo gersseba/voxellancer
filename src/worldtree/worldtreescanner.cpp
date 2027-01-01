@@ -1,5 +1,6 @@
 #include "worldtreescanner.h"
 
+#include <vector>
 #include <algorithm>
 #include <cassert>
 #include <stdexcept>
@@ -112,7 +113,7 @@ std::unordered_set<WorldObject*> WorldTreeScanner::worldObjectsInRange(WorldObje
     Sphere scanSphere(position, m_scanRadius);
 
     WorldTreeQuery worldTreeQuery(&worldObject->world()->worldTree(), &scanSphere, worldObject->collisionDetector().geode()->hint(), &worldObject->collisionFilter());
-    std::unordered_set<WorldTreeGeode*> foundGeodes = worldTreeQuery.nearGeodes();
+    std::vector<WorldTreeGeode*> foundGeodes = worldTreeQuery.nearGeodes();
 
     for (WorldTreeGeode* foundGeode : foundGeodes) {
         WorldObject* worldObject = foundGeode->worldObject();

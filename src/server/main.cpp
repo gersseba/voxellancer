@@ -38,6 +38,7 @@
 #include "campaign/conquest/conquestcombatscenario.h"
 #include "scenarios/largecombatscenario.h"
 #include "scenarios/aiduelscenario.h"
+#include "scenarios/aimatchscenario.h"
 #include "server/tcpserver.h"
 #include "simulation/simulationsession.h"
 #include "utils/simulationtickrunner.h"
@@ -66,6 +67,9 @@ namespace {
         std::string runId;
         std::string clientId;
         std::size_t duel = 0;
+        std::string teamA, teamB, tacticA = "independent", tacticB = "independent";
+        std::uint64_t seeds = 50, firstSeed = 1, jobs = 0;
+        bool matchSpecified = false;
     };
 
     std::uint64_t parseUnsigned(const std::string& value, const char* option) {
@@ -83,11 +87,13 @@ namespace {
         for (int i = 1; i < argc; ++i) {
             const std::string argument(argv[i]);
             if (argument == "--help") {
-                std::cout << "Usage: voxellancer-server [--scenario battle|benchmark|conquest|conquest-balance|ai-comparison|ai-duel [--duel index]] "
+                std::cout << "Usage: voxellancer-server [--scenario battle|benchmark|conquest|conquest-balance|ai-comparison|ai-duel [--duel index]|ai-match] "
                     << "[--listen] [--lobby (conquest multiplayer)] [--listen-port port] [--target-players count] "
                     << "[--ships-per-team count] [--benchmark-ticks count] "
                     << "[--squad-size count] "
-                    << "[--benchmark-run-id id]\n";
+                    << "[--benchmark-run-id id] "
+                    << "[--team-a hull[:behavior|:rank][*count],... --team-b ... --tactic-a name --tactic-b name --seeds count "
+                    << "--first-seed n --jobs processes (ai-match)]\n";
                 std::exit(0);
             }
             if (argument == "--listen") {
@@ -129,10 +135,10 @@ namespace {
                 options.squadSizeSpecified = true;
             } else if (argument == "--scenario") {
                 if (value != "benchmark" && value != "battle" &&
-                    value != "ai-comparison" && value != "ai-duel" && value != "conquest" &&
+                    value != "ai-comparison" && value != "ai-duel" && value != "ai-match" && value != "conquest" &&
                     value != "conquest-balance") {
                     throw std::invalid_argument(
-                        "--scenario must be benchmark, battle, conquest, conquest-balance, ai-comparison or ai-duel.");
+                        "--scenario must be benchmark, battle, conquest, conquest-balance, ai-comparison, ai-duel or ai-match.");
                 }
                 options.scenario = value;
                 scenarioSpecified = true;
@@ -159,6 +165,19 @@ namespace {
                     throw std::invalid_argument("--duel must be below " + std::to_string(AiDuelScenario::DuelCount) + ".");
                 }
                 options.duel = static_cast<std::size_t>(parsed);
+            } else if (argument == "--tactic-a" || argument == "--tactic-b") {
+                AiMatch::parseTactic(value);
+                (argument == "--tactic-a" ? options.tacticA : options.tacticB) = value;
+                options.matchSpecified = true;
+            } else if (argument == "--team-a" || argument == "--team-b") {
+                (argument == "--team-a" ? options.teamA : options.teamB) = value;
+                options.matchSpecified = true;
+            } else if (argument == "--seeds" || argument == "--first-seed" || argument == "--jobs") {
+                const std::uint64_t parsed = parseUnsigned(value, argument.c_str());
+                if (argument != "--first-seed" && (parsed == 0 || parsed > 10000))
+                    throw std::invalid_argument(argument + " must be between 1 and 10000.");
+                (argument == "--seeds" ? options.seeds : argument == "--jobs" ? options.jobs : options.firstSeed) = parsed;
+                options.matchSpecified = true;
             } else if (argument == "--benchmark-run-id") {
                 options.runId = value;
             } else if (argument == "--benchmark-client-id") {
@@ -189,7 +208,13 @@ namespace {
             throw std::invalid_argument(
                 "--squad-size cannot exceed --ships-per-team.");
         }
-        const bool standaloneAi = options.scenario == "ai-comparison" || options.scenario == "ai-duel";
+        const bool standaloneAi = options.scenario == "ai-comparison" || options.scenario == "ai-duel" ||
+            options.scenario == "ai-match";
+        if ((options.scenario == "ai-match") != options.matchSpecified ||
+            (options.matchSpecified && (options.teamA.empty() || options.teamB.empty()))) {
+            throw std::invalid_argument(
+                "--scenario ai-match needs --team-a and --team-b, and only it takes the match options.");
+        }
         if (standaloneAi && (options.listen || options.targetPlayers || options.shipsPerTeamSpecified)) {
             throw std::invalid_argument(
                 "The AI comparison is a standalone experiment; omit networking and team-size options.");
@@ -600,6 +625,97 @@ int runAiComparison(const char* executable) {
     return 0;
 }
 
+// Two AI teams over many seeds, each seed played from both sides. The fights are split over child processes.
+int runAiMatch(const ServerOptions& options, const char* executable) {
+    AiMatch match;
+    match.teams = {AiMatch::parseTeam(options.teamA), AiMatch::parseTeam(options.teamB)};
+    match.tactics = {AiMatch::parseTactic(options.tacticA), AiMatch::parseTactic(options.tacticB)};
+    if (options.jobs == 1) {
+        for (std::uint64_t seed = options.firstSeed; seed < options.firstSeed + options.seeds; ++seed)
+            for (const bool swapped : {false, true}) {
+                const auto result = match.play(seed, swapped);
+                std::cout << "AI_MATCH " << seed << ' ' << swapped << ' ' << static_cast<int>(result.winner) << ' '
+                    << result.ticks;
+                for (int team = 0; team < 2; ++team) {
+                    const auto& flight = result.flight[team];
+                    std::cout << ' ' << result.alive[team] << ' ' << result.hull[team] << ' ' << result.closeCalls[team]
+                        << ' ' << flight.range << ' ' << flight.speed << ' ' << flight.nose << ' ' << flight.closing
+                        << ' ' << flight.leaving;
+                }
+                for (const auto count : result.defeats) std::cout << ' ' << count;
+                std::cout << std::endl;
+            }
+        return 0;
+    }
+    std::array<unsigned, DefeatCauseCount> defeats{};
+    const std::uint64_t jobs = std::min<std::uint64_t>(options.seeds,
+        options.jobs ? options.jobs : std::max(1u, std::thread::hardware_concurrency() / 2));
+    std::vector<FILE*> pipes;
+    for (std::uint64_t job = 0; job < jobs; ++job) {
+        const auto begin = options.seeds * job / jobs, end = options.seeds * (job + 1) / jobs;
+        const std::string command = "\"" + std::string(executable) + "\" --scenario ai-match --jobs 1 --team-a \"" +
+            options.teamA + "\" --team-b \"" + options.teamB + "\" --tactic-a " + options.tacticA + " --tactic-b " +
+            options.tacticB + " --first-seed " +
+            std::to_string(options.firstSeed + begin) + " --seeds " + std::to_string(end - begin) + " 2>/dev/null";
+        FILE* pipe = VL_POPEN(command.c_str(), "r");
+        if (!pipe) throw std::runtime_error("Could not start an AI match process.");
+        pipes.push_back(pipe);
+    }
+    std::uint64_t fights = 0, ticks = 0, wins[3]{}, closeCalls[2]{};
+    double alive[2]{}, hull[2]{}, flight[2][5]{};
+    bool failed = false;
+    for (FILE* pipe : pipes) {
+        char buffer[512];
+        while (std::fgets(buffer, sizeof(buffer), pipe)) {
+            std::istringstream line(buffer);
+            std::string tag;
+            std::uint64_t seed = 0, length = 0;
+            int swapped = 0, winner = 0;
+            if (!(line >> tag >> seed >> swapped >> winner >> length) || tag != "AI_MATCH" || winner < 0 || winner > 2) continue;
+            std::cout << buffer;
+            ++fights;
+            ++wins[winner];
+            ticks += length;
+            for (int team = 0; team < 2; ++team) {
+                double ships = 0, left = 0;
+                std::uint64_t calls = 0;
+                line >> ships >> left >> calls;
+                for (double& value : flight[team]) {
+                    double part = 0;
+                    line >> part;
+                    value += part;
+                }
+                alive[team] += ships;
+                hull[team] += left;
+                closeCalls[team] += calls;
+            }
+            for (auto& total : defeats) {
+                unsigned count = 0;
+                line >> count;
+                total += count;
+            }
+        }
+        failed = VL_PCLOSE(pipe) != 0 || failed;
+    }
+    if (failed || fights != options.seeds * 2) throw std::runtime_error("An AI match process did not finish its fights.");
+    const double n = static_cast<double>(fights);
+    std::cout << "AI_MATCH FINAL a=" << options.teamA << " b=" << options.teamB << " fights=" << fights
+        << " a_wins=" << wins[0] << " b_wins=" << wins[1] << " undecided=" << wins[2]
+        << " seconds=" << ticks / n * SimulationTickRunner::TickDurationSeconds
+        << " alive_a=" << alive[0] / n << " alive_b=" << alive[1] / n
+        << " hull_a=" << hull[0] / n << " hull_b=" << hull[1] / n
+        << " close_calls_a=" << closeCalls[0] / n << " close_calls_b=" << closeCalls[1] / n << std::endl;
+    for (int team = 0; team < 2; ++team)
+        std::cout << "AI_MATCH FLIGHT " << "ab"[team] << " range=" << flight[team][0] / n << " speed=" << flight[team][1] / n
+            << " nose_on=" << flight[team][2] / n << " closing=" << flight[team][3] / n << " leaving=" << flight[team][4] / n
+            << std::endl;
+    std::cout << "AI_MATCH DEFEATS";
+    for (std::size_t cause = 1; cause < DefeatCauseCount; ++cause)
+        std::cout << ' ' << DefeatCauseNames[cause] << '=' << defeats[cause];
+    std::cout << std::endl;
+    return 0;
+}
+
 int runConquestBalance() {
     const auto read = [](const char* name, double fallback) {
         const char* value = std::getenv(name);
@@ -631,6 +747,7 @@ int main(int argc, char* argv[]) {
         if (options.scenario == "conquest") return runConquest(options.port, options.lobby, argv[0]);
         if (options.scenario == "conquest-balance") return runConquestBalance();
 
+        if (options.scenario == "ai-match") return runAiMatch(options, argv[0]);
         if (options.scenario == "ai-comparison") return runAiComparison(argv[0]);
         World* world = World::instance(World::Mode::Server);
         world->setShieldShape(Property<std::string>("gameplay.shieldShape","SPHERE").get());

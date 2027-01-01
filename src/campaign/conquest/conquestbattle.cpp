@@ -189,7 +189,7 @@ BattleSide battleSide(const std::vector<OwnedShip>& fits, const FleetShips& ship
 
 BattleSide battleSide(const FleetShips& ships) {
     BattleSide side;
-    for (const auto& ship : ships) side.push_back({newShip(ship.hull, ship.loadout), ship.health});
+    for (const auto& ship : ships) side.push_back({crewedShip(ship, static_cast<std::uint32_t>(side.size())), ship.health});
     return side;
 }
 

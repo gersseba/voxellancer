@@ -153,7 +153,7 @@ deflected uniformly across that cone's cross-section using a deterministic
 per-gun sequence, so authoritative server runs stay reproducible. Scatter is
 applied after crosshair convergence and target lead, so the HUD lead indicator
 still marks the cone's center. The cone is meant to stop pinpoint fire on the
-crucial voxel at medium and long range without being visible as spray.
+crew voxels at medium and long range without being visible as spray.
 
 | Weapon | Scatter half-angle | Radius at 100 U | Radius at 300 U | Radius at 600 U |
 |---|---:|---:|---:|---:|

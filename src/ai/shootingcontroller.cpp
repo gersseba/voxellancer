@@ -69,7 +69,7 @@ std::optional<glm::vec3> ShootingController::aimPoint(const Hardpoint* mount) co
 }
 
 void ShootingController::update(float deltaSec, std::vector<Handle<WorldObject>>& targets,
-    WorldObject* preferredTarget, bool fire) {
+    WorldObject* preferredTarget, bool fire, bool split) {
     if (!std::isfinite(deltaSec) || deltaSec < 0)
         throw std::invalid_argument("AI shooting update duration must be finite and nonnegative.");
     auto* owner = m_computer->worldObject();
@@ -97,6 +97,11 @@ void ShootingController::update(float deltaSec, std::vector<Handle<WorldObject>>
             components.weaponEnergyCapacity()*0.6f)) m_recharging = false;
     } else m_recharging = false;
 
+    std::vector<Handle<WorldObject>> others;
+    if (split)
+        for (const auto& target : targets)
+            if (target.valid() && target.get() != preferredTarget) others.push_back(target);
+    std::size_t manned = 0;
     for (const auto& mount : mounts) {
         auto* gun = dynamic_cast<Gun*>(mount->weapon().get());
         if (!gun || (components.hasFiniteWeaponEnergy() &&
@@ -108,10 +113,14 @@ void ShootingController::update(float deltaSec, std::vector<Handle<WorldObject>>
             found = m_aims.end()-1;
         }
         auto& aim = *found;
+        const std::size_t gunner = m_gunners.empty() ? 0 : manned++ % m_gunners.size();
+        const ShootingSkill& skill = m_gunners.empty() ? m_skill : m_gunners[gunner];
         auto* previousTarget = aim.target.get();
         Handle<WorldObject> preferred = preferredTarget ? preferredTarget->handle<WorldObject>() :
             Handle<WorldObject>();
-        if (preferred.valid() && std::any_of(targets.begin(),targets.end(),
+        if (gunner > 0 && gunner <= others.size() && mount->inFieldOfAim(others[gunner-1]->position())) {
+            aim.target = others[gunner-1];
+        } else if (preferred.valid() && std::any_of(targets.begin(),targets.end(),
                 [&](const auto& target) { return target.get() == preferredTarget; }) &&
             mount->inFieldOfAim(preferredTarget->position())) {
             aim.target = preferred;
@@ -128,13 +137,13 @@ void ShootingController::update(float deltaSec, std::vector<Handle<WorldObject>>
         HardpointAimHelper helper(mount.get(),target);
         const bool reachable = helper.isHittable();
         glm::vec3 desiredPoint = target->position();
-        if (reachable) desiredPoint = glm::mix(desiredPoint,helper.point(),m_skill.lead);
+        if (reachable) desiredPoint = glm::mix(desiredPoint,helper.point(),skill.lead);
         const auto origin = mount->voxel()->position();
         const auto desiredDirection = safeNormalize(desiredPoint-origin,aim.direction);
-        if (m_skill.tracking == 1) aim.direction = desiredDirection;
+        if (skill.tracking == 1) aim.direction = desiredDirection;
         else {
             const float angle = std::acos(glm::clamp(glm::dot(aim.direction,desiredDirection),-1.0f,1.0f));
-            const float step = glm::radians(5.0f+355.0f*m_skill.tracking*m_skill.tracking)*deltaSec;
+            const float step = glm::radians(5.0f+355.0f*skill.tracking*skill.tracking)*deltaSec;
             if (angle <= step) aim.direction = desiredDirection;
             else {
                 const auto rotation = glm::rotation(aim.direction,desiredDirection);
@@ -148,11 +157,11 @@ void ShootingController::update(float deltaSec, std::vector<Handle<WorldObject>>
             gun->bulletSpeed()*gun->bulletLifetime());
         if (!fire || m_recharging || !gun->canFire() ||
             (WorldObjectGeometryHelper::sphereToSphereDistance(owner,target) >= range && !reachable) ||
-            (m_skill.lead == 1 && !reachable)) continue;
+            (skill.lead == 1 && !reachable)) continue;
         glm::vec3 shotPoint = aim.point;
-        if (m_skill.accuracy < 1) {
+        if (skill.accuracy < 1) {
             // An isotropic Gaussian has P(offset < radius) = 1-exp(-radius^2/(2*sigma^2)).
-            const float probability = 0.1f+0.9f*m_skill.accuracy;
+            const float probability = 0.1f+0.9f*skill.accuracy;
             float radius = 0;
             auto* ship = dynamic_cast<Ship*>(target);
             const bool sphereShield = ship && ship->shieldType() == ShieldType::Sphere &&

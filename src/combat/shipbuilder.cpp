@@ -11,6 +11,7 @@
 #include "resource/shieldbuilder.h"
 #include "resource/weaponbuilder.h"
 #include "resource/worldobjectbuilder.h"
+#include "voxel/specialvoxels/crewvoxel.h"
 #include "voxel/specialvoxels/hardpointvoxel.h"
 #include "voxel/voxel.h"
 #include "world/world.h"
@@ -94,6 +95,20 @@ std::unique_ptr<Ship> buildShip(World& world, const ShipLoadout& loadout, const 
     ship->info().setName(name);
     ship->transform().setPosition(position);
     return ship;
+}
+
+void manStations(Ship& ship, const std::vector<StationAi>& stations) {
+    std::vector<CrewVoxel*> posts;
+    for (std::size_t role = 0; role < CrewRoleCount; ++role) {
+        const auto& some = ship.components().crewStations(static_cast<CrewRole>(role));
+        posts.insert(posts.end(), some.begin(), some.end());
+    }
+    std::sort(posts.begin(), posts.end(), [](const CrewVoxel* a, const CrewVoxel* b) {
+        return stationBefore(a->role(), a->cell(), b->role(), b->cell());
+    });
+    for (std::size_t i = 0; i < posts.size(); ++i) posts[i]->setStation(static_cast<int>(i));
+    for (std::size_t i = 0; i < posts.size() && i < stations.size(); ++i)
+        if (!stations[i].manned) ship.components().removeEmptyStation(posts[i]);
 }
 
 }

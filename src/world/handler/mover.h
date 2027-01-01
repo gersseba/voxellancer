@@ -29,7 +29,7 @@ public:
     void applyShieldHullImpacts();
     std::optional<std::pair<WorldObject*,ShieldContact>> findShieldContact(
         WorldObject& moving, const Transform& start, const Transform& end,
-        const std::unordered_set<WorldTreeGeode*>& candidates);
+        const std::vector<WorldTreeGeode*>& candidates);
     void resolveShieldContact(WorldObject& moving, WorldObject& other, const ShieldContact& contact);
 
     std::list<VoxelCollision>& voxelCollisions();

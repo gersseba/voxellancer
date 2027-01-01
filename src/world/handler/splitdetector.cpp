@@ -4,10 +4,12 @@
 
 #include "world/helper/splitdata.h"
 
+#include "voxel/specialvoxels/crewvoxel.h"
 #include "voxel/voxel.h"
 #include "voxel/voxelneighbourhelper.h"
 
 #include "worldobject/worldobject.h"
+#include "worldobject/worldobjectcomponents.h"
 #include "voxel/voxelclusterbounds.h"
 
 
@@ -128,21 +130,22 @@ void SplitDetector::createSplitData(WorldObject* worldObject) {
         splitDataList.push_back(std::make_shared<SplitData>(worldObject));
     }
 
-    int crucialVoxelGroup = UNKNOWN;
-    Voxel* v = worldObject->crucialVoxel();
-    if (v) {
-        crucialVoxelGroup = m_voxelArray[address(v->cell() - m_llf)].groupId;
+    // The ship stays where its captain is; without one, the biggest part is the ship.
+    int captainGroup = UNKNOWN;
+    const auto& captains = worldObject->components().crewStations(CrewRole::Captain);
+    if (!captains.empty()) {
+        captainGroup = m_voxelArray[address(captains.front()->cell() - m_llf)].groupId;
     }
 
     for (const VoxelGroup& v : m_voxelArray) {
-        if (v.voxel && v.groupId != crucialVoxelGroup) {
+        if (v.voxel && v.groupId != captainGroup) {
             assert(v.groupId != UNKNOWN);
             splitDataList[v.groupId]->addVoxel(v.voxel);
         }
     }
 
-    if (crucialVoxelGroup != UNKNOWN) {
-        splitDataList.erase(splitDataList.begin() + crucialVoxelGroup);
+    if (captainGroup != UNKNOWN) {
+        splitDataList.erase(splitDataList.begin() + captainGroup);
     } else {
         int biggestIndex = 0;
         int biggestSize = 0;

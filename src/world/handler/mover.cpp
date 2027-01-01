@@ -6,6 +6,7 @@
 #include "voxeleffect/combateffects.h"
 #endif
 
+#include <vector>
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
@@ -101,7 +102,7 @@ Mover::ContactPair Mover::contactPair(WorldObject& a, WorldObject& b) const {
 
 std::optional<std::pair<WorldObject*,ShieldContact>> Mover::findShieldContact(
     WorldObject& moving, const Transform& start, const Transform& end,
-    const std::unordered_set<WorldTreeGeode*>& candidates) {
+    const std::vector<WorldTreeGeode*>& candidates) {
     if (moving.objectType() == WorldObjectType::Bullet ||
         moving.objectType() == WorldObjectType::Rocket) return std::nullopt;
     std::optional<std::pair<WorldObject*,ShieldContact>> first;

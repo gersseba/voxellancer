@@ -88,7 +88,7 @@ void ConquestWorld::writeState(wire::Writer& out, PlayerKey player) const {
         out.put(static_cast<std::uint8_t>(fleet.ships.size()));
         for (const auto& ship : fleet.ships) {
             out.put(ship.hull);
-            out.put(ship.loadout);
+            out.put(packFit(ship));
             out.put(ship.health);
         }
         out.put(fleet.position);
@@ -175,7 +175,7 @@ void ConquestWorld::readState(wire::Reader& in, PlayerKey player) {
         fleet.ships.assign(in.get<std::uint8_t>(), FleetShip());
         for (auto& ship : fleet.ships) {
             ship.hull = in.get<std::uint8_t>();
-            ship.loadout = in.get<std::uint8_t>();
+            unpackFit(in.get<std::uint8_t>(), ship);
             ship.health = in.get<float>();
         }
         fleet.strength = fleetRating(fleet.ships);

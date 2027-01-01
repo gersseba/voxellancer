@@ -254,7 +254,8 @@ void ConquestSession::rollLoot(const FleetShips& destroyed, FactionId faction) {
             const auto need = crewRequired(hullInfo(ship.hull).archetype);
             std::vector<std::uint8_t> roles;
             for (std::size_t role = 0; role < CrewRoleCount; ++role) if (need[role]) roles.push_back(static_cast<std::uint8_t>(role));
-            m_rescued.push_back({roles[m_random() % roles.size()], (m_random() & 0x7fffffffu) | 0x80000000u});
+            const auto role = static_cast<CrewRole>(roles[m_random() % roles.size()]);
+            m_rescued.push_back(recruit(role, static_cast<std::uint32_t>((m_random() & 0x7fffffffu) | 0x80000000u)));
             ++rescued;
         }
     }

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -120,9 +121,18 @@ struct OwnedShip {
     // every voxel carries the part of the gear's Mk; the gear's Mk is the best Mk present.
     std::vector<std::uint16_t> shieldMix, energyMix, thrusterMix;
     float condition = 1.0f;     // 1 = repaired; a routed fleet comes home badly damaged, docking repairs it
-    // The player's ships carry hired crew; the ships of other fleets are taken as fully crewed.
     bool playerOwned = false;
+    // Everybody aboard, each at a station of their own. The ships of other fleets get theirs from crewedShip();
+    // one without any (a stock ship of a scenario) is taken as fully crewed by Regulars.
     std::vector<CrewMember> crew;
+    // A bit per station that was destroyed and is not repaired yet; nobody can serve there.
+    std::uint32_t stationsLost = 0;
+    // Stations kept free for injured people, who return to them from the hold once they and the station are well.
+    struct HeldStation {
+        std::uint8_t station;
+        std::uint32_t seed;
+    };
+    std::vector<HeldStation> held;
     // The rocket launcher mount (Mk 0 = none) and its rockets in firing order.
     std::uint8_t launcher = 0;
     std::vector<rockets::Stack> rocketStock;
@@ -132,15 +142,36 @@ struct OwnedShip {
     void normalize() { weaponGear.resize(weapons.size()); }
 };
 
+// What a fight did to one fleet, per ship in the order the fleet was sent in.
+struct FleetReport {
+    std::vector<bool> alive;
+    std::vector<std::vector<rockets::Stack>> rockets;   // the stock left
+    std::vector<std::uint32_t> stationsLost;            // a bit per crew station destroyed in this fight
+};
+
 // The crew of a ship by role, what its roles do for it, and whether it can leave the hangar.
 CrewNeeds crewCount(const OwnedShip& ship);
 CrewEffects crewOf(const OwnedShip& ship);
 // The flagship is flown by the player; every other player ship needs a hired captain.
 bool hasCaptain(const OwnedShip& ship);
+// The person at a station, or null.
+const CrewMember* memberAt(const OwnedShip& ship, std::size_t station);
+bool stationLost(const OwnedShip& ship, std::size_t station);
+const OwnedShip::HeldStation* heldStation(const OwnedShip& ship, std::size_t station);
+// The first station of the role that is intact, empty and not kept for an injured person.
+std::optional<std::size_t> openStation(const OwnedShip& ship, CrewRole role);
+// Puts somebody at an empty station of their role.
+void board(OwnedShip& ship, CrewMember member, std::size_t station);
+// Fills every empty station: the captain has the given rank, the gunners are about as good. The same seed picks the
+// same people.
+void crewUp(OwnedShip& ship, PilotRank captain, std::uint32_t seed);
+// Who flies the ship in a fight when no player does.
+PilotRank pilotOf(const OwnedShip& ship);
 // Whether the player serves on this ship, and whether every role the hull needs is filled.
 bool hasPlayer(const OwnedShip& ship);
 bool fullyCrewed(const OwnedShip& ship);
-// The roles still missing, e.g. "1 CAPTAIN, 2 GUNNERS"; empty when fully crewed.
+// The roles still missing, e.g. "1 CAPTAIN, 2 GUNNERS"; empty when fully crewed. Stations that wait for an injured
+// person do not count as missing.
 std::string missingCrew(const OwnedShip& ship);
 // Wages of the ship's crew per year.
 std::uint32_t wageBill(const OwnedShip& ship);

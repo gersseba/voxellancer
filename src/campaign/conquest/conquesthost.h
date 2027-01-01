@@ -22,7 +22,7 @@ namespace conquest {
 // combat server this player flies in, 0 when there is none, and whether the world is halted by
 // somebody else's fight) and Lobby (who is connected, who is ready, whether the game has started).
 enum class Message : std::uint8_t { Hello = 0, Command = 1, Layout = 2, State = 3, Combat = 4, Lobby = 5, Ready = 6 };
-constexpr std::uint8_t ProtocolVersion = 21;
+constexpr std::uint8_t ProtocolVersion = 22;
 constexpr std::uint16_t DefaultMultiplayerPort = 27802;
 constexpr std::size_t MaxPlayers = 8;
 
@@ -99,7 +99,7 @@ private:
     // Which ways (bit 0 wingman, 1 spectate, 2 own fleet) a player may join the running fight.
     std::uint8_t joinOffers(Peer& peer);
     void serviceGuests();
-    void finishGuest(Peer& peer);
+    void finishGuest(Peer& peer, bool won);
     void loadGame();
     void saveGame();
     Peer* host();
@@ -119,9 +119,10 @@ private:
     struct Ally {
         FleetId fleet;
         std::size_t index;
-        std::vector<OwnedShip> ships;
+        FleetShips ships;
     };
     std::vector<Ally> m_allies;
+    std::uint32_t m_arrived = 0;   // hostile ships that joined a running fight so far, which picks their crews
     std::map<std::uint64_t, std::vector<std::uint8_t>> m_stored;   // players that are away
     std::uint64_t m_primaryId = 0;
     conquest::PlayerKey m_nextKey = 2;

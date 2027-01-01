@@ -46,6 +46,20 @@ namespace instancewire {
             for (std::size_t i = 0; i < flags.size(); ++i) flags[i] = in.getBool();
             return flags;
         }
+        void putReport(wire::Writer& out, const FleetReport& report) {
+            putFlags(out, report.alive);
+            putStacks(out, report.rockets);
+            out.put(static_cast<std::uint16_t>(report.stationsLost.size()));
+            for (const auto stations : report.stationsLost) out.put(stations);
+        }
+        FleetReport getReport(wire::Reader& in) {
+            FleetReport report;
+            report.alive = getFlags(in);
+            report.rockets = getStacks(in);
+            report.stationsLost.resize(in.get<std::uint16_t>());
+            for (auto& stations : report.stationsLost) stations = in.get<std::uint32_t>();
+            return report;
+        }
     }
 
     std::vector<std::uint8_t> encode(const Status& status) {
@@ -59,7 +73,7 @@ namespace instancewire {
         out.put(status.alliesSurvived);
         out.put(status.hostilesRemaining);
         out.put(status.pendingGuests);
-        putStacks(out, status.rocketsLeft);
+        putReport(out, status.fleet);
         out.put(static_cast<std::uint16_t>(status.allies.size()));
         for (const auto& entry : status.allies) {
             out.put(entry.first);
@@ -70,8 +84,7 @@ namespace instancewire {
             out.put(entry.first);
             out.put(entry.second.accepted);
             out.put(entry.second.gone);
-            putFlags(out, entry.second.alive);
-            putStacks(out, entry.second.rockets);
+            putReport(out, entry.second.fleet);
         }
         return out.data();
     }
@@ -86,7 +99,7 @@ namespace instancewire {
         status.alliesSurvived = in.get<unsigned>();
         status.hostilesRemaining = in.get<unsigned>();
         status.pendingGuests = in.get<unsigned>();
-        status.rocketsLeft = getStacks(in);
+        status.fleet = getReport(in);
         for (auto n = in.get<std::uint16_t>(); n > 0; --n) {
             const auto ticket = in.get<std::uint32_t>();
             status.allies[ticket] = getFlags(in);
@@ -96,8 +109,7 @@ namespace instancewire {
             GuestStatus guest;
             guest.accepted = in.getBool();
             guest.gone = in.getBool();
-            guest.alive = getFlags(in);
-            guest.rockets = getStacks(in);
+            guest.fleet = getReport(in);
             status.guests[ticket] = std::move(guest);
         }
         return status;
@@ -115,13 +127,6 @@ namespace {
         return out.data();
     }
 
-    void putShipMessage(wire::Writer& out, const std::vector<OwnedShip>& ships) { putOwnedShips(out, ships); }
-
-    std::vector<OwnedShip> worldShips(wire::Reader& in) {
-        std::vector<OwnedShip> ships;
-        getOwnedShips(in, ships);
-        return ships;
-    }
 }
 
 RemoteCombatInstance::RemoteCombatInstance(const std::string& executable, ConquestCombatScenario::Plan plan,
@@ -211,12 +216,12 @@ void RemoteCombatInstance::abort() {
     m_link->pump();
 }
 
-std::size_t RemoteCombatInstance::addAllies(const std::vector<OwnedShip>& fleet) {
+std::size_t RemoteCombatInstance::addAllies(const Force& fleet) {
     const auto ticket = m_nextAlly++;
     wire::Writer out;
     out.put(static_cast<std::uint8_t>(instancewire::ToInstance::AddAllies));
     out.put(ticket);
-    putShipMessage(out, fleet);
+    putForce(out, fleet);
     if (m_link) m_link->send(out.data());
     return ticket;
 }
@@ -226,21 +231,21 @@ std::vector<bool> RemoteCombatInstance::alliesAlive(std::size_t fleet) const {
     return found == m_status.allies.end() ? std::vector<bool>() : found->second;
 }
 
-void RemoteCombatInstance::addHostiles(const std::vector<OwnedShip>& ships) {
+void RemoteCombatInstance::addHostiles(const Force& ships) {
     wire::Writer out;
     out.put(static_cast<std::uint8_t>(instancewire::ToInstance::AddHostiles));
-    putShipMessage(out, ships);
+    putForce(out, ships);
     if (m_link) m_link->send(out.data());
 }
 
-std::optional<std::size_t> RemoteCombatInstance::addGuest(Role role, const std::vector<OwnedShip>& fleet) {
-    if (!running() || (role == Role::Wingman && !wingmanFree()) || (role == Role::Fleet && fleet.empty())) return std::nullopt;
+std::optional<std::size_t> RemoteCombatInstance::addGuest(Role role, const Force& fleet) {
+    if (!running() || (role == Role::Wingman && !wingmanFree()) || (role == Role::Fleet && fleet.ships.empty())) return std::nullopt;
     const auto ticket = m_nextGuest++;
     wire::Writer out;
     out.put(static_cast<std::uint8_t>(instancewire::ToInstance::AddGuest));
     out.put(ticket);
     out.put(static_cast<std::uint8_t>(role));
-    putShipMessage(out, fleet);
+    putForce(out, fleet);
     m_link->send(out.data());
     m_guestsAsked.push_back(ticket);
     return ticket;
@@ -260,14 +265,9 @@ bool RemoteCombatInstance::guestGone(std::size_t guest) const {
     return found != m_status.guests.end() && found->second.gone;
 }
 
-std::vector<bool> RemoteCombatInstance::guestShipsAlive(std::size_t guest) const {
+FleetReport RemoteCombatInstance::guestReport(std::size_t guest) const {
     const auto found = m_status.guests.find(static_cast<std::uint32_t>(guest));
-    return found == m_status.guests.end() ? std::vector<bool>() : found->second.alive;
-}
-
-std::vector<std::vector<rockets::Stack>> RemoteCombatInstance::guestRocketsLeft(std::size_t guest) const {
-    const auto found = m_status.guests.find(static_cast<std::uint32_t>(guest));
-    return found == m_status.guests.end() ? std::vector<std::vector<rockets::Stack>>() : found->second.rockets;
+    return found == m_status.guests.end() ? FleetReport() : found->second.fleet;
 }
 
 int runCombatInstance(std::uint16_t hostPort) {
@@ -321,16 +321,13 @@ int runCombatInstance(std::uint16_t hostPort) {
         status.alliesSurvived = arena->alliesSurvived();
         status.hostilesRemaining = arena->hostilesRemaining();
         status.pendingGuests = static_cast<unsigned>(arena->pendingGuests());
-        status.rocketsLeft = arena->rocketsLeft();
+        status.fleet = arena->fleetReport();
         for (const auto& entry : allies) status.allies[entry.first] = arena->alliesAlive(entry.second);
         for (const auto& entry : guests) {
             instancewire::GuestStatus guest;
             guest.accepted = entry.second.has_value();
             guest.gone = !guest.accepted || arena->guestGone(*entry.second);
-            if (guest.accepted) {
-                guest.alive = arena->guestShipsAlive(*entry.second);
-                guest.rockets = arena->guestRocketsLeft(*entry.second);
-            }
+            if (guest.accepted) guest.fleet = arena->guestReport(*entry.second);
             status.guests[entry.first] = std::move(guest);
         }
         link.send(instancewire::encode(status));
@@ -344,17 +341,15 @@ int runCombatInstance(std::uint16_t hostPort) {
                 switch (static_cast<instancewire::ToInstance>(in.get<std::uint8_t>())) {
                 case instancewire::ToInstance::AddAllies: {
                     const auto ticket = in.get<std::uint32_t>();
-                    const auto ships = worldShips(in);
-                    if (!ships.empty() && arena->running()) allies[ticket] = arena->addAllies(ships);
+                    const auto fleet = getForce(in);
+                    if (!fleet.ships.empty() && arena->running()) allies[ticket] = arena->addAllies(fleet);
                     break;
                 }
-                case instancewire::ToInstance::AddHostiles: arena->addHostiles(worldShips(in)); break;
+                case instancewire::ToInstance::AddHostiles: arena->addHostiles(getForce(in)); break;
                 case instancewire::ToInstance::AddGuest: {
                     const auto ticket = in.get<std::uint32_t>();
                     const auto role = static_cast<CombatInstance::Role>(in.get<std::uint8_t>());
-                    std::vector<OwnedShip> fleet;
-                    getOwnedShips(in, fleet);
-                    guests[ticket] = arena->addGuest(role, fleet);
+                    guests[ticket] = arena->addGuest(role, getForce(in));
                     break;
                 }
                 case instancewire::ToInstance::Force: arena->forceResult(in.getBool()); break;

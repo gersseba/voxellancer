@@ -22,11 +22,9 @@ WorldObject::WorldObject() :
     m_collisionDetector(new CollisionDetector(*this)),
     m_info(new WorldObjectInfo(*this)),
     m_components(new WorldObjectComponents(this)),
-    m_crucialVoxel(nullptr),
     m_collisionFieldOfDamage(glm::half_pi<float>()),
     m_spawnState(SpawnState::None),
     m_collisionFilter(new CollisionFilter(this)),
-    m_crucialVoxelDestroyed(false),
     m_cockpitVoxelsDestroyed(false)
 {
 }
@@ -123,13 +121,9 @@ void WorldObject::removeVoxel(Voxel* voxel) {
     assert(voxel);
 
     m_lostHull += voxel->maxHP();
+    ++m_lostVoxels;
     invalidateHullFraction();
     voxel->onRemoval();
-
-    if (voxel == m_crucialVoxel) {
-        m_crucialVoxelDestroyed = true;
-        m_crucialVoxel = nullptr;
-    }
 
     if (m_cockpitVoxels.erase(voxel->cell())) {
         m_cockpitVoxelsDestroyed = m_cockpitVoxels.empty();
@@ -166,19 +160,9 @@ void WorldObject::updateTransformAndGeode(const glm::vec3& position, const glm::
     m_collisionDetector->updateGeode();
 }
 
-Voxel* WorldObject::crucialVoxel() {
-    return m_crucialVoxel;
-}
-
-void WorldObject::setCrucialVoxel(const glm::ivec3& cell) {
-    assert(m_crucialVoxel == nullptr);
-
-    m_crucialVoxel = voxel(cell);
-    m_crucialVoxelDestroyed = false;
-}
-
-bool WorldObject::isCrucialVoxelDestroyed(){
-    return m_crucialVoxelDestroyed;
+float WorldObject::lostVoxelFraction() const {
+    const std::size_t total = m_lostVoxels + m_voxels.size();
+    return total ? static_cast<float>(m_lostVoxels) / static_cast<float>(total) : 0.0f;
 }
 
 void WorldObject::onCollision() {

@@ -1,11 +1,12 @@
 #pragma once
 
-#include <set>
 #include <list>
-#include <map>
+#include <unordered_map>
 
 class Voxel;
 
+// Merges what hits the same voxel. The result keeps the order in which the voxels were first hit, because what
+// follows from it must not depend on memory addresses.
 template<typename Accumulatable>
 class VoxelAccumulator
 {
@@ -19,8 +20,8 @@ public:
 
 
 protected:
-    std::map<const Voxel*, Accumulatable> m_voxelAccumulatableMap;
     std::list<Accumulatable> m_accumulatables;
+    std::unordered_map<const Voxel*, typename std::list<Accumulatable>::iterator> m_byVoxel;
 };
 
 #include "voxelaccumulator.inl"

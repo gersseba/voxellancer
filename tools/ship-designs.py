@@ -45,7 +45,7 @@ def voxel_roles():
 ROLES, HULL_COLOR = voxel_roles()
 ROLE_PREFIXES = set(ROLES)
 TYPE_PREFIXES = {kind: prefix for prefix, (kind, _) in ROLES.items()}
-GROUPED_PREFIXES = {0x000D, 0x000E}  # hardpoint and engine-slot groups are meaningful
+GROUPED_PREFIXES = {0x000D, 0x000E, 0xC00C}  # hardpoint and engine-slot groups and crew roles are meaningful
 DIRECTIONS = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
 
 

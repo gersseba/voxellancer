@@ -16,7 +16,7 @@
 namespace voxellancer {
 namespace protocol {
 
-constexpr std::uint8_t ProtocolVersion = 39;
+constexpr std::uint8_t ProtocolVersion = 41;
 constexpr std::size_t EntityIdPacketSize = 10;
 constexpr std::size_t InputCommandPacketSize = 52;
 constexpr float MaxFirePointDistance = 10000.0f;
@@ -24,7 +24,8 @@ constexpr std::size_t InputCommandAcknowledgementPacketSize = 11;
 constexpr std::size_t SnapshotResyncRequestPacketSize = 2;
 constexpr std::size_t VoxelRemovalPacketSize = 22;
 constexpr std::size_t VoxelDamagePacketSize = 26;
-constexpr std::size_t EntityContentHeaderSize = 16;
+constexpr std::uint8_t MaxPilotMarks = 4;
+constexpr std::size_t EntityContentHeaderSize = 17;
 constexpr std::size_t EntityVoxelStateSize = 28;
 constexpr std::size_t EntityEquipmentStateHeaderSize = 16;
 constexpr std::size_t EntityEquipmentSnapshotHeaderSize = 12;
@@ -173,6 +174,8 @@ struct EntityContentSnapshot {
     std::vector<EntityEquipmentState> equipment;
     std::string definitionKey;
     ShieldType shieldType = ShieldType::None;
+    // Rank of the AI pilot, 1 (Rookie) to 4 (Ace); 0 for none.
+    std::uint8_t pilotMarks = 0;
 };
 
 struct EntityEquipmentSnapshot {
@@ -236,6 +239,7 @@ struct InputCommand {
     std::uint16_t buttons = 0;
     EntityId target;
     // Ship-relative axes in world units, independent of steering and mesh scale.
+    // With FireWithLead it is the cell of the target that every gun leads instead.
     glm::vec3 firePoint{0.0f, 0.0f, -1000.0f};
 
     bool operator==(const InputCommand& other) const;

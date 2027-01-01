@@ -16,20 +16,76 @@
 namespace conquest {
 
 namespace {
+    // Set in the size of a crew list whose members carry rank, station and injury. Older saves have neither: their
+    // people get the rank that follows from the seed and the first free station.
+    constexpr std::uint8_t FullCrewRecord = 0x80;
+
+    void putMember(wire::Writer& out, const CrewMember& member) {
+        out.put(member.role);
+        out.put(member.seed);
+        out.put(static_cast<std::uint8_t>(member.rank));
+        out.put(member.station);
+        out.put(member.injury);
+    }
+
+    CrewMember getMember(wire::Reader& in, bool full) {
+        const auto role = in.get<std::uint8_t>();
+        const auto seed = in.get<std::uint32_t>();
+        if (role >= CrewRoleCount) throw std::runtime_error("bad crew");
+        auto member = recruit(static_cast<CrewRole>(role), seed);
+        if (!full) return member;
+        const auto rank = in.get<std::uint8_t>();
+        if (rank >= PilotRankCount) throw std::runtime_error("bad crew");
+        member.rank = static_cast<PilotRank>(rank);
+        member.station = in.get<std::uint8_t>();
+        member.injury = in.get<float>();
+        if (!(member.injury >= 0 && member.injury <= InjurySeconds)) throw std::runtime_error("bad crew");
+        return member;
+    }
+
     void putCrew(wire::Writer& out, const std::vector<CrewMember>& crew) {
-        out.put(static_cast<std::uint8_t>(crew.size()));
-        for (const auto& member : crew) {
-            out.put(member.role);
-            out.put(member.seed);
+        const auto count = std::min<std::size_t>(crew.size(), FullCrewRecord - 1);
+        out.put(static_cast<std::uint8_t>(count | FullCrewRecord));
+        for (std::size_t i = 0; i < count; ++i) putMember(out, crew[i]);
+    }
+
+    bool getCrew(wire::Reader& in, std::vector<CrewMember>& crew) {
+        const auto size = in.get<std::uint8_t>();
+        const bool full = (size & FullCrewRecord) != 0;
+        crew.clear();
+        for (int n = size & ~FullCrewRecord; n > 0; --n) crew.push_back(getMember(in, full));
+        return full;
+    }
+
+    void putStations(wire::Writer& out, const OwnedShip& ship) {
+        putCrew(out, ship.crew);
+        out.put(ship.stationsLost);
+        out.put(static_cast<std::uint8_t>(ship.held.size()));
+        for (const auto& held : ship.held) {
+            out.put(held.station);
+            out.put(held.seed);
         }
     }
 
-    void getCrew(wire::Reader& in, std::vector<CrewMember>& crew) {
-        crew.assign(in.get<std::uint8_t>(), CrewMember());
-        for (auto& member : crew) {
-            member.role = in.get<std::uint8_t>();
-            member.seed = in.get<std::uint32_t>();
-            if (member.role >= CrewRoleCount) throw std::runtime_error("bad crew");
+    void getStations(wire::Reader& in, OwnedShip& ship) {
+        std::vector<CrewMember> crew;
+        const bool full = getCrew(in, crew);
+        const std::string archetype = hullInfo(ship.hull).archetype;
+        const auto count = stationCount(archetype);
+        for (const auto& member : crew) {
+            const auto role = static_cast<CrewRole>(member.role);
+            const auto station = full ? std::optional<std::size_t>(member.station) : openStation(ship, role);
+            if (!station || *station >= count || stationRole(archetype, *station) != role || memberAt(ship, *station))
+                throw std::runtime_error("bad crew");
+            board(ship, member, *station);
+        }
+        if (!full) return;
+        ship.stationsLost = in.get<std::uint32_t>();
+        for (auto n = in.get<std::uint8_t>(); n > 0; --n) {
+            const auto station = in.get<std::uint8_t>();
+            const auto seed = in.get<std::uint32_t>();
+            if (station >= count) throw std::runtime_error("bad crew");
+            ship.held.push_back({station, seed});
         }
     }
 
@@ -62,7 +118,7 @@ namespace {
                 out.put(stack.type);
                 out.put(stack.count);
             }
-            putCrew(out, ship.crew);
+            putStations(out, ship);
         }
     }
 
@@ -152,9 +208,9 @@ namespace {
                 stack.type = in.get<std::uint8_t>();
                 stack.count = in.get<std::uint16_t>();
             }
-            getCrew(in, ship.crew);
             ship.playerOwned = true;
             validate(ship);
+            getStations(in, ship);
         }
     }
 
@@ -251,7 +307,7 @@ bool ConquestSession::run(const cmd::JoinFaction&) { return joinFaction(); }
 bool ConquestSession::run(const cmd::LeaveFaction&) { return leaveFaction(); }
 bool ConquestSession::run(const cmd::Hire& c) { return hire(c.offerIndex); }
 bool ConquestSession::run(const cmd::Dismiss& c) { return dismiss(c.ship, c.crewIndex); }
-bool ConquestSession::run(const cmd::AssignCrew& c) { return assignCrew(c.ship, c.reserveIndex); }
+bool ConquestSession::run(const cmd::AssignCrew& c) { return assignCrew(c.ship, c.reserveIndex, c.station); }
 bool ConquestSession::run(const cmd::UnassignCrew& c) { return unassignCrew(c.ship, c.crewIndex); }
 bool ConquestSession::run(const cmd::BuyRocket& c) { return buyRocket(c.ship, c.type, c.count); }
 bool ConquestSession::run(const cmd::SellRocket& c) { return sellRocket(c.ship, c.stack, c.count); }
@@ -319,8 +375,7 @@ void ConquestSession::writeState(wire::Writer& out) const {
     out.put(m_loot);
     out.put(static_cast<std::uint8_t>(m_offers.size()));
     for (const auto& offer : m_offers) {
-        out.put(offer.member.role);
-        out.put(offer.member.seed);
+        putMember(out, offer.member);
         out.put(offer.rescued);
     }
     out.put(m_briefing.has_value());
@@ -373,10 +428,8 @@ void ConquestSession::readState(wire::Reader& in) {
     m_loot = in.getString();
     m_offers.assign(in.get<std::uint8_t>(), Offer());
     for (auto& offer : m_offers) {
-        offer.member.role = in.get<std::uint8_t>();
-        offer.member.seed = in.get<std::uint32_t>();
+        offer.member = getMember(in, true);
         offer.rescued = in.getBool();
-        if (offer.member.role >= CrewRoleCount) throw std::runtime_error("bad offer");
     }
     m_briefing.reset();
     if (in.getBool()) {
@@ -473,6 +526,7 @@ bool ConquestSession::load(wire::Reader& in, float awaySeconds) {
         // The time the game was not played is made up for before the player is back on the map.
         m_world.catchUp(awaySeconds);
         if (!loadPlayer(in)) throw std::runtime_error("bad save");
+        heal(awaySeconds);
         return true;
     } catch (const std::exception&) {
         m_generation = 0;
@@ -481,8 +535,12 @@ bool ConquestSession::load(wire::Reader& in, float awaySeconds) {
     }
 }
 
-void putOwnedShips(wire::Writer& out, const std::vector<OwnedShip>& ships) { putShips(out, ships); }
-void getOwnedShips(wire::Reader& in, std::vector<OwnedShip>& ships) { getShips(in, ships); }
+void putOwnedShips(wire::Writer& out, const std::vector<OwnedShip>& ships) {
+    putShips(out, ships);
+}
+void getOwnedShips(wire::Reader& in, std::vector<OwnedShip>& ships) {
+    getShips(in, ships);
+}
 
 
 }

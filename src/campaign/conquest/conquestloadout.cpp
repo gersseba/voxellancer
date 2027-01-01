@@ -20,13 +20,12 @@ ShipLoadout toLoadout(const OwnedShip& owned) {
     ShipLoadout loadout;
     loadout.hull = hullInfo(owned.hull).key;
     loadout.spacing = spacingOf(owned);
-    const auto crew = crewOf(owned);
     for (std::size_t i = 0; i < owned.weapons.size(); ++i) {
         WeaponFit fit;
         if (owned.weapons[i]) {
             const auto g = owned.weaponGearAt(i);
             fit.key = catalogWeapon(owned.weapons[i]).key;
-            fit.power = gear::gunDamage(g.mk) * crew.gunnery;
+            fit.power = gear::gunDamage(g.mk);
             fit.mod = static_cast<gear::Mod>(g.mod);
             fit.energyCost = gear::gunEnergy(g.mk);
         }
@@ -40,8 +39,7 @@ ShipLoadout toLoadout(const OwnedShip& owned) {
     const auto variant = catalogShield(owned.shield);
     const float shieldPower = partPower(owned, gear::ModSlot::Shield) * static_cast<float>(hull.shieldVoxels);
     loadout.shieldCapacity = shieldPower * curves.shieldPerVoxel * variant.capacity * shieldMod.capacity;
-    loadout.shieldRegeneration = shieldPower * curves.shieldRegenPerVoxel * variant.regeneration * shieldMod.regeneration *
-        crew.shield;
+    loadout.shieldRegeneration = shieldPower * curves.shieldRegenPerVoxel * variant.regeneration * shieldMod.regeneration;
     loadout.shieldDelay = variant.rechargeDelay * shieldMod.delay;
 
     const auto& tier = energyTier(owned.energy);
@@ -50,7 +48,7 @@ ShipLoadout toLoadout(const OwnedShip& owned) {
     // The reserve is the hull's energy generator voxels times what one supplies, with the reactor on top.
     loadout.energyCapacity = hull.energyVoxels * curves.energyPerVoxel * tier.capacity * reactor * reactorMod.capacity;
     loadout.energyRegeneration = hull.energyVoxels * curves.energyRegenPerVoxel * tier.regeneration * reactor *
-        reactorMod.regeneration * powerRatio(owned) * crew.energy;
+        reactorMod.regeneration * powerRatio(owned);
     const auto& thruster = thrusterTier(owned.thruster);
     const float thrust = partPower(owned, gear::ModSlot::Thruster);
     loadout.thrusterSpeed = thrust * thruster.speed;
@@ -67,6 +65,35 @@ ShipLoadout toLoadout(const OwnedShip& owned) {
     loadout.hullStrength = std::clamp(owned.condition, 0.01f, 1.0f);
     return loadout;
 }
+
+CombatAi toAi(const OwnedShip& owned) {
+    const auto skillOf = [](PilotRank rank) {
+        const auto& profile = PilotProfile::of(rank);
+        return ShootingSkill{profile.lead, profile.tracking, profile.accuracy};
+    };
+    CombatAi ai;
+    ai.pilot = pilotOf(owned);
+    ai.skill = skillOf(ai.pilot);
+    if (!owned.playerOwned && owned.crew.empty()) return ai;
+    for (std::size_t station = 0; station < stationCount(hullInfo(owned.hull).archetype); ++station) {
+        const auto* member = memberAt(owned, station);
+        StationAi entry{member && (isPlayer(*member) || !stationLost(owned, station)), ai.skill};
+        if (member && !isPlayer(*member)) entry.skill = skillOf(member->rank);
+        ai.stations.push_back(entry);
+    }
+    return ai;
+}
+
+void reduceToAi(std::vector<OwnedShip>& ships, std::vector<CombatAi>& ai) {
+    for (std::size_t i = 0; i < ships.size(); ++i) {
+        if (i >= ai.size()) ai.push_back(toAi(ships[i]));
+        ships[i].crew.clear();
+        ships[i].held.clear();
+        ships[i].stationsLost = 0;
+    }
+}
+
+Force::Force(std::vector<OwnedShip> campaignShips): ships(std::move(campaignShips)) { reduceToAi(ships, ai); }
 
 ShipLoadout stockLoadout(const std::string& hullKey) {
     return toLoadout(newShip(hullByKey(hullKey)));

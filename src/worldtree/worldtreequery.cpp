@@ -39,12 +39,13 @@ bool WorldTreeQuery::areGeodesNear() {
     return result;
 }
 
-std::unordered_set<WorldTreeGeode*> WorldTreeQuery::nearGeodes() {
-    std::unordered_set<WorldTreeGeode*> result;
+std::vector<WorldTreeGeode*> WorldTreeQuery::nearGeodes() {
+    std::vector<WorldTreeGeode*> result;
+    std::unordered_set<WorldTreeGeode*> found;
     m_queryInterrupted = false;
 
     query(getQueryRoot(), [&](WorldTreeGeode* geode) {
-        result.insert(geode);
+        if (found.insert(geode).second) result.push_back(geode);
     });
 
     return result;

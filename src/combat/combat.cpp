@@ -4,7 +4,9 @@
 #include <stdexcept>
 #include <utility>
 
+#include "ai/boardcomputer.h"
 #include "ai/character.h"
+#include "combat/fightseed.h"
 #include "procedural/covergenerator.h"
 #include "world/world.h"
 #include "worldobject/ship.h"
@@ -48,6 +50,10 @@ void CombatRunner::start() {
     if (m_started) throw std::logic_error("Combat already started.");
     m_started = true;
     m_startTick = m_world.simulationTickIndex();
+    m_friendlyFleet = std::make_shared<FleetCommander>(m_world, m_spec.friendlyStyle, m_spec.seed);
+    m_hostileFleet = std::make_shared<FleetCommander>(m_world, m_spec.hostileStyle, m_spec.seed + 1);
+    for (EntityId id : m_players)
+        if (auto* ship = dynamic_cast<Ship*>(m_world.worldObject(id))) m_friendlyFleet->addPlayer(*ship);
     m_world.god().setSalvageTracking(true);
     m_world.god().drainSalvage();
 
@@ -81,13 +87,17 @@ void CombatRunner::start() {
         if (!id) throw std::runtime_error("Could not spawn a combat hostile.");
         m_hostiles.push_back(*id);
     }
-    for (std::size_t i = 0; i < hostileShips.size(); ++i) m_ai.emplace_back(m_hostiles[i], aiOf(m_spec.hostiles[i]));
+    for (std::size_t i = 0; i < hostileShips.size(); ++i) {
+        m_ai.emplace_back(m_hostiles[i], aiOf(m_spec.hostiles[i]));
+        enlist(hostileShips[i]);
+    }
     for (std::size_t i = 0; i < allyShips.size(); ++i) {
         const auto id = m_world.entityId(allyShips[i]);
         if (!id) throw std::runtime_error("Could not spawn a combat ally.");
         m_allies.push_back(*id);
         m_ai.emplace_back(*id, aiOf(m_spec.allies[i]));
         assignAi(allyShips[i], hostileHandles, m_spec.allies[i], false);
+        enlist(allyShips[i]);
     }
     m_spec.hostiles.clear();
     m_spec.allies.clear();
@@ -121,6 +131,7 @@ std::vector<EntityId> CombatRunner::addReinforcements(std::vector<CombatShip> sh
         m_reinforcements.push_back(*id);
         m_ai.emplace_back(*id, aiOf(ships[i]));
         assignAi(spawned[i], hostileHandles, ships[i], true);
+        enlist(spawned[i]);
         for (EntityId hostile : m_hostiles) {
             auto* object = dynamic_cast<Ship*>(m_world.worldObject(hostile));
             if (!object || !object->character()) continue;
@@ -151,15 +162,16 @@ std::vector<EntityId> CombatRunner::addHostileReinforcements(std::vector<CombatS
         const auto id = m_world.entityId(spawned[i]);
         if (!id) throw std::runtime_error("Could not spawn a hostile reinforcement.");
         ids.push_back(*id);
+        m_hostiles.push_back(*id);
         m_ai.emplace_back(*id, aiOf(ships[i]));
         assignAi(spawned[i], targets, ships[i], true);
+        enlist(spawned[i]);
         for (EntityId ally : friendly) {
             auto* object = dynamic_cast<Ship*>(m_world.worldObject(ally));
             if (!object || !object->character()) continue;
             if (auto fight = std::dynamic_pointer_cast<FightTask>(object->character()->task()))
                 fight->addTarget(spawned[i]->handle<WorldObject>());
         }
-        m_hostiles.push_back(*id);
         ++m_result.hostilesTotal;
     }
     return ids;
@@ -168,21 +180,42 @@ std::vector<EntityId> CombatRunner::addHostileReinforcements(std::vector<CombatS
 void CombatRunner::resumeAi(EntityId actor) {
     auto* ship = dynamic_cast<Ship*>(m_world.worldObject(actor));
     if (!ship || !ship->character()) return;
+    ship->setPlayerControlled(false);
     // A ship the scene never configured (a player's flagship) flies as its hull suggests.
     CombatShip config;
-    config.archetype = ship->shipType() == ShipType::Cruiser ? AiArchetype::Cruiser : AiArchetype::Fighter;
+    config.archetype = AiArchetype::Doctrine;
     const auto known = std::find_if(m_ai.begin(), m_ai.end(), [&](const auto& entry) { return entry.first == actor; });
     if (known != m_ai.end()) config = aiOf(known->second);
     std::vector<Handle<WorldObject>> hostileHandles;
     for (EntityId id : m_hostiles)
         if (auto* hostile = m_world.worldObject(id)) hostileHandles.push_back(hostile->handle<WorldObject>());
     assignAi(ship, hostileHandles, config, true);
+    enlist(ship);
+}
+
+void CombatRunner::enlist(Ship* ship) {
+    const auto id = m_world.entityId(ship);
+    if (!id) throw std::logic_error("Only a spawned combat ship can be seeded.");
+    // The place in the list of AI ships, which is the same whenever the same fight is set up. A ship that was
+    // never configured (a player's flagship handed to the AI) uses the place after the last one.
+    const auto known = std::find_if(m_ai.begin(), m_ai.end(), [&](const auto& entry) { return entry.first == *id; });
+    const auto place = static_cast<std::uint32_t>(known - m_ai.begin());
+    ship->boardComputer()->seedRandom(combat::streamSeed(m_spec.seed, combat::SeedStream::Flight, place));
+    if (auto task = std::dynamic_pointer_cast<FightTask>(ship->character()->task())) {
+        task->shooting().seed(static_cast<std::uint32_t>(
+            combat::streamSeed(m_spec.seed, combat::SeedStream::Shooting, place)));
+        auto& fleet = isHostile(*id) ? m_hostileFleet : m_friendlyFleet;
+        fleet->add(*ship, task->pilot());
+        task->setFleet(fleet);
+    }
 }
 
 CombatShip CombatRunner::aiOf(const CombatShip& entry) {
     CombatShip config;
     config.archetype = entry.archetype;
+    config.pilot = entry.pilot;
     config.skill = entry.skill;
+    config.stations = entry.stations;
     config.engagementRange = entry.engagementRange;
     config.passive = entry.passive;
     return config;
@@ -195,6 +228,9 @@ std::shared_ptr<FightTask> CombatRunner::assignAi(Ship* ship, const std::vector<
         return nullptr;
     }
     auto task = std::make_shared<FightTask>(ship->boardComputer(), targets, config.archetype, config.skill);
+    task->setPilot(config.pilot);
+    task->setStations(config.stations);
+    ship->setPilotMarks(static_cast<std::uint8_t>(config.pilot) + 1);
     task->setEngagementRange(config.engagementRange.value_or(m_spec.engagementRange));
     if (engageNow) task->engage();
     ship->character()->setTask(task);
@@ -257,8 +293,17 @@ void CombatRunner::abort() {
 }
 
 void CombatRunner::collectSalvage() {
-    for (auto& record : m_world.god().drainSalvage())
+    for (auto& record : m_world.god().drainSalvage()) {
+        ++m_result.defeats[static_cast<std::size_t>(record.defeat)];
+        m_stationsAtLoss.emplace_back(record.actor, record.stations);
         if (isHostile(record.actor)) m_result.salvage.push_back(std::move(record));
+    }
+}
+
+std::optional<std::uint32_t> CombatRunner::stationsAtLoss(EntityId actor) const {
+    const auto found = std::find_if(m_stationsAtLoss.begin(), m_stationsAtLoss.end(),
+        [&](const auto& entry) { return entry.first == actor; });
+    return found == m_stationsAtLoss.end() ? std::nullopt : std::optional<std::uint32_t>(found->second);
 }
 
 void CombatRunner::alertSquad() {

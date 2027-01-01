@@ -237,7 +237,9 @@ void ConquestStation::drawArmouryShip(const OwnedShip& ship, glm::vec4 area) {
     for (const auto& voxel : shape.voxels) {
         const auto kind = static_cast<std::size_t>(voxel.part);
         const bool part = isPart(voxel.part);
-        const glm::vec3 color = m_slot == slots[kind] ? glm::mix(colors[kind], glm::vec3(1), 0.45f) : colors[kind];
+        const bool crew = voxel.part == Part::Crew;
+        const int slot = crew ? ConquestSession::CrewSlot + voxel.station : slots[kind];
+        const glm::vec3 color = crew && !memberAt(ship, static_cast<std::size_t>(voxel.station)) ? (m_slot == slot ? White : Warn) : m_slot == slot ? glm::mix(colors[kind], glm::vec3(1), 0.45f) : colors[kind];
         const glm::uvec3 rgb(color * 255.0f);
         cells.push_back({voxel.cell, part ? rgb.r << 16 | rgb.g << 8 | rgb.b : voxel.color, !part});
     }
@@ -253,11 +255,11 @@ void ConquestStation::drawArmouryShip(const OwnedShip& ship, glm::vec4 area) {
         if (!isPart(voxel.part)) continue;
         const auto kind = static_cast<std::size_t>(voxel.part);
         const glm::vec2 point = m_preview.view.project(glm::vec3(voxel.cell)), extent(size / m_painter.aspect(), size);
-        m_shipPoints.push_back({{point - extent * 0.5f, extent}, slots[kind]});
+        m_shipPoints.push_back({{point - extent * 0.5f, extent}, voxel.part == Part::Crew ? ConquestSession::CrewSlot + voxel.station : slots[kind]});
         if (voxel.part == Part::Crew) {
-            std::string names;
-            for (const auto& member : ship.crew) names += (names.empty() ? "" : "  ") + crewName(member.seed);
-            if (!names.empty()) text(names, {std::max(area.x, point.x - 0.1f), point.y - 0.035f}, 0.0105f, colors[kind], 0.3f);
+            const auto* member = memberAt(ship, static_cast<std::size_t>(voxel.station));
+            text(member ? crewName(member->seed) : "EMPTY", {std::max(area.x, point.x - 0.1f), point.y - 0.035f}, 0.0105f,
+                member ? colors[kind] : Warn, 0.3f);
             continue;
         }
         const bool shield = voxel.part == Part::Shield, energy = voxel.part == Part::Energy;
@@ -327,6 +329,13 @@ namespace {
     std::string spaces(unsigned fiftieths) {
         char buffer[24];
         std::snprintf(buffer, sizeof buffer, "%g", fiftieths / static_cast<double>(ConquestSession::CargoScale));
+        return buffer;
+    }
+
+    std::string healingTime(const CrewMember& member) {
+        const int seconds = static_cast<int>(std::ceil(member.injury));
+        char buffer[16];
+        std::snprintf(buffer, sizeof buffer, "%d:%02d", seconds / 60, seconds % 60);
         return buffer;
     }
 
@@ -770,7 +779,7 @@ void ConquestStation::drawSlotDetail(ConquestSession& session, const OwnedShip& 
                 " OF " + std::to_string(shown.size()), {Left + 0.014f, 0.795f}, 0.01f, Muted, 0.3f);
     };
 
-    if (m_slot == ConquestSession::CrewSlot) {
+    if (m_slot >= ConquestSession::CrewSlot) {
         drawCrewDetail(session, ship);
         return;
     }
@@ -887,43 +896,58 @@ void ConquestStation::drawSlotDetail(ConquestSession& session, const OwnedShip& 
     });
 }
 
-// The crucial voxel: the people of the ship on top, the crew in the hold (and you) below.
+// A crew station, chosen like a gun mount: all stations of the ship on top, then the people who can serve at it.
 void ConquestStation::drawCrewDetail(ConquestSession& session, const OwnedShip& ship) {
-    constexpr float Left = 0.56f, Width = 0.40f;
+    constexpr float Left = 0.56f, Width = 0.40f, Bottom = 0.79f;
     const std::size_t shipIndex = m_ship;
-    const auto needs = crewRequired(hullInfo(ship.hull).archetype);
-    const auto have = crewCount(ship);
-    text("CREW: " + std::to_string(ship.crew.size()) + " ASSIGNED", {Left + 0.014f, 0.25f}, 0.017f, Positive, Width - 0.03f);
-    std::string wanted;
-    for (std::size_t r = 0; r < CrewRoleCount; ++r)
-        if (needs[r]) wanted += (wanted.empty() ? "" : "  ") + std::string(roleName(static_cast<CrewRole>(r))) + " " + std::to_string(have[r]) + "/" + std::to_string(needs[r]);
-    text(wanted, {Left + 0.014f, 0.278f}, 0.0115f, fullyCrewed(ship) ? Positive : Warn, Width - 0.03f);
-    float y = 0.31f;
-    for (std::size_t c = 0; c < ship.crew.size() && c < 6; ++c, y += 0.038f) {
-        const auto& member = ship.crew[c];
-        rectangle({Left + 0.008f, y, Width - 0.016f, 0.034f}, glm::vec3(0.055f, 0.105f, 0.15f), 0.7f);
-        text(crewName(member.seed) + "  " + roleName(static_cast<CrewRole>(member.role)), {Left + 0.018f, y + 0.009f}, 0.013f,
-            isPlayer(member) ? Accent : White, 0.25f);
-        button({Left + Width - 0.135f, y + 0.003f, 0.12f, 0.028f}, "UNASSIGN", true,
-            [shipIndex, c](ConquestSession& s) { s.unassignCrew(shipIndex, c); });
-    }
-    y = std::max(y, 0.31f) + 0.01f;
-    text("AVAILABLE: YOU AND THE CREW IN THE HOLD (EACH TAKES A CARGO SPACE)", {Left + 0.014f, y}, 0.0105f, Muted, Width - 0.03f);
-    y += 0.025f;
+    const std::string archetype = hullInfo(ship.hull).archetype;
+    const std::size_t stations = stationCount(archetype);
+    const auto chosen = std::min<std::size_t>(static_cast<std::size_t>(m_slot - ConquestSession::CrewSlot), stations - 1);
+    const auto role = stationRole(archetype, chosen);
     const auto& reserve = session.crewReserve();
-    if (reserve.empty()) text("NOBODY WAITING. HIRE CREW AT THE BAR.", {Left + 0.014f, y + 0.01f}, 0.013f, Muted, Width - 0.03f);
-    for (std::size_t r = 0; r < reserve.size() && r < 6; ++r, y += 0.038f) {
+    const auto injured = [&](std::uint32_t seed) {
+        const auto found = std::find_if(reserve.begin(), reserve.end(), [&](const CrewMember& member) { return member.seed == seed; });
+        return found == reserve.end() ? std::string() : crewName(seed) + " RETURNS IN " + healingTime(*found);
+    };
+    text("CREW STATIONS: " + std::to_string(ship.crew.size()) + "/" + std::to_string(stations) + " MANNED", {Left + 0.014f, 0.25f}, 0.017f,
+        ship.crew.size() == stations ? Positive : Warn, Width - 0.03f);
+    float y = 0.282f;
+    for (std::size_t n = 0; n < stations; ++n, y += 0.031f) {
+        const auto* member = memberAt(ship, n);
+        const auto* held = heldStation(ship, n);
+        row({Left + 0.008f, y, Width - 0.016f, 0.028f}, n == chosen, [this, n](ConquestSession&) {
+            m_slot = ConquestSession::CrewSlot + static_cast<int>(n);
+            m_listScroll = 0;
+        });
+        text(std::to_string(n + 1) + "  " + roleName(stationRole(archetype, n)), {Left + 0.016f, y + 0.007f}, 0.012f, Muted, 0.11f);
+        text(member ? crewName(member->seed) + "  " + memberTitle(*member) : held ? injured(held->seed) : "EMPTY", {Left + 0.125f, y + 0.007f}, 0.012f,
+            !member ? Warn : isPlayer(*member) ? Accent : White, 0.26f);
+    }
+    y += 0.008f;
+    const auto* current = memberAt(ship, chosen);
+    text("STATION " + std::to_string(chosen + 1) + ": " + roleName(role), {Left + 0.014f, y + 0.007f}, 0.014f, Positive, 0.2f);
+    if (current)
+        button({Left + Width - 0.135f, y, 0.12f, 0.028f}, "UNASSIGN", true,
+            [shipIndex, index = static_cast<std::size_t>(current - ship.crew.data())](ConquestSession& s) { s.unassignCrew(shipIndex, index); });
+    y += 0.038f;
+    std::vector<std::size_t> fitting;
+    for (std::size_t r = 0; r < reserve.size(); ++r)
+        if (static_cast<CrewRole>(reserve[r].role) == role) fitting.push_back(r);
+    if (fitting.empty()) {
+        text("NO " + std::string(roleName(role)) + " IN THE HOLD. HIRE CREW AT THE BAR.", {Left + 0.014f, y + 0.01f}, 0.013f, Muted, Width - 0.03f);
+        return;
+    }
+    const auto rows = static_cast<std::size_t>((Bottom - y) / 0.036f);
+    m_listScroll = std::min(m_listScroll, fitting.size() > rows ? fitting.size() - rows : 0);
+    for (std::size_t n = 0; n < rows && m_listScroll + n < fitting.size(); ++n, y += 0.036f) {
+        const std::size_t r = fitting[m_listScroll + n];
         const auto& member = reserve[r];
-        const auto role = std::min<std::size_t>(member.role, CrewRoleCount - 1);
-        const bool open = have[role] < needs[role];
-        rectangle({Left + 0.008f, y, Width - 0.016f, 0.034f}, glm::vec3(0.055f, 0.105f, 0.15f), 0.7f);
-        text(crewName(member.seed) + "  " + roleName(static_cast<CrewRole>(member.role)), {Left + 0.018f, y + 0.009f}, 0.013f,
-            isPlayer(member) ? Accent : White, 0.25f);
-        if (!open) text("NO OPEN PLACE", {Left + 0.20f, y + 0.011f}, 0.0105f, Warn, 0.1f);
-        button({Left + Width - 0.135f, y + 0.003f, 0.12f, 0.028f}, "ASSIGN", open,
-            [this, shipIndex, r](ConquestSession& s) {
+        rectangle({Left + 0.008f, y, Width - 0.016f, 0.032f}, glm::vec3(0.055f, 0.105f, 0.15f), 0.7f);
+        text(crewName(member.seed) + "  " + memberTitle(member), {Left + 0.018f, y + 0.008f}, 0.013f, isPlayer(member) ? Accent : White, 0.25f);
+        button({Left + Width - 0.135f, y + 0.002f, 0.12f, 0.028f}, member.fit() ? "ASSIGN" : "INJURED " + healingTime(member), member.fit(),
+            [this, shipIndex, r, chosen](ConquestSession& s) {
                 const bool player = isPlayer(s.crewReserve()[r]);
-                if (s.assignCrew(shipIndex, r) && player) m_ship = 0;
+                if (s.assignCrew(shipIndex, r, chosen) && player) m_ship = 0;
             });
     }
 }
@@ -954,14 +978,14 @@ void ConquestStation::drawArmoury(ConquestSession& session) {
     const glm::vec3 legend[]{{0.30f, 0.55f, 1.0f}, {1.0f, 0.88f, 0.25f}, {1.0f, 0.50f, 0.18f}, {}, {0.35f, 1.0f, 0.55f}};
     for (std::size_t i = 0; i < 5; ++i) {
         const glm::vec4 bounds{0.05f + i * 0.095f, 0.67f, 0.09f, 0.04f};
-        const bool active = m_slot == slots[i].second;
+        const bool active = i == 4 ? m_slot >= slots[i].second : m_slot == slots[i].second;
         if (i != 3) rectangle({bounds.x, bounds.y + bounds.w - 0.006f, bounds.z, 0.006f}, legend[i]);
         button(bounds, slots[i].first, true, select(slots[i].second));
         if (active) rectangle({bounds.x, bounds.y, bounds.z, 0.003f}, White);
     }
     text("MOUNTS " + std::to_string(ship.weapons.size()) + "  SHIELD " + std::to_string(hull.shieldVoxels) + " VOXELS  ENERGY " +
         std::to_string(hull.energyVoxels) + "  THRUSTERS " + std::to_string(hull.engineVoxels), {0.05f, 0.725f}, 0.0115f, Muted, 0.48f);
-    text("CLICK A NUMBERED MOUNT OR A COLOURED VOXEL (GREEN: CREW) TO CHOOSE.", {0.05f, 0.75f}, 0.0115f, Accent, 0.48f);
+    text("CLICK A NUMBERED MOUNT OR A COLOURED VOXEL (GREEN: CREW, ORANGE: EMPTY STATION).", {0.05f, 0.75f}, 0.0115f, Accent, 0.48f);
     text("TIER CAPS  GUNS " + mk(hull.weapon.high) + "  SHIELD " + mk(hull.shieldTier.high) + "  REACTOR " + mk(hull.reactor.high) +
         "  THRUSTER " + mk(hull.thruster.high), {0.05f, 0.775f}, 0.0115f, Muted, 0.48f);
     drawSlotDetail(session, ships[m_ship]);
@@ -1094,12 +1118,12 @@ void ConquestStation::drawBar(ConquestSession& session) {
             tip = [&, offer, role, fee, wage] {
                 std::string joins = "WAITS IN THE HOLD (1 CARGO SPACE)";
                 for (std::size_t n = 0; n < ships.size(); ++n)
-                    if (crewCount(ships[n])[offer.member.role] < crewRequired(hullInfo(ships[n].hull).archetype)[offer.member.role]) {
+                    if (openStation(ships[n], role)) {
                         joins = "JOINS SHIP " + std::to_string(n + 1) + " (" + hullInfo(ships[n].hull).name + ")";
                         break;
                     }
                 const std::string lines[]{
-                    crewName(offer.member.seed) + "  " + roleName(role) + (offer.rescued ? "  (RESCUED)" : ""),
+                    crewName(offer.member.seed) + "  " + memberTitle(offer.member) + (offer.rescued ? "  (RESCUED)" : ""),
                     "TERMS: " + std::string(termsName(termsOf(offer.member.seed))),
                     "SIGNING FEE " + credits(fee) + ", WAGE " + credits(wage) + " A YEAR",
                     "THREE YEARS COST " + credits(fee + 3 * wage),
@@ -1114,7 +1138,7 @@ void ConquestStation::drawBar(ConquestSession& session) {
 
     // Right side: the fleet with its crew, the selected ship's people, then the reserve.
     sidePanel({0.515f, 0.19f, 0.45f, 0.62f}, "YOUR FLEET CREW", false);
-    text("EVERY SHIP NEEDS ITS FULL CREW TO UNDOCK", {0.70f, 0.198f}, 0.011f, White, 0.26f);
+    text("A SHIP ONLY NEEDS A CAPTAIN TO UNDOCK", {0.70f, 0.198f}, 0.011f, White, 0.26f);
     constexpr std::size_t ShipRows = 5;
     m_fleetScroll = follow(m_fleetScroll, m_ship, ships.size());
     const std::size_t first = std::min(m_fleetScroll, ships.size() > ShipRows ? ships.size() - ShipRows : 0);
@@ -1127,7 +1151,7 @@ void ConquestStation::drawBar(ConquestSession& session) {
         for (std::size_t r = 0; r < CrewRoleCount; ++r) { need += needs[r]; got += std::min(needs[r], have[r]); }
         const float y = ListTop + n * 0.05f;
         row({0.52f, y, 0.44f, 0.044f}, m_ship == i, [i, this](ConquestSession&) { m_ship = i; });
-        const bool grounded = !fullyCrewed(ship);
+        const bool grounded = !hasCaptain(ship);
         text((i == 0 ? "FLAGSHIP  " : "") + shipName(ship), {0.535f, y + 0.012f}, 0.015f, grounded ? Warn : White, 0.25f);
         text(hasPlayer(ship) ? "CREW " + std::to_string(got) + "/" + std::to_string(need) + "  YOU" : "CREW " + std::to_string(got) + "/" + std::to_string(need),
             {0.76f, y + 0.012f}, 0.014f, grounded ? Warn : got < need ? Muted : Positive, 0.19f);
@@ -1140,7 +1164,7 @@ void ConquestStation::drawBar(ConquestSession& session) {
     const auto person = [&](const CrewMember& member, std::size_t owner, std::size_t index, const std::string& wage) {
         if (shown++ >= 7) return;
         rectangle({0.52f, y, 0.44f, 0.036f}, Panel, 0.6f);
-        text(crewName(member.seed) + "  " + roleName(static_cast<CrewRole>(member.role)) + "  " + wage,
+        text(crewName(member.seed) + "  " + memberTitle(member) + "  " + wage,
             {0.535f, y + 0.010f}, 0.013f, White, 0.3f);
         button({0.84f, y + 0.004f, 0.11f, 0.028f}, "DISMISS", !isPlayer(member),
             [owner, index](ConquestSession& s) { s.dismiss(owner, index); });
@@ -1150,7 +1174,7 @@ void ConquestStation::drawBar(ConquestSession& session) {
     for (std::size_t c = 0; c < crew.size(); ++c)
         person(crew[c], m_ship, c, credits(yearlyWage(crew[c], hullInfo(ships[m_ship].hull).archetype)) + "/YR");
     for (std::size_t c = 0; c < session.crewReserve().size(); ++c)
-        person(session.crewReserve()[c], ships.size(), c, "WAITING");
+        person(session.crewReserve()[c], ships.size(), c, session.crewReserve()[c].fit() ? "WAITING" : "INJURED " + healingTime(session.crewReserve()[c]));
     if (!shown) text("NO CREW ASSIGNED", {0.535f, y + 0.01f}, 0.014f, Muted, 0.4f);
     if (tip) tip();
 }

@@ -1,5 +1,7 @@
 #include "collisiondetector.h"
 
+#include <vector>
+
 #include "voxel/voxeltreenode.h"
 
 #include "worldtree/worldtree.h"
@@ -70,7 +72,7 @@ std::list<VoxelCollision>& CollisionDetector::checkCollisions() {
     m_collisions.clear();
 
     IAABB worldObjectAABB = m_worldObject.bounds().aabb();
-    std::unordered_set<WorldTreeGeode*> possibleColliders = WorldTreeQuery(m_worldTree, &worldObjectAABB, m_geode->hint(), &m_worldObject.collisionFilter()).nearGeodes();
+    std::vector<WorldTreeGeode*> possibleColliders = WorldTreeQuery(m_worldTree, &worldObjectAABB, m_geode->hint(), &m_worldObject.collisionFilter()).nearGeodes();
 
     checkCollisions(possibleColliders);
 
@@ -78,7 +80,7 @@ std::list<VoxelCollision>& CollisionDetector::checkCollisions() {
 }
 
 
-std::list<VoxelCollision>& CollisionDetector::checkCollisions(const std::unordered_set<WorldTreeGeode*>& possibleColliders) {
+std::list<VoxelCollision>& CollisionDetector::checkCollisions(const std::vector<WorldTreeGeode*>& possibleColliders) {
     const Sphere ownSphere = m_worldObject.bounds().sphere(m_worldObject.transform());
     for (WorldTreeGeode* possibleCollider : possibleColliders) {
         assert(possibleCollider->worldObject() != nullptr);

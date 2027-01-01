@@ -102,6 +102,7 @@ namespace {
 
         // Blue fights as the allies, red as the hostiles: both teams are plain combat ships.
         CombatSetup setup;
+        setup.seed = LargeCombatScenario::PlacementSeed;
         for (int team = 0; team < 2; ++team) {
             std::vector<glm::vec3> positions;
             positions.reserve(shipsPerTeam);

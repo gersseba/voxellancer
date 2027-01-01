@@ -67,9 +67,28 @@ void ConquestSession::resetPlayer() {
 
 void ConquestSession::recoverFleet() {
     constexpr float RoutedCondition = 0.25f;
-    m_ships = m_beforeCombat.ships;
-    m_reserve = m_beforeCombat.reserve;
-    for (auto& ship : m_ships) ship.condition = RoutedCondition;
+    // The ships come home with the unhurt; the stations of the injured wait for them, the dead are gone.
+    const auto known = [&](const CrewMember& member) {
+        return std::find_if(m_reserve.begin(), m_reserve.end(), [&](const CrewMember& other) { return other.seed == member.seed; });
+    };
+    m_ships = m_beforeCombat;
+    for (auto& ship : m_ships) {
+        ship.condition = RoutedCondition;
+        const auto crew = std::move(ship.crew);
+        ship.crew.clear();
+        for (const auto& member : crew) {
+            const auto found = known(member);
+            if (isPlayer(member)) {
+                ship.crew.push_back(member);
+                if (found != m_reserve.end()) m_reserve.erase(found);
+            } else if (found != m_reserve.end() && found->fit()) {
+                ship.crew.push_back(member);
+                m_reserve.erase(found);
+            } else if (found != m_reserve.end()) {
+                ship.held.push_back({member.station, member.seed});
+            }
+        }
+    }
     m_cargo.fill(0);
     m_captives.clear();
     m_loot.clear();
@@ -277,7 +296,11 @@ bool ConquestSession::dock() {
     m_tab = Tab::Market;
     m_message = "DOCKED AT " + m_world.node(m_dock)->name;
     if (const auto seized = customs()) m_message += ". CUSTOMS SEIZED " + std::to_string(seized) + " CONTRABAND";
-    for (auto& ship : m_ships) ship.condition = 1.0f;
+    for (auto& ship : m_ships) {
+        ship.condition = 1.0f;
+        ship.stationsLost = 0;
+    }
+    if (const auto returned = returnCrew()) m_message += ". " + std::to_string(returned) + " CREW BACK ON DUTY";
     syncStrength();
     deliverJobs();
     payWages();
@@ -290,7 +313,9 @@ void ConquestSession::enterVirtualBase(std::uint8_t hull) {
     if (!m_virtualBase) {
         m_ships = {newShip(hull)};
         m_ships.front().playerOwned = true;
-        m_ships.front().crew = {playerMember()};
+        crewUp(m_ships.front(), PilotRank::Regular, hull);
+        *std::find_if(m_ships.front().crew.begin(), m_ships.front().crew.end(),
+            [](const CrewMember& member) { return member.station == 0; }) = playerMember();
         m_reserve.clear();
     }
     m_virtualBase = m_unlimitedFunds = true;
@@ -455,8 +480,8 @@ std::vector<OwnedShip> ConquestSession::hostileWave() const {
     const auto* enemy = m_world.fleet(combat.first == *player ? combat.second : combat.first);
     for (std::size_t i = 0; enemy && i < enemy->ships.size() && i < MaxWave; ++i)
     {
-        wave.push_back(newShip(enemy->ships[i].hull, enemy->ships[i].loadout));
-        wave.back().condition = enemy->ships[i].health;
+        // A notorious fleet has survived enough to fly one rank better.
+        wave.push_back(crewedShip(enemy->ships[i], static_cast<std::uint32_t>(enemy->id * 64 + i), enemy->notoriety >= BountyNotoriety ? 1 : 0));
         armEnemy(wave.back());
     }
     return wave;
@@ -486,7 +511,7 @@ void ConquestSession::retreat() {
     m_briefing.reset();
 }
 
-void ConquestSession::endCombat(bool flagshipAlive, unsigned alliesLeft, unsigned hostilesLeft) {
+void ConquestSession::endCombat(bool flagshipAlive, unsigned alliesLeft, unsigned hostilesLeft, const FleetReport& report) {
     if (m_mode != Mode::Combat || !m_briefing) return;
     const auto player = *playerFleet();
     const auto& combat = *ownCombat();
@@ -500,19 +525,19 @@ void ConquestSession::endCombat(bool flagshipAlive, unsigned alliesLeft, unsigne
     const FleetShips destroyedShips(enemyShips.begin(), cut);
     enemyShips.erase(enemyShips.begin(), cut);
 
-    // Lost allies are taken from the end of the fielded fleet; a lost flagship is the first ship.
-    m_beforeCombat = {m_ships, m_reserve};
+    // The report tells which allies were lost; without one they are taken from the end of the fielded fleet. A lost
+    // flagship is the first ship.
+    m_beforeCombat = m_ships;
     const unsigned alliesLost = brief.allies - std::min(alliesLeft, brief.allies);
-    auto fielded = fieldedIndices();
+    const auto fielded = fieldedIndices();
     std::vector<std::size_t> lost;
-    for (unsigned i = 0; i < alliesLost && fielded.size() > 1; ++i) {
-        lost.push_back(fielded.back());
-        fielded.pop_back();
-    }
+    for (const bool reported : {true, false})
+        for (std::size_t i = fielded.size(); i-- > 1 && lost.size() < alliesLost;)
+            if (reported == (i < report.alive.size() && !report.alive[i])) lost.push_back(fielded[i]);
     if (!flagshipAlive) lost.push_back(0);
-    const unsigned dead = loseShips(lost);
+    const auto casualties = settleFleet(report, fielded, lost, hostilesLeft == 0);
     concludeCombat(brief, destroyedShips, enemyShips);
-    if (dead && m_mode == Mode::Report) m_message += " " + std::to_string(dead) + " CREW LOST.";
+    if (m_mode == Mode::Report) m_message += casualties.text();
 }
 
 bool ConquestSession::closeToFight(const ConquestSession& other) const {
@@ -531,7 +556,7 @@ void ConquestSession::beginAssist(Assist kind) {
         : kind == Assist::Wingman ? "YOU TAKE OVER A WINGMAN." : "YOU WATCH THE FIGHT.";
 }
 
-void ConquestSession::endAssist(const std::vector<bool>& alive, const std::vector<std::vector<rockets::Stack>>& rockets) {
+void ConquestSession::endAssist(const FleetReport& report, bool won) {
     if (m_assist == Assist::None) return;
     const auto kind = m_assist;
     m_assist = Assist::None;
@@ -540,13 +565,12 @@ void ConquestSession::endAssist(const std::vector<bool>& alive, const std::vecto
         m_message = "THE FIGHT IS OVER.";
         return;
     }
-    m_beforeCombat = {m_ships, m_reserve};
-    applyRocketsLeft(rockets);
+    m_beforeCombat = m_ships;
     const auto fielded = fieldedIndices();
     std::vector<std::size_t> lost;
-    for (std::size_t i = 0; i < fielded.size() && i < alive.size(); ++i)
-        if (!alive[i]) lost.push_back(fielded[i]);
-    const unsigned dead = loseShips(lost);
+    for (std::size_t i = 0; i < fielded.size() && i < report.alive.size(); ++i)
+        if (!report.alive[i]) lost.push_back(fielded[i]);
+    const auto casualties = settleFleet(report, fielded, lost, won);
     syncStrength();
     if (m_ships.empty() && m_shared) {
         recoverFleet();
@@ -558,8 +582,7 @@ void ConquestSession::endAssist(const std::vector<bool>& alive, const std::vecto
         m_message = "YOUR FLEET WAS DESTROYED.";
         return;
     }
-    m_message = "THE FIGHT IS OVER. " + std::to_string(m_ships.size()) + " SHIP(S) LEFT." +
-        (dead ? " " + std::to_string(dead) + " CREW LOST." : std::string());
+    m_message = "THE FIGHT IS OVER. " + std::to_string(m_ships.size()) + " SHIP(S) LEFT." + casualties.text();
 }
 
 void ConquestSession::autoResolve() {
@@ -569,19 +592,18 @@ void ConquestSession::autoResolve() {
     const auto opponent = combat.first == player ? combat.second : combat.first;
     const auto brief = *m_briefing;
     const auto enemyBefore = m_world.fleet(opponent)->ships;
-    m_beforeCombat = {m_ships, m_reserve};
+    m_beforeCombat = m_ships;
     const auto fielded = fieldedIndices();
     const auto report = resolveBattle(battleSide(fieldedShips(), fleetOf(fieldedShips())), battleSide(enemyBefore), m_random);
     std::vector<std::size_t> lost;
-    for (std::size_t i = 0; i < fielded.size(); ++i)
-        if (report.first[i] <= 0) lost.push_back(fielded[i]);
-    const unsigned dead = loseShips(lost);
+    const auto enemyLeft = survivors(enemyBefore, report.second);
+    const auto casualties = settleFleet(report.first, fielded, lost, enemyLeft.empty());
     FleetShips destroyedShips;
     for (std::size_t i = 0; i < enemyBefore.size() && i < report.second.size(); ++i)
         if (report.second[i] <= 0) destroyedShips.push_back(enemyBefore[i]);
     // The wave size is only a combat concept; here the whole fleet fought.
-    concludeCombat(brief, destroyedShips, survivors(enemyBefore, report.second));
-    if (dead && m_mode == Mode::Report) m_message += " " + std::to_string(dead) + " CREW LOST.";
+    concludeCombat(brief, destroyedShips, enemyLeft);
+    if (m_mode == Mode::Report) m_message += casualties.text();
 }
 
 void ConquestSession::concludeCombat(const CombatBriefing& brief, const FleetShips& destroyedShips, const FleetShips& enemyShips) {
@@ -624,7 +646,7 @@ void ConquestSession::concludeCombat(const CombatBriefing& brief, const FleetShi
         }
     }
     // A fleet that blockaded and robbed has a price on its head.
-    if (destroyed && enemyLeft == 0 && notoriety >= 3.0f) {
+    if (destroyed && enemyLeft == 0 && notoriety >= BountyNotoriety) {
         const auto reward = scaleReward(static_cast<std::uint32_t>(notoriety * 60.0f));
         m_credits += reward;
         bounty += " WANTED FLEET DESTROYED: +" + std::to_string(reward) + ".";
@@ -722,13 +744,11 @@ bool ConquestSession::claim() {
     const auto id = node->id;
     const auto name = node->name;
     const auto owner = node->owner;
-    m_beforeCombat = {m_ships, m_reserve};
+    m_beforeCombat = m_ships;
     const auto fielded = fieldedIndices();
     const auto result = m_world.claimBase(m_player, id, battleSide(fieldedShips(), fleetOf(fieldedShips())));
     std::vector<std::size_t> lost;
-    for (std::size_t i = 0; i < fielded.size() && i < result.health.size(); ++i)
-        if (result.health[i] <= 0) lost.push_back(fielded[i]);
-    const unsigned dead = loseShips(lost);
+    const auto casualties = settleFleet(result.health, fielded, lost, result.won);
     // Storming a base that did not wage war on you costs the owner's goodwill.
     m_world.adjustStanding(m_player, owner, result.won ? -25.0f : -10.0f);
     if (m_ships.empty() && m_shared) {
@@ -745,7 +765,7 @@ bool ConquestSession::claim() {
     rollLoot(result.destroyed, owner);
     syncStrength();
     m_message = std::string(result.won ? "YOU TOOK " : "THE ASSAULT ON ") + name + (result.won ? ". IT PAYS YOU EVERY YEAR." : " WAS REPELLED.") +
-        " " + std::to_string(lost.size()) + " SHIP(S) LOST" + (dead ? ", " + std::to_string(dead) + " CREW." : ".") + m_loot;
+        " " + std::to_string(lost.size()) + " SHIP(S) LOST." + casualties.text() + m_loot;
     return true;
 }
 

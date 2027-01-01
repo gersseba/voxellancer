@@ -79,7 +79,7 @@ namespace cmd {
     struct AssignParts { std::size_t ship; int slot; std::size_t inventoryIndex; unsigned count; };
     struct LoadRockets { std::size_t ship; std::size_t inventoryIndex; unsigned count; };
     struct UnloadRockets { std::size_t ship; std::size_t stack; unsigned count; };
-    struct AssignCrew { std::size_t ship; std::size_t reserveIndex; };
+    struct AssignCrew { std::size_t ship; std::size_t reserveIndex; std::size_t station; };
     struct UnassignCrew { std::size_t ship; std::size_t crewIndex; };
     struct JoinFaction {};
     struct LeaveFaction {};

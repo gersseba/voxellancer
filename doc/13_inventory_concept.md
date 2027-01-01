@@ -57,7 +57,8 @@ trade and armoury frames to `/tmp/vlshots`.
 
 - The player is a captain (`CrewMember` seed 0): no wage, no cargo space, cannot be dismissed. The ship that holds the player is the player-controlled ship and is rotated to the front of the fleet.
 - Crew not on a ship wait in the fleet cargo and take one space each. A hire needs an open place for the role on any ship or a free cargo space; otherwise it fails before paying.
-- Armoury: the green crucial voxel (or CREW button) lists the ship's crew with UNASSIGN and the available crew (including YOU) with ASSIGN, limited by the roles the hull needs. Unassigning needs cargo space (except for the player).
+- Every crew voxel is a station of its own, assigned like a gun mount. Who was at a destroyed station is dead or injured; the injured recover in the hold for five minutes of real time and return to the station kept for them once it is repaired, see [who sits where](18_combat_ai_concept.md#who-sits-where).
+- Armoury: a crew voxel (green when manned, orange when empty) or the CREW button opens that station: all stations of the ship with their people, UNASSIGN for the one chosen, and everybody in the hold (including YOU) who can serve there with ASSIGN. Assigning to a manned station swaps the two. Injured people show the time they still need. Unassigning needs cargo space (except for the player).
 - Shipyard: ships for sale on the left, the fleet with its crew status on the right. Bought ships come without crew; a sold ship's crew goes to the hold (the sale is refused if the hold would overflow).
-- `undockProblem()` blocks undocking until the player is aboard a ship and every ship is fully crewed; the UI greys out UNDOCK and the message line names the ship and missing roles. The virtual base (F3) is exempt.
-- Commands `AssignCrew` and `UnassignCrew` carry the actions over the wire.
+- `undockProblem()` blocks undocking until the player is aboard a ship; the UI greys out UNDOCK and the message line says so. Every ship with a captain leaves, whatever other stations are empty; ships without one stay in the hangar. The virtual base (F3) is exempt.
+- Commands `AssignCrew` (ship, person in the hold, station) and `UnassignCrew` carry the actions over the wire.

@@ -239,6 +239,7 @@ list(APPEND SERVER_SOURCE_FILES
     "${SRC_DIR}/world/basescenario.cpp"
     "${SRC_DIR}/scenarios/largecombatscenario.cpp"
     "${SRC_DIR}/scenarios/aiduelscenario.cpp"
+    "${SRC_DIR}/scenarios/aimatchscenario.cpp"
     "${SRC_DIR}/scenarios/weaponrangescenario.cpp"
     "${SRC_DIR}/sound/soundproperties.cpp"
 )

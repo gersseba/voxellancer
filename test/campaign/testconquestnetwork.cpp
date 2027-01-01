@@ -319,9 +319,9 @@ go_bandit([] {
             status.finished = true;
             status.alliesSurvived = 2;
             status.hostilesRemaining = 3;
-            status.rocketsLeft = {{{1, 4}}, {}};
+            status.fleet = {{true, false}, {{{1, 4}}, {}}, {5u, ~0u}};
             status.allies[7] = {true, false, true};
-            status.guests[2] = {true, false, {true}, {{{3, 1}}}};
+            status.guests[2] = {true, false, {{true}, {{{3, 1}}}, {2u}}};
             const auto bytes = instancewire::encode(status);
             wire::Reader in(bytes);
             AssertThat(int(in.get<std::uint8_t>()), Equals(int(instancewire::FromInstance::Status)));
@@ -329,11 +329,12 @@ go_bandit([] {
             AssertThat(read.finished, IsTrue());
             AssertThat(read.alliesSurvived, Equals(2u));
             AssertThat(read.hostilesRemaining, Equals(3u));
-            AssertThat(read.rocketsLeft.size(), Equals(2u));
-            AssertThat(read.rocketsLeft[0][0].count, Equals(4));
+            AssertThat(read.fleet.rockets.size(), Equals(2u));
+            AssertThat(read.fleet.rockets[0][0].count, Equals(4));
             AssertThat(read.allies.at(7) == std::vector<bool>({true, false, true}), IsTrue());
+            AssertThat(read.fleet.stationsLost[0], Equals(5u));
             AssertThat(read.guests.at(2).accepted, IsTrue());
-            AssertThat(read.guests.at(2).rockets[0][0].type, Equals(3));
+            AssertThat(read.guests.at(2).fleet.rockets[0][0].type, Equals(3));
         });
 
         // Needs the server executable (built next to the tests); VL_SERVER_BINARY names another one.
@@ -487,13 +488,21 @@ go_bandit([] {
             auto second = joinArena(arena, {pilot.get()});
             AssertThat(second != nullptr && second->snapshotSequence() != 0, IsTrue());
             AssertThat(arena.guestFlying(*guest), IsTrue());
-            const auto alive = arena.guestShipsAlive(*guest);
+            const auto alive = arena.guestReport(*guest).alive;
             AssertThat(alive.size(), Equals(fleet.size()));
             AssertThat(alive[0] && alive[1], IsTrue());
-            AssertThat(arena.guestRocketsLeft(*guest).size(), Equals(fleet.size()));
+            AssertThat(arena.guestReport(*guest).rockets.size(), Equals(fleet.size()));
             // The first fleet's ally count is not changed by the newcomers.
             AssertThat(arena.alliesSurvived(), Equals(0u));
             AssertThat(arena.hostilesRemaining(), Equals(1u));
+            // Without their flagship the guest watches the rest of their fleet.
+            auto& world = *World::instance(World::Mode::Server);
+            for (Ship* ship : world.ships())
+                if (ship->info().name() == "ALLY") world.god().scheduleRemoval(ship);
+            world.god().remove();
+            AssertThat(arena.guestReport(*guest).alive == std::vector<bool>({false, true}), IsTrue());
+            AssertThat(arena.guestFlying(*guest), IsFalse());
+            AssertThat(arena.guestGone(*guest), IsFalse());
         });
 
         it("sends the hostiles at an idle player", [&] {

@@ -66,6 +66,10 @@ go_bandit([]() {
             plan.hostileAi[0].skill.accuracy = 0.25f;
             plan.hostileAi[0].engagementRange = 900.0f;
             plan.hostileAi[0].passive = true;
+            plan.seed = 0x1234567890ull;
+            plan.hostileAi[0].pilot = PilotRank::Ace;
+            plan.hostileAi[0].stations = {{true, {0.1f, 0.2f, 0.3f}}, {false, {}}};
+            plan.hostileStyle = {FleetTactic::Swarm, 0.85f, 1.25f};
 
             const auto copy = decodePlan(encodePlan(plan));
             AssertThat(copy.hostiles, Equals(3u));
@@ -81,6 +85,17 @@ go_bandit([]() {
             AssertThat(copy.hostileAi[0].skill.accuracy, Equals(0.25f));
             AssertThat(*copy.hostileAi[0].engagementRange, Equals(900.0f));
             AssertThat(copy.hostileAi[0].passive, IsTrue());
+            AssertThat(*copy.seed, Equals(0x1234567890ull));
+            AssertThat(copy.hostileAi[0].pilot == PilotRank::Ace, IsTrue());
+            AssertThat(copy.hostileAi[0].stations.size(), Equals(2u));
+            AssertThat(copy.hostileAi[0].stations[0].manned, IsTrue());
+            AssertThat(copy.hostileAi[0].stations[0].skill.tracking, Equals(0.2f));
+            AssertThat(copy.hostileAi[0].stations[1].manned, IsFalse());
+            AssertThat(copy.hostileStyle.tactic == FleetTactic::Swarm, IsTrue());
+            AssertThat(copy.hostileStyle.range, Equals(0.85f));
+            AssertThat(copy.hostileStyle.breakOff, Equals(1.25f));
+            plan.seed.reset();
+            AssertThat(decodePlan(encodePlan(plan)).seed.has_value(), IsFalse());
         });
 
         it("rejects truncated or unknown data", []() {

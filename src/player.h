@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -11,6 +12,7 @@
 
 
 class Aimer;
+struct LeadAim;
 class World;
 class Camera;
 class CameraHead;
@@ -33,8 +35,8 @@ public:
 
     HUD& hud();
 
-    // Fires at the crosshair, or leads the given target unless the crosshair is on a voxel.
-    void fire(WorldObject* leadTarget = nullptr);
+    // Fires at the crosshair, or leads the given voxel unless something closer is under the crosshair.
+    void fire(const std::optional<LeadAim>& lead);
     glm::vec3 aimPoint();
 
     void move(const glm::vec3& vec);

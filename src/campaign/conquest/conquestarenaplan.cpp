@@ -9,17 +9,28 @@
 namespace conquest {
 
 namespace {
-    constexpr std::uint8_t PlanVersion = 1;
+    constexpr std::uint8_t PlanVersion = 4;
     constexpr std::uint16_t MaxShips = 512;
+    constexpr std::uint8_t MaxStations = 32;
+
+    void putSkill(wire::Writer& out, const ShootingSkill& skill) {
+        out.put(skill.lead);
+        out.put(skill.tracking);
+        out.put(skill.accuracy);
+    }
 
     void putAi(wire::Writer& out, const std::vector<CombatAi>& list) {
         out.put(static_cast<std::uint16_t>(list.size()));
         for (const auto& ai : list) {
             out.put(ai.archetype.has_value());
             out.put(static_cast<std::uint8_t>(ai.archetype.value_or(AiArchetype::Fighter)));
-            out.put(ai.skill.lead);
-            out.put(ai.skill.tracking);
-            out.put(ai.skill.accuracy);
+            out.put(static_cast<std::uint8_t>(ai.pilot));
+            putSkill(out, ai.skill);
+            out.put(static_cast<std::uint8_t>(ai.stations.size()));
+            for (const auto& station : ai.stations) {
+                out.put(station.manned);
+                putSkill(out, station.skill);
+            }
             out.put(ai.engagementRange.has_value());
             out.put(ai.engagementRange.value_or(0.0f));
             out.put(ai.passive);
@@ -31,6 +42,30 @@ namespace {
         return value;
     }
 
+    ShootingSkill getSkill(wire::Reader& in) {
+        ShootingSkill skill;
+        skill.lead = in.get<float>();
+        skill.tracking = in.get<float>();
+        skill.accuracy = in.get<float>();
+        try { skill.validate(); } catch (const std::invalid_argument&) { throw std::runtime_error("bad plan"); }
+        return skill;
+    }
+
+    void putStyle(wire::Writer& out, const FleetStyle& style) {
+        out.put(static_cast<std::uint8_t>(style.tactic));
+        out.put(style.range);
+        out.put(style.breakOff);
+    }
+
+    FleetStyle getStyle(wire::Reader& in) {
+        FleetStyle style;
+        style.tactic = static_cast<FleetTactic>(in.get<std::uint8_t>());
+        style.range = in.get<float>();
+        style.breakOff = in.get<float>();
+        try { style.validate(); } catch (const std::invalid_argument&) { throw std::runtime_error("bad plan"); }
+        return style;
+    }
+
     void getAi(wire::Reader& in, std::vector<CombatAi>& list) {
         const auto count = in.get<std::uint16_t>();
         if (count > MaxShips) throw std::runtime_error("bad plan");
@@ -38,11 +73,18 @@ namespace {
         for (auto& ai : list) {
             const bool hasArchetype = in.getBool();
             const auto archetype = in.get<std::uint8_t>();
-            if (archetype > static_cast<std::uint8_t>(AiArchetype::Interceptor)) throw std::runtime_error("bad plan");
+            if (archetype > static_cast<std::uint8_t>(AiArchetype::Doctrine)) throw std::runtime_error("bad plan");
             if (hasArchetype) ai.archetype = static_cast<AiArchetype>(archetype);
-            ai.skill.lead = finite(in.get<float>());
-            ai.skill.tracking = finite(in.get<float>());
-            ai.skill.accuracy = finite(in.get<float>());
+            const auto pilot = in.get<std::uint8_t>();
+            if (pilot >= PilotRankCount) throw std::runtime_error("bad plan");
+            ai.pilot = static_cast<PilotRank>(pilot);
+            ai.skill = getSkill(in);
+            ai.stations.resize(in.get<std::uint8_t>());
+            if (ai.stations.size() > MaxStations) throw std::runtime_error("bad plan");
+            for (auto& station : ai.stations) {
+                station.manned = in.getBool();
+                station.skill = getSkill(in);
+            }
             const bool hasRange = in.getBool();
             const float range = finite(in.get<float>());
             if (hasRange) ai.engagementRange = range;
@@ -51,7 +93,21 @@ namespace {
     }
 }
 
-std::vector<std::uint8_t> encodePlan(const ConquestCombatScenario::Plan& plan) {
+void putForce(wire::Writer& out, const Force& force) {
+    putOwnedShips(out, force.ships);
+    putAi(out, force.ai);
+}
+
+Force getForce(wire::Reader& in) {
+    Force force;
+    getOwnedShips(in, force.ships);
+    getAi(in, force.ai);
+    if (force.ships.size() > MaxShips) throw std::runtime_error("bad force");
+    return force;
+}
+
+std::vector<std::uint8_t> encodePlan(const ConquestCombatScenario::Plan& campaignPlan) {
+    const auto plan = ConquestCombatScenario::withoutCrews(campaignPlan);
     wire::Writer out;
     out.put(PlanVersion);
     out.put(static_cast<std::uint32_t>(plan.hostiles));
@@ -61,6 +117,10 @@ std::vector<std::uint8_t> encodePlan(const ConquestCombatScenario::Plan& plan) {
     putOwnedShips(out, plan.hostileShips);
     putAi(out, plan.fleetAi);
     putAi(out, plan.hostileAi);
+    putStyle(out, plan.friendlyStyle);
+    putStyle(out, plan.hostileStyle);
+    out.put(plan.seed.has_value());
+    out.put(plan.seed.value_or(0));
     return out.data();
 }
 
@@ -79,6 +139,11 @@ ConquestCombatScenario::Plan decodePlan(const std::vector<std::uint8_t>& bytes) 
     if (plan.fleet.size() > MaxShips || plan.hostileShips.size() > MaxShips) throw std::runtime_error("bad plan");
     getAi(in, plan.fleetAi);
     getAi(in, plan.hostileAi);
+    plan.friendlyStyle = getStyle(in);
+    plan.hostileStyle = getStyle(in);
+    const bool hasSeed = in.getBool();
+    const auto seed = in.get<std::uint64_t>();
+    if (hasSeed) plan.seed = seed;
     return plan;
 }
 

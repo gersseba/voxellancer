@@ -41,10 +41,12 @@
 
 namespace {
     constexpr float EnemyDepth = 520.0f;
+    // No two starts are alike: how far the ships stand from their place in the formation.
+    constexpr float StartJitter = 40.0f;
+    const float StartYawJitter = glm::radians(10.0f);
 
-    const CombatAi& aiAt(const std::vector<CombatAi>& list, std::size_t index) {
-        static const CombatAi fallback;
-        return index < list.size() ? list[index] : fallback;
+    CombatAi aiAt(const std::vector<CombatAi>& list, std::size_t index, const conquest::OwnedShip& ship) {
+        return index < list.size() ? list[index] : conquest::toAi(ship);
     }
 
     std::vector<float> spacings(const std::vector<conquest::OwnedShip>& fleet) {
@@ -58,6 +60,11 @@ namespace {
     CombatSetup makeSetup(const ConquestCombatScenario::Plan& plan) {
         if (plan.fleet.empty()) throw std::invalid_argument("A conquest combat needs a fleet.");
         CombatSetup setup;
+        setup.seed = plan.seed;
+        setup.positionJitter = StartJitter;
+        setup.yawJitter = StartYawJitter;
+        setup.friendlyStyle = plan.friendlyStyle;
+        setup.hostileStyle = plan.hostileStyle;
         // The fleets are in sight of each other from the start; without a range the enemy would only
         // react once it was hit.
         setup.engagementRange = plan.engagementRange > 0 ? plan.engagementRange : EnemyDepth + 400.0f;
@@ -71,7 +78,7 @@ namespace {
             // The flagship sits at the origin; wingmen form up beside and behind it.
             ship.position = i == 0 ? glm::vec3(0.0f) : allyPlaces[i];
             ship.invulnerable = i == 0 && plan.invulnerable;
-            ship.ai = aiAt(plan.fleetAi, i);
+            ship.ai = aiAt(plan.fleetAi, i, plan.fleet[i]);
             setup.ships.push_back(std::move(ship));
         }
 
@@ -88,7 +95,7 @@ namespace {
             ship.side = CombatSide::Hostile;
             ship.position = hostilePlaces[i];
             ship.yaw = glm::pi<float>();
-            ship.ai = aiAt(plan.hostileAi, i);
+            ship.ai = aiAt(plan.hostileAi, i, hostileFits[i]);
             setup.ships.push_back(std::move(ship));
         }
         return setup;
@@ -96,7 +103,13 @@ namespace {
 }
 
 ConquestCombatScenario::ConquestCombatScenario(World& world, Plan plan):
-    CombatScenario(world, makeSetup(plan)), m_plan(std::move(plan)) {}
+    CombatScenario(world, makeSetup(plan)), m_plan(withoutCrews(std::move(plan))) {}
+
+ConquestCombatScenario::Plan ConquestCombatScenario::withoutCrews(Plan plan) {
+    conquest::reduceToAi(plan.fleet, plan.fleetAi);
+    conquest::reduceToAi(plan.hostileShips, plan.hostileAi);
+    return plan;
+}
 
 ConquestCombatScenario::Plan ConquestCombatScenario::skirmish() {
     Plan plan;
@@ -152,7 +165,7 @@ std::size_t ConquestCombatScenario::addFleet(const std::vector<conquest::OwnedSh
         entry.name = i == 0 ? "ALLY" : "WINGMAN";
         entry.side = CombatSide::Ally;
         entry.position = anchor + places[i];
-        entry.ai = aiAt(ai, i);
+        entry.ai = aiAt(ai, i, fleet[i]);
         ships.push_back(std::move(entry));
     }
     return addGroup(CombatSide::Ally, std::move(ships));
@@ -170,7 +183,7 @@ void ConquestCombatScenario::addHostiles(const std::vector<conquest::OwnedShip>&
         entry.side = CombatSide::Hostile;
         entry.position = places[i] + glm::vec3(lateral, 0.0f, 0.0f);
         entry.yaw = glm::pi<float>();
-        entry.ai = aiAt(ai, i);
+        entry.ai = aiAt(ai, i, ships[i]);
         entries.push_back(std::move(entry));
     }
     addGroup(CombatSide::Hostile, std::move(entries));

@@ -47,6 +47,7 @@
 #include "display/viewer.h"
 
 #include "property/propertydirectory.h"
+#include "sound/soundmanager.h"
 #include "utils/filesystem.h"
 
 #include "gamestate/gameplay/gameplay.h"
@@ -341,6 +342,7 @@ int main(int argc, char* argv[]) {
     int exitCode = 0;
     CommandLineParser clParser;
     clParser.parse(argc, argv);
+    if (clParser.mute()) SoundManager::silence();
     const BenchmarkMode benchmarkMode = clParser.benchmarkMode();
     if (benchmarkMode == BenchmarkMode::Invalid) {
         std::cerr << "Invalid benchmark mode.\n";

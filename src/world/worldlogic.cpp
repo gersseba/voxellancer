@@ -81,7 +81,7 @@ void WorldLogic::update(float deltaSecs) {
 
     {
         BenchmarkCpuScope scope(BenchmarkMetric::SpawnSplitCleanup);
-        // Wrecking is a cheap flag check and stays immediate; the flood fill runs on a fixed interval.
+        // Wrecking is a cheap check and stays immediate; the flood fill runs on a fixed interval.
         for (auto& modification : m_damager.worldObjectModifications())
             m_splitDirty.insert(modification.worldObject());
         m_wrecker.detectWreckedObjects(m_damager.worldObjectModifications());
@@ -112,13 +112,15 @@ void WorldLogic::update(float deltaSecs) {
                 }
             }
             m_splitter.split(m_splitDetector.splitDataList());
+            // What broke off can have taken the guns, the generators or the crew with it.
+            for (const auto& split : m_splitDetector.splitDataList()) m_wrecker.detectWreckedObject(split->exWorldObject());
             m_world.god().scheduleSpawn(m_splitter.splitOffWorldObjects());
         }
 
         m_world.god().scheduleRemovals(m_wrecker.wreckedObjects());
         m_world.god().scheduleSpawn(m_wrecker.newWreckages());
 
-        m_garbageCollector.check(m_world.worldObjects()/*m_damager.modifiedVoxelClusters()*/);
+        m_garbageCollector.check(m_world.worldObjectsById());
         m_world.god().scheduleRemovals(m_garbageCollector.garbageVoxelClusters());
 
         m_world.god().remove();

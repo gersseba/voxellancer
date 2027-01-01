@@ -1,17 +1,22 @@
 #include "combatscenario.h"
 
+#include <algorithm>
+#include <cmath>
 #include <map>
 #include <stdexcept>
 #include <utility>
 
 #include <glm/glm.hpp>
+#include <glm/gtc/constants.hpp>
 #include <glm/gtc/quaternion.hpp>
 
 #include "ai/character.h"
 #include "ai/squad.h"
 #include "ai/squadlogic.h"
+#include "combat/fightseed.h"
 #include "combat/shipbuilder.h"
 #include "equipment/hardpoint.h"
+#include "voxel/specialvoxels/crewvoxel.h"
 #include "factions/factionmatrix.h"
 #include "factions/factionrelation.h"
 #include "world/god.h"
@@ -25,12 +30,6 @@
 #include "voxeleffect/voxelparticleengine.h"
 #endif
 
-// The interceptor AI caps its speed by the weakest engine axis, which leaves single-engine hulls
-// crawling; fighters simply fly at the target.
-AiArchetype CombatScenario::defaultArchetype(const Ship& ship) {
-    return ship.shipType() == ShipType::Cruiser ? AiArchetype::Cruiser : AiArchetype::Fighter;
-}
-
 CombatScenario::CombatScenario(World& world, CombatSetup setup):
     BaseScenario(world), m_setup(std::move(setup)) {}
 
@@ -43,6 +42,7 @@ Ship* CombatScenario::ship(std::size_t index) {
 std::unique_ptr<Ship> CombatScenario::buildEntry(const CombatShipSetup& entry) {
     auto built = combat::buildShip(*m_world, entry.loadout, entry.name, entry.position);
     if (entry.yaw != 0.0f) built->transform().setOrientation(glm::angleAxis(entry.yaw, glm::vec3(0, 1, 0)));
+    combat::manStations(*built, entry.ai.stations);
     built->info().setInvulnerable(entry.invulnerable);
     if (entry.tracked) {
         built->info().setShowOnHud(*entry.tracked);
@@ -63,8 +63,10 @@ std::unique_ptr<Ship> CombatScenario::buildEntry(const CombatShipSetup& entry) {
 
 CombatShip CombatScenario::aiEntry(const CombatShipSetup& entry, std::unique_ptr<Ship> ship) {
     CombatShip combatShip;
-    combatShip.archetype = entry.ai.archetype.value_or(defaultArchetype(*ship));
+    combatShip.archetype = entry.ai.archetype.value_or(AiArchetype::Doctrine);
     combatShip.skill = entry.ai.skill;
+    combatShip.stations = entry.ai.stations;
+    combatShip.pilot = entry.ai.pilot;
     combatShip.engagementRange = entry.ai.engagementRange;
     combatShip.passive = entry.ai.passive;
     combatShip.ship = std::move(ship);
@@ -74,6 +76,32 @@ CombatShip CombatScenario::aiEntry(const CombatShipSetup& entry, std::unique_ptr
 namespace {
     std::vector<rockets::Stack> stockOf(const CombatShipSetup& entry) {
         return entry.loadout.rocketBay ? entry.loadout.rocketBay->stacks() : std::vector<rockets::Stack>();
+    }
+}
+
+void CombatScenario::jitter(std::vector<CombatShipSetup>& ships) {
+    constexpr int Attempts = 8;
+    for (std::size_t i = 0; i < ships.size(); ++i) {
+        // Every ship uses its own stream, so adding one does not move the others.
+        auto random = combat::streamGenerator(m_seed, combat::SeedStream::Placement, m_placed++);
+        auto& ship = ships[i];
+        if (ship.side == CombatSide::Player) continue;
+        ship.yaw += combat::uniform(random, -m_setup.yawJitter, m_setup.yawJitter);
+        for (int attempt = 0; attempt < Attempts; ++attempt) {
+            const float angle = combat::uniform(random, 0.0f, glm::two_pi<float>());
+            const float distance = m_setup.positionJitter * std::sqrt(combat::uniform(random, 0.0f, 1.0f));
+            const glm::vec3 place = ship.position + distance * glm::vec3(std::cos(angle), 0.0f, std::sin(angle));
+            const bool free = std::none_of(ships.begin(), ships.end(), [&](const CombatShipSetup& other) {
+                if (&other == &ship) return false;
+                // Ships that stand closer than their spacing by design may not come any closer.
+                const float room = std::min((ship.loadout.spacing + other.loadout.spacing) * 0.45f,
+                    glm::distance(ship.position, other.position));
+                return glm::distance(place, other.position) < room;
+            });
+            if (!free) continue;
+            ship.position = place;
+            break;
+        }
     }
 }
 
@@ -90,20 +118,28 @@ void CombatScenario::populateWorld() {
     m_player = nullptr;
     std::vector<voxellancer::protocol::EntityId> players;
     CombatSpec spec;
+    m_seed = spec.seed = m_setup.seed ? *m_setup.seed : combat::newFightSeed();
+    m_placed = 0;
     spec.engagementRange = m_setup.engagementRange;
+    spec.friendlyStyle = m_setup.friendlyStyle;
+    spec.hostileStyle = m_setup.hostileStyle;
     spec.failIfAllyLost = m_setup.failIfAllyLost;
     spec.timeLimitTicks = m_setup.timeLimitTicks;
     spec.coverLayout = m_setup.coverLayout;
     spec.coverSeed = m_setup.coverSeed;
     spec.coverArena = m_setup.coverArena;
 
-    for (std::size_t i = 0; i < m_setup.ships.size(); ++i) {
-        const auto& entry = m_setup.ships[i];
+    auto ships = m_setup.ships;
+    jitter(ships);
+    for (std::size_t i = 0; i < ships.size(); ++i) {
+        const auto& entry = ships[i];
         auto built = buildEntry(entry);
+        const auto stations = built->components().stationBits();
         m_ships[i] = built->handle<Ship>();
         auto& group = m_groups[entry.side == CombatSide::Hostile ? 1 : 0];
         group.handles.push_back(makeHandle<WorldObject>(built.get()));
         group.startRockets.push_back(stockOf(entry));
+        group.startStations.push_back(stations);
 
         if (entry.side == CombatSide::Player && !m_player) {
             // The player's ship is in the world before the runner starts.
@@ -142,11 +178,13 @@ std::size_t CombatScenario::addGroup(CombatSide side, std::vector<CombatShipSetu
     if (ships.empty() || !m_runner) throw std::invalid_argument("A joining group needs ships and a running fight.");
     Group group;
     std::vector<CombatShip> entries;
+    jitter(ships);
     for (auto& entry : ships) {
         entry.side = side == CombatSide::Hostile ? CombatSide::Hostile : CombatSide::Ally;
         auto built = buildEntry(entry);
         group.handles.push_back(makeHandle<WorldObject>(built.get()));
         group.startRockets.push_back(stockOf(entry));
+        group.startStations.push_back(built->components().stationBits());
         entries.push_back(aiEntry(entry, std::move(built)));
     }
     group.actors = side == CombatSide::Hostile ? m_runner->addHostileReinforcements(std::move(entries))
@@ -181,4 +219,17 @@ std::vector<std::vector<rockets::Stack>> CombatScenario::groupRockets(std::size_
         left.push_back(object ? object->components().rocketBay().stacks() : entry.startRockets[i]);
     }
     return left;
+}
+
+std::vector<std::uint32_t> CombatScenario::groupStationsLost(std::size_t group) const {
+    std::vector<std::uint32_t> lost;
+    if (group >= m_groups.size()) return lost;
+    const auto& entry = m_groups[group];
+    for (std::size_t i = 0; i < entry.handles.size(); ++i) {
+        const WorldObject* object = entry.handles[i].get();
+        const auto left = object ? std::optional<std::uint32_t>(object->components().stationBits())
+            : m_runner ? m_runner->stationsAtLoss(entry.actors[i]) : std::nullopt;
+        lost.push_back(left ? entry.startStations[i] & ~*left : ~0u);
+    }
+    return lost;
 }

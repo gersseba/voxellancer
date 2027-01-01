@@ -50,7 +50,7 @@ public:
     bool assignParts(std::size_t ship, int slot, std::size_t inventoryIndex, unsigned count) override;
     bool loadRockets(std::size_t ship, std::size_t inventoryIndex, unsigned count) override;
     bool unloadRockets(std::size_t ship, std::size_t stack, unsigned count) override;
-    bool assignCrew(std::size_t ship, std::size_t reserveIndex) override;
+    bool assignCrew(std::size_t ship, std::size_t reserveIndex, std::size_t station = NoStation) override;
     bool unassignCrew(std::size_t ship, std::size_t crewIndex) override;
     bool acceptJob(std::uint32_t id) override;
     bool escortContact() override;

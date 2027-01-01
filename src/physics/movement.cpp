@@ -1,5 +1,6 @@
 #include "movement.h"
 
+#include <vector>
 #include <algorithm>
 #include <cassert>
 
@@ -76,7 +77,7 @@ void Movement::performSplitted() {
 
 void Movement::performStepped(const IAABB& phaseAABB) {
     WorldTreeHint hint = m_worldObject.collisionDetector().geode()->hint();
-    std::unordered_set<WorldTreeGeode*> possibleColliders = WorldTreeQuery(m_collisionDetector.worldTree(), &phaseAABB, hint, &m_worldObject.collisionFilter()).nearGeodes();
+    std::vector<WorldTreeGeode*> possibleColliders = WorldTreeQuery(m_collisionDetector.worldTree(), &phaseAABB, hint, &m_worldObject.collisionFilter()).nearGeodes();
     const bool projectile = m_worldObject.objectType() == WorldObjectType::Bullet ||
         m_worldObject.objectType() == WorldObjectType::Rocket;
     const bool shieldAware = m_mover && !projectile &&

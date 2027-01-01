@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "conquestbase.h"
+#include "ai/fleetcommander.h"
 #include "conquestfactions.h"
 
 namespace conquest {
@@ -14,6 +15,7 @@ struct FleetShip {
     std::uint8_t hull = 0;
     std::uint8_t loadout = 0;
     float health = 1.0f;
+    PilotRank pilot = PilotRank::Regular;
 };
 using FleetShips = std::vector<FleetShip>;
 
@@ -35,6 +37,20 @@ float fleetHandling(const FleetShips& ships);
 // strongest first. Hulls and loadouts are drawn from `random`.
 // `home` shifts the mix: hubs raise freighters and couriers, yards escorted freighters and gunships,
 // military bases warships, settlements miners and light defenders.
+// Every ship gets a pilot whose rank fits the faction; the first ship carries the leader.
 FleetShips composeFleet(FactionId faction, float budget, std::mt19937& random, BaseType home = BaseType::Outpost);
+
+// Loadout and pilot of a ship in one byte, as saves and the world's wire format keep them. A byte without a pilot
+// (an older save) means a Regular.
+std::uint8_t packFit(const FleetShip& ship);
+void unpackFit(std::uint8_t packed, FleetShip& ship);
+
+struct OwnedShip;
+// The ship as it takes the field: its loadout, its damage and a complete crew led by its pilot. The same `seed` picks
+// the same people; `promotion` raises the pilot by so many ranks.
+OwnedShip crewedShip(const FleetShip& ship, std::uint32_t seed, unsigned promotion = 0);
+
+// How the ships of a faction fight together. `encounter` picks the less usual tactic in a quarter of the fights.
+FleetStyle fleetStyle(FactionId faction, std::uint32_t encounter);
 
 }

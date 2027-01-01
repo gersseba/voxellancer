@@ -1,6 +1,7 @@
 #include "conquestcrew.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 
 #include "conquestcalendar.h"
@@ -8,8 +9,7 @@
 namespace conquest {
 
 const char* roleName(CrewRole role) {
-    static const char* names[CrewRoleCount]{"CAPTAIN", "GUNNER", "ENGINEER", "NAVIGATOR", "TACTICIAN"};
-    return names[std::min<std::size_t>(static_cast<std::size_t>(role), CrewRoleCount - 1)];
+    return CrewRoleNames[std::min<std::size_t>(static_cast<std::size_t>(role), CrewRoleCount - 1)];
 }
 
 CrewNeeds crewRequired(const std::string& archetype) {
@@ -18,6 +18,24 @@ CrewNeeds crewRequired(const std::string& archetype) {
     if (archetype == "Corvette") return {1, 1, 1, 1, 0};
     if (archetype == "Battleship") return {1, 3, 2, 1, 1};
     return {1, 0, 0, 0, 0};
+}
+
+std::size_t stationCount(const std::string& archetype) {
+    return firstStation(archetype, static_cast<CrewRole>(CrewRoleCount));
+}
+
+CrewRole stationRole(const std::string& archetype, std::size_t station) {
+    const auto needs = crewRequired(archetype);
+    std::size_t role = 0;
+    while (role + 1 < CrewRoleCount && station >= needs[role]) station -= needs[role++];
+    return static_cast<CrewRole>(role);
+}
+
+std::size_t firstStation(const std::string& archetype, CrewRole role) {
+    const auto needs = crewRequired(archetype);
+    std::size_t first = 0;
+    for (std::size_t r = 0; r < static_cast<std::size_t>(role); ++r) first += needs[r];
+    return first;
 }
 
 namespace {
@@ -48,6 +66,36 @@ namespace {
     float wageFactor(Terms terms) { return terms == Terms::CheapHire ? 1.5f : terms == Terms::Loyal ? 0.7f : 1.0f; }
 }
 
+PilotRank startingRank(std::uint32_t seed) {
+    const std::uint32_t mixed = (seed * 3266489917u) ^ (seed >> 15);
+    const auto pick = (mixed >> 9) % 20;
+    return pick < 8 ? PilotRank::Rookie : pick < 17 ? PilotRank::Regular : PilotRank::Veteran;
+}
+
+CrewMember recruit(CrewRole role, std::uint32_t seed) {
+    return {static_cast<std::uint8_t>(role), seed, startingRank(seed)};
+}
+
+namespace {
+    bool ranked(CrewRole role) { return role == CrewRole::Captain || role == CrewRole::Gunner; }
+}
+
+std::string memberTitle(const CrewMember& member) {
+    const auto role = static_cast<CrewRole>(member.role);
+    if (!ranked(role) || isPlayer(member)) return roleName(role);
+    std::string title = PilotRankNames[static_cast<std::size_t>(member.rank)];
+    std::transform(title.begin(), title.end(), title.begin(), [](unsigned char c) { return std::toupper(c); });
+    return title + " " + roleName(role);
+}
+
+namespace {
+    float rankFactor(const CrewMember& member) {
+        if (!ranked(static_cast<CrewRole>(member.role))) return 1.0f;
+        constexpr std::array<float, PilotRankCount> factors{0.8f, 1.0f, 1.5f, 2.5f};
+        return factors[static_cast<std::size_t>(member.rank)];
+    }
+}
+
 Terms termsOf(std::uint32_t seed) {
     const std::uint32_t mixed = (seed * 2246822519u) ^ (seed >> 13);
     const auto pick = (mixed >> 7) % 5;
@@ -60,17 +108,17 @@ const char* termsName(Terms terms) {
 
 std::uint32_t signingFee(const CrewMember& member) {
     if (isPlayer(member)) return 0;
-    return static_cast<std::uint32_t>(std::lround(signingFee(static_cast<CrewRole>(member.role)) * feeFactor(termsOf(member.seed))));
+    return static_cast<std::uint32_t>(std::lround(signingFee(static_cast<CrewRole>(member.role)) * feeFactor(termsOf(member.seed)) * rankFactor(member)));
 }
 
 std::uint32_t hourlyWage(const CrewMember& member, const std::string& archetype) {
-    return static_cast<std::uint32_t>(std::lround(hourlyWage(static_cast<CrewRole>(member.role), archetype) * wageFactor(termsOf(member.seed))));
+    return static_cast<std::uint32_t>(std::lround(hourlyWage(static_cast<CrewRole>(member.role), archetype) * wageFactor(termsOf(member.seed)) * rankFactor(member)));
 }
 
 std::uint32_t yearlyWage(const CrewMember& member, const std::string& archetype) {
     if (isPlayer(member)) return 0;
     return std::max<std::uint32_t>(1, static_cast<std::uint32_t>(std::lround(
-        hourlyWage(static_cast<CrewRole>(member.role), archetype) * wageFactor(termsOf(member.seed)) / YearsPerHour)));
+        hourlyWage(static_cast<CrewRole>(member.role), archetype) * wageFactor(termsOf(member.seed)) * rankFactor(member) / YearsPerHour)));
 }
 
 std::string crewName(std::uint32_t seed) {

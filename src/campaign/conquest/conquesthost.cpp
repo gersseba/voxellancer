@@ -189,7 +189,7 @@ void ConquestHost::detach(Peer& peer) {
     if (!peer.guest) return;
     if (m_fighting == peer.guest.get()) {
         for (auto& other : m_peers)
-            if (&other != &peer && other.arenaGuest) finishGuest(other);
+            if (&other != &peer && other.arenaGuest) finishGuest(other, false);
         m_arena.reset();
         m_fighting = nullptr;
     }
@@ -321,7 +321,11 @@ void ConquestHost::publish() {
         const std::uint8_t halted = m_paused ? (m_allDocked ? 2 : 1) : 0;
         // Bit 7 tells a spectator's client not to predict or send input for a ship it does not fly.
         // A flagship that was lost turns its pilot into a spectator while the rest of the fleet fights on.
-        const bool flagshipLost = m_arena && m_fighting == session && !m_arena->finished() && !m_arena->flagshipAlive();
+        bool flagshipLost = m_arena && m_fighting == session && !m_arena->finished() && !m_arena->flagshipAlive();
+        if (m_arena && peer.arenaGuest && session->assisting() == ConquestSession::Assist::Fleet) {
+            const auto alive = m_arena->guestReport(*peer.arenaGuest).alive;
+            flagshipLost = !alive.empty() && !alive.front();
+        }
         const std::uint8_t offers = joinOffers(peer)
             | (session->assisting() == ConquestSession::Assist::Spectator || flagshipLost ? 0x80 : 0);
         if (port != peer.sentCombat || halted != peer.sentHalted || offers != peer.sentOffers) {
@@ -364,7 +368,7 @@ void ConquestHost::serviceGuests() {
         auto* session = sessionOf(peer);
         if (!session || session == m_fighting) continue;
         if (peer.arenaGuest) {
-            if (m_arena->guestGone(*peer.arenaGuest)) finishGuest(peer);
+            if (m_arena->guestGone(*peer.arenaGuest)) finishGuest(peer, false);
             continue;
         }
         if (peer.wanted == Assist::None) continue;
@@ -383,12 +387,12 @@ void ConquestHost::serviceGuests() {
     }
 }
 
-void ConquestHost::finishGuest(Peer& peer) {
+void ConquestHost::finishGuest(Peer& peer, bool won) {
     auto* session = sessionOf(peer);
     if (session && peer.arenaGuest && m_arena)
-        session->endAssist(m_arena->guestShipsAlive(*peer.arenaGuest), m_arena->guestRocketsLeft(*peer.arenaGuest));
+        session->endAssist(m_arena->guestReport(*peer.arenaGuest), won);
     else if (session)
-        session->endAssist({}, {});
+        session->endAssist(FleetReport(), won);
     peer.arenaGuest.reset();
     peer.dirty = true;
 }
@@ -411,21 +415,13 @@ void ConquestHost::feedArena() {
         const auto* fleet = world.fleet(fleetId);
         if (!fleet) continue;
         std::vector<OwnedShip> ships;
-        for (const auto& ship : fleet->ships) {
-            auto owned = newShip(ship.hull, ship.loadout);
-            owned.condition = ship.health;
-            ships.push_back(owned);
-        }
-        m_allies.push_back({fleetId, m_arena->addAllies(ships), ships});
+        for (const auto& ship : fleet->ships) ships.push_back(crewedShip(ship, static_cast<std::uint32_t>(fleetId * 64 + ships.size())));
+        m_allies.push_back({fleetId, m_arena->addAllies(ships), fleet->ships});
         m_fighting->notify("A FRIENDLY FLEET JOINS THE FIGHT", 1);
     }
     for (const auto& arrivals : world.takeHostileArrivals(id)) {
         std::vector<OwnedShip> ships;
-        for (const auto& ship : arrivals) {
-            auto owned = newShip(ship.hull, ship.loadout);
-            owned.condition = ship.health;
-            ships.push_back(owned);
-        }
+        for (const auto& ship : arrivals) ships.push_back(crewedShip(ship, m_arrived++));
         m_arena->addHostiles(ships);
         m_fighting->reinforce(static_cast<unsigned>(ships.size()));
         m_fighting->notify("ENEMY REINFORCEMENTS ARE ARRIVING", 2);
@@ -436,7 +432,8 @@ void ConquestHost::updateCombat(float elapsedSeconds) {
     if (!m_arena) {
         if (auto* session = fighter()) {
             try {
-                const ConquestCombatScenario::Plan plan{session->briefing()->hostiles, session->fieldedShips(), session->hostileWave(), session->invulnerable()};
+                ConquestCombatScenario::Plan plan{session->briefing()->hostiles, session->fieldedShips(), session->hostileWave(), session->invulnerable()};
+                plan.hostileStyle = fleetStyle(session->briefing()->faction, static_cast<std::uint32_t>(session->briefing()->combatId));
                 if (!m_combatProcess.empty()) {
                     try {
                         m_arena = std::make_unique<RemoteCombatInstance>(m_combatProcess, plan, 30.0f, m_multiplayer);
@@ -464,19 +461,19 @@ void ConquestHost::updateCombat(float elapsedSeconds) {
     serviceGuests();
     if (!m_arena->finished()) return;
     for (auto& peer : m_peers)
-        if (peer.arenaGuest) finishGuest(peer);
-    if (!m_arena->neverJoined()) m_fighting->applyRocketsLeft(m_arena->rocketsLeft());
+        if (peer.arenaGuest) finishGuest(peer, m_arena->hostilesRemaining() == 0);
     std::vector<FleetOutcome> allyOutcomes;
     for (const auto& ally : m_allies) {
         FleetOutcome outcome{ally.fleet, {}};
         const auto alive = m_arena->alliesAlive(ally.index);
         for (std::size_t i = 0; i < ally.ships.size() && i < alive.size(); ++i)
-            if (alive[i]) outcome.ships.push_back({ally.ships[i].hull, 0, ally.ships[i].condition});
+            if (alive[i]) outcome.ships.push_back(ally.ships[i]);
         allyOutcomes.push_back(std::move(outcome));
     }
     m_allies.clear();
     m_fighting->setAllyOutcomes(std::move(allyOutcomes));
-    m_fighting->endCombat(m_arena->flagshipAlive(), m_arena->alliesSurvived(), m_arena->hostilesRemaining());
+    m_fighting->endCombat(m_arena->flagshipAlive(), m_arena->alliesSurvived(), m_arena->hostilesRemaining(),
+        m_arena->neverJoined() ? FleetReport() : m_arena->fleetReport());
     m_arena.reset();
     m_fighting = nullptr;
     for (auto& peer : m_peers) peer.dirty = true;
@@ -521,6 +518,7 @@ void ConquestHost::update(float elapsedSeconds) {
     }
     m_sinceState += elapsedSeconds;
     if (playerConnected() && m_started) {
+        for (auto* session : sessions()) session->heal(elapsedSeconds);
         // The world runs in fixed steps, and only while its host is here.
         m_pending = std::min(m_pending + elapsedSeconds, MaxCatchUpSeconds);
         for (; m_pending >= StepSeconds; m_pending -= StepSeconds) step(StepSeconds);

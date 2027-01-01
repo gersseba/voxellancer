@@ -11,13 +11,13 @@ configuration and interaction rules.
 | Element | Implementation and current scope |
 |---|---|
 | Aim crosshair and firing feedback | `ui/hud/hud`: screen-space crosshair follows mouse/gamepad aim; firing changes its emphasis. Aim direction is independent of drawing. |
-| Gun lead cue, alignment highlight and target module legend | `GamePlayScene::drawCombatContacts`: intercept of the selected target, `(+)` once the crosshair is on it, and G/E/o marks on its generators and guns; the cue stays clear of the player ship. One implementation for networked and local fights. |
+| Lead ghost, aim brackets and target module legend | `GamePlayScene::drawLeadGhost` and `leadAim`: with `gameplay.aimMode` `GHOST`, the selected target's outline (`HullOutline`) where the shots will meet it; with `DIRECT`, no ghost. `CombatHud` draws brackets around the crosshair once it picks a voxel. Gun marks sit on the ghost, or on the ship without one. One implementation for networked and local fights. |
 | Target selection | `GamePlayScene`: Tab or the next/previous-target buttons cycle enemies by distance, T takes the one nearest the crosshair, and a short right-click takes the ship, brackets or edge arrow under it (`CombatHud::contactAt`). Same in networked and local fights. |
 | Local speed/shield readouts | `HUD`: speed and shield status, suppressible where the scene supplies other readouts. |
 | Mission title and objective banner | `HUD` with `TimedNotice`: authored duration, caption disappears half a second before the title. Lua/mission entrypoints remain supported. |
 | Mission/general notification | `HUD` with `TimedNotice`: replacement message with an eight-second lifetime; also used by input configuration. |
 | Combat contact data | `ui/hud/combatcontacts`: hostile ships, equipment and own guns in the protocol's snapshot form. `GamePlayScene` fills it from server snapshots, or from the world in local fights (`localCombat*`). |
-| Selected-enemy markers | `CombatHud`: normal/selected corner brackets and directional arrows; markers and lead cues that enter the lower-centre player-ship area are redirected to a nearby edge cue. Used by Conquest combat and local scenarios. |
+| Selected-enemy markers | `CombatHud`: normal/selected corner brackets and directional arrows; markers that enter the lower-centre player-ship area are redirected to a nearby edge cue. Used by Conquest combat and local scenarios. |
 | Hostile list | `CombatHud`: distance-sorted rows, hull bars, selection highlight, total and overflow count; L minimizes it. Up to six rows are displayed, not a scrollable list. |
 | Ship detail panel | `CombatHud`: target/own title, functional-color rotating damage preview, hull/shield and optional energy percentages; V minimizes, B changes subject. |
 | Own ship resource bars | `CombatHud`: shield, hull and weapon-energy fractions, low-energy emphasis. |

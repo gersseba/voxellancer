@@ -182,7 +182,7 @@ bool ConquestArena::wingmanFree() const {
     return false;
 }
 
-std::optional<std::size_t> ConquestArena::addGuest(Role role, const std::vector<conquest::OwnedShip>& fleet) {
+std::optional<std::size_t> ConquestArena::addGuest(Role role, const Force& fleet) {
     if (!running()) return std::nullopt;
     Guest guest{role, m_player};
     if (role == Role::Wingman) {
@@ -198,8 +198,8 @@ std::optional<std::size_t> ConquestArena::addGuest(Role role, const std::vector<
         if (!chosen) return std::nullopt;
         guest.actor = *chosen;
     } else if (role == Role::Fleet) {
-        if (fleet.empty()) return std::nullopt;
-        guest.fleet = m_scenario->addFleet(fleet);
+        if (fleet.ships.empty()) return std::nullopt;
+        guest.fleet = m_scenario->addFleet(fleet.ships, fleet.ai);
         guest.actor = m_scenario->groupActors(guest.fleet).front();
     }
     m_guests.push_back(guest);
@@ -212,22 +212,20 @@ std::size_t ConquestArena::pendingGuests() const {
 }
 
 bool ConquestArena::guestFlying(std::size_t guest) const {
-    return guest < m_guests.size() && m_guests[guest].claimed && !guestGone(guest);
+    return guest < m_guests.size() && m_guests[guest].claimed && !guestGone(guest) &&
+        m_world->worldObject(m_guests[guest].actor) != nullptr;
 }
 
 bool ConquestArena::guestGone(std::size_t guest) const {
     if (guest >= m_guests.size()) return true;
     const auto& entry = m_guests[guest];
     if (entry.role == Role::Spectator) return false;
-    return entry.left || (entry.claimed && m_world->worldObject(entry.actor) == nullptr);
+    // Without their flagship the owner of a fleet watches the rest of it fight.
+    return entry.left || (entry.role == Role::Wingman && entry.claimed && !m_world->worldObject(entry.actor));
 }
 
-std::vector<bool> ConquestArena::guestShipsAlive(std::size_t guest) const {
-    return guest < m_guests.size() ? m_scenario->groupAlive(m_guests[guest].fleet) : std::vector<bool>();
-}
-
-std::vector<std::vector<rockets::Stack>> ConquestArena::guestRocketsLeft(std::size_t guest) const {
-    return guest < m_guests.size() ? m_scenario->groupRockets(m_guests[guest].fleet) : std::vector<std::vector<rockets::Stack>>();
+FleetReport ConquestArena::guestReport(std::size_t guest) const {
+    return guest < m_guests.size() ? m_scenario->report(m_guests[guest].fleet) : FleetReport();
 }
 
 unsigned ConquestArena::alliesSurvived() const {

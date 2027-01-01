@@ -1,12 +1,14 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <vector>
 
 #include <glm/glm.hpp>
 
 #include "ai/aitask.h"
+#include "ai/doctrine.h"
 #include "utils/handle/handle.h"
 #include "worldobject/ship.h"
 
@@ -14,6 +16,7 @@
 class Ship;
 class WorldObject;
 class ComponentsInfo;
+class FleetCommander;
 
 /**
  *  Base Class for all FightTask variants, e.g. for FighterFightTask
@@ -32,6 +35,13 @@ public:
     bool inCombat() const override;
     WorldObject* primaryTarget();
     virtual bool gunsEnabled() const { return true; }
+    // The targets the guns may use, the primary first; null: all of them.
+    virtual std::vector<Handle<WorldObject>>* gunTargets() { return nullptr; }
+    // Whether guns that could hit the primary target may work on the others.
+    virtual bool splitsFire() const { return false; }
+    // Only doctrines know pilots and fleets.
+    virtual void setPilot(PilotRank) {}
+    virtual void setFleet(const std::shared_ptr<FleetCommander>&) {}
 
 protected:
     std::vector<Handle<WorldObject>> m_targets;

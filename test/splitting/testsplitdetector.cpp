@@ -9,6 +9,7 @@
 #include "world/handler/splitter.h"
 #include "property/propertymanager.h"
 #include "world/helper/splitdata.h"
+#include "voxel/specialvoxels/crewvoxel.h"
 #include "voxel/voxel.h"
 
 using namespace bandit;
@@ -30,7 +31,7 @@ go_bandit([]() {
                 delete w;
             w = new WorldObject();
             w->addVoxel(voxels[0] = new Voxel(glm::ivec3(2, 0, 0)));
-            w->addVoxel(voxels[1] = new Voxel(glm::ivec3(2, 1, 0)));
+            (voxels[1] = new CrewVoxel(glm::ivec3(2, 1, 0), 0))->addToObject(w);
             w->addVoxel(voxels[2] = new Voxel(glm::ivec3(2, 2, 0)));
             w->addVoxel(voxels[3] = new Voxel(glm::ivec3(2, 3, 0)));
             w->addVoxel(voxels[4] = new Voxel(glm::ivec3(1, 3, 0)));
@@ -38,7 +39,6 @@ go_bandit([]() {
             w->addVoxel(voxels[6] = new Voxel(glm::ivec3(3, 3, 0)));
             w->addVoxel(voxels[7] = new Voxel(glm::ivec3(4, 3, 0)));
             w->addVoxel(voxels[8] = new Voxel(glm::ivec3(5, 3, 0)));
-            w->setCrucialVoxel(glm::ivec3(2, 1, 0));
 
             /**
              * y
@@ -78,7 +78,7 @@ go_bandit([]() {
 
             AssertThat(detector.splitDataList().size(), Equals(1));
 
-            // check if the split is the upper part of the voxel without the crucial voxel
+            // check if the split is the upper part of the voxel without the captain
             std::shared_ptr<SplitData> splitOff = detector.splitDataList().front();
 
             AssertThat(splitOff->splitOffVoxels().size(), Equals(6));
@@ -89,7 +89,7 @@ go_bandit([]() {
         });
 
 
-        it("detection works with destroyed crucial voxels", [&]() {
+        it("detection works without a captain", [&]() {
             WorldObjectModification modification(w);
 
             modification.removedVoxel(voxels[1]->cell());

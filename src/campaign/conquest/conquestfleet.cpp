@@ -91,6 +91,79 @@ namespace {
     }
 }
 
+namespace {
+    struct Crewing { int rookies, veterans; PilotRank leader; };   // percent of the ships, the rest are Regulars
+
+    Crewing crewingOf(FactionId faction) {
+        if (faction == faction::AshenSwarm || majorFaction(faction) == faction::Ashen) return {0, 0, PilotRank::Regular};
+        if (majorFaction(faction) == faction::BountyHunters) return {0, 100, PilotRank::Ace};
+        switch (factionRole(faction)) {
+        case Role::Military: return {20, 40, PilotRank::Veteran};
+        case Role::Enforcer: return {0, 0, PilotRank::Veteran};
+        case Role::Police:
+        case Role::Raider: return {50, 0, PilotRank::Veteran};
+        default: return {60, 0, PilotRank::Regular};
+        }
+    }
+
+    void assignPilots(FactionId faction, FleetShips& ships, std::mt19937 random) {
+        const auto crewing = crewingOf(faction);
+        for (std::size_t i = 0; i < ships.size(); ++i) {
+            const int roll = static_cast<int>(random() % 100);
+            ships[i].pilot = i == 0 ? crewing.leader : roll < crewing.rookies ? PilotRank::Rookie
+                : roll < crewing.rookies + crewing.veterans ? PilotRank::Veteran : PilotRank::Regular;
+        }
+    }
+}
+
+std::uint8_t packFit(const FleetShip& ship) {
+    return static_cast<std::uint8_t>((ship.loadout & 0x3f) |
+        ((static_cast<unsigned>(ship.pilot) ^ static_cast<unsigned>(PilotRank::Regular)) << 6));
+}
+
+void unpackFit(std::uint8_t packed, FleetShip& ship) {
+    ship.loadout = packed & 0x3f;
+    ship.pilot = static_cast<PilotRank>((packed >> 6) ^ static_cast<unsigned>(PilotRank::Regular));
+}
+
+OwnedShip crewedShip(const FleetShip& ship, std::uint32_t seed, unsigned promotion) {
+    auto owned = newShip(ship.hull, ship.loadout);
+    owned.condition = ship.health;
+    const auto rank = std::min<unsigned>(static_cast<unsigned>(ship.pilot) + promotion, PilotRankCount - 1);
+    crewUp(owned, static_cast<PilotRank>(rank), seed);
+    return owned;
+}
+
+FleetStyle fleetStyle(FactionId faction, std::uint32_t encounter) {
+    const auto major = majorFaction(faction);
+    const auto role = factionRole(faction);
+    FleetStyle style;
+    auto alternative = FleetTactic::FocusFire;
+    style.tactic = FleetTactic::WingPairs;
+    if (major == faction::Ashen) {
+        style.tactic = alternative = FleetTactic::Swarm;
+    } else if (major == faction::BountyHunters) {
+        style = {FleetTactic::HitAndRun, 1.1f, 1.4f};
+    } else if (role == Role::Raider) {
+        style = {FleetTactic::HitAndRun, 1.0f, 1.3f};
+        alternative = FleetTactic::WingPairs;
+    } else if (role == Role::Enforcer) {
+        style.tactic = FleetTactic::FocusFire;
+        alternative = FleetTactic::HitAndRun;
+    } else if (role == Role::Trader || role == Role::Miner || role == Role::Smuggler) {
+        style.tactic = alternative = FleetTactic::Convoy;
+    } else if (role == Role::Military) {
+        style.tactic = faction == faction::FederationNavy ? FleetTactic::WingPairs : FleetTactic::BattleLine;
+        alternative = faction == faction::FederationNavy ? FleetTactic::BattleLine : FleetTactic::WingPairs;
+    }
+    // Strong guns and weak shields fight close; strong shields are kept alive; heavy hulls hold on.
+    if (major == faction::Alliance) style.range = 0.85f;
+    else if (major == faction::Union) style.breakOff = 1.25f;
+    else if (major == faction::Kingdom) style.breakOff = 0.8f;
+    if ((encounter * 2654435761u >> 16) % 4 == 0) style.tactic = alternative;
+    return style;
+}
+
 FleetShips composeFleet(FactionId faction, float budget, std::mt19937& random, BaseType home) {
     const auto hulls = hullsOfFaction(majorFaction(faction));
     if (hulls.empty()) throw std::invalid_argument("This faction has no ships.");
@@ -129,6 +202,7 @@ FleetShips composeFleet(FactionId faction, float budget, std::mt19937& random, B
     }
     std::stable_sort(ships.begin(), ships.end(),
         [](const FleetShip& a, const FleetShip& b) { return shipPower(a.hull) > shipPower(b.hull); });
+    assignPilots(faction, ships, random);
     return ships;
 }
 

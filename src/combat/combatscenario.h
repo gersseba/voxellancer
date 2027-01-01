@@ -22,11 +22,17 @@ class WorldObject;
 
 enum class CombatSide { Player, Ally, Hostile };
 
-// How one ship is flown by the AI. Unset values are filled in from the hull and the setup.
+// How one ship is flown by the AI. Unset values are filled in from the hull and the setup. Nothing says who is
+// aboard: a campaign turns its crew into these numbers.
 struct CombatAi {
-    // Unset: a cruiser hull flies as a cruiser, every other hull as a fighter.
+    // Unset: the doctrine of the hull's class.
     std::optional<AiArchetype> archetype;
+    PilotRank pilot = PilotRank::Regular;
+    // The captain's, who fires the rockets, and the guns of a ship without gunners.
     ShootingSkill skill = ShootingSkill::defaults();
+    // One entry per crew station in the order of the hull (stationBefore); empty: all are manned and the gunners
+    // shoot with `skill`. This also holds for the player's ship.
+    std::vector<StationAi> stations;
     // Unset: the setup's engagement range.
     std::optional<float> engagementRange;
     // No AI task: the ship holds still.
@@ -42,7 +48,7 @@ struct CombatShipSetup {
     glm::vec3 position{0.0f};
     // Rotation about the up axis in radians; 0 points along -Z.
     float yaw = 0.0f;
-    // Ignored for the player's ship.
+    // Ignored for the player's ship, but for the stations.
     CombatAi ai;
     // Ships with the same side and squad id fly as one squad; -1 for none.
     int squad = -1;
@@ -67,6 +73,14 @@ struct CombatSetup {
     procedural::CoverLayout coverLayout = procedural::CoverLayout::Empty;
     std::uint64_t coverSeed = 0;
     procedural::CoverArena coverArena;
+    // Decides every random choice of the fight. Unset: each load draws a new one (combat::newFightSeed).
+    std::optional<std::uint64_t> seed;
+    // AI ships start up to this far (units) and this much turned (radians) from their place, without coming closer
+    // to each other than their spacing allows. The player's ship always starts at its place.
+    float positionJitter = 0.0f;
+    float yawJitter = 0.0f;
+    // How the AI ships of each side fight together.
+    FleetStyle friendlyStyle, hostileStyle;
 };
 
 // Plays a CombatSetup with the combat layer. Conquest fights, large battles and the weapon range are all
@@ -75,9 +89,6 @@ class CombatScenario : public BaseScenario {
 public:
     CombatScenario(World& world, CombatSetup setup);
     ~CombatScenario() override;
-
-    // The AI a hull gets when its setup does not choose one.
-    static AiArchetype defaultArchetype(const Ship& ship);
 
     // Registers a listener with the runner (now, or once the scenario is loaded). It must outlive the scenario.
     void addListener(CombatListener* listener);
@@ -93,12 +104,17 @@ public:
     std::vector<bool> groupAlive(std::size_t group) const;
     // The rockets every ship of a group has left; a ship that is gone keeps the stock it had when the fight started.
     std::vector<std::vector<rockets::Stack>> groupRockets(std::size_t group) const;
+    // A bit per crew station (see CombatAi::stations) that a ship of the group lost in this fight; for a
+    // ship that is gone, until the moment it was defeated.
+    std::vector<std::uint32_t> groupStationsLost(std::size_t group) const;
     bool finished() const { return m_runner && m_runner->finished(); }
     CombatRunner* runner() const { return m_runner.get(); }
     Ship* playerShip() const { return m_player; }
     // The ship built for `m_setup.ships[index]`, or null once it is destroyed or before the scenario loaded.
     Ship* ship(std::size_t index);
     const CombatSetup& setup() const { return m_setup; }
+    // The seed of the fight that was loaded last.
+    std::uint64_t seed() const { return m_seed; }
 
 protected:
     void populateWorld() override;
@@ -117,7 +133,13 @@ private:
         std::vector<Handle<WorldObject>> handles;
         std::vector<voxellancer::protocol::EntityId> actors;
         std::vector<std::vector<rockets::Stack>> startRockets;
+        std::vector<std::uint32_t> startStations;   // a bit per manned station
     };
+    // Moves the ships of a setup a little from their places; `m_placed` numbers them over all groups.
+    void jitter(std::vector<CombatShipSetup>& ships);
+
+    std::uint64_t m_seed = 0;
+    std::uint32_t m_placed = 0;
     std::vector<Handle<Ship>> m_ships;
     std::vector<Group> m_groups;
     std::map<std::pair<int, int>, std::shared_ptr<Squad>> m_squads;

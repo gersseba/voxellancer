@@ -5,6 +5,7 @@
 #include <cmath>
 #include <functional>
 #include <limits>
+#include <map>
 #include <sstream>
 #include <stdexcept>
 
@@ -29,6 +30,7 @@ namespace {
     }
 
     constexpr unsigned BarSlots = 6, BarRotationYears = 2;
+    // Whoever is at a station when it is destroyed is injured with this chance, otherwise dead.
     constexpr unsigned CrewSurvivalPercent = 60;
 }
 
@@ -41,7 +43,7 @@ std::uint32_t ConquestSession::wageBillPerYear() const {
 
 std::size_t ConquestSession::openPlace(std::uint8_t role) const {
     for (std::size_t i = 0; i < m_ships.size(); ++i)
-        if (crewCount(m_ships[i])[role] < crewRequired(hullInfo(m_ships[i].hull).archetype)[role]) return i;
+        if (openStation(m_ships[i], static_cast<CrewRole>(role))) return i;
     return m_ships.size();
 }
 
@@ -57,15 +59,12 @@ void ConquestSession::autoCrew() {
     for (std::size_t role = 0; role < CrewRoleCount; ++role) {
         for (std::size_t i = 0; i < m_ships.size(); ++i) {
             auto& ship = m_ships[i];
-            const auto need = crewRequired(hullInfo(ship.hull).archetype)[role];
-            auto have = crewCount(ship)[role];
-            while (have < need) {
+            while (const auto station = openStation(ship, static_cast<CrewRole>(role))) {
                 const auto found = std::find_if(m_reserve.begin(), m_reserve.end(),
-                    [role](const CrewMember& member) { return member.role == role; });
+                    [role](const CrewMember& member) { return member.role == role && member.fit(); });
                 if (found == m_reserve.end()) break;
-                ship.crew.push_back(*found);
+                board(ship, *found, *station);
                 m_reserve.erase(found);
-                ++have;
             }
         }
     }
@@ -77,34 +76,130 @@ void ConquestSession::ensurePlayer() {
         if (hasPlayer(ship)) return;
     const auto found = std::find_if(m_reserve.begin(), m_reserve.end(), [](const CrewMember& member) { return isPlayer(member); });
     const auto player = found == m_reserve.end() ? playerMember() : *found;
-    const auto captain = static_cast<std::uint8_t>(CrewRole::Captain);
-    auto place = openPlace(captain);
+    if (found != m_reserve.end()) m_reserve.erase(found);
+    std::size_t place = 0;
+    while (place < m_ships.size() && hasCaptain(m_ships[place])) ++place;
     if (place == m_ships.size()) {
         // Every captain's place is taken: the player takes over the flagship from its captain.
+        place = 0;
         auto& crew = m_ships.front().crew;
         const auto taken = std::find_if(crew.begin(), crew.end(), [](const CrewMember& member) { return member.role == 0; });
-        if (taken != crew.end()) { m_reserve.push_back(*taken); crew.erase(taken); }
-        place = 0;
+        m_reserve.push_back(*taken);
+        m_reserve.back().station = NoStation;
+        crew.erase(taken);
     }
-    if (found != m_reserve.end()) m_reserve.erase(found);
-    m_ships[place].crew.push_back(player);
+    board(m_ships[place], player, 0);
     std::rotate(m_ships.begin(), m_ships.begin() + static_cast<std::ptrdiff_t>(place), m_ships.begin() + static_cast<std::ptrdiff_t>(place) + 1);
 }
 
-unsigned ConquestSession::loseShips(std::vector<std::size_t> lost) {
+std::string ConquestSession::Casualties::text() const {
+    if (!dead && !injured) return "";
+    if (!injured) return " " + std::to_string(dead) + " CREW DEAD.";
+    return dead ? " " + std::to_string(dead) + " CREW DEAD, " + std::to_string(injured) + " INJURED."
+                : " " + std::to_string(injured) + " CREW INJURED.";
+}
+
+bool ConquestSession::wound(CrewMember member, Casualties& casualties) {
+    if (!isPlayer(member)) {
+        if (m_random() % 100 >= CrewSurvivalPercent) {
+            ++casualties.dead;
+            return false;
+        }
+        ++casualties.injured;
+        member.injury = InjurySeconds;
+    }
+    member.station = NoStation;
+    m_reserve.push_back(member);
+    return true;
+}
+
+void ConquestSession::loseStations(OwnedShip& ship, std::uint32_t stations, Casualties& casualties) {
+    for (std::size_t station = 0; station < stationCount(hullInfo(ship.hull).archetype); ++station) {
+        if (!(stations >> station & 1u)) continue;
+        ship.stationsLost |= 1u << station;
+        const auto at = std::find_if(ship.crew.begin(), ship.crew.end(), [&](const CrewMember& member) { return member.station == station; });
+        if (at == ship.crew.end() || isPlayer(*at)) continue;
+        const auto member = *at;
+        ship.crew.erase(at);
+        if (wound(member, casualties)) ship.held.push_back({static_cast<std::uint8_t>(station), member.seed});
+    }
+}
+
+ConquestSession::Casualties ConquestSession::settleFleet(const FleetReport& report, const std::vector<std::size_t>& fielded,
+        const std::vector<std::size_t>& lost, bool won) {
+    Casualties casualties;
+    std::map<std::size_t, std::uint32_t> wrecked;
+    for (std::size_t i = 0; i < fielded.size(); ++i) {
+        auto& ship = m_ships[fielded[i]];
+        if (i < report.rockets.size()) ship.rocketStock = report.rockets[i];
+        if (i >= report.stationsLost.size()) continue;
+        if (std::find(lost.begin(), lost.end(), fielded[i]) != lost.end()) wrecked[fielded[i]] = report.stationsLost[i];
+        else loseStations(ship, report.stationsLost[i], casualties);
+    }
+    loseShips(lost, wrecked, won, casualties);
+    return casualties;
+}
+
+ConquestSession::Casualties ConquestSession::settleFleet(const std::vector<float>& health, const std::vector<std::size_t>& fielded,
+        std::vector<std::size_t>& lost, bool won) {
+    // A beaten ship has lost about this share of its voxels (gameplay.defeatVoxelLoss).
+    constexpr float WreckedShare = 0.7f;
+    FleetReport report;
+    for (std::size_t i = 0; i < fielded.size() && i < health.size(); ++i) {
+        report.alive.push_back(health[i] > 0);
+        report.stationsLost.push_back(0);
+        if (health[i] <= 0) lost.push_back(fielded[i]);
+        const auto chance = static_cast<unsigned>(1000 * WreckedShare * std::clamp(1.0f - health[i], 0.0f, 1.0f));
+        for (std::size_t station = 0; chance && station < stationCount(hullInfo(m_ships[fielded[i]].hull).archetype); ++station)
+            if (m_random() % 1000 < chance) report.stationsLost.back() |= 1u << station;
+    }
+    return settleFleet(report, fielded, lost, won);
+}
+
+unsigned ConquestSession::returnCrew() {
+    unsigned returned = 0;
+    for (auto& ship : m_ships) {
+        const auto held = ship.held;
+        for (const auto& place : held) {
+            const auto found = std::find_if(m_reserve.begin(), m_reserve.end(), [&](const CrewMember& member) { return member.seed == place.seed; });
+            if (found == m_reserve.end()) {
+                // They were dismissed or serve elsewhere.
+                ship.held.erase(std::find_if(ship.held.begin(), ship.held.end(), [&](const auto& other) { return other.station == place.station; }));
+            } else if (found->fit() && !stationLost(ship, place.station)) {
+                board(ship, *found, place.station);
+                m_reserve.erase(found);
+                ++returned;
+            }
+        }
+    }
+    if (returned) syncStrength();
+    return returned;
+}
+
+void ConquestSession::heal(float seconds) {
+    for (auto& member : m_reserve) member.injury = std::max(0.0f, member.injury - seconds);
+    if (!fighting()) returnCrew();
+}
+
+void ConquestSession::loseShips(std::vector<std::size_t> lost, const std::map<std::size_t, std::uint32_t>& stations, bool won,
+        Casualties& casualties) {
     std::sort(lost.begin(), lost.end(), std::greater<std::size_t>());
     lost.erase(std::unique(lost.begin(), lost.end()), lost.end());
-    unsigned dead = 0;
     for (const auto index : lost) {
         if (index >= m_ships.size()) continue;
-        for (const auto& member : m_ships[index].crew) {
-            if (isPlayer(member) || m_random() % 100 < CrewSurvivalPercent) m_reserve.push_back(member);
-            else ++dead;
+        const auto known = stations.find(index);
+        const std::uint32_t destroyed = won && known != stations.end() ? known->second : ~0u;
+        for (auto member : m_ships[index].crew) {
+            if (destroyed >> member.station & 1u) {
+                wound(member, casualties);
+                continue;
+            }
+            member.station = NoStation;
+            m_reserve.push_back(member);
         }
         m_ships.erase(m_ships.begin() + static_cast<std::ptrdiff_t>(index));
     }
     autoCrew();
-    return dead;
 }
 
 void ConquestSession::refreshOffers() {
@@ -120,15 +215,14 @@ void ConquestSession::refreshOffers() {
     const unsigned total = weights[0] + weights[1] + weights[2] + weights[3] + weights[4];
     std::mt19937 random(m_seed * 2654435761u + m_generation * 97u + m_dock * 40503u + epoch * 1299709u);
     for (unsigned slot = 0; slot < BarSlots; ++slot) {
-        CrewMember member;
-        member.seed = (random() & 0x7fffffffu) | 1u;
+        const auto seed = static_cast<std::uint32_t>((random() & 0x7fffffffu) | 1u);
         // The first place is always a captain, so a new ship can always be crewed.
         std::size_t role = 0;
         if (slot > 0) {
             unsigned roll = random() % total;
             while (roll >= weights[role]) roll -= weights[role++];
         }
-        member.role = static_cast<std::uint8_t>(role);
+        const auto member = recruit(static_cast<CrewRole>(role), seed);
         if (std::find(m_hired.begin(), m_hired.end(), member.seed) == m_hired.end()) m_offers.push_back({member, false});
     }
     for (const auto& member : m_rescued) m_offers.push_back({member, true});
@@ -146,13 +240,13 @@ bool ConquestSession::hire(std::size_t offerIndex) {
     if (place == m_ships.size() && cargoFree() < CargoScale)
         return fail("NO ROOM: NO FREE PLACE ON ANY SHIP AND NO CARGO SPACE FOR A NEW HIRE");
     if (!pay(hireFee(offer))) return false;
-    if (place < m_ships.size()) m_ships[place].crew.push_back(offer.member);
+    if (place < m_ships.size()) board(m_ships[place], offer.member, *openStation(m_ships[place], static_cast<CrewRole>(offer.member.role)));
     else m_reserve.push_back(offer.member);
     if (offer.rescued) m_rescued.erase(std::find(m_rescued.begin(), m_rescued.end(), offer.member));
     else m_hired.push_back(offer.member.seed);
     syncStrength();
     refreshOffers();
-    m_message = "HIRED " + crewName(offer.member.seed) + " AS " + roleName(static_cast<CrewRole>(offer.member.role)) +
+    m_message = "HIRED " + crewName(offer.member.seed) + " AS " + memberTitle(offer.member) +
         (place < m_ships.size() ? "" : ": WAITING IN THE HOLD");
     return true;
 }
@@ -164,19 +258,36 @@ bool ConquestSession::dismiss(std::size_t ship, std::size_t crewIndex) {
     if (isPlayer(crew[crewIndex])) return fail("YOU CANNOT DISMISS YOURSELF");
     const auto name = crewName(crew[crewIndex].seed);
     crew.erase(crew.begin() + static_cast<std::ptrdiff_t>(crewIndex));
+    returnCrew();
     syncStrength();
     m_message = name + " LEFT YOUR SERVICE";
     return true;
 }
 
-bool ConquestSession::assignCrew(std::size_t ship, std::size_t reserveIndex) {
+bool ConquestSession::assignCrew(std::size_t ship, std::size_t reserveIndex, std::size_t station) {
     if (m_mode != Mode::Docked || ship >= m_ships.size() || reserveIndex >= m_reserve.size()) return false;
     const auto member = m_reserve[reserveIndex];
-    const auto role = std::min<std::size_t>(member.role, CrewRoleCount - 1);
-    if (crewCount(m_ships[ship])[role] >= crewRequired(hullInfo(m_ships[ship].hull).archetype)[role])
-        return fail(("NO OPEN PLACE FOR A " + std::string(roleName(static_cast<CrewRole>(role))) + " ON THIS SHIP").c_str());
+    const auto role = static_cast<CrewRole>(std::min<std::size_t>(member.role, CrewRoleCount - 1));
+    const std::string archetype = hullInfo(m_ships[ship].hull).archetype;
+    if (!member.fit()) return fail((crewName(member.seed) + " IS STILL INJURED").c_str());
+    if (station == NoStation) {
+        const auto open = openStation(m_ships[ship], role);
+        if (!open) return fail(("NO OPEN PLACE FOR A " + std::string(roleName(role)) + " ON THIS SHIP").c_str());
+        station = *open;
+    }
+    if (station >= stationCount(archetype) || stationRole(archetype, station) != role)
+        return fail(("THIS IS NO STATION FOR A " + std::string(roleName(role))).c_str());
+    if (stationLost(m_ships[ship], station)) return fail("THIS STATION IS DESTROYED");
+    const auto* before = memberAt(m_ships[ship], station);
+    // The player takes no space in the hold, so the one who leaves for them needs a free one.
+    if (before && isPlayer(member) && cargoFree() < CargoScale) return fail("NO CARGO SPACE FOR THE CREW: FREE A SPACE FIRST");
     m_reserve.erase(m_reserve.begin() + static_cast<std::ptrdiff_t>(reserveIndex));
-    m_ships[ship].crew.push_back(member);
+    if (before) {
+        m_reserve.push_back(*before);
+        m_reserve.back().station = NoStation;
+        m_ships[ship].crew.erase(m_ships[ship].crew.begin() + (before - m_ships[ship].crew.data()));
+    }
+    board(m_ships[ship], member, station);
     // The ship the player flies leads the fleet.
     if (isPlayer(member))
         std::rotate(m_ships.begin(), m_ships.begin() + static_cast<std::ptrdiff_t>(ship), m_ships.begin() + static_cast<std::ptrdiff_t>(ship) + 1);
@@ -191,6 +302,7 @@ bool ConquestSession::unassignCrew(std::size_t ship, std::size_t crewIndex) {
     if (!isPlayer(member) && cargoFree() < CargoScale) return fail("NO CARGO SPACE FOR THE CREW: FREE A SPACE FIRST");
     m_ships[ship].crew.erase(m_ships[ship].crew.begin() + static_cast<std::ptrdiff_t>(crewIndex));
     m_reserve.push_back(member);
+    m_reserve.back().station = NoStation;
     syncStrength();
     m_message = crewName(member.seed) + (isPlayer(member) ? " LEFT THE SHIP" : " MOVED INTO THE HOLD");
     return true;
@@ -200,9 +312,6 @@ std::string ConquestSession::undockProblem() const {
     if (m_virtualBase) return "";
     if (std::none_of(m_ships.begin(), m_ships.end(), [](const OwnedShip& ship) { return hasPlayer(ship); }))
         return "ASSIGN YOURSELF TO A SHIP IN THE ARMOURY";
-    for (std::size_t i = 0; i < m_ships.size(); ++i)
-        if (!fullyCrewed(m_ships[i]))
-            return "SHIP " + std::to_string(i + 1) + " (" + hullInfo(m_ships[i].hull).name + ") NEEDS " + missingCrew(m_ships[i]);
     return "";
 }
 

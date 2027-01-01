@@ -46,7 +46,7 @@ public:
     void abort() override;
     bool flagshipAlive() const override;
     unsigned alliesSurvived() const override;
-    std::vector<std::vector<rockets::Stack>> rocketsLeft() const override { return m_scenario->rocketsLeft(); }
+    FleetReport fleetReport() const override { return m_scenario->report(); }
     unsigned hostilesRemaining() const override;
     // Distance from the player's ship to the closest enemy, or -1 when there is none.
     float nearestHostileDistance() const;
@@ -55,23 +55,21 @@ public:
 
     // Fleets of the world that join a running fight: friendly ones fly beside the player under AI (the
     // returned index tells which of them survive), hostile ones arrive from beyond the arena.
-    std::size_t addAllies(const std::vector<conquest::OwnedShip>& fleet) override { return m_scenario->addFleet(fleet); }
+    std::size_t addAllies(const Force& fleet) override { return m_scenario->addFleet(fleet.ships, fleet.ai); }
     std::vector<bool> alliesAlive(std::size_t index) const override { return m_scenario->groupAlive(index); }
-    void addHostiles(const std::vector<conquest::OwnedShip>& ships) override { m_scenario->addHostiles(ships); }
+    void addHostiles(const Force& ships) override { m_scenario->addHostiles(ships.ships, ships.ai); }
 
     // See CombatInstance for the guests.
     using Role = CombatInstance::Role;
     bool running() const override;
     bool wingmanFree() const override;
     // Returns the guest's number, or nothing when the role is not possible right now.
-    std::optional<std::size_t> addGuest(Role role, const std::vector<conquest::OwnedShip>& fleet = {}) override;
+    std::optional<std::size_t> addGuest(Role role, const Force& fleet = Force()) override;
     std::size_t pendingGuests() const override;
     // The guest flew a ship and has left the fight or lost that ship; spectators never do.
     bool guestGone(std::size_t guest) const override;
     bool guestFlying(std::size_t guest) const;
-    // What became of a guest fleet: the ships still alive and their rockets, in fleet order.
-    std::vector<bool> guestShipsAlive(std::size_t guest) const override;
-    std::vector<std::vector<rockets::Stack>> guestRocketsLeft(std::size_t guest) const override;
+    FleetReport guestReport(std::size_t guest) const override;
 
 private:
     ConquestCombatScenario::Plan m_plan;

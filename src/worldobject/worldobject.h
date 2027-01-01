@@ -11,6 +11,8 @@
 
 #include "voxel/voxelcluster.h"
 
+#include "defeatcause.h"
+
 
 class CollisionDetector;
 class EngineVoxel;
@@ -80,9 +82,10 @@ public:
     float hullFraction() const;
     void invalidateHullFraction() { m_hullFractionValid = false; }
 
-    Voxel* crucialVoxel();
-    void setCrucialVoxel(const glm::ivec3& cell);
-    bool isCrucialVoxelDestroyed();
+    // Share of the voxels this object started with that it has lost.
+    float lostVoxelFraction() const;
+    // Why the object is beaten and turns into a wreck; only ships can be.
+    virtual DefeatCause defeat() const { return DefeatCause::None; }
 
     std::unordered_map<glm::ivec3, Voxel*> cockpitVoxels();
     void addCockpitVoxel(const glm::ivec3& cell);
@@ -115,13 +118,12 @@ protected:
     
     std::unordered_map<glm::ivec3, Voxel*> m_cockpitVoxels;
     bool m_cockpitVoxelsDestroyed;
-    Voxel* m_crucialVoxel;
-    bool m_crucialVoxelDestroyed;
     float m_collisionFieldOfDamage;
     float m_warheadDamage = 0.0f;
     float m_splashRadius = 0.0f;
     // Hit points, at full health, of the voxels this object has lost.
     float m_lostHull = 0.0f;
+    std::size_t m_lostVoxels = 0;
     mutable float m_hullFraction = 0.0f;
     mutable bool m_hullFractionValid = false;
     SpawnState m_spawnState;

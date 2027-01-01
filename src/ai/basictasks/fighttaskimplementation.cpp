@@ -1,5 +1,6 @@
 #include "fighttaskimplementation.h"
 
+#include <vector>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -114,7 +115,7 @@ Handle<WorldObject> FightTaskImplementation::nearestTarget(
     float radius = std::min(InitialTargetSearchRadius, searchLimit);
     while (true) {
         const Sphere searchSphere(position, radius);
-        const std::unordered_set<WorldTreeGeode*> nearby =
+        const std::vector<WorldTreeGeode*> nearby =
             WorldTreeQuery(
                 &world->worldTree(),
                 &searchSphere,

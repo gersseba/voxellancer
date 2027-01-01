@@ -1,14 +1,19 @@
 #pragma once
 
+#include <array>
 #include <list>
 #include <memory>
+#include <optional>
 #include <vector>
+
+#include <glm/glm.hpp>
 
 #include "equipment/enginepower.h"
 #include "equipment/gear.h"
 #include "equipment/rocketbay.h"
 #include "equipment/enginestate.h"
 
+#include "crewrole.h"
 #include "worldobjectinfo.h"
 
 #include "utils/observer.h"
@@ -25,6 +30,7 @@ class Voxel;
 class ShieldGeneratorVoxel;
 class EnergyGeneratorVoxel;
 class CargoVoxel;
+class CrewVoxel;
 
 /**
  * Module of the WorldObject that is responsible for managing all
@@ -95,7 +101,10 @@ public:
      */
     void fireAtPoint(const glm::vec3& point, bool checkFriendlyFire);
     void fireGunsAtCrosshair(const glm::vec3& point, bool checkFriendlyFire);
-    void fireGunsWithLead(WorldObject& target, bool checkFriendlyFire);
+    // Every gun computes its own intercept, so guns of different speeds all meet the same voxel:
+    // the given one (or the survivor nearest to it), otherwise the one nearest the center of mass.
+    void fireGunsWithLead(WorldObject& target, bool checkFriendlyFire,
+        const std::optional<glm::ivec3>& cell = std::nullopt);
 
     // The rocket launcher mount: a bay of rockets fired from the ship's nose, the target optional.
     // launchRocket fires the next rocket in inventory order (false while cooling down or empty);
@@ -126,6 +135,29 @@ public:
     std::size_t cargoVoxels() const;
 
     /**
+     * The crew. Everybody has a station (a crew voxel); what they do is lost with it:
+     * the captain flies the ship, and without gunners aboard also fires its guns; each gunner engages one
+     * enemy; the engineers keep shields and energy regenerating; the navigator keeps the ship agile.
+     */
+    std::size_t crew(CrewRole role) const { return m_crew[static_cast<std::size_t>(role)].size(); }
+    // Stations the object was built with.
+    std::size_t crewPosts(CrewRole role) const { return m_crewPosts[static_cast<std::size_t>(role)]; }
+    const std::vector<CrewVoxel*>& crewStations(CrewRole role) const { return m_crew[static_cast<std::size_t>(role)]; }
+    // Objects without a captain's station fly by themselves.
+    bool hasCaptain() const { return crewPosts(CrewRole::Captain) == 0 || crew(CrewRole::Captain) > 0; }
+    // How many enemies the guns can engage at once.
+    std::size_t gunTargetLimit() const { return startedWithGunners() ? crew(CrewRole::Gunner) : 1; }
+    // Takes out a station nobody serves at, before the fight: what it does is missing from the start. A ship that
+    // starts without any gunner is fired by its captain like a small one.
+    void removeEmptyStation(CrewVoxel* station);
+    // A bit per crew station that is there, by CrewVoxel::station().
+    std::uint32_t stationBits() const;
+    bool startedWithGunners() const { return m_startedWithGunners; }
+    // Whether the object had guns or energy generators and has none left.
+    bool lostAllGuns() const;
+    bool lostAllEnergy() const { return m_totalEnergyGenerators > 0 && m_energyGenerators.empty(); }
+
+    /**
      * Add and query shields
      */
     void addShieldSlot(std::shared_ptr<ShieldSlot>& shieldSlot);
@@ -153,16 +185,20 @@ private:
     friend class ShieldGeneratorVoxel;
     friend class EnergyGeneratorVoxel;
     friend class CargoVoxel;
+    friend class CrewVoxel;
     void addShieldGenerator(Voxel* voxel);
     void removeShieldGenerator(Voxel* voxel);
     void addCargo(Voxel* voxel);
     void removeCargo(Voxel* voxel);
+    void addCrew(CrewRole role, CrewVoxel* voxel);
+    void removeCrew(CrewRole role, CrewVoxel* voxel);
+    float crewFraction(CrewRole role) const;
     void addEnergyGenerator(Voxel* voxel);
     void removeEnergyGenerator(Voxel* voxel);
 
 protected:
     void fireGuns(const glm::vec3& point, WorldObject* leadTarget, bool checkFriendlyFire,
-        bool compensateVelocity = false);
+        bool compensateVelocity = false, const std::optional<glm::ivec3>& leadCell = std::nullopt);
     WorldObject* m_worldObject;
 
     std::list<std::shared_ptr<EngineSlot>> m_engineSlots;
@@ -175,6 +211,10 @@ protected:
     std::vector<Voxel*> m_energyGenerators;
     std::size_t m_totalEnergyGenerators = 0;
     std::vector<Voxel*> m_cargo;
+    std::array<std::vector<CrewVoxel*>, CrewRoleCount> m_crew;
+    std::array<std::size_t, CrewRoleCount> m_crewPosts{};
+    bool m_startedWithGunners = false;
+    bool m_lostGun = false;
 
     std::unique_ptr<ComponentsInfo> m_componentsInfo;
     ShipHandling m_handling;

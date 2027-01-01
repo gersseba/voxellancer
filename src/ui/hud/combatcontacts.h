@@ -8,6 +8,7 @@
 #include <glm/glm.hpp>
 
 #include "protocol/serverprotocol.h"
+#include "worldobject/helper/hardpointaimhelper.h"
 
 class Ship;
 class World;
@@ -18,6 +19,7 @@ struct CombatContact {
     voxellancer::protocol::EntitySnapshot snapshot;
     std::string definitionKey; // Empty until the ship's content arrived.
     float radius = 0;
+    unsigned pilotMarks = 0; // See EntityContentSnapshot.
 };
 
 struct CombatContacts {
@@ -44,10 +46,10 @@ struct CombatGun {
 // Name shown for a ship of this type.
 std::string combatContactName(const std::string& definitionKey);
 
-// Where to aim to hit the target with the first gun that can reach it.
-std::optional<glm::vec3> combatLeadPoint(const std::vector<CombatGun>& guns,
+// Where and when the first gun that can reach it hits the target, at a world space offset from its position.
+std::optional<HardpointAimHelper::Intercept> combatLead(const std::vector<CombatGun>& guns,
     const voxellancer::protocol::EntitySnapshot& own,
-    const voxellancer::protocol::EntitySnapshot& target, const CombatShipDetails& targetDetails);
+    const voxellancer::protocol::EntitySnapshot& target, const glm::vec3& offset);
 
 // Sources for a locally simulated world; nothing without a player ship.
 std::optional<CombatContacts> localCombatContacts(World& world);

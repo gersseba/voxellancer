@@ -130,7 +130,8 @@ void God::remove() {
         if (m_salvageTracking && worldObject->objectType() == WorldObjectType::Ship) {
             if (m_salvage.size() >= 4096)
                 throw std::overflow_error("Salvage queue exceeded its limit.");
-            RemovedShipEquipment record{m_world.entityId(worldObject).value(), {}, {}, 0};
+            RemovedShipEquipment record{m_world.entityId(worldObject).value(), {}, {}, 0, worldObject->defeat(),
+                worldObject->components().stationBits()};
             auto& components = worldObject->components();
             for (const auto& mount : components.hardpoints()) {
                 if (mount->weapon() && mount->voxel()->hp() > 0) {

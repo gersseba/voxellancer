@@ -51,12 +51,13 @@ Write it to `data/worldobjects/ships/<name>/design.md` with these parts:
 Draw the top view with the nose (negative Z) at the top, the side view with the
 nose at the left, and the front view with Y up. Use this legend: `.` empty,
 `H` hull, `A` armor, `S` shield generator, `C` cockpit, `W` weapon mount,
-`E` engine slot, `F` fuel, `G` energy generator, `X` crucial, `K` cargo.
+`E` engine slot, `F` fuel, `G` energy generator, `X` crew station, `K` cargo.
 
 The configuration decides how many special voxels the ship needs, so plan their
 space in the design: `ceil(energy / 20)` energy voxels, `ceil(shield / 20)` shield
-voxels, one cargo voxel per unit of cargo, `1 + mounts // 4` fuel voxels and one
-crucial voxel at the core.
+voxels, one cargo voxel per unit of cargo, `1 + mounts // 4` fuel voxels and the
+crew stations: the captain at the core of every ship, and for larger classes the crew in `CREW_ROLES` of
+`tools/generate-ships.py`, apart from each other.
 
 Review each draft critically, revise the file and review again. Do at least one
 revision, and continue until all of these hold:
@@ -83,7 +84,7 @@ into the design before changing the model.
   Y is up, and CSV layers are written top first.
 - Each voxel has exactly one role. Place shield and energy generators near the
   middle, usually with multiple shield generators in a cluster; place cockpit,
-  crucial, fuel and engines sensibly. Keep generic weapon mounts at exposed
+  crew, fuel and engines sensibly. Keep generic weapon mounts at exposed
   edges with room around them, raised one voxel when needed, and clear paths
   toward the nose and their configured firing directions. Weapons are defined
   by the INI, never by the layout. Ensure the hull is connected.

@@ -6,6 +6,8 @@
 
 #include <glm/glm.hpp>
 
+#include "worldobject/crewrole.h"
+
 // The voxels of a model file for presenting it outside of the world: colours, weapon mounts and extent.
 struct ShipModel {
     // What a voxel is to the outfitter of a ship.
@@ -15,6 +17,8 @@ struct ShipModel {
         uint32_t color;      // Paint, 0xRRGGBB.
         uint32_t functional; // Colour of the voxel's role, see data/voxels.ini.
         Part part = Part::Hull;
+        CrewRole role = CrewRole::Captain; // Of a crew station.
+        int station = -1;                  // Its number, as in stationBefore().
     };
 
     std::vector<Voxel> voxels;

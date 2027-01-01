@@ -1,23 +1,19 @@
 #pragma once
 
-#include <algorithm>
-#include <set>
-
 template<typename Accumulatable>
 void VoxelAccumulator<Accumulatable>::clear() {
-    m_voxelAccumulatableMap.clear();
+    m_byVoxel.clear();
     m_accumulatables.clear();
 }
 
 template<typename Accumulatable>
 void VoxelAccumulator<Accumulatable>::parse(const Accumulatable& accumulatable) {
-    typename std::map<const Voxel*, Accumulatable>::iterator i = m_voxelAccumulatableMap.find(accumulatable.voxel());
-    if(i == m_voxelAccumulatableMap.end()) {
-        m_voxelAccumulatableMap.insert(std::pair<const Voxel*, Accumulatable>(accumulatable.voxel(), accumulatable));
+    const auto known = m_byVoxel.find(accumulatable.voxel());
+    if (known != m_byVoxel.end()) {
+        known->second->add(accumulatable);
+        return;
     }
-    else {
-        i->second.add(accumulatable);
-    }
+    m_byVoxel.emplace(accumulatable.voxel(), m_accumulatables.insert(m_accumulatables.end(), accumulatable));
 }
 
 template<typename Accumulatable>
@@ -29,26 +25,15 @@ void VoxelAccumulator<Accumulatable>::parse(const std::list<Accumulatable> &accu
 
 template<typename Accumulatable>
 void VoxelAccumulator<Accumulatable>::dontAffect(const std::list<Voxel*>& voxels) {
-    std::set<const Voxel*> dontAffectSet(voxels.begin(), voxels.end());
-
-    for(auto i = m_voxelAccumulatableMap.begin(); i != m_voxelAccumulatableMap.end();) {
-        if(dontAffectSet.find(i->first) != dontAffectSet.end()) {
-            i = m_voxelAccumulatableMap.erase(i);
-        }
-        else {
-            ++i;
-        }
+    for (const Voxel* voxel : voxels) {
+        const auto known = m_byVoxel.find(voxel);
+        if (known == m_byVoxel.end()) continue;
+        m_accumulatables.erase(known->second);
+        m_byVoxel.erase(known);
     }
 }
 
 template<typename Accumulatable>
 std::list<Accumulatable>& VoxelAccumulator<Accumulatable>::accumulatables() {
-    m_accumulatables.clear();
-
-    for(auto& pair : m_voxelAccumulatableMap) {
-        m_accumulatables.push_back(pair.second);
-    }
-
     return m_accumulatables;
 }
-

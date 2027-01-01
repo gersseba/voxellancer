@@ -20,6 +20,7 @@
 #include "world/god.h"
 #include "voxel/voxelclusterbounds.h"
 #include "physics/physics.h"
+#include "voxel/specialvoxels/crewvoxel.h"
 #include "voxel/specialvoxels/hardpointvoxel.h"
 #include "worldobject/helper/componentsinfo.h"
 #include "worldobject/helper/hardpointaimhelper.h"
@@ -29,6 +30,12 @@
 #include "world/worldlogic.h"
 #include "voxel/voxel.h"
 
+
+namespace {
+    // What is left of the energy regeneration without engineers, and of the turn rate without a navigator.
+    constexpr float EnergyWithoutEngineers = 0.5f;
+    constexpr float TurnWithoutNavigator = 0.6f;
+}
 
 WorldObjectComponents::WorldObjectComponents(WorldObject* worldObject):
     m_worldObject(worldObject),
@@ -95,11 +102,12 @@ const EngineState& WorldObjectComponents::engineState() const {
 }
 
 void WorldObjectComponents::setEngineState(const EngineState& engineState) {
-    m_engineState = engineState;
+    // Nobody is at the helm without a captain: the ship drifts.
+    m_engineState = hasCaptain() ? engineState : EngineState();
 
     for (std::shared_ptr<EngineSlot> engineSlot : m_engineSlots) {
         if (engineSlot->engine()) {
-            engineSlot->engine()->setState(engineState);
+            engineSlot->engine()->setState(m_engineState);
         }
     }
 }
@@ -110,6 +118,7 @@ void WorldObjectComponents::addHardpoint(std::shared_ptr<Hardpoint> hardpoint) {
 }
 
 void WorldObjectComponents::removeHardpoint(Hardpoint* hardpoint) {
+    m_lostGun = m_lostGun || hardpoint->weapon();
     m_hardpoints.remove_if([&](std::shared_ptr<Hardpoint> hp) { return hp.get() == hardpoint; });
     hardpoint->removeObserver(this);
     notifyObservers();
@@ -127,13 +136,14 @@ void WorldObjectComponents::fireGunsAtCrosshair(const glm::vec3& point, bool che
     fireGuns(point, nullptr, checkFriendlyFire, true);
 }
 
-void WorldObjectComponents::fireGunsWithLead(WorldObject& target, bool checkFriendlyFire) {
+void WorldObjectComponents::fireGunsWithLead(WorldObject& target, bool checkFriendlyFire,
+    const std::optional<glm::ivec3>& cell) {
     if (&target != m_worldObject && target.info().canLockOn())
-        fireGuns(glm::vec3(0), &target, checkFriendlyFire);
+        fireGuns(glm::vec3(0), &target, checkFriendlyFire, false, cell);
 }
 
 void WorldObjectComponents::fireGuns(const glm::vec3& point, WorldObject* leadTarget,
-    bool checkFriendlyFire, bool compensateVelocity) {
+    bool checkFriendlyFire, bool compensateVelocity, const std::optional<glm::ivec3>& leadCell) {
     if (m_hardpoints.empty()) return;
     // Rotate after spending, not empty attempts, so recharge timing cannot starve the same mount.
     const float energyBefore = m_weaponEnergy;
@@ -144,7 +154,7 @@ void WorldObjectComponents::fireGuns(const glm::vec3& point, WorldObject* leadTa
         if (hardpoint->weapon()) {
             Gun& gun = dynamic_cast<Gun&>(*hardpoint->weapon().get());
             if (leadTarget) {
-                HardpointAimHelper aim(hardpoint.get(), leadTarget, true, true);
+                HardpointAimHelper aim(hardpoint.get(), leadTarget, true, true, leadCell);
                 if (aim.isHittable()) gun.fireAtPoint(aim.point(), checkFriendlyFire);
             } else if (compensateVelocity) {
                 const auto aim = HardpointAimHelper::interceptPoint(
@@ -189,7 +199,8 @@ float WorldObjectComponents::weaponEnergyCapacity() const {
     return m_weaponEnergyCapacity * energyGeneratorFraction();
 }
 float WorldObjectComponents::weaponEnergyRegeneration() const {
-    return m_weaponEnergyRegeneration * m_energyRegenerationMultiplier * energyGeneratorFraction();
+    return m_weaponEnergyRegeneration * m_energyRegenerationMultiplier * energyGeneratorFraction() *
+        glm::mix(EnergyWithoutEngineers, 1.0f, crewFraction(CrewRole::Engineer));
 }
 
 void WorldObjectComponents::setWeaponEnergyUpgradeBonuses(float regenerationMultiplier, float shieldedDiscount) {
@@ -333,6 +344,46 @@ void WorldObjectComponents::addCargo(Voxel* voxel) {
 
 void WorldObjectComponents::removeCargo(Voxel* voxel) {
     m_cargo.erase(std::remove(m_cargo.begin(), m_cargo.end(), voxel), m_cargo.end());
+}
+
+void WorldObjectComponents::addCrew(CrewRole role, CrewVoxel* voxel) {
+    m_crew[static_cast<std::size_t>(role)].push_back(voxel);
+    ++m_crewPosts[static_cast<std::size_t>(role)];
+    if (role == CrewRole::Gunner) m_startedWithGunners = true;
+}
+
+void WorldObjectComponents::removeEmptyStation(CrewVoxel* station) {
+    m_worldObject->removeVoxel(station);
+    m_startedWithGunners = crew(CrewRole::Gunner) > 0;
+}
+
+std::uint32_t WorldObjectComponents::stationBits() const {
+    std::uint32_t bits = 0;
+    for (const auto& stations : m_crew)
+        for (const auto* station : stations)
+            if (station->station() >= 0 && station->station() < 32) bits |= 1u << station->station();
+    return bits;
+}
+
+void WorldObjectComponents::removeCrew(CrewRole role, CrewVoxel* voxel) {
+    auto& stations = m_crew[static_cast<std::size_t>(role)];
+    const auto found = std::find(stations.begin(), stations.end(), voxel);
+    if (found == stations.end()) throw std::logic_error("Crew station is not registered.");
+    stations.erase(found);
+    if (role == CrewRole::Captain && !hasCaptain()) setEngineState(EngineState());
+    if (role == CrewRole::Navigator && stations.empty()) m_handling.turnRate *= TurnWithoutNavigator;
+    if (role == CrewRole::Engineer)
+        for (const auto& slot : m_shieldSlots)
+            if (slot->shield()) slot->shield()->setRegenerationFactor(crewFraction(CrewRole::Engineer));
+}
+
+float WorldObjectComponents::crewFraction(CrewRole role) const {
+    return crewPosts(role) ? static_cast<float>(crew(role)) / static_cast<float>(crewPosts(role)) : 1.0f;
+}
+
+bool WorldObjectComponents::lostAllGuns() const {
+    return m_lostGun && std::none_of(m_hardpoints.begin(), m_hardpoints.end(),
+        [](const std::shared_ptr<Hardpoint>& hardpoint) { return hardpoint->weapon() != nullptr; });
 }
 
 void WorldObjectComponents::addEnergyGenerator(Voxel* voxel) {

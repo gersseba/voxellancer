@@ -38,12 +38,14 @@ void VoxelCollisionAccumulator::parse(std::list<VoxelCollision>& voxelCollisions
         const WorldObjectPair pair(voxelCollision.a().worldObject(), voxelCollision.b().worldObject());
         WorldObjectCollision*& collision = collisionByPair[pair];
         if (!collision) {
-            m_worldObjectCollisions.emplace_back(pair.a, pair.b);
+            // As the collision names them: the pair itself is ordered by address, which differs between runs.
+            m_worldObjectCollisions.emplace_back(
+                voxelCollision.a().worldObject(), voxelCollision.b().worldObject());
             collision = &m_worldObjectCollisions.back();
         }
         collision->addVoxelCollision(voxelCollision);
 
-        for (WorldObject* object : {pair.a, pair.b})
+        for (WorldObject* object : {voxelCollision.a().worldObject(), voxelCollision.b().worldObject()})
             if (known.insert(object).second) m_worldObjects.push_back(object);
     }
 }

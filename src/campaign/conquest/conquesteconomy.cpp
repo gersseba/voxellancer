@@ -6,6 +6,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <random>
 #include <stdexcept>
 
 #include "conquestdata.h"
@@ -17,7 +18,8 @@ namespace conquest {
 
 namespace {
     // `type` of the voxels in data/voxels.ini
-    constexpr std::uint32_t ShieldVoxelType = 0x2, HardpointVoxelType = 0x4, EngineVoxelType = 0x5, EnergyVoxelType = 0x7, CargoVoxelType = 0x9;
+    constexpr std::uint32_t ShieldVoxelType = 0x2, HardpointVoxelType = 0x4, EngineVoxelType = 0x5, EnergyVoxelType = 0x7, CargoVoxelType = 0x9,
+        CrewVoxelType = 0x8;
 
     constexpr GoodInfo Goods[GoodCount]{
         {"ORE", 20}, {"FUEL", 35}, {"FOOD", 25}, {"ELECTRONICS", 90}, {"MEDICINE", 120},
@@ -134,6 +136,7 @@ namespace {
 
     struct ModelStats {
         unsigned voxels = 0, hardpoints = 0, shield = 0, energy = 0, cargo = 0, engine = 0;
+        CrewNeeds crew{};
     };
 
     // Counts the voxels and the weapon mounts of a run-length coded .vxl model (see ClusterLoader::readVxl).
@@ -175,6 +178,7 @@ namespace {
             case EnergyVoxelType: stats.energy += run; break;
             case CargoVoxelType: stats.cargo += run; break;
             case EngineVoxelType: stats.engine += run; break;
+            case CrewVoxelType: stats.crew[std::min<std::size_t>(palette[index] >> 24 & 15, CrewRoleCount - 1)] += run; break;
             default: break;
             }
         }
@@ -236,6 +240,7 @@ namespace {
             for (const auto& range : {hull.weapon, hull.shieldTier, hull.reactor, hull.thruster})
                 if (range.low < 1 || range.high > gear::MaxMk) section.fail("tiers must lie within Mk 1-" + std::to_string(gear::MaxMk));
             if (!hull.engineVoxels) section.fail("a hull needs engine voxels");
+            if (model.crew != crewRequired(archetype)) section.fail("the crew stations of the model do not fit a " + archetype);
             roster.hulls.push_back(hull);
 
             Loadout fit{"STANDARD", {}, keep(start->text("shield")), 0};
@@ -378,10 +383,59 @@ CrewNeeds crewCount(const OwnedShip& ship) {
 }
 
 CrewEffects crewOf(const OwnedShip& ship) {
-    return ship.playerOwned ? crewEffects(hullInfo(ship.hull).archetype, crewCount(ship)) : CrewEffects();
+    return ship.playerOwned || !ship.crew.empty() ? crewEffects(hullInfo(ship.hull).archetype, crewCount(ship)) : CrewEffects();
 }
 
 bool hasCaptain(const OwnedShip& ship) { return crewCount(ship)[static_cast<std::size_t>(CrewRole::Captain)] > 0; }
+
+const CrewMember* memberAt(const OwnedShip& ship, std::size_t station) {
+    const auto found = std::find_if(ship.crew.begin(), ship.crew.end(), [&](const CrewMember& member) { return member.station == station; });
+    return found == ship.crew.end() ? nullptr : &*found;
+}
+
+bool stationLost(const OwnedShip& ship, std::size_t station) { return station < 32 && (ship.stationsLost >> station & 1u); }
+
+const OwnedShip::HeldStation* heldStation(const OwnedShip& ship, std::size_t station) {
+    const auto found = std::find_if(ship.held.begin(), ship.held.end(), [&](const auto& held) { return held.station == station; });
+    return found == ship.held.end() ? nullptr : &*found;
+}
+
+std::optional<std::size_t> openStation(const OwnedShip& ship, CrewRole role) {
+    const std::string archetype = hullInfo(ship.hull).archetype;
+    const auto first = firstStation(archetype, role);
+    for (std::size_t station = first; station < first + crewRequired(archetype)[static_cast<std::size_t>(role)]; ++station)
+        if (!memberAt(ship, station) && !stationLost(ship, station) && !heldStation(ship, station)) return station;
+    return std::nullopt;
+}
+
+void board(OwnedShip& ship, CrewMember member, std::size_t station) {
+    member.station = static_cast<std::uint8_t>(station);
+    ship.held.erase(std::remove_if(ship.held.begin(), ship.held.end(),
+        [&](const auto& held) { return held.station == station || held.seed == member.seed; }), ship.held.end());
+    ship.crew.push_back(member);
+}
+
+void crewUp(OwnedShip& ship, PilotRank captain, std::uint32_t seed) {
+    std::mt19937 random(seed * 2654435761u + 97u);
+    const std::string archetype = hullInfo(ship.hull).archetype;
+    for (std::size_t station = 0; station < stationCount(archetype); ++station) {
+        if (memberAt(ship, station)) continue;
+        const auto role = stationRole(archetype, station);
+        CrewMember member{static_cast<std::uint8_t>(role), (static_cast<std::uint32_t>(random()) & 0x7fffffffu) | 1u, captain};
+        if (role == CrewRole::Gunner) {
+            // Half of them match the captain, the others are a rank better or worse.
+            const int step = static_cast<int>(random() % 4) - 1;
+            member.rank = static_cast<PilotRank>(std::clamp(static_cast<int>(captain) + (step > 1 ? 0 : step), 0, static_cast<int>(PilotRankCount) - 1));
+        }
+        board(ship, member, station);
+    }
+}
+
+PilotRank pilotOf(const OwnedShip& ship) {
+    for (const auto& member : ship.crew)
+        if (static_cast<CrewRole>(member.role) == CrewRole::Captain && !isPlayer(member)) return member.rank;
+    return PilotRank::Regular;
+}
 
 bool hasPlayer(const OwnedShip& ship) {
     return std::any_of(ship.crew.begin(), ship.crew.end(), [](const CrewMember& member) { return isPlayer(member); });
@@ -391,7 +445,8 @@ bool fullyCrewed(const OwnedShip& ship) { return missingCrew(ship).empty(); }
 
 std::string missingCrew(const OwnedShip& ship) {
     const auto need = crewRequired(hullInfo(ship.hull).archetype);
-    const auto have = crewCount(ship);
+    auto have = crewCount(ship);
+    for (const auto& held : ship.held) ++have[static_cast<std::size_t>(stationRole(hullInfo(ship.hull).archetype, held.station))];
     std::string text;
     for (std::size_t role = 0; role < CrewRoleCount; ++role) {
         if (have[role] >= need[role]) continue;

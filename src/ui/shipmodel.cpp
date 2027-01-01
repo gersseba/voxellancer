@@ -18,7 +18,7 @@ namespace {
         };
         return is("hardpoint") ? Part::Mount : is("shieldGenerator") ? Part::Shield :
             is("energyGenerator") ? Part::Energy : is("engineSlot") ? Part::Thruster :
-            is("cockpit") || is("crucial") ? Part::Crew : Part::Hull;
+            is("crew") ? Part::Crew : Part::Hull;
     }
 }
 
@@ -36,12 +36,19 @@ ShipModel ShipModel::load(const std::string& path) {
         model.voxels.push_back({cell, voxel->visuals().color(), functionalVoxelColor(*voxel)});
         if (const auto* typed = dynamic_cast<const TypedVoxel*>(voxel.get())) {
             model.voxels.back().part = partOf(typed->type());
+            if (model.voxels.back().part == Part::Crew)
+                model.voxels.back().role = static_cast<CrewRole>(std::min<int>(typed->group(), CrewRoleCount - 1));
             if (model.voxels.back().part == Part::Mount) model.mounts.push_back(cell);
         }
     }
     std::sort(model.mounts.begin(), model.mounts.end(), [](const glm::ivec3& a, const glm::ivec3& b) {
         return a.x != b.x ? a.x < b.x : a.y != b.y ? a.y < b.y : a.z < b.z;
     });
+    std::vector<Voxel*> stations;
+    for (auto& voxel : model.voxels)
+        if (voxel.part == Part::Crew) stations.push_back(&voxel);
+    std::sort(stations.begin(), stations.end(), [](const Voxel* a, const Voxel* b) { return stationBefore(a->role, a->cell, b->role, b->cell); });
+    for (std::size_t i = 0; i < stations.size(); ++i) stations[i]->station = static_cast<int>(i);
     model.center = glm::vec3(low + high) * 0.5f;
     model.radius = std::max(glm::length(glm::vec3(high - low) + 1.0f) * 0.5f, 1.0f);
     return model;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <vector>
 #include <memory>
 #include <list>
 #include <unordered_set>
@@ -35,7 +36,7 @@ public:
     /**
      * Check for collision against a caller-defined set of WorldObjects
      */
-    std::list<VoxelCollision>& checkCollisions(const std::unordered_set<WorldTreeGeode*>& possibleColliders);
+    std::list<VoxelCollision>& checkCollisions(const std::vector<WorldTreeGeode*>& possibleColliders);
 
     std::list<VoxelCollision>& lastCollisions();
 

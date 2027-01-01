@@ -285,7 +285,7 @@ void GamePlay::launchConquestCombat() {
         return;
     }
     const auto* briefing = conquest()->briefing();
-    m_conquestPlan = {briefing->hostiles, conquest()->ships(), conquest()->hostileWave()};
+    m_conquestPlan = {briefing->hostiles, conquest()->fieldedShips(), conquest()->hostileWave()};
     m_conquestView.reset();
     enterConquestCombatView();
     conquest()->beginCombat();
@@ -355,6 +355,7 @@ void GamePlay::updateConquest(float deltaSec) {
         }
     }
     session->setOptions(Property<bool>("general.playerShipUndestroyable"), Property<bool>("general.unlimitedFunds"));
+    if (!m_conquestClient) session->heal(deltaSec);
     if (m_game->mainMenuVisible()) return;
     using Mode = conquest::ConquestSession::Mode;
     if (session->mode() != Mode::Combat && m_conquestView)
@@ -374,8 +375,7 @@ void GamePlay::updateConquest(float deltaSec) {
             }
         }
         if (!combat->finished()) return;
-        session->applyRocketsLeft(combat->rocketsLeft());
-        session->endCombat(combat->playerAlive(), combat->alliesSurvived(), combat->hostilesRemaining());
+        session->endCombat(combat->playerAlive(), combat->alliesSurvived(), combat->hostilesRemaining(), combat->report());
         loadScenario(BaseScenario::ScenarioId);
         createConquestPresentation();
     }

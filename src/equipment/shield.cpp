@@ -118,7 +118,7 @@ void Shield::setMaxHits(int maxHits) {
 }
 
 float Shield::regeneration() const {
-    return m_regeneration;
+    return m_regeneration * m_regenerationFactor;
 }
 
 float Shield::rechargeDelay() const { return m_rechargeDelay; }
@@ -144,6 +144,12 @@ void Shield::noteShipHit(float tickDuration) {
 
 void Shield::setRegeneration(float regeneration) {
     m_regeneration = regeneration;
+}
+
+void Shield::setRegenerationFactor(float factor) {
+    if (!std::isfinite(factor) || factor < 0 || factor > 1)
+        throw std::invalid_argument("Shield regeneration factor must be between zero and one.");
+    m_regenerationFactor = factor;
 }
 
 bool Shield::depleted() const {

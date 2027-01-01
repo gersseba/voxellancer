@@ -24,6 +24,12 @@ namespace {
 }
 
 int main(int argc, char* argv[]) {
+    // Fights without a seed of their own play out the same in every test run.
+#ifdef _WIN32
+    if (!std::getenv("VL_FIGHT_SEED")) _putenv_s("VL_FIGHT_SEED", "1");
+#else
+    setenv("VL_FIGHT_SEED", "1", 0);
+#endif
     startWatchdog();
     int result = bandit::run(argc, argv);
     std::this_thread::sleep_for(std::chrono::milliseconds(1500));
