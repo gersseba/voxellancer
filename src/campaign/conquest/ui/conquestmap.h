@@ -8,6 +8,7 @@
 
 #include <glm/glm.hpp>
 
+#include "factionemblems.h"
 #include "ui/uipainter.h"
 
 namespace conquest {
@@ -32,6 +33,7 @@ public:
 private:
     std::function<void()> m_engage;
     UiPainter m_painter;
+    FactionEmblems m_emblems;
     std::unique_ptr<ConquestStation> m_station;
     bool m_showStanding = false, m_panning = false;
     std::optional<std::uint32_t> m_selectedEngagement;
@@ -42,6 +44,7 @@ private:
     void rectangle(glm::vec4 bounds, glm::vec3 color, float opacity = 1.0f);
     void text(const std::string& value, glm::vec2 position, float height, glm::vec3 color, float width);
     void drawStanding(const ConquestSession& session);
+    void drawBaseEmblems(const ConquestSession& session);
     void drawEscort(const ConquestSession& session);
 };
 

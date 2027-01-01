@@ -17,6 +17,9 @@ namespace {
     const glm::vec3 Accent(0.30f, 0.83f, 0.90f), Muted(0.48f, 0.63f, 0.71f), White(0.92f);
     const glm::vec3 Panel(0.035f, 0.065f, 0.10f);
     constexpr float ZoomStep = 1.25f;
+    // Emblems of bases grow with the map between these heights; stations reach this far at zoom 1.
+    constexpr float EmblemPerZoom = 0.014f, MinEmblem = 0.018f, MaxEmblem = 0.044f, StationReach = 0.018f;
+    constexpr float FleetEmblem = 0.028f;
     constexpr float PickRadius = 0.045f, FleetPickRadius = 0.035f;
 
     glm::vec3 mapColor(FactionId faction) {
@@ -285,6 +288,21 @@ void ConquestMap::scroll(double offset, ConquestSession& session) {
         m_station->scroll(offset);
 }
 
+// The owner's emblem at the upper left of every planet, moon and station; fleets carry theirs on the right.
+void ConquestMap::drawBaseEmblems(const ConquestSession& session) {
+    const auto frame = frameOf(session);
+    const float height = std::clamp(EmblemPerZoom * frame.zoom, MinEmblem, MaxEmblem);
+    for (const auto& entry : session.world().nodes()) {
+        const auto& node = entry.second;
+        const bool body = node.kind == NodeKind::Planet || node.kind == NodeKind::Moon;
+        if ((!body && node.kind != NodeKind::Station) || !session.nodeShown(node)) continue;
+        const float reach = (node.kind == NodeKind::Planet ? node.radius * mapspace::Scale : StationReach) * frame.zoom;
+        const float offset = (reach + height * 0.5f) * 0.7071f;
+        const auto center = point(node.position, frame) - glm::vec2(offset / aspect(), offset);
+        if (onMap(center)) m_emblems.draw(m_painter, node.owner, center, height);
+    }
+}
+
 // Your standing with every major faction (and which sub factions belong to it), -100..100.
 // Escort mission: the waiting timer, the warning when the player falls behind, and the popups.
 void ConquestMap::drawEscort(const ConquestSession& session) {
@@ -330,7 +348,8 @@ void ConquestMap::drawStanding(const ConquestSession& session) {
     for (const auto major : majors) {
         const float value = session.standing(major);
         const auto color = stanceColor(value);
-        text(factionName(major), {0.68f, y}, 0.016f, mapColor(major), 0.28f);
+        m_emblems.draw(m_painter, major, {0.955f, y + 0.008f}, 0.036f);
+        text(factionName(major), {0.68f, y}, 0.016f, mapColor(major), 0.25f);
         text(stanceName(stanceOf(value)), {0.68f, y + 0.026f}, 0.013f, color, 0.14f);
         // The bar runs from the middle: left for bad standing, right for good.
         const float bar = 0.12f, middle = 0.88f;
@@ -398,6 +417,7 @@ void ConquestMap::drawMap(ConquestSession& session) {
         }
     }
 
+    drawBaseEmblems(session);
     const auto hoveredFleet = session.mode() == ConquestSession::Mode::Map && onMap(pointer)
         ? pickFleet(session, pointer) : std::optional<FleetId>();
     for (const auto& entry : world.fleets()) {
@@ -414,8 +434,10 @@ void ConquestMap::drawMap(ConquestSession& session) {
             rectangle({p.x - r * size.y / size.x, p.y - r, 0.0025f, 2 * r}, White, 0.9f);
             rectangle({p.x + r * size.y / size.x, p.y - r, 0.0025f, 2 * r}, White, 0.9f);
         }
+        const float emblem = FleetEmblem * size.y / size.x;
+        const bool flagged = m_emblems.draw(m_painter, ship.faction, {p.x + rx + emblem * 0.5f, p.y - 0.003f}, FleetEmblem);
         text((ours ? "YOU x" : "x") + std::to_string(ship.ships.size()),
-            {p.x + rx, p.y - 0.012f}, 0.018f, color, 0.1f);
+            {p.x + rx + (flagged ? emblem * 1.1f : 0.0f), p.y - 0.012f}, 0.018f, color, 0.1f);
         if (ship.dockProgress > 0) {
             const float w = 0.06f, h = 0.008f, x = p.x - w * 0.5f, y = p.y + 0.03f;
             rectangle({x, y, w, h}, Panel, 0.95f);
@@ -464,9 +486,14 @@ void ConquestMap::drawMap(ConquestSession& session) {
         const float x = p.x + 0.05f + w > 0.98f ? p.x - 0.05f - w : p.x + 0.05f, y = std::min(std::max(p.y - h * 0.5f, 0.14f), 0.80f - h);
         rectangle({x, y, w, h}, Panel, 0.96f);
         rectangle({x, y, 0.003f, h}, mapColor(target.faction));
+        // The emblem has the right end of the first two rows, and their text makes room for it.
+        constexpr float emblem = 0.055f;
+        const float side = emblem * size.y / size.x;
+        const bool flagged = m_emblems.draw(m_painter, target.faction, {x + w - 0.008f - side * 0.5f, y + 0.008f + emblem * 0.5f}, emblem);
         for (std::size_t i = 0; i < rows.size(); ++i)
             text(rows[i], {x + 0.012f, y + 0.012f + 0.03f * i}, i == 0 ? 0.018f : 0.015f,
-                i == 0 ? mapColor(target.faction) : i == stanceRow ? stanceColor(session.standing(target.faction)) : White, w - 0.02f);
+                i == 0 ? mapColor(target.faction) : i == stanceRow ? stanceColor(session.standing(target.faction)) : White,
+                w - 0.02f - (flagged && i < 2 ? side + 0.006f : 0.0f));
     }
 
     text(session.message(), {0.07f, 0.84f}, 0.018f, session.mode() == ConquestSession::Mode::Ended
@@ -510,11 +537,12 @@ void ConquestMap::drawMap(ConquestSession& session) {
         rectangle({0.28f, 0.30f, 0.44f, 0.50f}, Panel, 0.97f);
         rectangle({0.28f, 0.30f, 0.44f, 0.004f}, color);
         text(target ? std::string(factionName(target->faction)) + " x" + std::to_string(target->ships.size()) : "FLEET",
-            {0.30f, 0.33f}, 0.026f, White, 0.40f);
+            {0.30f, 0.33f}, 0.026f, White, 0.33f);
+        if (target) m_emblems.draw(m_painter, target->faction, {0.675f, 0.365f}, 0.095f);
         if (target && target->ward) {
-            text("A CONVOY UNDER YOUR CONTRACT. FOLLOW IT TO ITS DESTINATION.", {0.30f, 0.385f}, 0.016f, Muted, 0.40f);
+            text("A CONVOY UNDER YOUR CONTRACT. FOLLOW IT TO ITS DESTINATION.", {0.30f, 0.385f}, 0.016f, Muted, 0.33f);
         } else if (target) {
-            text(taskOf(world, *target), {0.30f, 0.385f}, 0.016f, Muted, 0.40f);
+            text(taskOf(world, *target), {0.30f, 0.385f}, 0.016f, Muted, 0.33f);
             text(std::string("STANDING: ") + stanceName(stanceOf(session.standing(target->faction))),
                 {0.30f, 0.415f}, 0.016f, stanceColor(session.standing(target->faction)), 0.40f);
         }

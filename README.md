@@ -128,6 +128,7 @@ benchmarks, the browser build, and a server-only build.
 | [VXL Viewer](tools/vscode-vxl/README.md) | VS Code extension that shows `.vxl` models in 3D (install steps below) |
 | Ship viewer | Desktop app for browsing all ships in the game's renderer; see [ship authoring](doc/16_ship_authoring.md#ship-viewer) |
 | [`ship-designs.py`](tools/ship-designs.py) | Checks and renders ship models, and converts between CSV and `.vxl` |
+| [`faction-emblems.py`](tools/faction-emblems.py) | Draws the [faction emblems](data/ui/emblems/README.md) in the faction colors |
 | Weapon range and virtual base | Press **F3** in the game to try gear and tune weapons and effects live; see the [guide](doc/17_developer_tools.md) |
 | [`run-web.py`](tools/run-web.py) | Builds and serves the browser version locally; `--effect-lab` shows a single combat effect |
 | [`capture-effects.mjs`](tools/capture-effects.mjs) | Captures combat effects frame by frame as PNGs |

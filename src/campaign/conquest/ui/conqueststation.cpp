@@ -1282,10 +1282,13 @@ void ConquestStation::drawStation(ConquestSession& session) {
     }
 
     const bool virtualBase = session.virtualBase();
-    text(virtualBase ? "VIRTUAL BASE" : session.world().node(session.dockedAt())->name, {0.04f, 0.03f}, 0.042f, Accent,
+    // The owner's emblem leads the title; a base without one keeps the title at the edge.
+    const float left = !virtualBase && m_emblems.draw(m_painter, session.world().node(session.dockedAt())->owner,
+        {0.04f + 0.0375f / m_painter.aspect(), 0.0625f}, 0.075f) ? 0.05f + 0.075f / m_painter.aspect() : 0.04f;
+    text(virtualBase ? "VIRTUAL BASE" : session.world().node(session.dockedAt())->name, {left, 0.03f}, 0.042f, Accent,
         seeThrough ? 0.3f : 0.5f);
     text(virtualBase ? "PRACTICE RANGE OUTFITTER" : baseTypeName(session.world().node(session.dockedAt())->base),
-        {0.04f, 0.082f}, 0.016f, Muted, 0.4f);
+        {left, 0.082f}, 0.016f, Muted, 0.4f);
     if (seeThrough) {
         // Nothing but the controls: the credits and the footer would cover the map.
     } else if (virtualBase) {

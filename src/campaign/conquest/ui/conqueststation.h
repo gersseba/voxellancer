@@ -14,6 +14,7 @@
 
 #include "campaign/conquest/conquestsession.h"
 #include "etc/contextdependant.h"
+#include "factionemblems.h"
 #include "ui/shipmodel.h"
 #include "ui/shippreview.h"
 #include "ui/uipainter.h"
@@ -50,6 +51,7 @@ private:
     };
 
     UiPainter m_painter;
+    FactionEmblems m_emblems;
     glow::ref_ptr<glow::Texture> m_icons;
     std::array<glow::ref_ptr<glow::Texture>, 4> m_backgrounds;
     std::vector<Hit> m_hits;

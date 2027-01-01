@@ -24,6 +24,7 @@
 #include "world/world.h"
 #include "campaign/conquest/conquestworld.h"
 #include "campaign/conquest/ui/conquestmapview.h"
+#include "campaign/conquest/ui/factionemblems.h"
 #include "campaign/conquest/ui/conquestmapspace.h"
 #include <algorithm>
 #include <array>
@@ -130,6 +131,32 @@ go_bandit([] {
             AssertThat(factionRelation(Rogues, Syndicate) > 0.0f, IsTrue());
             AssertThat(fixedRelation(TradeFederation, Kingdom), IsTrue());
             AssertThat(fixedRelation(BountyHunters, Rogues), IsTrue());
+        });
+    });
+
+    describe("Conquest faction emblems", [] {
+        it("gives every major faction a cell of its own and its sub factions the same one", [] {
+            std::set<std::pair<int, int>> cells;
+            for (const auto major : majorFactions()) {
+                const auto tile = FactionEmblems::tile(major);
+                AssertThat(tile.has_value(), IsTrue());
+                AssertThat(tile->x < FactionEmblems::tiles().x && tile->y < FactionEmblems::tiles().y, IsTrue());
+                AssertThat(cells.insert({tile->x, tile->y}).second, IsTrue());
+                for (const auto sub : subFactions(major)) AssertThat(FactionEmblems::tile(sub) == tile, IsTrue());
+            }
+        });
+
+        it("has none for the player and for unowned things", [] {
+            AssertThat(FactionEmblems::tile(PlayerFaction).has_value(), IsFalse());
+            AssertThat(FactionEmblems::tile(0).has_value(), IsFalse());
+        });
+
+        // tools/faction-emblems.py packs the atlas in this order.
+        it("reads the atlas in the order it is packed in", [] {
+            const char* const order[]{"federation", "alliance", "union", "kingdom", "trade_federation",
+                "bounty_hunters", "rogues", "syndicate", "ashen"};
+            for (int i = 0; i < 9; ++i)
+                AssertThat(FactionEmblems::tile(factionByKey(order[i])) == glm::ivec2(i % 3, i / 3), IsTrue());
         });
     });
 
