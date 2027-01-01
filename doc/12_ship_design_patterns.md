@@ -1,7 +1,7 @@
 # Ship design patterns
 
-Status: **proposal, nothing is implemented yet.** Once approved, the patterns replace the single "extruded
-hull + faction fins" recipe in `tools/generate-ships.py`.
+Status: **implemented.** Every roster ship is built from a blueprint with a recipe of the part kit. The sections up to
+"Constraints" are the original proposal; [Faction shape languages](#faction-shape-languages) describes what was built.
 
 ## Problem
 
@@ -94,17 +94,27 @@ Larger-ship rules:
 
 ## Faction accents
 
-| Faction | Prefers |
-|---|---|
-| Federation | smooth delta wings, bubble canopy, clean panels |
-| Alliance | slab cores, boxy pods, heavy plating steps |
-| Union | long swept wings, spike nose, dorsal fin |
-| Kingdom | ribbed plating, side sponsons, blunt prow |
-| Trade Federation | modular pods, stepped nose, nozzle rows |
-| Bounty Hunters | tall ventral and dorsal fins, spike nose, narrow cores |
-| Rogues | mismatched bolted-on pods and plates, uneven panel colours |
-| Syndicate | forward-swept or wide delta wings, ventral fin, sleek barrel cores |
-| Ashen | organic: no canopy, curved ribs, a split nose, a tail of spines. A separate part kit. |
+Superseded by the next section.
+
+## Faction shape languages
+
+Each faction has its own shapes, so its ships can be told apart by silhouette alone. No recipe is shared between factions
+(`test/loader/test_ship_designs.py` checks it), except that the Rogues' Scrapper is a stolen Alliance hull. Within a faction the shape also tells the role.
+
+| Faction | Shape | How the role shows | Recipes |
+|---|---|---|---|
+| Federation | smooth oval through an ivory hoop | fighters: wings and a hoop tail; gunships and up: guns on the hoops; freighter: hoops hold round tanks | `fd_` |
+| Alliance | blunt slabs, thick gun wings, big pods | fighters: bent wings; bombers: 2x2 gun pods; cargo: flank pods | `lf_`, `hf_`, ... |
+| Union | needles with tall tail fins | warships: glowing sensor domes; cargo: round tanks beside the needle | `un_` |
+| Kingdom | broad hulls under overlapping armor plates | fighters: drooping shoulder plates; bombers: siege guns under the shoulders; gunships and up: long gun shields beside the hull; miner: cutting jaws | `kg_` |
+| Trade Federation | cab, spine, containers | cargo: 1 to 16 containers; warships: containers that open into gun ports; miner: a gantry crane | `tf_` |
+| Bounty Hunters | narrow and tall, blades and keels | see below | `bh_` |
+| Rogues | salvage in loot colors, half of it lopsided | oversized cannons everywhere; courier: lashed crates; flagship: two hulls welded together | `rg_` |
+| Syndicate | faceted arrowheads, cut-out tail | fighters: bare wings; large: stacked blades and fangs; courier: a slim dagger hiding its hold | `sy_` |
+| Ashen | grown: domes and tentacles | see below | `as_` |
+
+The lopsided Rogues (Needle, Cutthroat, Pillager, Cutlass, Warlord) are built one side at a time (`Builder.sides`, `Builder.lopsided`) and hand out guns singly. This is safe in
+flight: engine power is summed without a lever arm, so an off-centre engine does not turn the ship.
 
 ## Constraints the generator keeps
 
@@ -112,16 +122,14 @@ Larger-ship rules:
   and the total hull voxel target is kept within roughly +/-5%.
 - Hardpoints keep a clear line of fire ahead and above. Wings carry hardpoints only on the leading edge or at the
   tips, never behind a body part.
-- One connected body. Left-right mirror symmetry. The engine slots at the tail keep their count and direction.
+- One connected body. Left-right mirror symmetry, except for the lopsided Rogues. The engine slots at the tail keep their count and direction.
 - The model must fit the existing bounds checks and the design checks of `test/loader/test_ship_designs.py`.
 - Every run still writes the screenshot next to the model.
 
 ## Status and blueprints
 
-The Alliance roster is built from the approved prototype designs (forward-curved, gull and double-wing
-fighters; pod-and-wing heavy fighters, corvette and battleship; bombers with 2x2 gun pods; modular couriers,
-freighters, miner and gunships). The designs are code (`tools/ship-kit.py` recipes) and are assigned as data in
-`tools/ship-blueprints.ini`:
+Designs are code (`tools/ship-kit.py` for the parts and the Alliance, Bounty Hunter and Ashen recipes,
+`tools/ship-recipes.py` for the other factions) and are assigned as data in `tools/ship-blueprints.ini`:
 
 - a section per faction gives the look (`length`, `aspect`, `boxy`, `span`, 1.0 = as designed) and a recipe per
   `Class.variant` key (missing variant: `Class.1`);
@@ -135,10 +143,6 @@ Gun rule: a mount is a single voxel, so it must sit where a gun visibly is: at t
 wing's front edge (inner barrels longer than outer so each tip stays the widest voxel of its row), or on the
 diagonal voxels of a 2x2 pod. Engines sit on the rear face of the hull, never on weapon pods. A recipe's gun slots
 have a capacity; more mounts than all slots hold trigger the fallback.
-
-Only the Alliance ships have been generated from blueprints so far (the Federation has no blueprint yet and keeps
-the generic hull). The other factions' blueprints build every ship of their roster in the preview; regenerate them with `generate-ships.py --only <keys> --write-config` after
-reviewing the renders. Ashen still lacks its own organic part kit.
 
 ## Bounty Hunters
 
@@ -195,9 +199,3 @@ Prototype: `python3 tmp/ashen.py` renders the seven hulls (iso, top and function
 - The faction hull colour is now the paler `7A706A` (was `3A3330`, which vanishes on the dark background).
 - The seven recipes (`as_*`) live in `tools/ship-kit.py`, are assigned in `tools/ship-blueprints.ini` and the real ships are
   generated from them. The arms read as 1-voxel chains from the game camera on the fighters; they look best on the larger hulls.
-
-## Open questions
-
-1. Should wings be 1 voxel thick or 2-3 (the reference has thick, ridged wings)? Thicker costs more hull voxels but looks sturdier.
-2. Is Ashen allowed a separate part kit entirely (organic, no canopy)?
-3. Are cargo pods allowed to be detached-looking (joined by thin struts), or always flush with the hull?

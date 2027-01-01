@@ -18,8 +18,8 @@ Every ship lives in its own folder, `data/worldobjects/ships/<name>/`, holding
 `<name>.ini` (the definition, loaded by name), `<name>.vxl` (the compact voxel model),
 `<name>.png` (a render of the model), `conquest.ini` for ships of the campaign and,
 for ships designed in text, `design.md`. `tools/generate-ships.py` generates and refits
-roster ships from `tools/ship-targets.ini`, `tools/ship-blueprints.ini` and
-`tools/ship-kit.py`; see [ship design patterns](12_ship_design_patterns.md). A ship that reuses another ship's model points
+roster ships from `tools/ship-targets.ini`, `tools/ship-blueprints.ini`,
+`tools/ship-kit.py` and `tools/ship-recipes.py`; see [ship design patterns](12_ship_design_patterns.md). A ship that reuses another ship's model points
 `voxelcluster` at it relatively, for example `../bolt/bolt.vxl`.
 Non-ship objects and projectiles keep using `data/worldobjects/` and
 `data/voxelcluster/`.

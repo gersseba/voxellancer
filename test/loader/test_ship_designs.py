@@ -1,3 +1,4 @@
+import configparser
 import importlib.util
 import pathlib
 import unittest
@@ -7,6 +8,15 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("ship_designs", ROOT / "tools/ship-designs.py")
 ships = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(ships)
+
+
+STOLEN = {("rogues", "lf_gull")}  # the Scrapper flies an Alliance hull on purpose
+LOPSIDED = {"needle", "cutthroat", "pillager", "cutlass", "warlord"}
+
+
+def roster():
+    lines = (ROOT / "data/campaign/roster.txt").read_text().splitlines()
+    return [line.split("#")[0].strip() for line in lines if line.split("#")[0].strip()]
 
 
 class ShipLayoutTest(unittest.TestCase):
@@ -48,6 +58,29 @@ class ShipLayoutTest(unittest.TestCase):
             with self.subTest(name=name):
                 _, voxels = ships.read_cluster(ships.ship_csv(name))
                 ships.check_layout(name, voxels, ships.weapon_directions(name), central=False)
+
+    def test_all_roster_ships_obey_layout_rules(self):
+        for name in roster():
+            with self.subTest(name=name):
+                _, voxels = ships.read_cluster(ships.ship_csv(name))
+                ships.check_layout(name, voxels, ships.weapon_directions(name), central=False)
+                self.assertTrue(ships.connected(voxels))
+
+    def test_factions_share_no_ship_design(self):
+        blueprints = configparser.ConfigParser()
+        blueprints.read(ROOT / "tools/ship-blueprints.ini")
+        owners = {}
+        for faction in blueprints.sections():
+            for key, recipe in blueprints[faction].items():
+                if "." in key and (faction, recipe) not in STOLEN:
+                    self.assertEqual(owners.setdefault(recipe, faction), faction, recipe)
+
+    def test_only_the_lopsided_rogues_are_not_mirrored(self):
+        for name in roster():
+            (width, _, _), voxels = ships.read_cluster(ships.ship_csv(name))
+            mirrored = all((width - 1 - x, y, z) in voxels for x, y, z in voxels)
+            with self.subTest(name=name):
+                self.assertEqual(mirrored, name not in LOPSIDED)
 
     def test_functional_colors_are_distinct_per_type_and_ignore_visuals(self):
         colors = ships.functional_colors({

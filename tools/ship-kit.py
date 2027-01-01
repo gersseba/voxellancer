@@ -10,7 +10,9 @@ Hardpoints are single voxels at the tip of a visible barrel, so a gun is always 
 the ship's mounts over the gun slots a recipe offers (a nose gun for an odd count, then one pair per step).
 """
 
+import importlib.util
 import math
+import pathlib
 import random
 import types
 
@@ -39,12 +41,14 @@ class Builder:
         self.custom_weapons = False
         self.slots = []
         self.groups = 0
+        self.sides = (1, -1)     # which sides put() and hardpoint() build; one side only for a lopsided ship
+        self.lopsided = False    # guns are handed out one by one instead of in mirrored pairs
 
     def L(self, a, ratio):
         return int(round(ratio * self.look["length"] * (2 * a + 1)))
 
     def put(self, x, y, z, mark=M_HULL, over=False):
-        for sign in ((1, -1) if x else (1,)):
+        for sign in (self.sides if x else (1,)):
             cell = (sign * x, y, z)
             if over or cell not in self.cells:
                 self.ship.put(cell, gen.HULL, mark)
@@ -180,7 +184,7 @@ class Builder:
 
     def hardpoint(self, x, y, z):
         """A mirrored pair of hardpoints; every hardpoint gets its own group, as in the legacy generator."""
-        for sign in ((1, -1) if x else (1,)):
+        for sign in (self.sides if x else (1,)):
             self.ship.put((sign * x, y, z), gen.HARDPOINT | self.groups % 16, gen.GUNMETAL)
             self.groups += 1
 
@@ -241,7 +245,7 @@ def arm(b, mounts):
     """Distributes the mounts over the gun slots: a nose gun for an odd count, then pairs round robin."""
     if not b.custom_weapons:
         return
-    pairs, nose = divmod(mounts, 2)
+    pairs, nose = (mounts, 0) if b.lopsided else divmod(mounts, 2)
     if nose:
         z = min(c[2] for c in b.cells if c[0] == 0)
         if getattr(b, "flush_nose", False):  # the nose voxel itself fires, no barrel ahead of the hull
@@ -256,8 +260,9 @@ def arm(b, mounts):
                 pairs -= 1
                 placed = True
         if not placed:
-            raise ValueError(f"no room for {mounts} mounts (this recipe carries {2 * sum(s.capacity for s in b.slots) + 1})")
+            raise ValueError(f"no room for {mounts} mounts (slots: {[s.capacity for s in b.slots]})")
     for slot in b.slots:
+        b.sides = getattr(slot, "sides", None) or (1, -1)
         slot.commit()
 
 
@@ -943,6 +948,13 @@ RECIPES = {fn.__name__: fn for fn in (
     bh_needle, bh_delta, bh_ring, bh_hawk, bh_talon, bh_hammer, bh_turtle, bh_lancer, bh_lancer_2,
     as_drone, as_swarmer, as_spiker, as_spore, as_brood, as_hive, as_leviathan)}
 
+# the other factions' designs live in their own file and use the parts above
+_spec = importlib.util.spec_from_file_location("ship_recipes", pathlib.Path(__file__).with_name("ship-recipes.py"))
+recipes = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(recipes)
+recipes.bind(types.SimpleNamespace(wing2=wing2, tiers=tiers, WingGuns=WingGuns))
+RECIPES.update(recipes.RECIPES)
+
 
 # --- blueprints ---------------------------------------------------------------------------------------------------
 _blueprints = None
@@ -1017,8 +1029,9 @@ def paint(b, palette):
             continue
         x, y, z = cell
         mark = ship.visuals[cell]
-        color = {M_HULL: palette["hull"], M_SEC: palette["secondary"], M_ACC: palette["accent"],
-                 M_DARK: DARK, M_GLASS: GLASS_COLOR}[mark]
+        color = mark & 0xFFFFFF if mark > 0xFFFFFF else {
+            M_HULL: palette["hull"], M_SEC: palette["secondary"], M_ACC: palette["accent"],
+            M_DARK: DARK, M_GLASS: GLASS_COLOR}[mark]
         if mark == M_HULL:
             if z <= 0 or z >= b.zend:
                 color = palette["accent"]

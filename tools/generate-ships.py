@@ -17,7 +17,7 @@ is written by hand. data/campaign/factions.ini gives the palette.
 Required special voxels follow from the configuration: energy = capacity / 20, shield = rating / 20, cargo = hold
 size (VOXEL_ENERGY and VOXEL_SHIELD below); they are placed in clusters inside the hull, cargo moving to the outside
 if the interior is full. Every run checks the layout, the voxel counts and connectedness and saves <key>.png.
-Ships are built from the part-kit designs of tools/ship-kit.py, assigned per faction, class and variant in
+Ships are built from the part-kit designs of tools/ship-kit.py and ship-recipes.py, assigned per faction, class and variant in
 tools/ship-blueprints.ini (see doc/12_ship_design_patterns.md). A ship without a blueprint, or one the blueprint
 cannot carry, falls back to the extruded hull whose faction silhouette is defined in STYLES below. Generation is
 deterministic.
