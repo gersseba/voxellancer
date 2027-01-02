@@ -1,5 +1,6 @@
 #include "physics/impactfeel.h"
 #include <bandit/bandit.h>
+#include <algorithm>
 #include <cmath>
 #include <iterator>
 #include <limits>
@@ -134,6 +135,29 @@ go_bandit([]() {
             AssertThat(plume(3,0),Equals(0.0f));
             AssertThat(plume(3,1) > plume(2,1),IsTrue());
             AssertThat(plume(3,1) > plume(3,0.5f),IsTrue());
+        });
+        it("keeps the thruster plumes when shields use up the box budget",[]() {
+            const auto boxes = [](bool thrusting) {
+                CombatEffects effects;
+                effects.settings.set(S::Global,S::BoxBudget,256);
+                ShieldEffectBody body;
+                body.id = {1,1}; body.type = ShieldType::Sphere; body.fraction = 1; body.radius = 3;
+                body.surface = CombatEffects::sphereSurface({},3);
+                effects.beginProjectiles();
+                if (thrusting) effects.exhaust({0,0,0},{0,0,1},1,1,{1,0,0},5);
+                effects.endProjectiles();
+                effects.shields({body});
+                effects.shieldHit({1,1},{0,0,3},50);
+                return effects.build({0,0,20});
+            };
+            const auto red = [](const std::vector<CombatEffectBox>& drawn) {
+                return std::count_if(drawn.begin(),drawn.end(),[](const auto& box) {
+                    return box.color.r == 1 && box.color.g == 0 && box.color.b == 0;
+                });
+            };
+            AssertThat(boxes(false).size(),Equals(std::size_t(256)));
+            AssertThat(red(boxes(false)),Equals(0));
+            AssertThat(red(boxes(true)),Equals(1));
         });
         it("attaches hit patches to translating and rotating shield surfaces",[]() {
             CombatEffects effects;

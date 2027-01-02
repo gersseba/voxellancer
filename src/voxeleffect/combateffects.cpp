@@ -674,11 +674,12 @@ const std::vector<CombatEffectBox>& CombatEffects::build(glm::vec3 viewer, bool 
         const float db = glm::distance(viewer,b->body.transform.position());
         return da != db ? da < db : entityIdKey(a->body.id) < entityIdKey(b->body.id);
     });
+    // Before the shields, which share whatever is left of the budget and may use all of it.
+    for (const auto& exhaust : m_exhausts) if (visible(exhaust.position)) drawExhaust(exhaust);
     const auto budget = static_cast<std::size_t>(settings.value(S::Global,S::BoxBudget));
     for (std::size_t i = 0; i < shields.size(); ++i)
         drawShield(shields[i]->body,viewer,includeShieldIdle,
             (budget-m_boxes.size())/(shields.size()-i));
-    for (const auto& exhaust : m_exhausts) if (visible(exhaust.position)) drawExhaust(exhaust);
     return m_boxes;
 }
 
