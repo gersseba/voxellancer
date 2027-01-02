@@ -4,11 +4,16 @@
 
 #include "collision/worldobjectcollision.h"
 
+#include "equipment/gear.h"
+
 #include "property/property.h"
 
 #include "world/helper/damageimpact.h"
 #include "world/helper/voxelaccumulator.h"
 
+
+// What a hit by an ion warhead or a drive scrambler does to the target.
+void disrupt(WorldObject& target, gear::Mod mod, float disruption);
 
 class DamageImpactGenerator {
 public:

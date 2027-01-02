@@ -89,6 +89,15 @@ namespace {
         }
     }
 
+    // The mod slot of a gun or launcher travels in the high bit of its Mk, which older saves left at 0.
+    constexpr std::uint8_t ModSlotBit = 0x80;
+    std::uint8_t packMk(std::uint8_t mk, bool modSlot) { return static_cast<std::uint8_t>(mk | (modSlot ? ModSlotBit : 0)); }
+    bool unpackMk(std::uint8_t& mk) {
+        const bool modSlot = (mk & ModSlotBit) != 0;
+        mk = static_cast<std::uint8_t>(mk & ~ModSlotBit);
+        return modSlot;
+    }
+
     void putShips(wire::Writer& out, const std::vector<OwnedShip>& ships) {
         out.put(static_cast<std::uint16_t>(ships.size()));
         for (const auto& ship : ships) {
@@ -109,10 +118,11 @@ namespace {
             out.put(static_cast<std::uint8_t>(ship.weapons.size()));
             for (std::size_t i = 0; i < ship.weapons.size(); ++i) {
                 out.put(ship.weapons[i]);
-                out.put(ship.weaponGearAt(i).mk);
+                out.put(packMk(ship.weaponGearAt(i).mk, ship.weaponGearAt(i).modSlot));
                 out.put(ship.weaponGearAt(i).mod);
             }
-            out.put(ship.launcher);
+            out.put(packMk(ship.launcher, ship.launcherModSlot));
+            if (ship.launcherModSlot) out.put(ship.launcherMod);
             out.put(static_cast<std::uint8_t>(ship.rocketStock.size()));
             for (const auto& stack : ship.rocketStock) {
                 out.put(stack.type);
@@ -127,7 +137,7 @@ namespace {
         for (const auto& item : items) {
             out.put(item.kind);
             out.put(item.id);
-            out.put(item.mk);
+            out.put(packMk(item.mk, item.modSlot));
             out.put(item.voxels);
         }
     }
@@ -140,6 +150,7 @@ namespace {
             item.kind = in.get<std::uint8_t>();
             item.id = in.get<std::uint8_t>();
             item.mk = in.get<std::uint8_t>();
+            item.modSlot = unpackMk(item.mk);
             item.voxels = in.get<std::uint16_t>();
             if (item.kind > ConquestSession::Item::Rocket || (item.kind == ConquestSession::Item::Rocket && item.id >= rockets::TypeCount))
                 throw std::runtime_error("bad item");
@@ -170,7 +181,7 @@ namespace {
         for (std::size_t i = 0; i < ship.weapons.size(); ++i)
             if (ship.weapons[i] > WeaponCatalogSize || ship.weaponGear[i].mk < 1 || ship.weaponGear[i].mk > maxMk(ship.hull, gear::ModSlot::Weapon) ||
                 !gear::validMod(ship.weaponGear[i].mod)) throw std::runtime_error("bad ship");
-        if (ship.launcher > maxMk(ship.hull, gear::ModSlot::Weapon)) throw std::runtime_error("bad ship");
+        if (ship.launcher > maxMk(ship.hull, gear::ModSlot::Weapon) || (ship.launcherMod && !whyNotLauncherMod(ship, ship.launcherMod).empty())) throw std::runtime_error("bad ship");
         for (const auto& stack : ship.rocketStock)
             if (stack.type >= rockets::TypeCount || stack.count == 0) throw std::runtime_error("bad ship");
         if (rocketsUsed(ship) > rocketCapacity(ship)) throw std::runtime_error("bad ship");
@@ -201,8 +212,12 @@ namespace {
                 ship.weapons[i] = in.get<std::uint8_t>();
                 ship.weaponGear[i].mk = in.get<std::uint8_t>();
                 ship.weaponGear[i].mod = in.get<std::uint8_t>();
+                // A mod fitted before slots had to be bought keeps its place.
+                ship.weaponGear[i].modSlot = unpackMk(ship.weaponGear[i].mk) || ship.weaponGear[i].mod;
             }
             ship.launcher = in.get<std::uint8_t>();
+            ship.launcherModSlot = unpackMk(ship.launcher);
+            if (ship.launcherModSlot) ship.launcherMod = in.get<std::uint8_t>();
             ship.rocketStock.assign(in.get<std::uint8_t>(), rockets::Stack());
             for (auto& stack : ship.rocketStock) {
                 stack.type = in.get<std::uint8_t>();
@@ -297,6 +312,7 @@ bool ConquestSession::run(const cmd::Demand& c) {
 }
 bool ConquestSession::run(const cmd::RansomCaptives& c) { return ransomCaptives(c.captive, c.count); }
 bool ConquestSession::run(const cmd::FitGear& c) { return fitGear(c.ship, c.slot, c.inventoryIndex); }
+bool ConquestSession::run(const cmd::BuyModSlot& c) { return buyModSlot(c.ship, c.slot); }
 bool ConquestSession::run(const cmd::UnfitGear& c) { return unfitGear(c.ship, c.slot, c.what); }
 bool ConquestSession::run(const cmd::BuyItems& c) { return buyItems(c.stockIndex, c.count); }
 bool ConquestSession::run(const cmd::SellItems& c) { return sellItems(c.inventoryIndex, c.count); }

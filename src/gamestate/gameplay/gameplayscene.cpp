@@ -203,7 +203,7 @@ namespace {
     // What the practice fighter is fitted with, to see whether the base changed it.
     std::string fitOf(const conquest::OwnedShip& ship) {
         std::string fit = std::to_string(ship.hull) + ":" + std::to_string(ship.shield) + std::to_string(ship.energy) +
-            std::to_string(ship.thruster) + std::to_string(ship.launcher);
+            std::to_string(ship.thruster) + std::to_string(ship.launcher) + "." + std::to_string(ship.launcherMod);
         for (const auto* gear : {&ship.shieldGear, &ship.energyGear, &ship.thrusterGear})
             fit += "/" + std::to_string(gear->mk) + "." + std::to_string(gear->mod);
         for (std::size_t i = 0; i < ship.weapons.size(); ++i)

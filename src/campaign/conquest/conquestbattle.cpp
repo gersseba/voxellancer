@@ -38,6 +38,8 @@ namespace {
         case gear::Mod::ColdStart: return 1.1f;
         case gear::Mod::HollowPoint: case gear::Mod::BreakerRound: return 1.05f;
         case gear::Mod::HairTrigger: return 1.25f;
+        case gear::Mod::FieldShunt: case gear::Mod::Painter: case gear::Mod::Corrosive: return 1.15f;
+        case gear::Mod::LongBurn: case gear::Mod::FlashBurn: return 1.05f;
         default: return 1.0f;
         }
     }

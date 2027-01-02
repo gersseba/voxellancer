@@ -186,6 +186,7 @@ void Gun::update(float deltaSec) {
 void Gun::setupBullet(Bullet* bullet, const glm::vec3& point) {
     bullet->profile = m_profile;
     bullet->mk = mk();
+    bullet->mod = m_mod;
     bullet->profile.shield *= m_gearDamage * m_shot.damage * m_shot.shield;
     bullet->profile.armor *= m_gearDamage * m_shot.damage * m_shot.hull;
     bullet->profile.normal *= m_gearDamage * m_shot.damage * m_shot.hull;

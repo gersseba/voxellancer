@@ -465,7 +465,7 @@ std::uint32_t wageBill(const OwnedShip& ship) {
 
 unsigned maxMk(std::uint8_t hull, gear::ModSlot slot) {
     const auto& info = hullInfo(hull);
-    return (slot == gear::ModSlot::Weapon ? info.weapon : slot == gear::ModSlot::Shield ? info.shieldTier :
+    return (slot == gear::ModSlot::Weapon || slot == gear::ModSlot::Launcher ? info.weapon : slot == gear::ModSlot::Shield ? info.shieldTier :
         slot == gear::ModSlot::Thruster ? info.thruster : info.reactor).high;
 }
 
@@ -616,6 +616,13 @@ std::string whyNotLauncher(const OwnedShip& ship, unsigned mk) {
     return "";
 }
 
+std::string whyNotLauncherMod(const OwnedShip& ship, unsigned mod) {
+    if (!ship.launcher) return "FIT A ROCKET LAUNCHER FIRST";
+    return tierProblem(ship, ship.launcher, mod, gear::ModSlot::Launcher);
+}
+
+std::uint32_t modSlotPrice(std::uint32_t hostPrice) { return hostPrice / 2; }
+
 void armEnemy(OwnedShip& ship) {
     struct Load { const char* archetype; std::vector<std::pair<const char*, unsigned>> rockets; };
     static const std::vector<Load> loads{
@@ -653,7 +660,8 @@ std::uint32_t shipValue(const OwnedShip& ship) {
     std::uint32_t value = hull.price + partsValue(ship, gear::ModSlot::Shield);
     for (std::size_t i = 0; i < ship.weapons.size(); ++i) {
         const Gear g = ship.weaponGearAt(i);
-        if (ship.weapons[i]) value += weaponPriceOf(ship.weapons[i], g.mk) + gear::modInfo(static_cast<gear::Mod>(g.mod)).price;
+        if (ship.weapons[i]) value += weaponPriceOf(ship.weapons[i], g.mk) + gear::modInfo(static_cast<gear::Mod>(g.mod)).price +
+            (g.modSlot ? modSlotPrice(weaponPriceOf(ship.weapons[i], g.mk)) : 0);
     }
     // The starter reactor is part of the hull price.
     const auto starterReactor = reactorPriceOf(0, 1, hull.energyVoxels);
@@ -663,7 +671,8 @@ std::uint32_t shipValue(const OwnedShip& ship) {
     value += std::max(starterThruster, partsValue(ship, gear::ModSlot::Thruster)) - starterThruster;
     value += gear::modInfo(static_cast<gear::Mod>(ship.shieldGear.mod)).price +
         gear::modInfo(static_cast<gear::Mod>(ship.energyGear.mod)).price;
-    if (ship.launcher) value += rockets::launcherPrice(ship.launcher);
+    if (ship.launcher) value += rockets::launcherPrice(ship.launcher) + gear::modInfo(static_cast<gear::Mod>(ship.launcherMod)).price +
+        (ship.launcherModSlot ? modSlotPrice(rockets::launcherPrice(ship.launcher)) : 0);
     for (const auto& stack : ship.rocketStock) value += stack.count * rockets::type(stack.type).price;
     return value;
 }

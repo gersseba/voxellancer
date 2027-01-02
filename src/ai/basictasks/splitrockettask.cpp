@@ -6,7 +6,7 @@
 #include "utils/worldobjectgeometryhelper.h"
 
 SplitRocketTask::SplitRocketTask(SplitRocket* rocket, BoardComputer* boardComputer, WorldObject* target) :
-    DirectSuicideTask(boardComputer, target),
+    DirectSuicideTask(boardComputer, target, rocket->mod),
     m_flytime(0)
 {
     assert(boardComputer->worldObject() == rocket); // alternative: create a Rocket::m_boardComputer accessor
@@ -18,7 +18,7 @@ void SplitRocketTask::update(float deltaSec) {
     m_flytime += deltaSec;
 
     if (m_flytime > m_rocket->minFlytimeBeforeSplit() && m_target.valid()) {
-        glm::vec3 requiredDirection = m_target->position() - m_rocket->position();
+        glm::vec3 requiredDirection = aimPoint(0) - m_rocket->position();
         glm::vec3 rocketDirection = m_rocket->orientation() * glm::vec3(0, 0, -1);
 
         if (GeometryHelper::angleBetween(requiredDirection, rocketDirection) <= m_rocket->splitDirectionTolerance()

@@ -45,6 +45,7 @@ public:
     bool sellGear(std::size_t inventoryIndex) override;
     bool fitGear(std::size_t ship, int slot, std::size_t inventoryIndex) override;
     bool unfitGear(std::size_t ship, int slot, int what) override;
+    bool buyModSlot(std::size_t ship, int slot) override;
     bool buyItems(std::size_t stockIndex, unsigned count) override;
     bool sellItems(std::size_t inventoryIndex, unsigned count) override;
     bool assignParts(std::size_t ship, int slot, std::size_t inventoryIndex, unsigned count) override;

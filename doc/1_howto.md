@@ -85,6 +85,7 @@ battleship 25); the station header shows COMMAND used/available and the shipyard
 beyond your command stays in the hangar, and the yard does not sell a hull that is too big for you.
 Military bases, pirate yards and the planets of the great powers are guarded by battleships: strong
 enemies, and the source of the best gear. Mods need gear of Mk III, rare ones of Mk V.
+A gun or rocket launcher takes one mod, once you have bought its mod slot in the hangar.
 
 Conquest saves the campaign as it advances and when a pilot docks. Relaunching
 and choosing Conquest continues that saved world.

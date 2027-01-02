@@ -1234,7 +1234,9 @@ go_bandit([] {
             session.debugGrant(100000);
             const auto slotKind = gear::modInfo(static_cast<gear::Mod>(stock[mod].id)).slot;
             const int slot = slotKind == gear::ModSlot::Weapon ? 0 : slotKind == gear::ModSlot::Shield ?
-                ConquestSession::ShieldSlot : ConquestSession::ReactorSlot;
+                ConquestSession::ShieldSlot : slotKind == gear::ModSlot::Launcher ? ConquestSession::LauncherSlot :
+                ConquestSession::ReactorSlot;
+            const bool needsSlot = slot == 0 || slot == ConquestSession::LauncherSlot;
             // A mod needs better gear than a starter ship has.
             AssertThat(session.buyGear(mod), IsTrue());
             AssertThat(session.fitGear(0, slot, 0), IsFalse());
@@ -1242,13 +1244,18 @@ go_bandit([] {
             std::size_t part = stock.size();
             for (std::size_t i = 0; i < stock.size() && part == stock.size(); ++i)
                 if (stock[i].mk >= needed && stock[i].kind == (slot == 0 ? ConquestSession::Item::Weapon :
-                        slot == ConquestSession::ShieldSlot ? ConquestSession::Item::Shield : ConquestSession::Item::Reactor)) part = i;
+                        slot == ConquestSession::ShieldSlot ? ConquestSession::Item::Shield :
+                        slot == ConquestSession::LauncherSlot ? ConquestSession::Item::Launcher : ConquestSession::Item::Reactor)) part = i;
             AssertThat(part < stock.size(), IsTrue());
             AssertThat(session.buyGear(part), IsTrue());
             AssertThat(session.fitGear(0, slot, session.inventory().size() - 1), IsTrue());
             std::size_t held = session.inventory().size();
             for (std::size_t i = 0; i < session.inventory().size(); ++i)
                 if (session.inventory()[i].kind == ConquestSession::Item::Mod) held = i;
+            if (needsSlot) {
+                AssertThat(session.fitGear(0, slot, held), IsFalse());
+                AssertThat(session.buyModSlot(0, slot), IsTrue());
+            }
             AssertThat(session.fitGear(0, slot, held), IsTrue());
             session.undock();
             wire::Writer out;
@@ -1257,8 +1264,8 @@ go_bandit([] {
             wire::Reader in(out.data());
             AssertThat(loaded.load(in, 0), IsTrue());
             const auto& restored = loaded.ships()[0];
-            AssertThat((slot == 0 ? restored.weaponGearAt(0) : slot == ConquestSession::ShieldSlot ? restored.shieldGear : restored.energyGear).mod,
-                Equals(stock[mod].id));
+            const auto fittedMod = slot == ConquestSession::LauncherSlot ? restored.launcherMod : (slot == 0 ? restored.weaponGearAt(0) : slot == ConquestSession::ShieldSlot ? restored.shieldGear : restored.energyGear).mod;
+            AssertThat(fittedMod, Equals(stock[mod].id));
         });
 
         it("accepts a delivery job and pays it when the cargo arrives", [&] {
@@ -2043,6 +2050,28 @@ go_bandit([] {
             AssertThat(session.mode() == ConquestSession::Mode::Docked, IsTrue());
             AssertThat(session.ships().front().weapons.front(), Equals(fitted));
         });
+
+        it("fits the mods that only a yard fits elsewhere", [] {
+            loadData();
+            ConquestSession session;
+            session.enterVirtualBase(hullByKey("bolt"));
+            const auto buy = [&](std::uint8_t kind, std::uint8_t id, std::uint8_t mk) {
+                const auto stock = session.armouryStock();
+                const auto found = std::find_if(stock.begin(), stock.end(),
+                    [&](const auto& item) { return item.kind == kind && item.id == id && item.mk == mk; });
+                return found != stock.end() && session.buyGear(static_cast<std::size_t>(found - stock.begin()));
+            };
+            const auto fitLast = [&](int slot) { return session.fitGear(0, slot, session.inventory().size() - 1); };
+            const auto launcherSlot = static_cast<int>(ConquestSession::LauncherSlot);
+            AssertThat(buy(ConquestSession::Item::Launcher, 0, 3), IsTrue());
+            AssertThat(fitLast(launcherSlot), IsTrue());
+            AssertThat(session.buyModSlot(0, launcherSlot), IsTrue());
+            const auto burrow = static_cast<std::uint8_t>(gear::Mod::BurrowFuse);
+            AssertThat(gear::modTier(gear::Mod::BurrowFuse) >= 2, IsTrue());
+            AssertThat(buy(ConquestSession::Item::Mod, burrow, 1), IsTrue());
+            AssertThat(fitLast(launcherSlot), IsTrue());
+            AssertThat(session.ships().front().launcherMod, Equals(burrow));
+        });
     });
 
     describe("the fleet crew", [] {
@@ -2358,6 +2387,53 @@ go_bandit([] {
             const auto& held = session.inventory();
             AssertThat(std::any_of(held.begin(), held.end(), [](const Item& item) {
                 return item.kind == Item::Reactor && item.mk > 1 && item.voxels == 4; }), IsTrue());
+        });
+
+        it("sells one mod slot per gun and launcher, which stays with the part", [&] {
+            loadData();
+            ConquestSession session;
+            session.enterVirtualBase(hullByKey("dreadnought"));
+            const auto modIndex = [&](gear::Mod mod) {
+                const auto stock = session.armouryStock();
+                for (std::size_t i = 0; i < stock.size(); ++i)
+                    if (stock[i].kind == Item::Mod && stock[i].id == static_cast<std::uint8_t>(mod)) return i;
+                return stock.size();
+            };
+            const auto last = [&] { return session.inventory().size() - 1; };
+            const auto ship = [&]() -> const conquest::OwnedShip& { return session.ships().front(); };
+            // Below Mk III there is nothing to buy.
+            AssertThat(session.buyItems(stockIndex(session, Item::Weapon, 1), 1), IsTrue());
+            AssertThat(session.fitGear(0, 0, last()), IsTrue());
+            AssertThat(session.buyModSlot(0, 0), IsFalse());
+            for (const std::uint8_t kind : {Item::Weapon, Item::Launcher}) {
+                const int slot = kind == Item::Weapon ? 0 : ConquestSession::LauncherSlot;
+                const auto mod = kind == Item::Weapon ? gear::Mod::LongBurn : gear::Mod::GunSeeker;
+                const auto wrong = kind == Item::Weapon ? gear::Mod::GunSeeker : gear::Mod::LongBurn;
+                AssertThat(session.buyItems(stockIndex(session, kind, 3), 1), IsTrue());
+                AssertThat(session.fitGear(0, slot, last()), IsTrue());
+                AssertThat(session.buyItems(modIndex(mod), 1), IsTrue());
+                AssertThat(session.fitGear(0, slot, last()), IsFalse());
+                const auto plain = conquest::shipValue(ship());
+                AssertThat(session.modSlotPriceOf(ship(), slot) > 0u, IsTrue());
+                AssertThat(session.buyModSlot(0, slot), IsTrue());
+                AssertThat(conquest::shipValue(ship()) > plain, IsTrue());
+                AssertThat(session.buyModSlot(0, slot), IsFalse());   // only one
+                AssertThat(session.fitGear(0, slot, last()), IsTrue());
+                AssertThat(session.buyItems(modIndex(wrong), 1), IsTrue());
+                AssertThat(session.fitGear(0, slot, last()), IsFalse());
+                // Taken off, the part keeps its slot and the mod is a piece of its own again.
+                AssertThat(session.unfitGear(0, slot, 0), IsTrue());
+                AssertThat(session.inventory()[last()].id, Equals(static_cast<std::uint8_t>(mod)));
+                AssertThat(session.inventory()[last() - 1].modSlot, IsTrue());
+                AssertThat(session.fitGear(0, slot, last() - 1), IsTrue());
+                AssertThat(session.fitGear(0, slot, last()), IsTrue());
+            }
+            AssertThat(ship().weaponGearAt(0).mod, Equals(static_cast<std::uint8_t>(gear::Mod::LongBurn)));
+            AssertThat(ship().launcherMod, Equals(static_cast<std::uint8_t>(gear::Mod::GunSeeker)));
+            AssertThat(conquest::toLoadout(ship()).rocketBay->mod() == gear::Mod::GunSeeker, IsTrue());
+            AssertThat(session.unfitGear(0, ConquestSession::LauncherSlot, 1), IsTrue());
+            AssertThat(ship().launcherMod, Equals(std::uint8_t(0)));
+            AssertThat(ship().launcherModSlot, IsTrue());
         });
 
         it("fills a launcher bay with 50 spaces of rockets, one for barrages and up to five for the strongest", [&] {

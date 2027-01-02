@@ -27,6 +27,9 @@ struct Params {
     float armorScale = 1;       // damage factor against armored voxels
 };
 
+// Moves the blast up to `depth` cells into the hull along its direction, to the last voxel on the way.
+void burrow(const WorldObject& target, Params& params, float depth);
+
 // Sum of the falloff weights of all voxels a splash of this radius and cone covers in open space.
 // The per-voxel damage at the core is the total damage divided by it (1 for radius 0).
 float normalization(float radius, float coneDegrees);

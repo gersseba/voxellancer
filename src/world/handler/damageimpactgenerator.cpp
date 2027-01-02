@@ -8,7 +8,20 @@
 #include "voxel/voxel.h"
 
 #include "worldobject/worldobject.h"
+#include "worldobject/worldobjectcomponents.h"
 #include "worldobject/worldobjectinfo.h"
+
+#include "equipment/weapons/projectile.h"
+
+#include "world/world.h"
+#include "world/worldlogic.h"
+
+
+void disrupt(WorldObject& target, gear::Mod mod, float disruption) {
+    if (target.world() && !target.world()->worldLogic().canDamage(target)) return;
+    if (mod == gear::Mod::IonWarhead) target.components().drainWeaponEnergy(disruption);
+    else if (mod == gear::Mod::DriveScrambler) target.components().scrambleEngines(disruption);
+}
 
 
 DamageImpactGenerator::DamageImpactGenerator():
@@ -62,12 +75,19 @@ void DamageImpactGenerator::parse(std::list<WorldObjectCollision>& worldObjectCo
             auto& striker = onA ? voxelCollision.b() : voxelCollision.a();
             const WorldObject* warhead = striker.worldObject();
             if (warhead->warheadDamage() <= 0 || victim.worldObject()->spawnState() == SpawnState::RemovalScheduled) return;
+            const auto* rocket = warhead->objectType() == WorldObjectType::Rocket ? static_cast<const Projectile*>(warhead) : nullptr;
+            // Disrupting warheads take something other than hull hit points.
+            if (rocket && gear::disrupts(rocket->mod)) {
+                disrupt(*victim.worldObject(), rocket->mod, rocket->disruption);
+                return;
+            }
             splash::Params blast;
             blast.point = victim.voxel()->position();
             blast.direction = warhead->physics().speed().directional() - victim.worldObject()->physics().speed().directional();
             blast.hitCell = victim.voxel()->cell();
             blast.damage = warhead->warheadDamage();
             blast.radius = warhead->splashRadius();
+            if (rocket && rocket->mod == gear::Mod::BurrowFuse) splash::burrow(*victim.worldObject(), blast, gear::BurrowDepth);
             auto impacts = splash::spread(victim.worldObject(), blast, false, false);
             parse(impacts);
         };

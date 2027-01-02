@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "gear.h"
 #include "rocketcatalog.h"
 
 namespace rockets {
@@ -22,6 +23,9 @@ public:
 
     unsigned launcherMk() const { return m_mk; }
     unsigned capacity() const { return m_capacity; }
+    // The launcher's mod, which shapes every rocket it fires.
+    gear::Mod mod() const { return m_mod; }
+    void setMod(gear::Mod mod) { m_mod = mod; }
     unsigned used() const;
     bool installed() const { return m_mk > 0; }
     const std::vector<Stack>& stacks() const { return m_stacks; }
@@ -44,6 +48,7 @@ public:
 
 private:
     unsigned m_mk = 0, m_capacity = 0;
+    gear::Mod m_mod = gear::Mod::None;
     std::vector<Stack> m_stacks;
     float m_cooldown = 0, m_cooldownLength = 0;
 };

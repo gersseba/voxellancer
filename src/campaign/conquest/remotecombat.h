@@ -25,7 +25,7 @@ namespace conquest {
 namespace instancewire {
     // Bumped whenever a message below changes; Start carries it so a host and a combat executable
     // from different builds refuse each other instead of misreading the stream.
-    constexpr std::uint16_t ProtocolVersion = 2;
+    constexpr std::uint16_t ProtocolVersion = 3;
 
     enum class ToInstance : std::uint8_t { Start, AddAllies, AddHostiles, AddGuest, Force, Abort };
     enum class FromInstance : std::uint8_t { Ready, Failed, Status };

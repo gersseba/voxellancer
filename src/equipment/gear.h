@@ -57,7 +57,7 @@ float tierGlow(unsigned mk);
 // Price of a Mk item, from its Mk I price, rounded to 5.
 std::uint32_t price(std::uint32_t base, unsigned mk);
 
-enum class ModSlot : std::uint8_t { Weapon, Reactor, Shield, Thruster };   // no mod fits a thruster
+enum class ModSlot : std::uint8_t { Weapon, Reactor, Shield, Thruster, Launcher };   // no mod fits a thruster
 
 // Mods are trade-offs: every one has a condition or a drawback.
 enum class Mod : std::uint8_t {
@@ -72,9 +72,22 @@ enum class Mod : std::uint8_t {
     SurgeCore,       // reactor: +60% regeneration, every hit taken drains 3% of the reserve
     GamblersCore,    // reactor: +40% capacity and regeneration, random 10 s blackouts
     HardlightShield, // shield: +30% capacity, recharge delay doubled
-    SprintShield     // shield: x2 regeneration, -30% capacity
+    SprintShield,    // shield: x2 regeneration, -30% capacity
+    // Saved games hold the ids: only append.
+    FieldShunt,      // gun: without the energy for a shot the shield pays for it, at 1.5 points per energy
+    LongBurn,        // gun: x0.6 damage at the muzzle, rising to x1.5 at maximum range
+    FlashBurn,       // gun: x1.5 damage at the muzzle, falling to x0.6 at maximum range
+    Painter,         // gun: marks the voxels it hits; guns with this mod deal x1.5 to marked voxels, x0.8 to others
+    Corrosive,       // gun: -50% shield damage, hit voxels take another 60% of the damage over 4 s
+    BurrowFuse,      // launcher: rockets blow up inside the hull, and do nothing to shields
+    IonWarhead,      // launcher: rockets drain weapon energy instead of damaging the hull
+    DriveScrambler,  // launcher: rockets cut the engines for up to 3 s instead of damaging the hull
+    GunSeeker,       // launcher: homing rockets steer for the nearest gun, -25% damage
+    ReactorSeeker,   // ... energy generator
+    ShieldSeeker,    // ... shield generator
+    DriveSeeker      // ... thruster
 };
-constexpr std::size_t ModCount = 12;
+constexpr std::size_t ModCount = 24;
 
 struct ModInfo {
     Mod id;
@@ -105,6 +118,29 @@ struct ShotState {
     float burstSeconds = -1;        // since the burst began, -1 without one
 };
 ShotModifier shotModifier(Mod mod, const ShotState& state);
+
+// Shield points the Field Shunt takes for one missing energy.
+constexpr float ShuntShieldPerEnergy = 1.5f;
+// Damage factor of a shot that flew `fraction` (0..1) of its range.
+float rangeDamage(Mod mod, float fraction);
+// Painter: how long a mark lasts, and the factor on marked voxels on top of the mod's own hull factor.
+constexpr float PaintSeconds = 6.0f, PaintBase = 0.8f, PaintBonus = 1.5f / PaintBase;
+// Corrosive: the share of the damage dealt that follows, and the seconds it takes.
+constexpr float CorrosionShare = 0.6f, CorrosionSeconds = 4.0f;
+
+// What a launcher's mod does to its rockets.
+constexpr float BurrowDepth = 4.0f;     // cells
+constexpr float SeekerDamage = 0.75f;
+inline bool seeksModule(Mod mod) {
+    return mod == Mod::GunSeeker || mod == Mod::ReactorSeeker || mod == Mod::ShieldSeeker || mod == Mod::DriveSeeker;
+}
+inline bool disrupts(Mod mod) { return mod == Mod::IonWarhead || mod == Mod::DriveScrambler; }
+// The weapon energy an ion warhead drains. It grows with the root of the warhead's damage, so small
+// rockets are of use and big ones do not empty a battleship.
+float disruption(float warheadDamage);
+// Seconds a hull of some voxels is without engines; afterwards it is immune for a while, so nobody is held forever.
+float scrambleSeconds(float disruption, std::size_t voxels);
+constexpr float ScrambleImmunity = 6.0f;
 
 // Chance that Redline breaks an energy core when a shot leaves the reserve (nearly) empty.
 constexpr float RedlineBreakChance = 0.35f;

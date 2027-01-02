@@ -1,6 +1,7 @@
 #include "mover.h"
 #include "hullpenetration.h"
 #include "physics/impactfeel.h"
+#include "damageimpactgenerator.h"
 #include "splash.h"
 #ifndef VOXELLANCER_HEADLESS_SERVER
 #include "voxeleffect/combateffects.h"
@@ -285,6 +286,8 @@ void Mover::moveProfiledProjectile(Projectile &projectile, float deltaSec, unsig
                 projectile.impactBudget *=
                     glm::dot(relative, relative) / (profile.speed * profile.speed);
             }
+            projectile.impactBudget *= gear::rangeDamage(projectile.mod, profile.range > 0
+                ? (projectile.distanceTraveled + relativeDistance * portion * contact.time) / profile.range : 0);
             projectile.impactCalibrated = true;
         }
         const float incomingBudget = projectile.impactBudget;
@@ -310,6 +313,8 @@ void Mover::moveProfiledProjectile(Projectile &projectile, float deltaSec, unsig
         };
         if (!m_world.worldLogic().canDamage(*target)) {
             stopped = true;
+        } else if (contact.shield && projectile.mod == gear::Mod::BurrowFuse) {
+            stopped = true;     // it only works inside a hull
         } else if (contact.shield) {
             const float incoming = profile.shield * projectile.impactBudget;
             const float overflow = contact.shield->compensate(incoming);
@@ -334,7 +339,9 @@ void Mover::moveProfiledProjectile(Projectile &projectile, float deltaSec, unsig
             }
 #endif
             std::list<DamageImpact> impacts;
-            if (profile.isBlast) {
+            if (gear::disrupts(projectile.mod)) {
+                disrupt(*target, projectile.mod, projectile.disruption);
+            } else if (profile.isBlast) {
                 // Area damage: one shared splash, see splash.h.
                 splash::Params blast;
                 blast.point = point;
@@ -345,9 +352,21 @@ void Mover::moveProfiledProjectile(Projectile &projectile, float deltaSec, unsig
                 blast.radius = profile.radius;
                 blast.coneDegrees = profile.propagationAngle;
                 blast.carry = profile.propagationFraction;
+                if (projectile.mod == gear::Mod::BurrowFuse) splash::burrow(*target, blast, gear::BurrowDepth);
                 impacts = splash::spread(target, blast, true, false);
             } else {
                 impacts = penetrateHull(*target, *found->second, profile, budgetBefore, point, direction);
+            }
+            auto& afflictions = m_world.worldLogic().afflictions();
+            for (auto& impact : impacts) {
+                const auto cell = impact.voxel()->cell();
+                if (projectile.mod == gear::Mod::Painter) {
+                    if (afflictions.painted(*target, cell))
+                        impact.setDamage(std::min(impact.damage() * gear::PaintBonus, impact.voxel()->hp()));
+                    afflictions.paint(*target, cell);
+                } else if (projectile.mod == gear::Mod::Corrosive) {
+                    afflictions.corrode(*target, cell, impact.damage() * gear::CorrosionShare);
+                }
             }
             projectile.impactBudget = 0;
             stopped = true;
@@ -481,8 +500,10 @@ void Mover::interceptShieldHits(
         }
 
         const bool damageable = m_world.worldLogic().canDamage(*protectedObject);
-        if (damageable && !hitShield->registerHit()) continue;
-        if (damageable) protectedObject->components().noteShipHit(m_world.deltaSec());
+        // A burrowing rocket only works inside a hull: the shield stops it and takes nothing.
+        const bool harmless = static_cast<Projectile*>(projectileObject)->mod == gear::Mod::BurrowFuse;
+        if (damageable && !harmless && !hitShield->registerHit()) continue;
+        if (damageable && !harmless) protectedObject->components().noteShipHit(m_world.deltaSec());
         interceptedProjectiles.insert(projectileObject);
         const glm::vec3 impactPosition = glm::mix(start, end, earliestHit);
         const glm::vec3 localImpactPosition =

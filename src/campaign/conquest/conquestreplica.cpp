@@ -109,6 +109,8 @@ bool ConquestReplica::unfitGear(std::size_t ship, int slot, int what) {
     return send(cmd::UnfitGear{ship, slot, what});
 }
 
+bool ConquestReplica::buyModSlot(std::size_t ship, int slot) { return send(cmd::BuyModSlot{ship, slot}); }
+
 bool ConquestReplica::buyItems(std::size_t stockIndex, unsigned count) { return send(cmd::BuyItems{stockIndex, count}); }
 
 bool ConquestReplica::sellItems(std::size_t inventoryIndex, unsigned count) { return send(cmd::SellItems{inventoryIndex, count}); }

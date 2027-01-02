@@ -121,6 +121,15 @@ public:
     float weaponEnergyDelay() const { return m_weaponEnergyDelay; }
     bool hasFiniteWeaponEnergy() const { return m_weaponEnergyCapacity > 0; }
     bool consumeWeaponEnergy(float amount);
+    // Field Shunt: the shield pays for the energy of a shot, down to breaking; false without a working shield.
+    bool canShuntShield() const;
+    bool shuntShield(float energy);
+    // Hits of disrupting warheads (gear::disruption): drained weapon energy, and engines that are off for a moment.
+    void drainWeaponEnergy(float amount);
+    void scrambleEngines(float disruption);
+    bool enginesScrambled() const { return m_scrambled > 0; }
+    // The voxel nearest to the point (world space) of the kind a seeker mod looks for.
+    std::optional<glm::ivec3> nearestModule(gear::Mod seeker, const glm::vec3& from) const;
     float effectiveGunEnergyCost(float amount) const;
     void setWeaponEnergyUpgradeBonuses(float regenerationMultiplier, float shieldedDiscount);
     void refillWeaponEnergy();
@@ -228,6 +237,7 @@ protected:
     gear::ReactorModifier m_reactorRisk;
     std::uint32_t m_reactorSeed = 0, m_reactorRolls = 0;
     float m_fightSeconds = 0, m_blackoutRemaining = 0;
+    float m_scrambled = 0, m_scrambleImmunity = 0;
 
 
     virtual void updateObserver();

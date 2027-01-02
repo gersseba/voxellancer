@@ -106,7 +106,9 @@ const ThrusterTier& thrusterTier(std::uint8_t tier);
 struct Gear {
     std::uint8_t mk = 1;
     std::uint8_t mod = 0;   // gear::Mod
-    bool operator==(const Gear& other) const { return mk == other.mk && mod == other.mod; }
+    // Guns take a mod only once their single mod slot is bought; it stays with the gun.
+    bool modSlot = false;
+    bool operator==(const Gear& other) const { return mk == other.mk && mod == other.mod && modSlot == other.modSlot; }
 };
 
 struct OwnedShip {
@@ -135,6 +137,8 @@ struct OwnedShip {
     std::vector<HeldStation> held;
     // The rocket launcher mount (Mk 0 = none) and its rockets in firing order.
     std::uint8_t launcher = 0;
+    std::uint8_t launcherMod = 0;   // gear::Mod; like a gun's it needs the mod slot
+    bool launcherModSlot = false;
     std::vector<rockets::Stack> rocketStock;
 
     Gear weaponGearAt(std::size_t slot) const { return slot < weaponGear.size() ? weaponGear[slot] : Gear(); }
@@ -192,6 +196,10 @@ unsigned voxelsFor(std::uint8_t hull, gear::ModSlot slot);
 unsigned rocketCapacity(const OwnedShip& ship);
 unsigned rocketsUsed(const OwnedShip& ship);
 std::string whyNotLauncher(const OwnedShip& ship, unsigned mk);
+// Why the fitted launcher does not take a mod, or an empty string.
+std::string whyNotLauncherMod(const OwnedShip& ship, unsigned mod);
+// What the mod slot of a gun or launcher of this price costs: it follows the Mk with the price.
+std::uint32_t modSlotPrice(std::uint32_t hostPrice);
 // Gives an enemy ship the rocket loadout of its archetype (a launcher and a fixed number of rockets).
 void armEnemy(OwnedShip& ship);
 // Reactor supply against the draw of guns and shield. Ratio < 1 slows the energy regeneration (never below 0.4).

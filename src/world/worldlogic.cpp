@@ -29,7 +29,8 @@ namespace {
 WorldLogic::WorldLogic(World &world):
     m_world(world),
     m_mover(world),
-    m_damager(world)
+    m_damager(world),
+    m_afflictions(world)
 {
 
 }
@@ -76,6 +77,8 @@ void WorldLogic::update(float deltaSecs) {
         m_queuedDestructions.clear();
         processDamageImpacts(std::move(impacts));
         m_mover.applyShieldHullImpacts();
+        // On its own: a voxel must not be in one list of impacts twice.
+        processDamageImpacts(m_afflictions.update(deltaSecs));
         m_mover.moveProfiledProjectiles(deltaSecs);
     }
 

@@ -163,6 +163,11 @@ void SplitRocket::spawnChildren() {
 
             setChildSpeed(child, launchOrientation, random);
 
+            if (auto* projectile = dynamic_cast<Projectile*>(child)) {
+                projectile->mod = mod;
+                projectile->disruption = disruption / m_childrenCount;
+            }
+
             if (child->objectType() == WorldObjectType::Rocket) {
                 static_cast<Rocket*>(child)->setCreator(m_creator);
                 child->setWarheadDamage(childWarhead);

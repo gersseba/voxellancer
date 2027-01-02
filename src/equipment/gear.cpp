@@ -30,7 +30,31 @@ namespace {
         {Mod::HardlightShield, "hardlight", "HARDLIGHT", ModSlot::Shield,
             "+30% capacity", "recharge delay doubled", 700},
         {Mod::SprintShield, "sprint", "SPRINT", ModSlot::Shield,
-            "2x regeneration", "-30% capacity", 600}}};
+            "2x regeneration", "-30% capacity", 600},
+        {Mod::FieldShunt, "fieldshunt", "FIELD SHUNT", ModSlot::Weapon,
+            "fires from the shield when the reactor is empty", "1.5 shield per energy, can break your shield", 900},
+        {Mod::LongBurn, "longburn", "LONG BURN", ModSlot::Weapon,
+            "damage rises to 1.5x at maximum range", "0.6x damage up close", 600},
+        {Mod::FlashBurn, "flashburn", "FLASH BURN", ModSlot::Weapon,
+            "1.5x damage up close", "falls to 0.6x at maximum range", 600},
+        {Mod::Painter, "painter", "PAINTER", ModSlot::Weapon,
+            "marks voxels: painter guns deal 1.5x to them", "-20% damage to unmarked voxels", 900},
+        {Mod::Corrosive, "corrosive", "CORROSIVE", ModSlot::Weapon,
+            "hit voxels take 60% more damage over 4 s", "-50% shield damage", 800},
+        {Mod::BurrowFuse, "burrowfuse", "BURROW FUSE", ModSlot::Launcher,
+            "rockets explode inside the hull", "no effect on shields", 900},
+        {Mod::IonWarhead, "ionwarhead", "ION WARHEAD", ModSlot::Launcher,
+            "hull hits drain weapon energy", "no hull damage", 800},
+        {Mod::DriveScrambler, "drivescrambler", "DRIVE SCRAMBLER", ModSlot::Launcher,
+            "hull hits cut the engines for up to 3 s", "no hull damage, 6 s immunity afterwards", 1000},
+        {Mod::GunSeeker, "gunseeker", "GUN SEEKER", ModSlot::Launcher,
+            "homing rockets steer for guns", "-25% rocket damage", 600},
+        {Mod::ReactorSeeker, "reactorseeker", "REACTOR SEEKER", ModSlot::Launcher,
+            "homing rockets steer for energy cores", "-25% rocket damage", 600},
+        {Mod::ShieldSeeker, "shieldseeker", "SHIELD SEEKER", ModSlot::Launcher,
+            "homing rockets steer for shield generators", "-25% rocket damage", 600},
+        {Mod::DriveSeeker, "driveseeker", "DRIVE SEEKER", ModSlot::Launcher,
+            "homing rockets steer for thrusters", "-25% rocket damage", 600}}};
 
     std::uint32_t mix(std::uint32_t x) {
         x ^= x >> 16; x *= 0x7feb352dU;
@@ -86,7 +110,9 @@ std::uint32_t price(std::uint32_t base, unsigned mk) {
 unsigned modTier(Mod mod) {
     switch (mod) {
     case Mod::Redline: case Mod::GamblersCore: return 3;
-    case Mod::Overcharge: case Mod::HairTrigger: case Mod::SurgeCore: case Mod::HardlightShield: return 2;
+    case Mod::Overcharge: case Mod::HairTrigger: case Mod::SurgeCore: case Mod::HardlightShield:
+    case Mod::FieldShunt: case Mod::Painter: case Mod::Corrosive: case Mod::BurrowFuse: case Mod::IonWarhead:
+    case Mod::DriveScrambler: return 2;
     default: return 1;
     }
 }
@@ -117,9 +143,24 @@ ShotModifier shotModifier(Mod mod, const ShotState& state) {
     case Mod::HollowPoint: m.hull = 1.5f; m.shield = 0.1f; break;
     case Mod::BreakerRound: m.shield = 1.8f; m.hull = 0.6f; break;
     case Mod::HairTrigger: m.cooldown = 1.0f / 1.4f; m.energy = 1.2f; m.scatter = 3.0f; break;
+    case Mod::Painter: m.hull = PaintBase; break;
+    case Mod::Corrosive: m.shield = 0.5f; break;
     default: break;
     }
     return m;
+}
+
+float rangeDamage(Mod mod, float fraction) {
+    fraction = std::clamp(fraction, 0.0f, 1.0f);
+    if (mod == Mod::LongBurn) return 0.6f + 0.9f * fraction;
+    if (mod == Mod::FlashBurn) return 1.5f - 0.9f * fraction;
+    return 1.0f;
+}
+
+float disruption(float warheadDamage) { return 2.0f * std::sqrt(std::max(0.0f, warheadDamage)); }
+
+float scrambleSeconds(float disruption, std::size_t voxels) {
+    return std::clamp(0.8f * disruption / std::sqrt(static_cast<float>(std::max<std::size_t>(voxels, 1))), 0.3f, 3.0f);
 }
 
 ReactorModifier reactorModifier(Mod mod) {

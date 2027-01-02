@@ -62,6 +62,7 @@ ShipLoadout toLoadout(const OwnedShip& owned) {
 
     if (owned.launcher) {
         rockets::Bay bay(owned.launcher, std::max(rocketCapacity(owned), rocketsUsed(owned)));
+        bay.setMod(static_cast<gear::Mod>(owned.launcherMod));
         for (const auto& stack : owned.rocketStock) bay.add(stack.type, stack.count);
         loadout.rocketBay = bay;
     }

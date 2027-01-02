@@ -256,9 +256,10 @@ public:
         // Shields, reactors and thrusters come as parts for one voxel each, and rockets one by one: a stack of
         // `voxels` of them. Stacks of the same kind, id and Mk merge.
         std::uint16_t voxels = ReferenceVoxels;
+        bool modSlot = false;   // a gun or launcher whose mod slot was bought
         bool stacks() const { return kind == Shield || kind == Reactor || kind == Thruster || kind == Rocket; }
         bool operator==(const Item& other) const {
-            return kind == other.kind && id == other.id && mk == other.mk && voxels == other.voxels;
+            return kind == other.kind && id == other.id && mk == other.mk && voxels == other.voxels && modSlot == other.modSlot;
         }
     };
     // Gear sized to a hull: the item for its shield, reactor or thruster voxels (other gear is unchanged).
@@ -296,6 +297,10 @@ public:
     virtual bool fitGear(std::size_t ship, int slot, std::size_t inventoryIndex);
     // Takes gear (what 0) or its mod (what 1) off a slot into the inventory; a reactor cannot be removed.
     virtual bool unfitGear(std::size_t ship, int slot, int what);
+    // Every gun and launcher has room for one mod, but the slot has to be bought first. The price of the one in a
+    // hardpoint or LauncherSlot; 0 if there is none to buy (nothing fitted, bought already, too low a Mk for mods).
+    std::uint32_t modSlotPriceOf(const OwnedShip& ship, int slot) const;
+    virtual bool buyModSlot(std::size_t ship, int slot);
 
     // The bar: people looking for work. The list rotates every two years and differs by station; it
     // also holds crew rescued from wrecks (they ask for no fee).
@@ -443,6 +448,7 @@ protected:
     bool run(const cmd::RansomCaptives&);
     bool run(const cmd::FitGear&);
     bool run(const cmd::UnfitGear&);
+    bool run(const cmd::BuyModSlot&);
     bool run(const cmd::BuyItems&);
     bool run(const cmd::SellItems&);
     bool run(const cmd::AssignParts&);

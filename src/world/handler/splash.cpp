@@ -24,6 +24,18 @@ namespace {
     }
 }
 
+void burrow(const WorldObject& target, Params& params, float depth) {
+    if (glm::length(params.direction) <= 1e-6f) return;
+    const glm::vec3 axis = glm::normalize(glm::inverse(target.transform().orientation()) * params.direction);
+    const glm::vec3 start(params.hitCell);
+    const auto& voxels = target.voxelMap();
+    for (float step = 0.5f; step <= depth; step += 0.5f) {
+        const glm::ivec3 cell(glm::round(start + axis * step));
+        if (voxels.find(cell) != voxels.end()) params.hitCell = cell;
+    }
+    params.point = target.transform().applyTo(glm::vec3(params.hitCell));
+}
+
 float normalization(float radius, float coneDegrees) {
     radius = std::min(std::max(radius, 0.0f), MaxRadius);
     const float reach = radius + 1.0f;

@@ -104,11 +104,11 @@ namespace {
     using Item = ConquestSession::Item;
     std::string itemName(const Item& item) {
         switch (item.kind) {
-        case Item::Weapon: return weaponName(item.id) + " " + mk(item.mk);
+        case Item::Weapon: return weaponName(item.id) + " " + mk(item.mk) + (item.modSlot ? " + MOD SLOT" : "");
         case Item::Shield: return std::string(catalogShield(item.id).name) + " " + mk(item.mk);
         case Item::Reactor: return std::string(energyTier(item.id).name) + " REACTOR " + mk(item.mk);
         case Item::Thruster: return std::string(thrusterTier(item.id).name) + " THRUSTERS " + mk(item.mk);
-        case Item::Launcher: return "ROCKET LAUNCHER " + mk(item.mk);
+        case Item::Launcher: return "ROCKET LAUNCHER " + mk(item.mk) + (item.modSlot ? " + MOD SLOT" : "");
         case Item::Rocket: return rockets::type(item.id).name;
         default: return "MOD: " + modName(item.id);
         }
@@ -333,7 +333,8 @@ bool ConquestStation::fitsItem(const ConquestSession& session, const OwnedShip& 
     if (slot == ConquestSession::ThrusterSlot)
         return item.kind == Item::Thruster && whyNotThruster(ship, item.mk).empty() && item.voxels >= hullInfo(ship.hull).engineVoxels;
     if (slot == ConquestSession::LauncherSlot)
-        return item.kind == Item::Launcher && whyNotLauncher(ship, item.mk).empty();
+        return item.kind == Item::Launcher ? whyNotLauncher(ship, item.mk).empty() :
+            item.kind == Item::Mod && whyNotLauncherMod(ship, item.id).empty();
     return false;
 }
 
@@ -353,6 +354,16 @@ namespace {
     }
 
     std::string percent(float value) { return std::to_string(static_cast<int>(std::lround(value * 100))) + "%"; }
+
+    std::string upper(std::string value) {
+        std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+        return value;
+    }
+
+    // What a mod costs the one who fits it; empty for other items.
+    std::string drawback(const Item& item) {
+        return item.kind == Item::Mod ? upper(gear::modInfo(static_cast<gear::Mod>(item.id)).drawback) : std::string();
+    }
 
     std::string itemDetail(const Item& item) {
         switch (item.kind) {
@@ -380,12 +391,16 @@ namespace {
             return "DMG " + std::to_string(static_cast<int>(rocket.damage)) + "  RNG " + std::to_string(static_cast<int>(rocket.range)) +
                 "  TAKES " + std::to_string(rocket.size) + " OF " + std::to_string(rockets::LauncherCapacity);
         }
-        default: return gear::modInfo(static_cast<gear::Mod>(item.id)).effect;
+        default: {
+            const auto& mod = gear::modInfo(static_cast<gear::Mod>(item.id));
+            return std::string(mod.slot == gear::ModSlot::Launcher ? "LAUNCHER: " : "") + upper(mod.effect);
+        }
         }
     }
 
     std::string wareKey(const Item& item) {
-        return "g:" + std::to_string(item.kind) + ":" + std::to_string(item.id) + ":" + std::to_string(item.mk);
+        return "g:" + std::to_string(item.kind) + ":" + std::to_string(item.id) + ":" + std::to_string(item.mk) +
+            (item.modSlot ? "+" : "");
     }
 }
 
@@ -618,10 +633,14 @@ void ConquestStation::drawMarket(ConquestSession& session) {
                 detail = itemDetail(ware.item);
             }
             detail += (detail.empty() ? "" : "  ") + spaces(ware.space) + " SPACE";
-            const float indent = ware.type == Ware::Gear ? 0.044f : 0.0f;
+            const bool mod = ware.type == Ware::Gear && ware.item.kind == Item::Mod;
+            const float indent = ware.type == Ware::Gear && !mod ? 0.044f : 0.0f;
             if (ware.type == Ware::Gear) icon(ware.item, {left + 0.012f, y + 0.002f}, 0.038f);
-            text(name, {left + 0.016f + indent, y + 0.005f}, 0.015f, color, 0.24f - indent);
-            text(detail, {left + 0.016f + indent, y + 0.026f}, 0.0105f, Muted, 0.28f - indent);
+            text(name, {left + 0.016f + indent, y + (mod ? 0.0f : 0.005f)}, 0.015f, color, 0.24f - indent);
+            if (mod) {
+                text(itemDetail(ware.item), {left + 0.016f, y + 0.021f}, 0.0105f, Muted, 0.28f);
+                text(drawback(ware.item), {left + 0.016f, y + 0.0325f}, 0.0105f, Warn, 0.28f);
+            } else text(detail, {left + 0.016f + indent, y + 0.026f}, 0.0105f, Muted, 0.28f - indent);
             text(vendor && ware.unlimited ? "-" : "x" + std::to_string(held), {left + 0.30f, y + 0.005f}, 0.015f,
                 held || vendor ? White : Muted, 0.07f);
             if (moved != 0) {
@@ -785,6 +804,18 @@ void ConquestStation::drawSlotDetail(ConquestSession& session, const OwnedShip& 
         button({Left + Width - 0.145f, 0.248f, 0.135f, 0.036f}, "REMOVE FIT", enabled,
             [this](ConquestSession& s) { s.unfitGear(m_ship, m_slot, 0); m_assign.clear(); });
     };
+    // Under the heading: what a gun or launcher still needs for a mod, or the way to take its mod off.
+    const auto modButton = [&](std::uint8_t mod, bool open) {
+        const glm::vec4 bounds{Left + Width - 0.205f, 0.291f, 0.195f, 0.034f};
+        const auto slotPrice = session.modSlotPriceOf(ship, m_slot);
+        if (mod)
+            button(bounds, "REMOVE MOD", true, [this](ConquestSession& s) { s.unfitGear(m_ship, m_slot, 1); m_assign.clear(); });
+        else if (slotPrice)
+            button(bounds, session.virtualBase() ? std::string("ADD MOD SLOT") : "MOD SLOT " + std::to_string(slotPrice) + " CR", true,
+                [this](ConquestSession& s) { s.buyModSlot(m_ship, m_slot); m_assign.clear(); });
+        else
+            text(open ? "MOD SLOT FREE" : "MODS NEED MK III", {bounds.x + 0.008f, 0.305f}, 0.012f, open ? Accent : Muted, bounds.z);
+    };
     std::vector<std::size_t> shown;
     const auto windowed = [&](float rowHeight, const std::function<void(std::size_t, float)>& draw) {
         const std::size_t rows = static_cast<std::size_t>((Bottom - Top) / rowHeight);
@@ -806,16 +837,18 @@ void ConquestStation::drawSlotDetail(ConquestSession& session, const OwnedShip& 
         heading("MOUNT " + std::to_string(slot + 1) + ": " + (weapon ? weaponName(weapon) + " " + mk(fitted.mk) : "EMPTY"),
             (fitted.mod ? "MOD " + modName(fitted.mod) + "   " : std::string()) + "GUNS UP TO " + mk(info.weapon.high) + " ON THIS HULL");
         remove(weapon != 0);
+        if (weapon) modButton(fitted.mod, fitted.modSlot);
         for (std::size_t i = 0; i < inventory.size(); ++i)
             if (fitsItem(session, ship, m_slot, inventory[i])) shown.push_back(i);
-        text("GUNS AND MODS THAT FIT", {Left + 0.014f, 0.305f}, 0.012f, Muted, 0.3f);
+        text("GUNS AND MODS THAT FIT", {Left + 0.014f, 0.305f}, 0.012f, Muted, 0.17f);
         if (shown.empty()) text("NO SPARE GUN FITS. BUY ONE ON THE TRADE TAB.", {Left + 0.014f, Top + 0.01f}, 0.013f, Warn, Width - 0.03f);
         windowed(0.056f, [&](std::size_t i, float rowY) {
             const glm::vec4 bounds{Left + 0.008f, rowY, Width - 0.016f, 0.052f};
             row(bounds, false, [this, shipIndex, slotId = m_slot, i](ConquestSession& s) { s.fitGear(shipIndex, slotId, i); m_assign.clear(); });
             icon(inventory[i], {bounds.x + 0.006f, rowY + 0.004f}, 0.044f);
-            text(itemName(inventory[i]), {bounds.x + 0.056f, rowY + 0.006f}, 0.015f, White, 0.26f);
-            text(itemDetail(inventory[i]), {bounds.x + 0.056f, rowY + 0.029f}, 0.0105f, Muted, 0.26f);
+            text(itemName(inventory[i]), {bounds.x + 0.056f, rowY + 0.003f}, 0.015f, White, 0.26f);
+            text(itemDetail(inventory[i]), {bounds.x + 0.056f, rowY + 0.025f}, 0.0105f, Muted, 0.27f);
+            text(drawback(inventory[i]), {bounds.x + 0.056f, rowY + 0.037f}, 0.0105f, Warn, 0.27f);
             text("FIT", {bounds.x + bounds.z - 0.045f, rowY + 0.016f}, 0.015f, Accent, 0.04f);
         });
         return;
@@ -824,9 +857,10 @@ void ConquestStation::drawSlotDetail(ConquestSession& session, const OwnedShip& 
     if (m_slot == ConquestSession::LauncherSlot) {
         const unsigned capacity = rocketCapacity(ship), used = rocketsUsed(ship);
         heading(ship.launcher ? "ROCKET LAUNCHER " + mk(ship.launcher) : "NO ROCKET LAUNCHER",
-            ship.launcher ? "BAY " + std::to_string(used) + " / " + std::to_string(capacity) + " SPACES. BARRAGE ROCKETS TAKE 1, THE STRONGEST 5." :
+            ship.launcher ? (ship.launcherMod ? "MOD " + modName(ship.launcherMod) + "   " : std::string()) + "BAY " + std::to_string(used) + " / " + std::to_string(capacity) + (ship.launcherMod ? " SPACES" : " SPACES, 1 TO 5 PER ROCKET") :
                 "FIT A LAUNCHER FROM YOUR HOLD TO CARRY ROCKETS.", ship.launcher ? Accent : Warn);
         remove(ship.launcher != 0);
+        if (ship.launcher) modButton(ship.launcherMod, ship.launcherModSlot);
         if (!ship.launcher) {
             for (std::size_t i = 0; i < inventory.size(); ++i)
                 if (inventory[i].kind == Item::Launcher) shown.push_back(i);
@@ -858,17 +892,26 @@ void ConquestStation::drawSlotDetail(ConquestSession& session, const OwnedShip& 
         }
         if (ship.rocketStock.empty()) text("EMPTY", {Left + 0.014f, bay + 0.004f}, 0.013f, Muted, 0.2f);
         for (std::size_t i = 0; i < inventory.size(); ++i)
-            if (inventory[i].kind == Item::Rocket) shown.push_back(i);
-        text("ROCKETS IN THE HOLD", {Left + 0.014f, 0.465f}, 0.012f, Muted, 0.3f);
+            if (inventory[i].kind == Item::Rocket || (inventory[i].kind == Item::Mod && fitsItem(session, ship, m_slot, inventory[i])))
+                shown.push_back(i);
+        text("ROCKETS AND MODS IN THE HOLD", {Left + 0.014f, 0.465f}, 0.012f, Muted, 0.3f);
         if (shown.empty()) text("NO ROCKETS. BUY SOME ON THE TRADE TAB.", {Left + 0.014f, 0.495f}, 0.013f, Warn, Width - 0.03f);
         const unsigned free = capacity - std::min(capacity, used);
         const std::size_t rows = static_cast<std::size_t>((Bottom - 0.49f) / 0.075f);
         m_listScroll = std::min(m_listScroll, shown.size() > rows ? shown.size() - rows : 0);
         for (std::size_t n = 0; n < rows && m_listScroll + n < shown.size(); ++n) {
             const auto i = shown[m_listScroll + n];
-            const auto& rocket = rockets::type(inventory[i].id);
             const float rowY = 0.49f + n * 0.075f;
             rectangle({Left + 0.008f, rowY, Width - 0.016f, 0.07f}, glm::vec3(0.055f, 0.105f, 0.15f), 0.7f);
+            if (inventory[i].kind == Item::Mod) {
+                text(itemName(inventory[i]), {Left + 0.018f, rowY + 0.005f}, 0.014f, White, 0.3f);
+                text(itemDetail(inventory[i]), {Left + 0.018f, rowY + 0.025f}, 0.0105f, Muted, 0.36f);
+                text(drawback(inventory[i]), {Left + 0.018f, rowY + 0.042f}, 0.0105f, Warn, 0.245f);
+                button({Left + 0.27f, rowY + 0.038f, 0.11f, 0.028f}, "FIT", true,
+                    [this, shipIndex, i](ConquestSession& s) { s.fitGear(shipIndex, ConquestSession::LauncherSlot, i); m_assign.clear(); });
+                continue;
+            }
+            const auto& rocket = rockets::type(inventory[i].id);
             icon(inventory[i], {Left + Width - 0.064f, rowY + 0.004f}, 0.036f);
             text(itemName(inventory[i]) + "  x" + std::to_string(inventory[i].voxels), {Left + 0.018f, rowY + 0.005f}, 0.014f, White, 0.3f);
             text(itemDetail(inventory[i]), {Left + 0.018f, rowY + 0.022f}, 0.0105f, rockets::fires(ship.launcher, rocket) ? Muted : Warn, 0.36f);

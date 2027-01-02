@@ -282,11 +282,14 @@ namespace {
         using gear::Mod;
         static const std::vector<Family> families{
             {faction::Federation, {"pulselaser", "pulselasermk2", "kineticrailgun", "disruptor"}, {"thinshield", "thinshieldmk2", "fluxshield"},
-                {Mod::Overcharge, Mod::ColdStart, Mod::CapacitorBank, Mod::HardlightShield}},
+                {Mod::Overcharge, Mod::ColdStart, Mod::CapacitorBank, Mod::HardlightShield, Mod::LongBurn, Mod::Painter,
+                    Mod::IonWarhead, Mod::ReactorSeeker, Mod::ShieldSeeker}},
             {faction::Alliance, {"heavyautocannon", "pulselaser", "plasmamortar", "barrage"}, {"bulwarkshield", "thinshieldmk2"},
-                {Mod::BreakerRound, Mod::HollowPoint, Mod::SurgeCore, Mod::HardlightShield}},
+                {Mod::BreakerRound, Mod::HollowPoint, Mod::SurgeCore, Mod::HardlightShield, Mod::LongBurn, Mod::Painter,
+                    Mod::BurrowFuse, Mod::GunSeeker}},
             {faction::Outlaws, {"scattercannon", "pulselaser", "heavyautocannon", "plasmamortar", "barrage", "disruptor"}, {"thinshield", "fluxshield"},
-                {Mod::Redline, Mod::HairTrigger, Mod::GamblersCore, Mod::SprintShield, Mod::Overcharge}}};
+                {Mod::Redline, Mod::HairTrigger, Mod::GamblersCore, Mod::SprintShield, Mod::Overcharge, Mod::FieldShunt,
+                    Mod::FlashBurn, Mod::Corrosive, Mod::DriveScrambler, Mod::DriveSeeker}}};
         for (const auto& family : families)
             if (family.faction == major) return family;
         return families.front();
@@ -295,11 +298,11 @@ namespace {
     std::uint32_t itemValue(const ConquestSession::Item& item) {
         using Item = ConquestSession::Item;
         switch (item.kind) {
-        case Item::Weapon: return weaponPriceOf(item.id, item.mk);
+        case Item::Weapon: return weaponPriceOf(item.id, item.mk) + (item.modSlot ? modSlotPrice(weaponPriceOf(item.id, item.mk)) : 0);
         case Item::Shield: return shieldPriceOf(item.id, item.mk, item.voxels);
         case Item::Reactor: return reactorPriceOf(item.id, item.mk, item.voxels);
         case Item::Thruster: return thrusterPriceOf(item.id, item.mk, item.voxels);
-        case Item::Launcher: return rockets::launcherPrice(item.mk);
+        case Item::Launcher: return rockets::launcherPrice(item.mk) + (item.modSlot ? modSlotPrice(rockets::launcherPrice(item.mk)) : 0);
         case Item::Rocket: return rockets::type(item.id).price * item.voxels;
         default: return gear::modInfo(static_cast<gear::Mod>(item.id)).price;
         }
@@ -473,6 +476,19 @@ ConquestSession::Item ConquestSession::sizedFor(Item item, std::uint8_t hull) {
 }
 
 namespace {
+    ConquestSession::Item gunItem(std::uint8_t kind, std::uint8_t id, std::uint8_t mk, bool modSlot) {
+        ConquestSession::Item item{kind, id, mk};
+        item.modSlot = modSlot;
+        return item;
+    }
+
+    // A tuned mod is work for a shipyard or a military base.
+    bool canFitMod(std::uint8_t mod, const Node* base) {
+        return gear::modTier(static_cast<gear::Mod>(mod)) < 2 ||
+            (base && (base->base == BaseType::Yard || base->base == BaseType::Military));
+    }
+    constexpr const char* NeedsModSlot = "BUY THE MOD SLOT FIRST";
+
     // Adds an item to the inventory, merging it into a stack of the same part.
     void addItem(std::vector<ConquestSession::Item>& items, ConquestSession::Item item) {
         if (item.stacks())
@@ -509,12 +525,26 @@ bool ConquestSession::fitGear(std::size_t ship, int slot, std::size_t inventoryI
     target.normalize();
     const Item item = m_items[inventoryIndex];
     const bool weaponSlot = slot >= 0 && slot < static_cast<int>(target.weapons.size());
+    if (slot == LauncherSlot && item.kind == Item::Mod) {
+        const std::string problem = whyNotLauncherMod(target, item.id);
+        if (!problem.empty()) return fail(problem.c_str());
+        if (!target.launcherModSlot) return fail(NeedsModSlot);
+        if (!m_virtualBase && !canFitMod(item.id, m_world.node(m_dock))) return fail("ONLY A SHIPYARD OR MILITARY BASE CAN FIT THAT MOD");
+        m_items.erase(m_items.begin() + static_cast<std::ptrdiff_t>(inventoryIndex));
+        if (target.launcherMod) m_items.push_back({Item::Mod, target.launcherMod, 1});
+        target.launcherMod = item.id;
+        m_message = "FITTED";
+        return true;
+    }
     if (slot == LauncherSlot) {
         if (item.kind != Item::Launcher) return fail("THAT IS NOT A ROCKET LAUNCHER");
         const std::string problem = whyNotLauncher(target, item.mk);
         if (!problem.empty()) return fail(problem.c_str());
-        if (target.launcher) m_items.push_back({Item::Launcher, 0, target.launcher});
+        if (target.launcher) m_items.push_back(gunItem(Item::Launcher, 0, target.launcher, target.launcherModSlot));
+        if (target.launcherMod) m_items.push_back({Item::Mod, target.launcherMod, 1});
         target.launcher = item.mk;
+        target.launcherMod = 0;
+        target.launcherModSlot = item.modSlot;
         m_items.erase(m_items.begin() + static_cast<std::ptrdiff_t>(inventoryIndex));
         m_message = "FITTED";
         return true;
@@ -523,9 +553,6 @@ bool ConquestSession::fitGear(std::size_t ship, int slot, std::size_t inventoryI
 
     // The part that gets replaced goes back to the armoury, made for the ship it came from.
     std::vector<Item> returned;
-    const auto giveBack = [&returned, &target](std::uint8_t kind, std::uint8_t id, std::uint8_t mk) {
-        if (id || kind == Item::Reactor || kind == Item::Thruster) returned.push_back(sizedFor({kind, id, mk}, target.hull));
-    };
     // A refit of a whole slot returns its parts as they were mixed.
     const auto giveBackMix = [&returned, &target](std::uint8_t kind, std::uint8_t id, gear::ModSlot slotKind) {
         const auto mix = partMix(target, slotKind);
@@ -545,24 +572,25 @@ bool ConquestSession::fitGear(std::size_t ship, int slot, std::size_t inventoryI
         const auto slotKind = weaponSlot ? gear::ModSlot::Weapon : slot == ShieldSlot ? gear::ModSlot::Shield : gear::ModSlot::Reactor;
         if (slot == ThrusterSlot || !gear::validMod(item.id) || gear::modInfo(static_cast<gear::Mod>(item.id)).slot != slotKind)
             return fail("THAT MOD DOES NOT FIT THIS SLOT");
-        const auto* here = m_world.node(m_dock);
-        if (gear::modTier(static_cast<gear::Mod>(item.id)) >= 2 && !(here && (here->base == BaseType::Yard || here->base == BaseType::Military)))
+        if (!m_virtualBase && !canFitMod(item.id, m_world.node(m_dock)))
             return fail("ONLY A SHIPYARD OR MILITARY BASE CAN FIT THAT MOD");
         Gear& g = weaponSlot ? target.weaponGear[slot] : slot == ShieldSlot ? target.shieldGear : target.energyGear;
         if (weaponSlot && !target.weapons[slot]) return fail("FIT A WEAPON FIRST");
         why = weaponSlot ? whyNotWeapon(target, static_cast<std::size_t>(slot), target.weapons[slot], g.mk, item.id) :
             slot == ShieldSlot ? whyNotShield(target, g.mk, item.id) : whyNotReactor(target, g.mk, item.id);
         if (!why.empty()) return fail(why.c_str());
+        if (weaponSlot && !g.modSlot) return fail(NeedsModSlot);
         giveBackMod(g.mod);
         g.mod = item.id;
     } else if (weaponSlot) {
         if (item.kind != Item::Weapon) return fail("THAT IS NOT A WEAPON");
         why = whyNotWeapon(target, slot, item.id, item.mk, 0);
         if (!why.empty()) return fail(why.c_str());
-        giveBack(Item::Weapon, target.weapons[slot], target.weaponGear[slot].mk);
+        if (target.weapons[slot])
+            returned.push_back(gunItem(Item::Weapon, target.weapons[slot], target.weaponGear[slot].mk, target.weaponGear[slot].modSlot));
         giveBackMod(target.weaponGear[slot].mod);
         target.weapons[slot] = item.id;
-        target.weaponGear[slot] = Gear{item.mk, 0};
+        target.weaponGear[slot] = Gear{item.mk, 0, item.modSlot};
     } else if (slot == ShieldSlot) {
         if (item.kind != Item::Shield) return fail("THAT IS NOT A SHIELD");
         why = whyNotShield(target, item.mk, 0);
@@ -726,15 +754,51 @@ bool ConquestSession::unloadRockets(std::size_t ship, std::size_t stack, unsigne
     return true;
 }
 
+std::uint32_t ConquestSession::modSlotPriceOf(const OwnedShip& ship, int slot) const {
+    std::uint32_t host = 0;
+    unsigned mk = 0;
+    if (slot == LauncherSlot && ship.launcher && !ship.launcherModSlot) {
+        mk = ship.launcher;
+        host = rockets::launcherPrice(mk);
+    } else if (slot >= 0 && slot < static_cast<int>(ship.weapons.size()) && ship.weapons[slot] && !ship.weaponGearAt(slot).modSlot) {
+        mk = ship.weaponGearAt(slot).mk;
+        host = weaponPriceOf(ship.weapons[slot], mk);
+    }
+    // Rarer mods ask for more, but none works below this.
+    if (mk < gear::modMinMk(gear::Mod::HollowPoint)) return 0;
+    return std::max(1u, static_cast<unsigned>(std::lround(modSlotPrice(host) * priceFactor(true))));
+}
+
+bool ConquestSession::buyModSlot(std::size_t ship, int slot) {
+    if (m_mode != Mode::Docked || ship >= m_ships.size()) return false;
+    auto& target = m_ships[ship];
+    target.normalize();
+    const auto price = modSlotPriceOf(target, slot);
+    if (price == 0) return fail("NO MOD SLOT TO BUY HERE: IT TAKES A GUN OR LAUNCHER OF MK III OR BETTER");
+    if (!pay(price)) return false;
+    (slot == LauncherSlot ? target.launcherModSlot : target.weaponGear[static_cast<std::size_t>(slot)].modSlot) = true;
+    m_message = "MOD SLOT BOUGHT";
+    return true;
+}
+
 bool ConquestSession::unfitGear(std::size_t ship, int slot, int what) {
     if (m_mode != Mode::Docked || ship >= m_ships.size()) return false;
     auto& target = m_ships[ship];
     target.normalize();
     if (slot == LauncherSlot) {
         if (!target.launcher) return false;
+        if (what == 1) {
+            if (!target.launcherMod) return false;
+            m_items.push_back({Item::Mod, target.launcherMod, 1});
+            target.launcherMod = 0;
+            m_message = "MOD REMOVED";
+            return true;
+        }
         if (!target.rocketStock.empty()) return fail("SELL OR USE THE ROCKETS FIRST");
-        m_items.push_back({Item::Launcher, 0, target.launcher});
-        target.launcher = 0;
+        m_items.push_back(gunItem(Item::Launcher, 0, target.launcher, target.launcherModSlot));
+        if (target.launcherMod) m_items.push_back({Item::Mod, target.launcherMod, 1});
+        target.launcher = target.launcherMod = 0;
+        target.launcherModSlot = false;
         m_message = "GEAR REMOVED";
         return true;
     }
@@ -752,7 +816,7 @@ bool ConquestSession::unfitGear(std::size_t ship, int slot, int what) {
     if (slot == ReactorSlot) return fail("A SHIP NEEDS A REACTOR: FIT ANOTHER ONE");
     if (weaponSlot) {
         if (!target.weapons[slot]) return false;
-        m_items.push_back({Item::Weapon, target.weapons[slot], g.mk});
+        m_items.push_back(gunItem(Item::Weapon, target.weapons[slot], g.mk, g.modSlot));
         target.weapons[slot] = 0;
     } else {
         if (!target.shield) return false;

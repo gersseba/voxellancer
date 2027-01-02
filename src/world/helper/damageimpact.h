@@ -14,6 +14,9 @@ public:
     // A splash impact already spread its damage, so its dead voxels do not forward any leftover.
     bool noForward() const { return m_noForward; }
     void setNoForward() { m_noForward = true; }
+    // Damage over time is no new hit: it neither holds up a broken shield nor triggers what reacts to hits.
+    bool lingering() const { return m_lingering; }
+    void setLingering() { m_lingering = true; }
 
     WorldObject* worldObject();
     const WorldObject* worldObject() const;
@@ -39,6 +42,7 @@ protected:
     float m_fieldOfDamage;
     bool m_resolvedProjectile;
     bool m_noForward = false;
+    bool m_lingering = false;
 
     void makeUniform();
 };

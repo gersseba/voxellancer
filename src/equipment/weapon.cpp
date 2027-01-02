@@ -85,7 +85,8 @@ bool Weapon::canFire() {
     const float cost = components.effectiveGunEnergyCost(m_energyCost) *
         m_shot.energy;
     return !components.hasFiniteWeaponEnergy() ||
-        components.weaponEnergy() + 0.00001f >= cost;
+        components.weaponEnergy() + 0.00001f >= cost ||
+        (m_mod == gear::Mod::FieldShunt && components.canShuntShield());
 }
 
 float Weapon::energyCost() const { return m_energyCost; }
@@ -104,7 +105,8 @@ void Weapon::onFired() {
     if (owner) {
         auto& components = owner->components();
         const float cost = components.effectiveGunEnergyCost(m_energyCost) * m_shot.energy;
-        if (!components.consumeWeaponEnergy(cost))
+        if (!components.consumeWeaponEnergy(cost) &&
+            !(m_mod == gear::Mod::FieldShunt && components.shuntShield(cost)))
             throw std::logic_error("Weapon fired without its required energy.");
     }
     m_cooldown += cooldownTime() * m_shot.cooldown;

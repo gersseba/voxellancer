@@ -51,7 +51,7 @@ void Damager::applyDamages(std::list<DamageImpact> &damageImpacts) {
 
         const float incomingDamage = damageImpact.damage();
         if (!damageImpact.resolvedProjectile()) applyShields(damageImpact);
-        if (incomingDamage > 0)
+        if (incomingDamage > 0 && !damageImpact.lingering())
             damageImpact.worldObject()->components().noteShipHit(m_world.deltaSec());
         const float absorbedDamage = incomingDamage - damageImpact.damage();
         if (absorbedDamage > 0.0f && m_world.worldLogic().shieldHitEventReplicationEnabled()) {

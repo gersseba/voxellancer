@@ -16,6 +16,7 @@
 #include "handler/garbagecollector.h"
 #include "handler/wrecker.h"
 #include "handler/impulsor.h"
+#include "handler/voxelafflictions.h"
 #include "handler/voxelhangman.h"
 #include "handler/splitdetector.h"
 #include "helper/effecteventqueue.h"
@@ -63,6 +64,7 @@ public:
     std::vector<voxellancer::protocol::ProjectileImpactEvent> drainProjectileImpactEvents();
 
     DamageForwarder &damageForwarder();
+    VoxelAfflictions& afflictions() { return m_afflictions; }
     // Voxel pairs that collided since the world was created.
     std::uint64_t voxelCollisionPairCount() const { return m_voxelCollisionPairCount; }
 
@@ -84,6 +86,7 @@ protected:
     ImpulseGenerator m_impulseGenerator;
     Impulsor m_impulsor;
     Damager m_damager;
+    VoxelAfflictions m_afflictions;
     DamageForwarder m_damageForwarder;
     DamageImpactGenerator m_damageImpactGenerator;
     SplitDetector m_splitDetector;

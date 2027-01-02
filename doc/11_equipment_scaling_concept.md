@@ -52,6 +52,10 @@ every other tier is computed by a function of `n = tier - 1`:
 * **Mods need a tier** (`gear::modMinMk`): none at Mk I-II, common and uncommon ones
   from Mk III, rare ones (Redline, Gambler's Core) from Mk V. Tiers bring no other
   bonus than their curves. Gear that is replaced by a lower tier gives its mod back.
+* **Mod slots are bought:** every gun and the rocket launcher have room for exactly one
+  mod, but the slot costs half the price of the part at its Mk (`modSlotPrice`), so
+  modding gets dearer with the tier while the mods keep their flat prices. The slot
+  stays with the part when it is removed or sold. Shields and reactors need no slot.
 * **Same item, many tiers:** "Pulse Laser Mk III" is the Pulse Laser family at
   tier 3. `pulselasermk2` (Pulse Repeater) and `thinshieldmk2` (Balanced Shield) remain
   separate families of their own, each with its own six tiers.
@@ -77,6 +81,28 @@ the plume. This is presentation only; the collision size of a shot does not chan
   base energy). Heavy families are simply expensive in energy, so small ships
   can mount them but cannot sustain them.
 * Rockets and bombs use the rocket curves; launcher rules otherwise stay.
+
+### Mods that change behaviour
+Values are in `gear.h`; each effect is a ratio of what the gun or rocket does, so it
+follows the Mk.
+
+| Gun mod | Effect | Price paid |
+|---|---|---|
+| Field Shunt | without the energy for a shot, the shield pays 1.5 points per energy | can break the own shield |
+| Long Burn | damage 0.6x at the muzzle to 1.5x at maximum range | weak up close |
+| Flash Burn | the reverse: 1.5x to 0.6x | weak at range |
+| Painter | marks every voxel it hits for 6 s; any gun with this mod (allies too) deals 1.5x to marked voxels | 0.8x to unmarked ones |
+| Corrosive | hit voxels take another 60% of the damage over 4 s, past a recovered shield | half shield damage |
+
+| Launcher mod | Effect | Price paid |
+|---|---|---|
+| Burrow Fuse | the blast starts up to 4 voxels inside the hull | shields stop it and lose nothing |
+| Ion Warhead | a hull hit drains `2 * sqrt(warhead damage)` weapon energy | no hull damage |
+| Drive Scrambler | a hull hit cuts the engines for 0.3-3 s, shorter on big hulls | no hull damage, 6 s immunity |
+| Gun / Reactor / Shield / Drive Seeker | homing rockets steer for the nearest such voxel | 25% less damage |
+
+Marks and corrosion live in `VoxelAfflictions`. Corrosion is no new hit: it does not
+hold up a broken shield. Warheads that hit a shield take a fifth of it as usual.
 
 ### Shields
 Capacity and regeneration `base * 1.25^n` from the hull's base shield. Recharge

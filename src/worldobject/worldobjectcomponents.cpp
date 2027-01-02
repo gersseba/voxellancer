@@ -21,7 +21,9 @@
 #include "voxel/voxelclusterbounds.h"
 #include "physics/physics.h"
 #include "voxel/specialvoxels/crewvoxel.h"
+#include "voxel/specialvoxels/engineslotvoxel.h"
 #include "voxel/specialvoxels/hardpointvoxel.h"
+#include "utils/cellorder.h"
 #include "worldobject/helper/componentsinfo.h"
 #include "worldobject/helper/hardpointaimhelper.h"
 #include "worldobject/worldobject.h"
@@ -102,8 +104,8 @@ const EngineState& WorldObjectComponents::engineState() const {
 }
 
 void WorldObjectComponents::setEngineState(const EngineState& engineState) {
-    // Nobody is at the helm without a captain: the ship drifts.
-    m_engineState = hasCaptain() ? engineState : EngineState();
+    // Nobody is at the helm without a captain, and scrambled engines do not answer: the ship drifts.
+    m_engineState = hasCaptain() && !enginesScrambled() ? engineState : EngineState();
 
     for (std::shared_ptr<EngineSlot> engineSlot : m_engineSlots) {
         if (engineSlot->engine()) {
@@ -232,16 +234,62 @@ bool WorldObjectComponents::consumeWeaponEnergy(float amount) {
     return true;
 }
 
+bool WorldObjectComponents::canShuntShield() const {
+    return std::any_of(m_shieldSlots.begin(), m_shieldSlots.end(), [](const std::shared_ptr<ShieldSlot>& slot) {
+        return slot && slot->shield() && !slot->shield()->depleted();
+    });
+}
+
+bool WorldObjectComponents::shuntShield(float energy) {
+    if (!canShuntShield()) return false;
+    compensateDamage(energy * gear::ShuntShieldPerEnergy);
+    return true;
+}
+
+void WorldObjectComponents::drainWeaponEnergy(float amount) {
+    m_weaponEnergy = std::max(0.0f, m_weaponEnergy - amount);
+}
+
+void WorldObjectComponents::scrambleEngines(float disruption) {
+    if (m_scrambled > 0 || m_scrambleImmunity > 0 || disruption <= 0) return;
+    m_scrambled = gear::scrambleSeconds(disruption, m_worldObject->voxelCount());
+    setEngineState(EngineState());
+}
+
+std::optional<glm::ivec3> WorldObjectComponents::nearestModule(gear::Mod seeker, const glm::vec3& from) const {
+    const glm::vec3 local = m_worldObject->transform().inverseApplyTo(from);
+    std::optional<glm::ivec3> nearest;
+    float best = 0;
+    const auto consider = [&](const glm::ivec3& cell) {
+        const glm::vec3 offset = glm::vec3(cell) - local;
+        const float distance = glm::dot(offset, offset);
+        if (nearest && (distance > best || (distance == best && !cellLess(cell, *nearest)))) return;
+        nearest = cell;
+        best = distance;
+    };
+    switch (seeker) {
+    case gear::Mod::GunSeeker:
+        for (const auto& hardpoint : m_hardpoints) if (hardpoint->weapon()) consider(hardpoint->voxel()->cell());
+        break;
+    case gear::Mod::ReactorSeeker: for (const auto* voxel : m_energyGenerators) consider(voxel->cell()); break;
+    case gear::Mod::ShieldSeeker: for (const auto* voxel : m_shieldGenerators) consider(voxel->cell()); break;
+    case gear::Mod::DriveSeeker: for (const auto& slot : m_engineSlots) consider(slot->voxel()->cell()); break;
+    default: break;
+    }
+    return nearest;
+}
+
 void WorldObjectComponents::refillWeaponEnergy() {
     m_weaponEnergy = weaponEnergyCapacity();
     m_weaponEnergyRechargeRemaining = 0;
 }
 
 namespace {
-    void spawnBayRocket(WorldObject& owner, const rockets::Type& base, unsigned launcherMk, WorldObject* target) {
+    void spawnBayRocket(WorldObject& owner, const rockets::Type& base, unsigned launcherMk, gear::Mod mod,
+        WorldObject* target) {
         // The launcher Mk scales damage, range and homing of every rocket it fires.
         rockets::Type type = base;
-        type.damage *= gear::rocketDamage(launcherMk);
+        type.damage *= gear::rocketDamage(launcherMk) * (gear::seeksModule(mod) ? gear::SeekerDamage : 1.0f);
         type.range *= gear::rocketRange(launcherMk);
         type.turnRate *= gear::rocketHoming(launcherMk);
         type.seekerCone *= gear::rocketHoming(launcherMk);
@@ -255,6 +303,8 @@ namespace {
         rocket->transform().setOrientation(orientation);
         rocket->transform().setPosition(owner.transform().position() + forward * (shipLength * 0.5f + rocketLength));
         rocket->setCreator(&owner);
+        rocket->mod = mod;
+        if (gear::disrupts(mod)) rocket->disruption = gear::disruption(type.damage);
         rocket->setWarheadDamage(type.damage);
         rocket->setSplashRadius(type.blast);
         const float authoredTurn = rockets::defaults(static_cast<std::uint8_t>(&base - &rockets::type(0))).turnRate;
@@ -284,7 +334,7 @@ bool WorldObjectComponents::launchRocket(WorldObject* target) {
     if (!m_rocketBay.ready() || m_rocketBay.next() < 0) return false;
     const auto id = m_rocketBay.launch();
     if (id == rockets::TypeCount) return false;
-    spawnBayRocket(*m_worldObject, rockets::type(id), m_rocketBay.launcherMk(), target);
+    spawnBayRocket(*m_worldObject, rockets::type(id), m_rocketBay.launcherMk(), m_rocketBay.mod(), target);
     return true;
 }
 
@@ -435,6 +485,11 @@ void WorldObjectComponents::noteShipHit(float tickDuration) {
 
 void WorldObjectComponents::update(float deltaSec) {
     m_rocketBay.update(deltaSec);
+    m_scrambleImmunity = std::max(0.0f, m_scrambleImmunity - deltaSec);
+    if (m_scrambled > 0) {
+        m_scrambled = std::max(0.0f, m_scrambled - deltaSec);
+        if (m_scrambled == 0) m_scrambleImmunity = gear::ScrambleImmunity;
+    }
     if (m_reactorRisk.blackoutChancePerSecond > 0) {
         if (m_blackoutRemaining > 0) {
             m_blackoutRemaining = std::max(0.0f, m_blackoutRemaining - deltaSec);

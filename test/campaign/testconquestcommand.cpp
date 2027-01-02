@@ -33,6 +33,10 @@ go_bandit([]() {
 
             const auto scan = std::get<cmd::Demand>(*cmd::decode(cmd::encode(cmd::Demand{cmd::Demand::Kind::Scan})));
             AssertThat(scan.kind == cmd::Demand::Kind::Scan, IsTrue());
+
+            const auto modSlot = std::get<cmd::BuyModSlot>(*cmd::decode(cmd::encode(cmd::BuyModSlot{2, 102})));
+            AssertThat(modSlot.ship, Equals(2u));
+            AssertThat(modSlot.slot, Equals(102));
         });
 
         it("rejects malformed commands", []() {
