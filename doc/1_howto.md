@@ -179,8 +179,11 @@ it. The
 labels of accepted jobs can be clicked to set course. The briefing and the report
 after a fight react only to their buttons and keys, not to a click elsewhere.
 
-Fights in asteroid belts, rings and debris fields have cover to hide behind, and now and
-then a fight in open space does too. Large
+A fight looks like the place on the map it happens at. Nebulae, ion storms and anomalies
+surround it with clouds and lightning, asteroid and debris fields with drifting rocks or
+wreckage, and nearby planets, moons, stations and the sun stand in the distance, out of
+reach. Clouds and lightning are for looks only. In asteroid belts, rings and debris fields
+there is also cover to hide behind, and now and then in open space too. Large
 ships carry far more energy than they recharge, so they cannot fire every gun forever.
 
 Conquest fights use a unified combat HUD. Every enemy has red corner brackets
@@ -261,7 +264,9 @@ only for debugging:
 	  -server-preview  connect to a local authoritative server
 	  -multiplayer-client  connect to the server on 127.0.0.1:27801
 	  -local-singleplayer  start a local authoritative battle server (or benchmark)
-	  -scenario <name>  start shield-showcase, ai-comparison, or weapon-range
+	  -scenario <name>  start shield-showcase, ai-comparison, weapon-range, or
+	                   biome-<name> (a skirmish in a biome of data/campaign/biomes.ini,
+	                   e.g. biome-nebula)
 	  -benchmark-large-combat  benchmark the server-side 800-ship battle
 	  -benchmark-run-id <id>   group server and client reports
 	  -benchmark-client-id <id> identify a graphical client report

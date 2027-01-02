@@ -349,6 +349,7 @@ public:
     void setBiome(NodeId node, BiomeType type, float extent, std::uint8_t look = 0);
     // The combined effect of the biomes at a point on a fleet with these ships.
     // The biome a place lies in; the smallest one where several overlap.
+    const Node* biomeNodeAt(glm::vec2 point) const;
     BiomeType biomeTypeAt(glm::vec2 point) const;
     BiomeEffect biomeAt(glm::vec2 point, const FleetShips& ships) const;
     // The share of its normal range at which something at this point can be seen.

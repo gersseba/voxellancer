@@ -29,6 +29,8 @@ public:
 
     std::optional<voxellancer::protocol::EntityId> actor() const;
     std::optional<voxellancer::protocol::LobbyStatus> lobbyStatus() const;
+    // The bytes that describe the place of the fight; empty until the server sent them.
+    const std::vector<std::uint8_t>& environment() const { return m_environment; }
     std::uint64_t snapshotSequence() const;
     std::uint64_t snapshotTick() const;
     bool interpolationReady() const;
@@ -76,6 +78,7 @@ private:
     bool m_resyncPending = false;
     std::optional<voxellancer::protocol::EntityId> m_actor;
     std::optional<voxellancer::protocol::LobbyStatus> m_lobbyStatus;
+    std::vector<std::uint8_t> m_environment;
     std::uint64_t m_snapshotSequence = 0;
     std::uint64_t m_snapshotTick = 0;
     std::vector<voxellancer::protocol::EntitySnapshot> m_replicaState;

@@ -26,6 +26,17 @@ system in `src/campaign/conquest/`. Its host owns one campaign state, connected
 players, and combat missions started on demand.
 
 - **Combat** (`src/combat/`): a scene behaves like an executable script. A
+  `CombatSetup::environment` (`CombatEnvironment`, `combatenvironment.h`) says what the
+  place looks like: cover (layout, density, size), clouds (density, opacity, billow size,
+  colours, lightning), drifting rocks or wreckage with dust, and bodies in the distance.
+  Only the cover is simulated. Conquest fills it in `environmentAt`
+  (`conquestenvironment.cpp`) from the biome of the fight, whose look is an entry of
+  `data/campaign/biomes.ini`, and from the sun, planets, moons and known bases nearby; it
+  travels to a separate combat process inside the plan, and the combat server sends it once
+  to everybody who joins (message 17, opaque to the protocol). On the client
+  `CombatBackdrop` draws it: bodies and drifting pieces follow the eye by a share so that
+  nobody reaches them, clouds are see-through cubes sorted back to front in two sizes.
+  `-scenario biome-<name>` starts a skirmish in any of the biomes.
   `CombatSpec` defines the setup (hostile and allied ships, their AI, cover) and the
   exit conditions (all hostiles destroyed; no friendly left: players, allies and
   reinforcements; an optional time limit; an optional "ally must survive"). A scene needs

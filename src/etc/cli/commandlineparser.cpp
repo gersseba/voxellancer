@@ -105,6 +105,7 @@ void CommandLineParser::checkHelp() {
         glow::debug("  -scenario shield-showcase  start the shield showcase scenario");
         glow::debug("  -scenario ai-comparison  observe sixteen controlled AI duels");
         glow::debug("  -scenario weapon-range  test guns against a large stationary ship");
+        glow::debug("  -scenario biome-<name>  fight a skirmish in a biome of data/campaign/biomes.ini, e.g. biome-nebula");
         exit(0);
     }
 }

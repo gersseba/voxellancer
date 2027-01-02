@@ -436,8 +436,7 @@ void ConquestHost::updateCombat(float elapsedSeconds) {
             try {
                 ConquestCombatScenario::Plan plan{session->briefing()->hostiles, session->fieldedShips(), session->hostileWave(), session->invulnerable()};
                 plan.hostileStyle = fleetStyle(session->briefing()->faction, static_cast<std::uint32_t>(session->briefing()->combatId));
-                plan.cover = session->combatCover();
-                plan.coverSeed = session->briefing()->combatId;
+                plan.environment = session->combatEnvironment();
                 if (!m_combatProcess.empty()) {
                     try {
                         m_arena = std::make_unique<RemoteCombatInstance>(m_combatProcess, plan, 30.0f, m_multiplayer);

@@ -22,6 +22,19 @@ const char* biomeName(BiomeType type) {
 }
 
 namespace {
+    const char* const Keys[BiomeTypeCount]{"open_space", "nebula", "asteroid_field", "debris_field", "trojan", "ring", "ion_storm",
+        "corona", "anomaly", "gravity_well"};
+}
+
+const char* biomeKey(BiomeType type) { return Keys[static_cast<std::uint8_t>(type)]; }
+
+std::optional<BiomeType> biomeByKey(const std::string& key) {
+    for (std::uint8_t i = 0; i < BiomeTypeCount; ++i)
+        if (key == Keys[i]) return static_cast<BiomeType>(i);
+    return std::nullopt;
+}
+
+namespace {
     bool large(const char* archetype) {
         const std::string kind = archetype;
         return kind == "Battleship" || kind == "Freighter" || kind == "Corvette";

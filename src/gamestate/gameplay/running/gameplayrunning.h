@@ -40,6 +40,8 @@ public:
     void setLocalScenarioActive(bool active);
     bool localScenarioActive() const { return m_localScenarioActive; }
     std::optional<voxellancer::protocol::LobbyStatus> remoteLobbyStatus() const;
+    // See TcpClient::environment; empty without a server.
+    const std::vector<std::uint8_t>& remoteEnvironment() const;
     bool remoteWorldReady() const;
     const std::string& remoteConnectionError() const;
     std::uint64_t remotePreviewTick() const;

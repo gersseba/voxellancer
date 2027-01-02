@@ -141,6 +141,11 @@ GamePlayRunning::remoteLobbyStatus() const {
     return m_remotePreview ? m_remotePreview->lobbyStatus() : std::nullopt;
 }
 
+const std::vector<std::uint8_t>& GamePlayRunning::remoteEnvironment() const {
+    static const std::vector<std::uint8_t> None;
+    return m_remotePreview ? m_remotePreview->environment() : None;
+}
+
 std::uint64_t GamePlayRunning::remotePreviewTick() const {
     return m_remotePreview ? m_remotePreview->snapshotTick() : 0;
 }

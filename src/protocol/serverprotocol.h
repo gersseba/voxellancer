@@ -16,7 +16,7 @@
 namespace voxellancer {
 namespace protocol {
 
-constexpr std::uint8_t ProtocolVersion = 43;
+constexpr std::uint8_t ProtocolVersion = 44;
 constexpr std::size_t EntityIdPacketSize = 10;
 constexpr std::size_t InputCommandPacketSize = 52;
 constexpr float MaxFirePointDistance = 10000.0f;
@@ -329,6 +329,11 @@ using LobbyStatusPacket = std::array<std::uint8_t, LobbyStatusPacketSize>;
 
 bool encodeEntityId(const EntityId& id, EntityIdPacket& packet);
 DecodeError decodeEntityId(const std::uint8_t* data, std::size_t size, EntityId& id);
+// What the place of a fight looks like: bytes that only the campaign and the scene understand.
+constexpr std::uint8_t EnvironmentMessageType = 17;
+std::vector<std::uint8_t> encodeEnvironmentPacket(const std::vector<std::uint8_t>& environment);
+DecodeError decodeEnvironmentPacket(const std::uint8_t* data, std::size_t size, std::vector<std::uint8_t>& environment);
+
 bool encodeLobbyStatus(const LobbyStatus& status, LobbyStatusPacket& packet);
 DecodeError decodeLobbyStatus(
     const std::uint8_t* data,

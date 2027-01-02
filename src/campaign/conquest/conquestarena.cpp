@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 #include "campaign/campaign.h"
+#include "conquestenvironment.h"
 #include "property/property.h"
 #include "server/tcpserver.h"
 #include "simulation/simulationsession.h"
@@ -20,7 +21,7 @@ namespace {
     constexpr float TakeOverSeconds = 2.0f;
     constexpr float InterestRadius = 1500.0f;
 
-    // Only tells the server which ships are enemies, so the client can mark and lead them.
+    // Tells the server which ships are enemies, so the client can mark and lead them, and what the place looks like.
     class FightCampaign : public Campaign {
     public:
         using Claim = std::function<std::optional<Join>()>;
@@ -42,6 +43,7 @@ namespace {
         bool isHostile(EntityId actor) const override { return m_scenario.isHostile(actor); }
         bool handleAction(EntityId, const std::uint8_t*, std::size_t, std::vector<EntityId>&) override { return false; }
         std::vector<std::uint8_t> statusPacket(EntityId) const override { return {}; }
+        std::vector<std::uint8_t> environment() const override { return encodeEnvironment(m_scenario.setup().environment); }
     private:
         const ConquestCombatScenario& m_scenario;
         Claim m_claim;

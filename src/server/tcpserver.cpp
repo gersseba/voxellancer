@@ -975,6 +975,15 @@ void TcpServer::enableCampaign(std::unique_ptr<Campaign> meta) {
 void TcpServer::sendCampaignStatus() {
     for (std::size_t index = 0; index < m_connections.size();) {
         auto& connection = m_connections[index];
+        if (!connection.environmentSent) {
+            connection.environmentSent = true;
+            const auto environment = m_campaign->environment();
+            const auto packet = voxellancer::protocol::encodeEnvironmentPacket(environment);
+            if (!environment.empty() && !queuePacket(connection, packet.data(), packet.size())) {
+                removeConnection(index, "environment send failed");
+                continue;
+            }
+        }
         if (!m_campaign->contains(connection.actor)) {
             ++index;
             continue;

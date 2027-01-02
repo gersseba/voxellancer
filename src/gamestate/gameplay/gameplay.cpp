@@ -28,6 +28,7 @@
 #include "scenarios/weaponrangescenario.h"
 #include "campaign/conquest/conquestclient.h"
 #include "campaign/conquest/conquestcombatscenario.h"
+#include "campaign/conquest/conquestenvironment.h"
 #include "campaign/conquest/conquestsession.h"
 #include "campaign/conquest/ui/conquestmapview.h"
 
@@ -204,7 +205,11 @@ void GamePlay::loadScenario(int i) {
 
     switch (i) {
     case ConquestCombatScenario::SkirmishId:
-        m_scenario.reset(new ConquestCombatScenario(world, ConquestCombatScenario::skirmish()));
+        {
+            auto plan = ConquestCombatScenario::skirmish();
+            plan.environment = m_skirmishEnvironment;
+            m_scenario.reset(new ConquestCombatScenario(world, std::move(plan)));
+        }
         break;
     case ConquestCombatScenario::PracticeId:
         m_scenario.reset(new ConquestCombatScenario(world, ConquestCombatScenario::practice()));
@@ -219,13 +224,24 @@ void GamePlay::loadScenario(int i) {
         m_scenario.reset(m_rangeLoadout ? new WeaponRangeScenario(world, *m_rangeLoadout) : new WeaponRangeScenario(world));
         break;
     case ConquestCombatScenario::ScenarioId:
-        m_scenario.reset(new ConquestCombatScenario(world, {m_conquestPlan.hostiles, m_conquestPlan.fleet, m_conquestPlan.hostileShips}));
+        {
+            ConquestCombatScenario::Plan plan{m_conquestPlan.hostiles, m_conquestPlan.fleet, m_conquestPlan.hostileShips};
+            plan.environment = m_conquestPlan.environment;
+            m_scenario.reset(new ConquestCombatScenario(world, std::move(plan)));
+        }
         break;
     default:
         m_scenario.reset(new BaseScenario(world));
     }
 
     m_scenario->load();
+}
+
+std::vector<std::uint8_t> GamePlay::combatEnvironment() const {
+    if (conquestMapVisible()) return {};
+    if (m_runningState->remotePreviewActive()) return m_runningState->remoteEnvironment();
+    const auto* combat = dynamic_cast<const ConquestCombatScenario*>(m_scenario.get());
+    return combat ? conquest::encodeEnvironment(combat->setup().environment) : std::vector<std::uint8_t>();
 }
 
 void GamePlay::startLocalScenario(int scenario) {
@@ -285,7 +301,8 @@ void GamePlay::launchConquestCombat() {
         return;
     }
     const auto* briefing = conquest()->briefing();
-    m_conquestPlan = {briefing->hostiles, conquest()->fieldedShips(), conquest()->hostileWave()};
+    m_conquestPlan = {briefing->hostiles, conquest()->fieldedShips(), conquest()->hostileWave(),
+        conquest()->combatEnvironment()};
     m_conquestView.reset();
     enterConquestCombatView();
     conquest()->beginCombat();

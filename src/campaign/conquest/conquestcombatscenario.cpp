@@ -100,8 +100,7 @@ namespace {
             ship.ai = aiAt(plan.hostileAi, i, hostileFits[i]);
             setup.ships.push_back(std::move(ship));
         }
-        setup.coverLayout = plan.cover;
-        setup.coverSeed = plan.coverSeed;
+        setup.environment = plan.environment;
         setup.coverArena.nearZ = -CoverClearance;
         setup.coverArena.farZ = -EnemyDepth + CoverClearance;
         setup.coverArena.halfWidth = 420.0f;

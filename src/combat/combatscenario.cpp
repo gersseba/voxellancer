@@ -125,9 +125,11 @@ void CombatScenario::populateWorld() {
     spec.hostileStyle = m_setup.hostileStyle;
     spec.failIfAllyLost = m_setup.failIfAllyLost;
     spec.timeLimitTicks = m_setup.timeLimitTicks;
-    spec.coverLayout = m_setup.coverLayout;
-    spec.coverSeed = m_setup.coverSeed;
+    spec.coverLayout = m_setup.environment.cover.layout;
+    spec.coverSeed = m_setup.environment.seed;
     spec.coverArena = m_setup.coverArena;
+    spec.coverArena.density = m_setup.environment.cover.density;
+    spec.coverArena.size = m_setup.environment.cover.size;
 
     auto ships = m_setup.ships;
     jitter(ships);

@@ -65,6 +65,22 @@ go_bandit([]() {
             }
         });
 
+        it("places more or smaller pieces when asked to", []() {
+            auto arena = testArena();
+            for (auto layout : {CoverLayout::AsteroidField, CoverLayout::DebrisCluster}) {
+                arena.density = arena.size = 1.0f;
+                const auto usual = generateCoverLayout(layout, 2, arena);
+                arena.density = 2.0f;
+                arena.size = 0.5f;
+                const auto dense = generateCoverLayout(layout, 2, arena);
+                AssertThat(dense.size() > usual.size(), IsTrue());
+                AssertThat(dense.front().piece.scale, EqualsWithDelta(usual.front().piece.scale * 0.5f, 0.001f));
+                expectClear(dense, arena);
+            }
+            arena.density = 0.0f;
+            AssertThrows(std::invalid_argument, generateCoverLayout(CoverLayout::AsteroidField, 2, arena));
+        });
+
         it("gives each layout its own composition and shape", []() {
             const auto arena = testArena();
             for (std::uint64_t seed = 1; seed <= 6; ++seed) {

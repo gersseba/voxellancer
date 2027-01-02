@@ -603,6 +603,20 @@ DecodeError decodeEntityId(
     return DecodeError::None;
 }
 
+std::vector<std::uint8_t> encodeEnvironmentPacket(const std::vector<std::uint8_t>& environment) {
+    std::vector<std::uint8_t> packet{ProtocolVersion, EnvironmentMessageType};
+    packet.insert(packet.end(), environment.begin(), environment.end());
+    return packet;
+}
+
+DecodeError decodeEnvironmentPacket(const std::uint8_t* data, std::size_t size, std::vector<std::uint8_t>& environment) {
+    constexpr std::size_t MaxSize = 4096;
+    if (data == nullptr || size <= 2 || size > MaxSize) return DecodeError::InvalidLength;
+    const auto error = validateHeader(data, size, size, EnvironmentMessageType);
+    if (error == DecodeError::None) environment.assign(data + 2, data + size);
+    return error;
+}
+
 bool encodeLobbyStatus(const LobbyStatus& status, LobbyStatusPacket& packet) {
     if (status.targetPlayers == 0 ||
         status.connectedPlayers > status.targetPlayers) {

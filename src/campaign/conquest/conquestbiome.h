@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
+#include <string>
 
 #include "conquestfleet.h"
 
@@ -13,6 +15,9 @@ enum class BiomeType : std::uint8_t {
 constexpr std::uint8_t BiomeTypeCount = 10;
 
 const char* biomeName(BiomeType type);
+// The name in the data files; open_space for None.
+const char* biomeKey(BiomeType type);
+std::optional<BiomeType> biomeByKey(const std::string& key);
 
 // What a biome does to a fleet inside it. Multipliers are 1 when the biome has no effect.
 struct BiomeEffect {

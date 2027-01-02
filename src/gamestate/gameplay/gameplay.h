@@ -5,6 +5,7 @@
 
 #include "campaign/conquest/conquesteconomy.h"
 #include "campaign/conquest/ui/conquestmapeffects.h"
+#include "combat/combatenvironment.h"
 #include "combat/shiploadout.h"
 #include "gamestate/gamestate.h"
 #include "input/inputhandler.h"
@@ -84,6 +85,10 @@ public:
     // Which of the sixteen AI duels the AI lab loads; loadAiDuel switches to another one.
     void loadAiDuel(std::size_t index);
     WeaponRangeScenario* weaponRange() const;
+    // Where the menu's skirmish takes place.
+    void setSkirmishEnvironment(CombatEnvironment environment) { m_skirmishEnvironment = std::move(environment); }
+    // The surroundings of the fight that is on, as bytes (conquest::decodeEnvironment); empty outside of one.
+    std::vector<std::uint8_t> combatEnvironment() const;
     // The fit the practice fighter flies with, chosen in the virtual base.
     void setRangeLoadout(ShipLoadout loadout) { m_rangeLoadout = std::move(loadout); }
 
@@ -121,7 +126,8 @@ protected:
     std::unique_ptr<conquest::ConquestMapView> m_conquestView;
     void createConquestPresentation();
     // Fleet sizes the next conquest combat is built from.
-    struct { unsigned hostiles = 1; std::vector<conquest::OwnedShip> fleet, hostileShips; } m_conquestPlan;
+    struct { unsigned hostiles = 1; std::vector<conquest::OwnedShip> fleet, hostileShips; CombatEnvironment environment; } m_conquestPlan;
+    CombatEnvironment m_skirmishEnvironment;
     bool m_conquestActive = false;
     void updateConquest(float deltaSec);
     void enterConquestCombatView();

@@ -1,6 +1,7 @@
 #include <bandit/bandit.h>
 
 #include "ai/character.h"
+#include "campaign/conquest/conquestenvironment.h"
 #include "campaign/conquest/conquestarena.h"
 #include "campaign/conquest/conquestbalance.h"
 #include "campaign/conquest/conquestbattle.h"
@@ -445,7 +446,10 @@ go_bandit([] {
         };
 
         it("lets a second player watch a fight without flying the flagship", [&] {
-            ConquestArena arena({1, {newShip(0)}}, 5.0f, true);
+            ConquestCombatScenario::Plan plan{1, {newShip(0)}};
+            plan.environment = showcaseEnvironment("ion_storm");
+            const auto place = encodeEnvironment(plan.environment);
+            ConquestArena arena(plan, 5.0f, true);
             auto pilot = joinArena(arena, {});
             for (int i = 0; i < 50; ++i) { arena.update(0.02f); pilot->poll(); }
             AssertThat(arena.running(), IsTrue());
@@ -454,6 +458,8 @@ go_bandit([] {
             auto spectator = joinArena(arena, {pilot.get()});
             AssertThat(spectator != nullptr && spectator->snapshotSequence() != 0, IsTrue());
             AssertThat(arena.pendingGuests(), Equals(0u));
+            // Both see the same surroundings.
+            AssertThat(pilot->environment() == place && spectator->environment() == place, IsTrue());
             spectator.reset();
             for (int i = 0; i < 100; ++i) { arena.update(0.02f); pilot->poll(); }
             AssertThat(arena.finished(), IsFalse());

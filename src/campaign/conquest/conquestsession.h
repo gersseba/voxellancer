@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-#include "procedural/coverlayout.h"
+#include "combat/combatenvironment.h"
 #include "conquestcalendar.h"
 #include "conquestcommand.h"
 #include "conquesteconomy.h"
@@ -400,9 +400,8 @@ public:
     const Debrief& debrief() const { return m_debrief; }
 
     const CombatBriefing* briefing() const { return m_briefing ? &*m_briefing : nullptr; }
-    // What lies between the fleets where the briefed fight takes place: rocks in belts and rings, wreckage in debris
-    // fields, now and then a stray line of rocks in open space.
-    procedural::CoverLayout combatCover() const;
+    // The surroundings of the briefed fight: the biome it takes place in and the planets and bases nearby.
+    CombatEnvironment combatEnvironment() const;
     virtual void beginCombat();
     // The fleet breaks off; only from the briefing.
     virtual void retreat();

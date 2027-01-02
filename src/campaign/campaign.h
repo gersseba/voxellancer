@@ -35,6 +35,9 @@ public:
     // Opaque authoritative status for the player; sent to the client whenever it changes.
     virtual std::vector<std::uint8_t> statusPacket(EntityId player) const = 0;
 
+    // What the place looks like, sent once to everybody who connects; empty if there is nothing to tell.
+    virtual std::vector<std::uint8_t> environment() const { return {}; }
+
     // A player who connects after the scene started: the ship they take over or watch.
     struct Join {
         EntityId actor;

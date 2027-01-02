@@ -2022,8 +2022,8 @@ go_bandit([] {
             ConquestCombatScenario::Plan plan;
             plan.fleet = {newShip(0), newShip(0)};
             plan.hostileShips = {newShip(hullByKey("scrapper")), newShip(hullByKey("capital"))};
-            plan.cover = procedural::CoverLayout::AsteroidField;
-            plan.coverSeed = 5;
+            plan.environment.cover.layout = procedural::CoverLayout::AsteroidField;
+            plan.environment.seed = 5;
             plan.seed = 1;
             ConquestCombatScenario scenario(world, plan);
             scenario.load();

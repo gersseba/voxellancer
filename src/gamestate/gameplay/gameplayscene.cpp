@@ -54,6 +54,7 @@
 #include "campaign/conquest/conquestsession.h"
 #include "campaign/conquest/ui/conquestmap.h"
 #include "ui/hud/combatcontacts.h"
+#include "campaign/conquest/ui/combatbackdrop.h"
 #include "campaign/conquest/ui/conquestmapview.h"
 #include "campaign/conquest/ui/mapcloudrenderer.h"
 #include "campaign/conquest/ui/conqueststation.h"
@@ -133,6 +134,7 @@ GamePlayScene::GamePlayScene(GamePlay& gamePlay):
         [this]() { m_gamePlay.refreshMouseCursorMode(); });
     m_effectRenderer = std::make_unique<CombatEffectRenderer>();
     m_cloudRenderer = std::make_unique<conquest::MapCloudRenderer>();
+    m_backdrop = std::make_unique<conquest::CombatBackdrop>();
     m_conquestMap = std::make_unique<conquest::ConquestMap>([this] { m_gamePlay.launchConquestCombat(); });
     m_tuning = std::make_unique<TuningModel>(m_gamePlay.game()->settings(), m_gamePlay.world().combatEffects(), m_gamePlay.mapEffects(), [this]() -> World& { return m_gamePlay.world(); });
     m_virtualMap = std::make_unique<conquest::ConquestMap>([] {});
@@ -145,6 +147,8 @@ GamePlayScene::~GamePlayScene() = default;
 void GamePlayScene::update(float deltaSec) {
     m_starField->update(deltaSec, m_gamePlay.cameraHead().position());
     m_effectPreviewTime += deltaSec;
+    m_backdrop->setEnvironment(m_gamePlay.combatEnvironment());
+    m_backdrop->update(deltaSec);
     updateRemoteVoxelProxies();
     updateRemoteInfoOverlay();
     const bool servicesWereVisible = m_virtualOpen;
@@ -1199,6 +1203,12 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
     {
         BenchmarkCpuScope cpuScope(BenchmarkMetric::WorldObjectDraw);
         BenchmarkGpuScope gpuScope(BenchmarkMetric::WorldObjectDraw);
+        if (m_backdrop->hasBodies()) {
+            m_voxelRenderer->setLighting(m_backdrop->lighting());
+            m_voxelRenderer->prepareDraw(visualCamera);
+            m_backdrop->drawBodies(visualCamera);
+            m_voxelRenderer->afterDraw();
+        }
         if (m_gamePlay.conquestMapVisible())
             m_voxelRenderer->setLighting(conquest::ConquestMapView::lighting(*m_gamePlay.conquest()));
         else {
@@ -1207,6 +1217,7 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
             m_voxelRenderer->setLighting(combat);
         }
         m_voxelRenderer->prepareDraw(visualCamera);
+        m_backdrop->drawDrift(visualCamera);
         UiFont::instance()->setCamera(camera);
         if (!m_gamePlay.running().remotePreviewActive()) {
             for (WorldObject* worldObject : m_gamePlay.world().worldObjects()) {
@@ -1228,6 +1239,8 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
     }
     m_voxelRenderer->afterDraw();
 
+    m_backdrop->drawClouds(visualCamera);
+    m_effectRenderer->draw(m_backdrop->bolts(), visualCamera.viewProjection());
     m_effectRenderer->draw(m_gamePlay.world().combatEffects().boxes(),visualCamera.viewProjection());
     if (map) m_effectRenderer->draw(map->storms().bolts(), visualCamera.viewProjection());
     {

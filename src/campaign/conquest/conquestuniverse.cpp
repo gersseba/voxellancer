@@ -44,11 +44,10 @@ namespace {
         line.fail("unknown base type '" + key + "'");
     }
 
-    BiomeType biomeByKey(const DataLine& line, const std::string& key) {
-        static const char* const Keys[BiomeTypeCount]{"", "nebula", "asteroid_field", "debris_field", "trojan", "ring", "ion_storm", "corona", "anomaly", "gravity_well"};
-        for (std::uint8_t i = 1; i < BiomeTypeCount; ++i)
-            if (key == Keys[i]) return static_cast<BiomeType>(i);
-        line.fail("unknown biome '" + key + "'");
+    BiomeType biomeOf(const DataLine& line, const std::string& key) {
+        const auto type = biomeByKey(key);
+        if (!type || *type == BiomeType::None) line.fail("unknown biome '" + key + "'");
+        return *type;
     }
 
     // "ore:95 alloys:50" -> goods with their target stock.
@@ -165,12 +164,12 @@ NodeId buildUniverse(ConquestWorld& world, std::uint32_t generation, std::map<No
             define(line, id);
         } else if (kind == "belt") {
             const auto id = world.addNode(line.at(1), NodeKind::Belt, owner(line, 2), orbitOf(line, 5));
-            world.setBiome(id, biomeByKey(line, line.at(3)), line.number_at(4));
+            world.setBiome(id, biomeOf(line, line.at(3)), line.number_at(4));
             if (!belt) belt = id;
             define(line, id);
         } else if (kind == "biome") {
             const auto id = world.addNode(line.at(1), NodeKind::Biome, 0, orbitOf(line, 5));
-            world.setBiome(id, biomeByKey(line, line.at(2)), line.number_at(3), static_cast<std::uint8_t>(line.count_at(4)));
+            world.setBiome(id, biomeOf(line, line.at(2)), line.number_at(3), static_cast<std::uint8_t>(line.count_at(4)));
             define(line, id);
         } else if (kind == "wreckhulls") {
             for (const auto& key : splitOn(line.at(1), ' ')) {

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "campaign/conquest/conquestenvironment.h"
 #include "campaign/conquest/conquestsession.h"
 #include "conquestmapeffects.h"
 #include "conquestmapspace.h"
@@ -14,19 +15,6 @@ namespace {
 
     float between(std::mt19937& random, float low, float high) {
         return std::uniform_real_distribution<float>(low, high)(random);
-    }
-
-    glm::vec3 color(std::uint32_t rgb) {
-        return glm::vec3((rgb >> 16) & 0xff, (rgb >> 8) & 0xff, rgb & 0xff) / 255.0f;
-    }
-
-    std::array<glm::vec3, 3> palette(const Node& node) {
-        static const std::uint32_t nebulas[3][3] = {{0x8f2a2a, 0xd8452e, 0xf08a3c}, {0x4a2d8f, 0x7a4bd1, 0xa77be8}, {0x1d7a82, 0x2fb7a8, 0x6fe0c8}};
-        static const std::uint32_t storm[3] = {0x1c3a78, 0x3a68b8, 0x8fc8ff}, anomaly[3] = {0x4a2a80, 0x9a60d8, 0x80e0ff},
-            well[3] = {0x100818, 0x302048, 0x584878};
-        const auto* colors = node.biome == BiomeType::Nebula ? nebulas[node.look % 3] : node.biome == BiomeType::IonStorm ? storm
-            : node.biome == BiomeType::Anomaly ? anomaly : well;
-        return {color(colors[0]), color(colors[1]), color(colors[2])};
     }
 
     // A jagged line from a to b that wanders more the longer it is, with a few thinner side branches.
@@ -107,7 +95,7 @@ void MapStorms::update(const ConquestSession& session, const MapEffectSettings& 
         cloud.radius = node.extent * mapspace::unit() * frame.zoom;
         if (std::abs(cloud.center.x) - cloud.radius * 1.25f > screen * 1.3f || std::abs(cloud.center.z) - cloud.radius * 1.25f > screen * 0.6f) continue;
         cloud.extent = node.extent;
-        cloud.colors = palette(node);
+        cloud.colors = biomePalette(node.biome, node.look);
         cloud.strength = node.biome == BiomeType::Nebula ? 0.5f : 0.42f;
         cloud.seed = float(node.id % 97) * 3.17f;
         cloud.time = m_time;

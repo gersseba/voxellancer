@@ -39,6 +39,7 @@
 #include "benchmark/benchmarkmode.h"
 #include "benchmark/benchmarkrunner.h"
 #include "campaign/conquest/conquestcombatscenario.h"
+#include "campaign/conquest/conquestenvironment.h"
 #include "scenarios/largecombatscenario.h"
 #include "scenarios/aiduelscenario.h"
 #include "scenarios/weaponrangescenario.h"
@@ -350,14 +351,17 @@ int main(int argc, char* argv[]) {
         return 1;
     }
     const std::string scenario = clParser.scenario();
+    // biome-<name>: the skirmish in one of the biomes of the campaign.
+    const std::string biomePrefix = "biome-";
+    const bool biomeScenario = scenario.rfind(biomePrefix, 0) == 0 &&
+        conquest::biomeByKey(scenario.substr(biomePrefix.size())).has_value();
     if (!scenario.empty() && scenario != "shield-showcase" &&
-        scenario != "ai-comparison" && scenario != "weapon-range") {
+        scenario != "ai-comparison" && scenario != "weapon-range" && !biomeScenario) {
         std::cerr << "Unknown scenario: " << scenario << ".\n";
         delete initTimer;
         return 1;
     }
-    if ((scenario == "shield-showcase" || scenario == "ai-comparison" ||
-         scenario == "weapon-range") &&
+    if (!scenario.empty() &&
         (benchmarkMode != BenchmarkMode::None ||
          clParser.localSingleplayer() ||
          clParser.multiplayerClient() ||
@@ -403,8 +407,7 @@ int main(int argc, char* argv[]) {
             : clParser.benchmarkClientId());
 
     const bool showMainMenu = benchmarkMode == BenchmarkMode::None &&
-        scenario != "shield-showcase" && scenario != "ai-comparison" &&
-        scenario != "weapon-range" && !clParser.serverPreview();
+        scenario.empty() && !clParser.serverPreview();
     LocalServerProcess localServer;
     std::unique_ptr<TcpClient> preconnectedClient;
     std::atomic<bool> cancelConnection(false);
@@ -604,6 +607,10 @@ int main(int argc, char* argv[]) {
                 ConquestCombatScenario::PracticeId);
         } else if (scenario == "ai-comparison") {
             game->gamePlay().setInitialScenario(AiDuelScenario::ScenarioId);
+        } else if (biomeScenario) {
+            game->gamePlay().setSkirmishEnvironment(
+                conquest::showcaseEnvironment(scenario.substr(biomePrefix.size())));
+            game->gamePlay().setInitialScenario(ConquestCombatScenario::SkirmishId);
         } else if (scenario == "weapon-range") {
             game->gamePlay().setInitialScenario(WeaponRangeScenario::ScenarioId);
         }

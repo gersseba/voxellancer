@@ -56,6 +56,16 @@ private:
     std::vector<PlacedCover> m_placed;
 };
 
+int scaled(int count, const CoverArena& arena) {
+    return std::max(1, static_cast<int>(std::lround(static_cast<float>(count) * arena.density)));
+}
+
+CoverPiece resized(CoverPiece piece, float size) {
+    piece.scale *= size;
+    piece.radius *= size;
+    return piece;
+}
+
 CoverKind randomDebrisKind(CoverRandom& rng) {
     constexpr std::array<CoverKind, 3> kinds{CoverKind::HullPlate, CoverKind::Girder, CoverKind::WreckSection};
     return kinds[static_cast<std::size_t>(rng.range(0, 2))];
@@ -63,11 +73,11 @@ CoverKind randomDebrisKind(CoverRandom& rng) {
 
 // Mixed sizes scattered through the whole arena: a few boulders among many smaller rocks.
 void asteroidField(CoverRandom& rng, Placer& placer) {
-    const int count = rng.range(10, 14);
+    const int count = scaled(rng.range(10, 14), placer.arena());
     for (int i = 0; i < count; ++i) {
         const bool boulder = rng.unit() < 0.3f;
-        const auto piece = makeAsteroidPiece(rng.next(), boulder ? rng.range(5, 6) : rng.range(2, 4),
-            boulder ? rng.range(6.5f, 8.0f) : rng.range(4.0f, 6.5f));
+        const auto piece = resized(makeAsteroidPiece(rng.next(), boulder ? rng.range(5, 6) : rng.range(2, 4),
+            boulder ? rng.range(6.5f, 8.0f) : rng.range(4.0f, 6.5f)), placer.arena().size);
         for (int attempt = 0; attempt < 60; ++attempt)
             if (placer.tryPlace(piece, placer.point(rng), SpawnMargin)) break;
     }
@@ -91,8 +101,8 @@ void asteroidLine(CoverRandom& rng, Placer& placer) {
     if (rng.unit() < 0.5f) gaps.push_back(rng.range(0.05f, 0.6f) * halfLength);
 
     float t = -halfLength;
-    for (int count = 0; t < halfLength && count < 16;) {
-        const auto piece = makeAsteroidPiece(rng.next(), rng.range(3, 5), rng.range(5.0f, 7.0f));
+    for (int count = 0; t < halfLength && count < scaled(16, arena);) {
+        const auto piece = resized(makeAsteroidPiece(rng.next(), rng.range(3, 5), rng.range(5.0f, 7.0f)), arena.size);
         const float center = t + piece.radius;
         const auto gap = std::find_if(gaps.begin(), gaps.end(), [&](float g) {
             return std::abs(center - g) < GapWidth * 0.5f + piece.radius;
@@ -106,7 +116,7 @@ void asteroidLine(CoverRandom& rng, Placer& placer) {
             across * (bow * (1.0f - s * s) + rng.range(-18.0f, 18.0f)) +
             glm::vec3(0.0f, rng.range(-15.0f, 15.0f), 0.0f);
         if (placer.tryPlace(piece, position, PackedMargin)) ++count;
-        t = center + piece.radius + rng.range(10.0f, 30.0f);
+        t = center + piece.radius + rng.range(10.0f, 30.0f) / arena.density;
     }
 }
 
@@ -116,9 +126,9 @@ void debrisCluster(CoverRandom& rng, Placer& placer) {
     glm::vec3 center = placer.point(rng, 0.5f, 0.35f, 0.65f, 0.4f);
     for (int attempt = 0; attempt < 40 && !placer.fits(center, ClusterRadius * 0.5f, 0.0f); ++attempt)
         center = placer.point(rng, 0.5f, 0.35f, 0.65f, 0.4f);
-    const int count = rng.range(7, 10);
+    const int count = scaled(rng.range(7, 10), placer.arena());
     for (int i = 0; i < count; ++i) {
-        const auto piece = makeCoverPiece(randomDebrisKind(rng), rng.next());
+        const auto piece = resized(makeCoverPiece(randomDebrisKind(rng), rng.next()), placer.arena().size);
         for (int attempt = 0; attempt < 80; ++attempt) {
             glm::vec3 offset = rng.direction() * ClusterRadius * std::sqrt(rng.unit());
             offset.y *= 0.6f;
@@ -129,7 +139,7 @@ void debrisCluster(CoverRandom& rng, Placer& placer) {
 
 // One huge derelict hulk dominating the lane, ringed by a few fragments it shed.
 void debrisChunk(CoverRandom& rng, Placer& placer) {
-    const auto hulk = makeCoverPiece(CoverKind::Hulk, rng.next());
+    const auto hulk = resized(makeCoverPiece(CoverKind::Hulk, rng.next()), placer.arena().size);
     glm::vec3 position;
     bool placed = false;
     for (int attempt = 0; attempt < 100 && !placed; ++attempt) {
@@ -137,10 +147,10 @@ void debrisChunk(CoverRandom& rng, Placer& placer) {
         placed = placer.tryPlace(hulk, position, SpawnMargin + 10.0f);
     }
     if (!placed) return;
-    const int fragments = rng.range(3, 5);
+    const int fragments = scaled(rng.range(3, 5), placer.arena());
     for (int i = 0; i < fragments; ++i) {
-        const auto piece = makeCoverPiece(
-            rng.unit() < 0.5f ? CoverKind::HullPlate : CoverKind::Girder, rng.next());
+        const auto piece = resized(makeCoverPiece(
+            rng.unit() < 0.5f ? CoverKind::HullPlate : CoverKind::Girder, rng.next()), placer.arena().size);
         for (int attempt = 0; attempt < 60; ++attempt) {
             const glm::vec3 spot = position +
                 rng.direction() * (hulk.radius + piece.radius + rng.range(10.0f, 90.0f));
@@ -164,7 +174,8 @@ const char* coverLayoutName(CoverLayout layout) {
 }
 
 std::vector<PlacedCover> generateCoverLayout(CoverLayout layout, std::uint64_t seed, const CoverArena& arena) {
-    if (!(arena.farZ < arena.nearZ) || arena.halfWidth <= 0.0f || arena.halfHeight < 0.0f)
+    if (!(arena.farZ < arena.nearZ) || arena.halfWidth <= 0.0f || arena.halfHeight < 0.0f ||
+            !(arena.density > 0.0f) || !(arena.size > 0.0f))
         throw std::invalid_argument("Invalid cover arena.");
     CoverRandom rng(seed);
     Placer placer(arena);

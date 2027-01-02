@@ -40,6 +40,9 @@ struct CoverArena {
     float halfWidth = 500.0f;
     float halfHeight = 90.0f;
     std::vector<CoverKeepOut> keepOut;
+    // Multiply the number of pieces and their size.
+    float density = 1.0f;
+    float size = 1.0f;
 };
 
 struct PlacedCover {

@@ -333,6 +333,12 @@ bool TcpClient::processFrames() {
             m_projectileImpactEvents.push_back(std::move(event));
             break;
         }
+        case voxellancer::protocol::EnvironmentMessageType: {
+            if (voxellancer::protocol::decodeEnvironmentPacket(packet, packetSize, m_environment) !=
+                voxellancer::protocol::DecodeError::None)
+                return fail("Server sent an invalid environment.");
+            break;
+        }
         case 13: {
             voxellancer::protocol::LobbyStatus status;
             if (voxellancer::protocol::decodeLobbyStatus(

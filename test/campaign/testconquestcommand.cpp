@@ -77,13 +77,13 @@ go_bandit([]() {
             plan.hostileAi[0].pilot = PilotRank::Ace;
             plan.hostileAi[0].stations = {{true, {0.1f, 0.2f, 0.3f}}, {false, {}}};
             plan.hostileStyle = {FleetTactic::Swarm, 0.85f, 1.25f};
-            plan.cover = procedural::CoverLayout::AsteroidField;
-            plan.coverSeed = 77;
+            plan.environment.cover.layout = procedural::CoverLayout::AsteroidField;
+            plan.environment.seed = 77;
 
             const auto copy = decodePlan(encodePlan(plan));
             AssertThat(copy.hostiles, Equals(3u));
-            AssertThat(copy.cover == procedural::CoverLayout::AsteroidField, IsTrue());
-            AssertThat(copy.coverSeed, Equals(77u));
+            AssertThat(copy.environment.cover.layout == procedural::CoverLayout::AsteroidField, IsTrue());
+            AssertThat(copy.environment.seed, Equals(77u));
             AssertThat(copy.invulnerable, IsTrue());
             AssertThat(copy.engagementRange, Equals(450.0f));
             AssertThat(copy.fleet.size(), Equals(2u));

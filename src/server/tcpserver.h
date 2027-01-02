@@ -88,6 +88,7 @@ private:
         std::uint64_t lastResyncTick = 0;
         std::uint64_t bytesSent = 0;
         bool hasResynced = false;
+        bool environmentSent = false;
         std::optional<std::vector<std::uint8_t>> campaignStatus;
         std::vector<voxellancer::protocol::EntitySnapshot> snapshotBaseline;
         std::vector<voxellancer::protocol::EntityId> contentRefresh;

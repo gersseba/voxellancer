@@ -1,4 +1,5 @@
 #include "conquestsession.h"
+#include "conquestenvironment.h"
 
 #include <algorithm>
 #include <array>
@@ -634,18 +635,10 @@ void ConquestSession::endAssist(const FleetReport& report, bool won) {
     m_message = "THE FIGHT IS OVER. " + std::to_string(m_ships.size()) + " SHIP(S) LEFT." + casualties.text();
 }
 
-procedural::CoverLayout ConquestSession::combatCover() const {
-    using procedural::CoverLayout;
+CombatEnvironment ConquestSession::combatEnvironment() const {
     const auto id = playerFleet();
     const auto* fleet = id ? m_world.fleet(*id) : nullptr;
-    if (!fleet || !m_briefing) return CoverLayout::Empty;
-    const auto* node = m_world.node(m_briefing->node);
-    if (node && node->kind == NodeKind::Belt) return CoverLayout::AsteroidField;
-    switch (m_world.biomeTypeAt(fleet->position)) {
-    case BiomeType::AsteroidField: case BiomeType::Trojan: case BiomeType::Ring: return CoverLayout::AsteroidField;
-    case BiomeType::DebrisField: return CoverLayout::DebrisCluster;
-    default: return m_briefing->combatId % 4 == 0 ? CoverLayout::AsteroidLine : CoverLayout::Empty;
-    }
+    return fleet && m_briefing ? environmentAt(m_world, fleet->position, m_briefing->combatId) : CombatEnvironment();
 }
 
 void ConquestSession::autoResolve() {

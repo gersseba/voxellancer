@@ -11,8 +11,8 @@
 
 #include "ai/basictasks/fighttask.h"
 #include "combat/combat.h"
+#include "combat/combatenvironment.h"
 #include "combat/shiploadout.h"
-#include "procedural/coverlayout.h"
 #include "world/basescenario.h"
 #include "utils/handle/handle.h"
 
@@ -70,8 +70,8 @@ struct CombatSetup {
     float engagementRange = 0.0f;
     bool failIfAllyLost = false;
     std::optional<std::uint64_t> timeLimitTicks;
-    procedural::CoverLayout coverLayout = procedural::CoverLayout::Empty;
-    std::uint64_t coverSeed = 0;
+    // The cover of the environment is placed inside the arena.
+    CombatEnvironment environment;
     procedural::CoverArena coverArena;
     // Decides every random choice of the fight. Unset: each load draws a new one (combat::newFightSeed).
     std::optional<std::uint64_t> seed;

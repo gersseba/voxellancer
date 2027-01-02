@@ -41,9 +41,8 @@ public:
         std::vector<CombatAi> fleetAi, hostileAi;
         // How the two sides fight together.
         FleetStyle friendlyStyle{FleetTactic::WingPairs}, hostileStyle{FleetTactic::WingPairs};
-        // Rocks or wreckage between the fleets to hide behind, the same for a seed.
-        procedural::CoverLayout cover = procedural::CoverLayout::Empty;
-        std::uint64_t coverSeed = 0;
+        // Rocks or wreckage between the fleets to hide behind, and what the place looks like.
+        CombatEnvironment environment;
         // Repeats a fight (see CombatSetup::seed); unset: every start plays out differently.
         std::optional<std::uint64_t> seed;
     };
