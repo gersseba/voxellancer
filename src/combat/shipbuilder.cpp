@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <memory>
 
+#include "equipment/engine.h"
+#include "equipment/engineslot.h"
 #include "equipment/hardpoint.h"
 #include "equipment/shield.h"
 #include "equipment/shieldslot.h"
@@ -61,12 +63,14 @@ std::unique_ptr<Ship> buildShip(World& world, const ShipLoadout& loadout, const 
         }
         mounts[i]->setMountable(fit.key, true);
         std::shared_ptr<Weapon> weapon(WeaponBuilder(fit.key).build());
+        weapon->setMk(fit.mk);
         weapon->setGear(fit.power, fit.mod);
         weapon->setEnergyCost(weapon->energyCost() * fit.energyCost);
         mounts[i]->setWeapon(weapon);
     }
     if (!loadout.shield.empty() && !components.shieldSlots().empty()) {
         auto shield = std::shared_ptr<Shield>(ShieldBuilder(loadout.shield).build());
+        shield->setMk(loadout.shieldMk);
         if (loadout.shieldCapacity > 0) {
             shield->setMaxHP(loadout.shieldCapacity);
             shield->setRegeneration(loadout.shieldRegeneration);
@@ -75,6 +79,8 @@ std::unique_ptr<Ship> buildShip(World& world, const ShipLoadout& loadout, const 
         components.shieldSlots().front()->setShield(shield);
         shield->refill();   // a built shield starts empty
     }
+    for (const auto& slot : components.engineSlots())
+        if (slot->engine()) slot->engine()->setMk(loadout.thrusterMk);
     // A finite weapon reserve, so the flight HUD shows an energy bar.
     const auto key = ship->info().definitionKey() + ".general.";
     if (loadout.energyCapacity > 0)

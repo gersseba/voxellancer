@@ -215,7 +215,8 @@ NodeId buildUniverse(ConquestWorld& world, std::uint32_t generation, std::map<No
         } else if (evil) {
             const bool strong = entry.type == BaseType::Military || entry.type == BaseType::Yard;
             const auto crew = entry.owner != major ? entry.owner : first(subWithRole(major, Role::Enforcer), subWithRole(major, Role::Raider));
-            world.addPatrol(crew, strong ? 6.0f : 3.5f, entry.id, strong ? 2 : 1);
+            world.addPatrol(crew, strong ? 6.0f : 3.5f, entry.id, 1);
+            if (strong) world.addPatrol(crew, 12.0f, entry.id, 1);
             if (entry.type == BaseType::Hub) world.addPatrol(Smugglers, 3.0f, entry.id, 1);
         } else {
             switch (entry.type) {
@@ -246,6 +247,19 @@ NodeId buildUniverse(ConquestWorld& world, std::uint32_t generation, std::map<No
     }
     // Raiders lurk in the belts.
     world.addPatrol(Raiders, 4.0f, belt, 1);
+    // The deeper into a faction's heart, the stronger its defence, whoever comes: home fleets around a battleship
+    // guard the arsenals, the pirate yards and the hives, and the largest ones the planets.
+    for (const auto& entry : stations) {
+        const auto major = majorFaction(entry.owner);
+        const auto hulls = hullsOfFaction(major);
+        if (std::none_of(hulls.begin(), hulls.end(), [](std::uint8_t hull) { return std::string(hullInfo(hull).archetype) == "Battleship"; })) continue;
+        const bool planet = entry.type == BaseType::Settlement;
+        const auto military = subWithRole(major, Role::Military), enforcer = subWithRole(major, Role::Enforcer);
+        const bool pirateYard = entry.type == BaseType::Yard && !military && !enforcer;
+        if (!planet && !pirateYard && entry.type != BaseType::Military && entry.type != BaseType::Alien) continue;
+        const auto guard = military ? military : enforcer ? enforcer : entry.owner != major ? entry.owner : subWithRole(major, Role::Raider);
+        world.addPatrol(guard ? guard : entry.owner, planet ? 45.0f : 30.0f, entry.id, 1);
+    }
     return home;
 }
 

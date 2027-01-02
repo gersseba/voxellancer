@@ -64,6 +64,8 @@ std::uint32_t priceForVoxels(std::uint32_t base, unsigned mk, unsigned voxels) {
     return static_cast<std::uint32_t>(std::lround(static_cast<double>(price(base, mk)) * voxels * curves().voxelPrice));
 }
 
+float tierSize(unsigned mk) { return 1.0f + 0.08f * (clampMk(mk) - 1); }
+float tierGlow(unsigned mk) { return 1.0f + 0.16f * (clampMk(mk) - 1); }
 float gunDamage(unsigned mk) { return grow(curves().gunDamage, mk); }
 
 float gunEnergy(unsigned mk) { return grow(curves().gunEnergy, mk); }
@@ -88,6 +90,8 @@ unsigned modTier(Mod mod) {
     default: return 1;
     }
 }
+
+unsigned modMinMk(Mod mod) { return mod == Mod::None ? 1 : modTier(mod) >= 3 ? 5 : 3; }
 
 unsigned modWeight(unsigned tier) { return tier >= 3 ? 5 : tier == 2 ? 25 : 100; }
 

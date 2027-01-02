@@ -25,6 +25,7 @@ ShipLoadout toLoadout(const OwnedShip& owned) {
         if (owned.weapons[i]) {
             const auto g = owned.weaponGearAt(i);
             fit.key = catalogWeapon(owned.weapons[i]).key;
+            fit.mk = g.mk;
             fit.power = gear::gunDamage(g.mk);
             fit.mod = static_cast<gear::Mod>(g.mod);
             fit.energyCost = gear::gunEnergy(g.mk);
@@ -32,6 +33,8 @@ ShipLoadout toLoadout(const OwnedShip& owned) {
         loadout.weapons.push_back(std::move(fit));
     }
     loadout.shield = catalogShield(owned.shield).key;
+    loadout.shieldMk = owned.shieldGear.mk;
+    loadout.thrusterMk = owned.thrusterGear.mk;
     const auto shieldMod = gear::shieldModifier(static_cast<gear::Mod>(owned.shieldGear.mod));
     // Shield: the surviving shield generator voxels times the base per voxel, the variant, the tier and the mod.
     const auto& curves = gear::curves();

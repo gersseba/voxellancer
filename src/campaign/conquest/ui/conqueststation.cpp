@@ -42,6 +42,19 @@ namespace {
 
     std::string credits(std::uint32_t value) { return std::to_string(value) + " CR"; }
 
+    // Command as the player counts it: whole points, with one decimal where a small ship needs it.
+    std::string command(float value) {
+        const int tenths = static_cast<int>(std::lround(value * 10));
+        return std::to_string(tenths / 10) + (tenths % 10 ? "." + std::to_string(tenths % 10) : "");
+    }
+
+    // Renown and what the next step of command takes.
+    std::string renownText(const ConquestSession& session) {
+        const auto next = session.commandRank() + 1;
+        return "  RENOWN " + std::to_string(static_cast<int>(session.renown())) +
+            (next < CommandRanks.size() ? "/" + std::to_string(static_cast<int>(CommandRanks[next].renown)) : "");
+    }
+
     std::string jobText(const ConquestSession& session, const Job& job) {
         switch (job.kind) {
         case JobKind::Deliver:
@@ -696,7 +709,8 @@ void ConquestStation::drawShipyard(ConquestSession& session) {
     const std::size_t fleet = session.ships().size();
     m_fleetScroll = std::min(m_fleetScroll, fleet > VisibleRows ? fleet - VisibleRows : 0);
     sidePanel({0.035f, 0.19f, 0.47f, 0.62f}, "SHIPYARD: FOR SALE", true);
-    sidePanel({0.515f, 0.19f, 0.45f, 0.62f}, "YOUR FLEET " + std::to_string(fleet), false);
+    sidePanel({0.515f, 0.19f, 0.45f, 0.62f}, "YOUR FLEET " + std::to_string(fleet) + renownText(session), false);
+    const auto sailing = session.fieldedIndices();
     text("NEW SHIPS COME WITHOUT CREW" + std::string(fleet > VisibleRows ? "   PAGE UP / DOWN SCROLLS" : ""), {0.70f, 0.198f}, 0.011f, White, 0.26f);
     const auto forSale = session.shipsForSale();
     for (std::size_t i = 0; i < forSale.size(); ++i) {
@@ -704,12 +718,13 @@ void ConquestStation::drawShipyard(ConquestSession& session) {
         const float y = ListTop + i * RowHeight;
         const auto& info = hullInfo(hull);
         const auto price = session.hullBuyPrice(hull);
-        const bool affordable = session.canAfford(price);
+        const bool commands = shipPower(hull) <= session.commandLimit();
         row({0.04f, y, 0.46f, RowHeight - 0.006f}, m_row == i, [i, this](ConquestSession&) { m_row = i; });
         text(info.name, {0.055f, y + 0.008f}, 0.017f, White, 0.3f);
         text("GUNS " + std::to_string(info.hardpoints) + "  CARGO " + std::to_string(info.cargo),
             {0.055f, y + 0.032f}, 0.013f, Muted, 0.3f);
-        button({0.32f, y + 0.010f, 0.16f, RowHeight - 0.02f}, credits(price), affordable,
+        button({0.32f, y + 0.010f, 0.16f, RowHeight - 0.02f}, commands ? credits(price) : "COMMAND " + command(shipPower(hull)),
+            commands && session.canAfford(price),
             [hull](ConquestSession& s) { s.buyShip(hull); });
     }
     for (std::size_t n = 0; n < VisibleRows && m_fleetScroll + n < fleet; ++n) {
@@ -718,9 +733,10 @@ void ConquestStation::drawShipyard(ConquestSession& session) {
         const auto& ship = session.ships()[i];
         rectangle({0.52f, y, 0.44f, RowHeight - 0.006f}, Panel, 0.6f);
         text((i == 0 ? "FLAGSHIP  " : "") + shipName(ship), {0.535f, y + 0.006f}, 0.017f, i == 0 ? Accent : White, 0.3f);
-        text("VALUE " + credits(shipValue(ship)) + "  MOUNTS " + std::to_string(ship.weapons.size()) +
+        const bool beyond = hasCaptain(ship) && std::find(sailing.begin(), sailing.end(), i) == sailing.end();
+        text(beyond ? "STAYS: BEYOND YOUR COMMAND" : "VALUE " + credits(shipValue(ship)) + "  MOUNTS " + std::to_string(ship.weapons.size()) +
             (fullyCrewed(ship) ? "  CREWED" : "  NEEDS " + missingCrew(ship)) + (hasPlayer(ship) ? "  YOU" : ""),
-            {0.535f, y + 0.031f}, 0.013f, Muted, 0.3f);
+            {0.535f, y + 0.031f}, 0.013f, beyond ? Warn : Muted, 0.3f);
         button({0.80f, y + 0.010f, 0.14f, RowHeight - 0.02f}, "SELL " + credits(shipValue(ship) / 2),
             session.ships().size() > 1, [i](ConquestSession& s) { s.sellShip(i); });
     }
@@ -1138,7 +1154,7 @@ void ConquestStation::drawBar(ConquestSession& session) {
 
     // Right side: the fleet with its crew, the selected ship's people, then the reserve.
     sidePanel({0.515f, 0.19f, 0.45f, 0.62f}, "YOUR FLEET CREW", false);
-    text("A SHIP ONLY NEEDS A CAPTAIN TO UNDOCK", {0.70f, 0.198f}, 0.011f, White, 0.26f);
+    text("A CAPTAIN AND YOUR COMMAND TAKE A SHIP ALONG", {0.70f, 0.198f}, 0.011f, White, 0.26f);
     constexpr std::size_t ShipRows = 5;
     m_fleetScroll = follow(m_fleetScroll, m_ship, ships.size());
     const std::size_t first = std::min(m_fleetScroll, ships.size() > ShipRows ? ships.size() - ShipRows : 0);
@@ -1321,7 +1337,8 @@ void ConquestStation::drawStation(ConquestSession& session) {
     } else {
         text("CREDITS " + credits(session.credits()), {0.56f, 0.03f}, 0.022f, White, 0.4f);
         text("HOLD " + std::to_string(session.cargoUsed()) + "/" + std::to_string(session.cargoCapacity()) +
-            "   SHIPS " + std::to_string(session.ships().size()), {0.56f, 0.065f}, 0.016f, Muted, 0.4f);
+            "   SHIPS " + std::to_string(session.ships().size()) + "   COMMAND " + command(session.commandUsed()) + "/" +
+            command(session.commandLimit()), {0.56f, 0.065f}, 0.016f, Muted, 0.4f);
         text("YEAR " + std::to_string(session.year() + 1) + " " + std::to_string(static_cast<int>(session.yearProgress() * 100)) +
             "%   WAGES " + credits(session.wageBillPerYear()) + "/YEAR" +
             (session.wageDebt() ? "   OWED " + credits(session.wageDebt()) : ""),

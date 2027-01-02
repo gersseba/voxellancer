@@ -177,13 +177,25 @@ namespace {
         return true;
     }
 
+    // Renown of a player who keeps fighting fleets of their own size.
+    float renownAt(unsigned hour) { return 12.0f * hour + 3.0f * hour * hour; }
+
+    float command(const std::vector<OwnedShip>& fleet) {
+        float used = 0;
+        for (const auto& ship : fleet) used += shipPower(ship.hull);
+        return used;
+    }
+
+    // A ship with the captain who flies it.
+    std::uint32_t crewedPrice(std::uint8_t hull) { return newShipPrice(hull) + signingFee(CrewRole::Captain); }
+
     std::vector<std::uint8_t> combatHullsByPrice() {
         std::vector<std::uint8_t> hulls;
         for (const auto hull : hullsOfFaction(faction::Federation)) {
             const std::string kind = hullInfo(hull).archetype;
             if (kind != "Courier" && kind != "Freighter" && kind != "Miner") hulls.push_back(hull);
         }
-        std::sort(hulls.begin(), hulls.end(), [](std::uint8_t a, std::uint8_t b) { return hullInfo(a).price < hullInfo(b).price; });
+        std::sort(hulls.begin(), hulls.end(), [](std::uint8_t a, std::uint8_t b) { return newShipPrice(a) < newShipPrice(b); });
         return hulls;
     }
 }
@@ -205,30 +217,33 @@ std::vector<ProgressionStep> simulateProgression(SpendPolicy policy, unsigned ho
     std::vector<ProgressionStep> steps;
     for (unsigned hour = 1; hour <= hours; ++hour) {
         credits += incomeAt(hour);
+        const float limit = commandLimitOf(commandRankOf(renownAt(hour)));
+        const auto joins = [&] { return command(fleet) + shipPower(hulls.front()) <= limit && credits >= crewedPrice(hulls.front()); };
         const auto bill = wagesPerHour(fleet);
         if (credits >= bill) credits -= bill; else { credits = 0; ++debt; }
-        // At the flagship's price, the first hull it can still outgrow.
+        // The next dearer hull than the flagship, as far as the player's command reaches.
         const auto nextHull = [&]() -> const std::uint8_t* {
-            for (const auto& hull : hulls) if (hullInfo(hull).price > hullInfo(fleet[0].hull).price) return &hull;
+            for (const auto& hull : hulls)
+                if (newShipPrice(hull) > newShipPrice(fleet[0].hull) && shipPower(hull) <= limit) return &hull;
             return nullptr;
         };
         switch (policy) {
         case SpendPolicy::Swarm:
-            while (fleet.size() < 40 && credits >= hullInfo(hulls.front()).price) {
-                credits -= hullInfo(hulls.front()).price;
+            while (joins()) {
+                credits -= crewedPrice(hulls.front());
                 fleet.push_back(newShip(hulls.front()));
             }
             break;
         case SpendPolicy::Elite:
             while (upgrade(fleet[0], credits)) {}
-            if (const auto* hull = nextHull(); hull && credits >= hullInfo(*hull).price) {
-                credits = credits - hullInfo(*hull).price + shipValue(fleet[0]) / 2;
+            if (const auto* hull = nextHull(); hull && credits >= newShipPrice(*hull)) {
+                credits = credits - newShipPrice(*hull) + shipValue(fleet[0]) / 2;
                 fleet[0] = newShip(*hull);
             }
             break;
         case SpendPolicy::Mixed:
-            if (fleet.size() < SwarmSize && credits >= hullInfo(hulls.front()).price) {
-                credits -= hullInfo(hulls.front()).price;
+            if (fleet.size() < SwarmSize && joins()) {
+                credits -= crewedPrice(hulls.front());
                 fleet.push_back(newShip(hulls.front()));
             }
             for (auto& ship : fleet) while (upgrade(ship, credits)) {}

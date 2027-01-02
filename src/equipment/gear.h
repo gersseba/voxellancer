@@ -9,7 +9,7 @@
 namespace gear {
 
 constexpr std::uint8_t MaxMk = 6;
-// Shops sell up to this Mk; Mk V and VI are only found.
+// Shops sell up to this Mk. Military bases sell the next one to trusted customers; Mk VI is only found.
 constexpr std::uint8_t MaxSoldMk = 4;
 
 // Growth per tier step of each scaled quantity (a factor, 1 = flat).
@@ -19,7 +19,7 @@ struct Curves {
     // Growth per Mk of capacity and regeneration (data/equipment/shield.ini and energy.ini), and of the thrust
     // (speed, acceleration, turning) of a thruster (thruster.ini).
     float shieldGrowth = 1.18f, energyGrowth = 1.18f, thruster = 1.06f;
-    float price = 3.0f;
+    float price = 2.0f;
     // What one special voxel supplies at Mk I: shield points and their regeneration per second, energy and its
     // regeneration per second, cargo units.
     float shieldPerVoxel = 20.0f, shieldRegenPerVoxel = 2.0f;
@@ -49,6 +49,11 @@ float rocketDamage(unsigned mk);
 float rocketRange(unsigned mk);
 float rocketHoming(unsigned mk);
 float rocketCost(unsigned mk);
+// How a tier looks: its shots, flashes and exhaust grow a little and its mounts glow brighter, while the colour keeps
+// telling the kind of weapon. From AccentMk on they also pulse. Presentation only: nothing here touches the combat.
+constexpr std::uint8_t AccentMk = 5;
+float tierSize(unsigned mk);
+float tierGlow(unsigned mk);
 // Price of a Mk item, from its Mk I price, rounded to 5.
 std::uint32_t price(std::uint32_t base, unsigned mk);
 
@@ -83,6 +88,8 @@ struct ModInfo {
 const ModInfo& modInfo(Mod mod);
 // 1 = common, 2 = uncommon, 3 = rare. Tier 2 and 3 are sold and fitted at shipyards only.
 unsigned modTier(Mod mod);
+// The lowest Mk of gear that takes a mod: III for common and uncommon ones, V for rare ones.
+unsigned modMinMk(Mod mod);
 // Relative stock chance of a mod tier.
 unsigned modWeight(unsigned tier);
 // False for an id that is not a mod (None counts as valid).

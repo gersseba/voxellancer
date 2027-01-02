@@ -16,6 +16,7 @@
 #include "equipment/shield.h"
 #include "equipment/shieldslot.h"
 #include "equipment/weapon.h"
+#include "equipment/weapons/projectile.h"
 #include "physics/physics.h"
 #include "voxel/specialvoxels/engineslotvoxel.h"
 #include "voxel/specialvoxels/hardpointvoxel.h"
@@ -127,7 +128,8 @@ std::vector<voxellancer::protocol::EntityEquipmentState> equipmentState(WorldObj
             voxellancer::protocol::EquipmentSlotKind::Engine,
             equipmentGroup(*slot),
             slot->voxel()->cell(),
-            engine ? engine->equipmentKey() : std::string()
+            engine ? engine->equipmentKey() : std::string(),
+            engine ? engine->mk() : std::uint8_t(1)
         });
     }
     for (const auto& slot : components.hardpoints()) {
@@ -139,7 +141,8 @@ std::vector<voxellancer::protocol::EntityEquipmentState> equipmentState(WorldObj
             voxellancer::protocol::EquipmentSlotKind::Weapon,
             equipmentGroup(*slot),
             slot->voxel()->cell(),
-            weapon ? weapon->equipmentKey() : std::string()
+            weapon ? weapon->equipmentKey() : std::string(),
+            weapon ? weapon->mk() : std::uint8_t(1)
         });
     }
     for (const auto& slot : components.shieldSlots()) {
@@ -151,7 +154,8 @@ std::vector<voxellancer::protocol::EntityEquipmentState> equipmentState(WorldObj
             voxellancer::protocol::EquipmentSlotKind::Shield,
             equipmentGroup(*slot),
             glm::ivec3(0),
-            shield ? shield->equipmentKey() : std::string()
+            shield ? shield->equipmentKey() : std::string(),
+            shield ? shield->mk() : std::uint8_t(1)
         });
     }
     std::sort(
@@ -185,6 +189,8 @@ voxellancer::protocol::EntityContentSnapshot entityContent(
         content.shieldType = static_cast<Ship&>(worldObject).shieldType();
         content.pilotMarks = static_cast<Ship&>(worldObject).pilotMarks();
     }
+    if (worldObject.objectType() == WorldObjectType::Bullet)
+        content.mk = static_cast<const Projectile&>(worldObject).mk;
     content.voxels.reserve(worldObject.voxelMap().size());
     for (const auto& entry : worldObject.voxelMap()) {
         const Voxel* voxel = entry.second;

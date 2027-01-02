@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "equipment/gear.h"
 #include "property/property.h"
 
 Visuals remoteVoxelVisuals(
@@ -23,7 +24,9 @@ Visuals remoteVoxelVisuals(
     }
 
     if (!slot->equipmentKey.empty()) {
-        return Visuals::fromProperties(slot->equipmentKey + ".visuals");
+        auto visuals = Visuals::fromProperties(slot->equipmentKey + ".visuals");
+        visuals.setEmissiveness(std::min(1.0f, visuals.emissiveness() * gear::tierGlow(slot->mk)));
+        return visuals;
     }
 
     const char* baseVisuals = slot->kind == EquipmentSlotKind::Engine

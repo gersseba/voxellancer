@@ -517,7 +517,7 @@ go_bandit([]() {
                         EquipmentSlotKind::Engine, 2, glm::ivec3(-1, 0, 3), "ion"
                     },
                     EntityEquipmentState{
-                        EquipmentSlotKind::Weapon, 1, glm::ivec3(4, 1, -2), "pulsegun"
+                        EquipmentSlotKind::Weapon, 1, glm::ivec3(4, 1, -2), "pulsegun", 6
                     },
                     EntityEquipmentState{
                         EquipmentSlotKind::Shield, 0, glm::ivec3(0), ""
@@ -525,9 +525,18 @@ go_bandit([]() {
                 },
                 "bolt",
                 ShieldType::Sphere,
-                3
+                3,
+                5
             };
             std::vector<std::uint8_t> packet;
+            for (const std::uint8_t mk : {0, 7}) {
+                auto invalid = original;
+                invalid.mk = mk;
+                AssertThat(encodeEntityContent(invalid, packet), Equals(false));
+                invalid = original;
+                invalid.equipment.front().mk = mk;
+                AssertThat(encodeEntityContent(invalid, packet), Equals(false));
+            }
             AssertThat(encodeEntityContent(original, packet), Equals(true));
             AssertThat(
                 packet.size(),
@@ -554,6 +563,7 @@ go_bandit([]() {
             AssertThat(decoded.shieldType == ShieldType::Sphere,IsTrue());
             AssertThat(int(decoded.pilotMarks), Equals(3));
             AssertThat(decoded.voxels, Equals(original.voxels));
+            AssertThat(decoded.mk, Equals(original.mk));
             AssertThat(decoded.equipment, Equals(original.equipment));
             auto invalidShape = packet;
             invalidShape[15] = 3;

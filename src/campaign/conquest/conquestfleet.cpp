@@ -170,7 +170,18 @@ FleetShips composeFleet(FactionId faction, float budget, std::mt19937& random, B
     const auto& recipe = recipeOf(factionRole(faction));
     FleetShips ships;
     float left = budget;
-    for (;;) {
+    if (budget >= CapitalFleetBudget) {
+        for (const auto hull : hulls) {
+            if (std::strcmp(hullInfo(hull).archetype, "Battleship")) continue;
+            FleetShip flagship;
+            flagship.hull = hull;
+            flagship.loadout = static_cast<std::uint8_t>(random() % loadouts(hull).size());
+            ships.push_back(flagship);
+            left -= shipPower(hull);
+            break;
+        }
+    }
+    while (ships.empty() || left > 0) {
         // Only archetypes that still fit the budget can be drawn; a fleet is never empty.
         std::vector<std::pair<std::uint8_t, int>> options;
         int total = 0;

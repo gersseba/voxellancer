@@ -575,6 +575,8 @@ namespace {
         if (!gear::validMod(mod)) return "UNKNOWN MOD";
         if (mod && (slot == gear::ModSlot::Thruster || gear::modInfo(static_cast<gear::Mod>(mod)).slot != slot))
             return "MOD DOES NOT FIT THIS SLOT";
+        if (mk < gear::modMinMk(static_cast<gear::Mod>(mod)))
+            return gear::modMinMk(static_cast<gear::Mod>(mod)) >= 5 ? "THIS MOD NEEDS MK V GEAR OR BETTER" : "THIS MOD NEEDS MK III GEAR OR BETTER";
         return "";
     }
 }
@@ -635,6 +637,16 @@ void armEnemy(OwnedShip& ship) {
         return;
     }
 }
+
+unsigned commandRankOf(float renown) {
+    unsigned rank = 0;
+    while (rank + 1 < CommandRanks.size() && renown >= CommandRanks[rank + 1].renown) ++rank;
+    return rank;
+}
+
+float commandLimitOf(unsigned rank) { return CommandRanks[std::min<std::size_t>(rank, CommandRanks.size() - 1)].limit; }
+
+std::uint32_t newShipPrice(std::uint8_t hull) { return shipValue(newShip(hull)); }
 
 std::uint32_t shipValue(const OwnedShip& ship) {
     const auto& hull = hullInfo(ship.hull);

@@ -57,7 +57,7 @@ float ConquestSession::priceFactor(bool buying) const {
 }
 
 std::uint32_t ConquestSession::hullBuyPrice(std::uint8_t hull) const {
-    return static_cast<std::uint32_t>(std::lround(hullInfo(hull).price * (1.0f + (market() ? market()->premium : 0.0f))));
+    return static_cast<std::uint32_t>(std::lround(newShipPrice(hull) * (1.0f + (market() ? market()->premium : 0.0f))));
 }
 
 std::uint32_t ConquestSession::buyPrice(Good good) const {
@@ -165,10 +165,34 @@ bool ConquestSession::sell(Good good, unsigned amount) {
 }
 
 std::vector<std::size_t> ConquestSession::fieldedIndices() const {
+    // The flagship always sails; the others follow in fleet order as far as the player's command reaches.
     std::vector<std::size_t> indices;
-    for (std::size_t i = 0; i < m_ships.size(); ++i)
-        if (i == 0 || hasCaptain(m_ships[i])) indices.push_back(i);
+    float command = 0;
+    for (std::size_t i = 0; i < m_ships.size(); ++i) {
+        const float power = shipPower(m_ships[i].hull);
+        if (i && (!hasCaptain(m_ships[i]) || command + power > commandLimit() + 0.001f)) continue;
+        command += power;
+        indices.push_back(i);
+    }
     return indices;
+}
+
+float ConquestSession::commandUsed() const {
+    float used = 0;
+    for (const auto i : fieldedIndices()) used += shipPower(m_ships[i].hull);
+    return used;
+}
+
+void ConquestSession::earnRenown(float amount) {
+    const auto before = commandRank();
+    m_renown += std::max(0.0f, amount);
+    // A promotion waits for the end of the battle the player is in: who is fielded must not change during it.
+    if (ownCombat() && before + 1 < CommandRanks.size())
+        m_renown = std::min(m_renown, CommandRanks[before + 1].renown - 0.01f);
+    if (commandRank() > before) {
+        notify("RENOWN: YOU NOW COMMAND FLEETS OF UP TO " + std::to_string(static_cast<int>(commandLimit())) + " POINTS", 0);
+        syncStrength();
+    }
 }
 
 std::vector<OwnedShip> ConquestSession::fieldedShips() const {
@@ -219,6 +243,7 @@ bool ConquestSession::buyShip(std::uint8_t hull) {
     const auto forSale = shipsForSale();
     if (std::find(forSale.begin(), forSale.end(), hull) == forSale.end())
         return fail("THIS YARD DOES NOT BUILD THAT HULL");
+    if (shipPower(hull) > commandLimit()) return fail("YOUR COMMAND DOES NOT COVER A SHIP THIS BIG: EARN MORE RENOWN");
     if (!pay(hullBuyPrice(hull))) return false;
     m_ships.push_back(newShip(hull));
     m_ships.back().playerOwned = true;
@@ -421,6 +446,13 @@ std::vector<ConquestSession::Item> ConquestSession::armouryStock() const {
         for (std::uint8_t tier = 0; tier < thrusterTierCount(); ++tier)
             if (mk == 1 || tier == 0 || chance(partShare)) stock.push_back({Item::Thruster, tier, mk});
     }
+    // A military base lets customers it trusts buy from its own arsenal, one Mk above the shops.
+    if (type == BaseType::Military && supply >= 0.6f && m_world.standing(m_player, node->owner) >= ArsenalStanding) {
+        constexpr std::uint8_t mk = gear::MaxSoldMk + 1;
+        for (const auto key : family.weapons) if (chance(50)) stock.push_back({Item::Weapon, catalogWeaponId(key), mk});
+        for (const auto key : family.shields) if (chance(50)) stock.push_back({Item::Shield, catalogShieldId(key), mk});
+        if (chance(50)) stock.push_back({Item::Reactor, 0, mk});
+    }
     for (const auto type : rocketStock()) stock.push_back({Item::Rocket, type, 1, 1});
     return stock;
 }
@@ -518,6 +550,9 @@ bool ConquestSession::fitGear(std::size_t ship, int slot, std::size_t inventoryI
             return fail("ONLY A SHIPYARD OR MILITARY BASE CAN FIT THAT MOD");
         Gear& g = weaponSlot ? target.weaponGear[slot] : slot == ShieldSlot ? target.shieldGear : target.energyGear;
         if (weaponSlot && !target.weapons[slot]) return fail("FIT A WEAPON FIRST");
+        why = weaponSlot ? whyNotWeapon(target, static_cast<std::size_t>(slot), target.weapons[slot], g.mk, item.id) :
+            slot == ShieldSlot ? whyNotShield(target, g.mk, item.id) : whyNotReactor(target, g.mk, item.id);
+        if (!why.empty()) return fail(why.c_str());
         giveBackMod(g.mod);
         g.mod = item.id;
     } else if (weaponSlot) {
@@ -642,6 +677,14 @@ bool ConquestSession::assignParts(std::size_t ship, int slot, std::size_t invent
     if (slot == ShieldSlot) target.shield = item.id;
     else if (slot == ReactorSlot) target.energy = item.id;
     else target.thruster = item.id;
+    // Gear that fell below the Mk its mod needs gives the mod back.
+    if (slot != ThrusterSlot) {
+        Gear& g = slot == ShieldSlot ? target.shieldGear : target.energyGear;
+        if (g.mod && g.mk < gear::modMinMk(static_cast<gear::Mod>(g.mod))) {
+            returned.push_back({Item::Mod, g.mod, 1});
+            g.mod = 0;
+        }
+    }
     Item& held = m_items[inventoryIndex];
     held.voxels = static_cast<std::uint16_t>(held.voxels - given);
     if (held.voxels == 0) m_items.erase(m_items.begin() + static_cast<std::ptrdiff_t>(inventoryIndex));

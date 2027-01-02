@@ -3,6 +3,7 @@
 #include <cmath>
 #include <iterator>
 #include <limits>
+#include "equipment/gear.h"
 #include "voxeleffect/combateffects.h"
 
 using namespace bandit;
@@ -91,6 +92,35 @@ go_bandit([]() {
                 AssertThat(boxes[i].position.z <= -19.0f,IsTrue());
                 AssertThat(boxes[i].position.z >= -20.0f,IsTrue());
             }
+        });
+        it("shows the tier of a gun and of thrusters by size and light, and beats from the accent tier on",[]() {
+            const auto shot = [](unsigned mk) {
+                CombatEffects effects;
+                effects.beginProjectiles();
+                effects.projectile({1,1},0,{0,0,0},{0,0,-1},mk);
+                effects.endProjectiles();
+                return effects.build({0,0,20});
+            };
+            AssertThat(shot(4).front().extent.x > shot(1).front().extent.x,IsTrue());
+            AssertThat(shot(4).front().extent.x < shot(1).front().extent.x*1.5f,IsTrue());
+            AssertThat(shot(4).size(),Equals(shot(1).size()));
+            AssertThat(shot(gear::AccentMk).size() > shot(4).size(),IsTrue());
+            const auto plume = [](unsigned mk, float thrust) {
+                CombatEffects effects;
+                effects.beginProjectiles();
+                effects.exhaust({0,0,0},{0,0,1},thrust,1,{0,0,1},mk);
+                effects.endProjectiles();
+                float length = 0;
+                for (const auto& box : effects.build({0,0,20})) length = std::max(length,box.extent.z);
+                // The glow lasts for the frame it was reported in.
+                effects.beginProjectiles();
+                AssertThat(effects.build({0,0,20}).empty(),IsTrue());
+                return length;
+            };
+            AssertThat(plume(1,1),Equals(0.0f));
+            AssertThat(plume(3,0),Equals(0.0f));
+            AssertThat(plume(3,1) > plume(2,1),IsTrue());
+            AssertThat(plume(3,1) > plume(3,0.5f),IsTrue());
         });
         it("attaches hit patches to translating and rotating shield surfaces",[]() {
             CombatEffects effects;

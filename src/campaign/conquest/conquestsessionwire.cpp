@@ -364,6 +364,7 @@ void ConquestSession::writeState(wire::Writer& out) const {
         out.put(mission->outside);
     }
     out.put(m_credits);
+    out.put(m_renown);
     out.put(static_cast<std::uint8_t>((m_invulnerable ? 1 : 0) | (m_unlimitedFunds ? 2 : 0)));
     for (const auto amount : m_cargo) out.put(amount);
     putCaptives(out, m_captives);
@@ -415,6 +416,7 @@ void ConquestSession::readState(wire::Reader& in) {
         m_escortView = mission;
     }
     m_credits = in.get<std::uint32_t>();
+    m_renown = in.get<float>();
     const auto options = in.get<std::uint8_t>();
     m_invulnerable = (options & 1) != 0;
     m_unlimitedFunds = (options & 2) != 0;
@@ -472,9 +474,10 @@ void ConquestSession::savePlayer(wire::Writer& out) const {
     std::ostringstream random;
     random << m_random;
     out.put(random.str());
+    out.put(m_renown);
 }
 
-bool ConquestSession::loadPlayer(wire::Reader& in) {
+bool ConquestSession::loadPlayer(wire::Reader& in, bool renown) {
     try {
         resetPlayer();
         m_credits = in.get<std::uint32_t>();
@@ -496,6 +499,16 @@ bool ConquestSession::loadPlayer(wire::Reader& in) {
         std::istringstream random(in.getString());
         random >> m_random;
         if (m_ships.empty() || !m_world.node(at) || random.fail()) throw std::runtime_error("bad save");
+        if (renown && in.remaining()) {   // a guest of an older save: the data ends here
+            m_renown = in.get<float>();
+            if (!std::isfinite(m_renown) || m_renown < 0) throw std::runtime_error("bad save");
+        } else {
+            float power = 0;
+            for (const auto& ship : m_ships) power += hasCaptain(ship) ? shipPower(ship.hull) : 0.0f;
+            unsigned rank = 0;
+            while (rank + 1 < CommandRanks.size() && commandLimitOf(rank) < power) ++rank;
+            m_renown = CommandRanks[rank].renown;
+        }
         m_world.removePlayer(m_player);
         m_world.addPlayer(m_player, fleetOf(fieldedShips()), at);
         syncStrength();
@@ -516,7 +529,7 @@ bool ConquestSession::save(wire::Writer& out) const {
     return true;
 }
 
-bool ConquestSession::load(wire::Reader& in, float awaySeconds) {
+bool ConquestSession::load(wire::Reader& in, float awaySeconds, bool renown) {
     try {
         m_seed = in.get<std::uint32_t>();
         m_generation = in.get<unsigned>();
@@ -525,7 +538,7 @@ bool ConquestSession::load(wire::Reader& in, float awaySeconds) {
         if (!m_world.load(in)) throw std::runtime_error("bad save");
         // The time the game was not played is made up for before the player is back on the map.
         m_world.catchUp(awaySeconds);
-        if (!loadPlayer(in)) throw std::runtime_error("bad save");
+        if (!loadPlayer(in, renown)) throw std::runtime_error("bad save");
         heal(awaySeconds);
         return true;
     } catch (const std::exception&) {

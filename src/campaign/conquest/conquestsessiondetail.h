@@ -29,6 +29,9 @@ inline bool criminal(FactionId faction) {
     return info && info->alignment == Alignment::Evil;
 }
 
+// Renown for a job done: hauling a little, fighting more.
+constexpr float HaulRenown = 2.0f, FightRenown = 5.0f;
+
 // Survivors of a lost fight who can wait at a bar to be hired.
 constexpr unsigned MaxRescued = 8;
 

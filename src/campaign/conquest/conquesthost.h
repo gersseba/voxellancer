@@ -22,7 +22,7 @@ namespace conquest {
 // combat server this player flies in, 0 when there is none, and whether the world is halted by
 // somebody else's fight) and Lobby (who is connected, who is ready, whether the game has started).
 enum class Message : std::uint8_t { Hello = 0, Command = 1, Layout = 2, State = 3, Combat = 4, Lobby = 5, Ready = 6 };
-constexpr std::uint8_t ProtocolVersion = 22;
+constexpr std::uint8_t ProtocolVersion = 24;
 constexpr std::uint16_t DefaultMultiplayerPort = 27802;
 constexpr std::size_t MaxPlayers = 8;
 

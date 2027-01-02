@@ -16,13 +16,14 @@
 namespace conquest {
 
 namespace {
-    // The Mk of the gear a ship of this hull drops; the military carries better gear than raiders.
+    // The Mk of the gear a ship of this hull drops; the military carries better gear than raiders. Mk V comes from
+    // battleships and military corvettes.
     unsigned lootTier(std::uint8_t hull, FactionId faction) {
         const std::string archetype = hullInfo(hull).archetype;
-        unsigned tier = archetype == "Battleship" ? 4 : archetype == "Corvette" ? 3 :
+        unsigned tier = archetype == "Battleship" ? 5 : archetype == "Corvette" ? 4 :
             archetype == "Gunship" || archetype == "HeavyFighter" || archetype == "Bomber" || archetype == "Freighter" ? 2 : 1;
         switch (factionRole(faction)) {
-        case Role::Military: case Role::Police: return std::min(tier + 1, 4u);
+        case Role::Military: case Role::Police: return std::min(tier + 1, 5u);
         case Role::Trader: case Role::Miner: case Role::None: return std::max(tier - 1, 1u);
         default: return tier;
         }
@@ -193,6 +194,7 @@ void ConquestSession::deliverJobs() {
         held -= it->amount;
         m_credits += it->reward;
         m_world.adjustStanding(m_player, it->issuer, 4.0f);
+        earnRenown(HaulRenown);
         m_message = std::string(it->kind == JobKind::Collect ? "COLLECTION" : "DELIVERY") + " COMPLETE: +" + std::to_string(it->reward) + " CREDITS";
         const auto origin = it->offeredAt;
         it = m_jobs.erase(it);
@@ -207,6 +209,7 @@ std::string ConquestSession::advanceJobs(JobKind kind, FactionId faction, unsign
             if (it->progress >= it->amount) {
                 m_credits += it->reward;
                 m_world.adjustStanding(m_player, it->issuer, 6.0f);
+                earnRenown(FightRenown);
                 paid += std::string(kind == JobKind::Raid ? " RAID PAID: +" : " BOUNTY PAID: +") + std::to_string(it->reward) + ".";
                 const auto origin = it->offeredAt;
                 it = m_jobs.erase(it);
@@ -229,7 +232,7 @@ void ConquestSession::rollLoot(const FleetShips& destroyed, FactionId faction) {
         // Only what the ship carried can drop, and only if its parts survived the fight.
         const unsigned loss = 50 + m_random() % 51;
         const auto survives = [&] { return m_random() % 100 >= loss * 80 / 100; };
-        const bool cruiser = hullInfo(ship.hull).archetype == std::string("Battleship") && factionRole(faction) == Role::Military;
+        const bool cruiser = hullInfo(ship.hull).archetype == std::string("Battleship");
         const auto drop = [&](Item item, unsigned chance) {
             if (m_random() % 100 >= chance || !survives()) return;
             item.mk = static_cast<std::uint8_t>(std::max(1u, tier - m_random() % 2));

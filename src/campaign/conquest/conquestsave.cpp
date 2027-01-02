@@ -246,6 +246,7 @@ bool ConquestWorld::load(wire::Reader& in) {
         for (auto& entry : m_fleets)
             if (!entry.second.player && entry.second.chase && !m_fleets.count(entry.second.chase)) entry.second.chase = 0;
 
+        const auto built = m_slots;
         m_slots.assign(in.get<std::uint32_t>(), PatrolSlot());
         for (auto& slot : m_slots) {
             slot.id = in.get<std::uint32_t>();
@@ -260,6 +261,17 @@ bool ConquestWorld::load(wire::Reader& in) {
         for (auto count = in.get<std::uint32_t>(); count > 0; --count) {
             const auto id = in.get<FactionId>();
             m_treasury[id] = std::clamp(in.get<float>(), 0.0f, MaxTreasury);
+        }
+        // A campaign from before there were home fleets gets them now.
+        for (auto slot : built) {
+            if (slot.budget < CapitalFleetBudget || std::any_of(m_slots.begin(), m_slots.end(), [&](const PatrolSlot& other) {
+                    return other.home == slot.home && other.budget >= CapitalFleetBudget; })) continue;
+            const auto home = m_nodes.find(slot.home);
+            if (home == m_nodes.end() || majorFaction(home->second.owner) != majorFaction(slot.faction)) continue;
+            slot.id = static_cast<std::uint32_t>(m_slots.size() + 1);
+            m_slots.push_back(slot);
+            auto ships = composeFleet(slot.faction, slot.budget, m_random, home->second.base);
+            m_fleets[addFleet(slot.faction, std::move(ships), slot.home, false)].slot = slot.id;
         }
         m_raids.clear();
         for (auto count = in.get<std::uint32_t>(); count > 0; --count) {

@@ -66,6 +66,7 @@ struct ShieldEffectBody {
     glm::vec3 center{0};
     float radius = 1;
     std::shared_ptr<const std::vector<ShieldEffectPoint>> surface;
+    unsigned mk = 1;
 };
 
 class CombatEffects {
@@ -85,8 +86,10 @@ public:
     void shields(const std::vector<ShieldEffectBody>& bodies);
     void beginProjectiles();
     void projectile(voxellancer::protocol::EntityId id, std::size_t gun, glm::vec3 position,
-        glm::vec3 direction);
+        glm::vec3 direction, unsigned mk = 1);
     void endProjectiles();
+    // The glow behind a nozzle for this frame, from beginProjectiles() on. `thrust` is 0 to 1; Mk I has none.
+    void exhaust(glm::vec3 position, glm::vec3 direction, float thrust, float scale, glm::vec3 color, unsigned mk);
     const std::vector<CombatEffectBox>& build(glm::vec3 viewer, bool includeShieldIdle = true);
     const std::vector<CombatEffectBox>& boxes() const { return m_boxes; }
     std::vector<CombatEffectBox> preview(std::size_t group, float time) const;
@@ -121,6 +124,13 @@ private:
         glm::vec3 direction{0,0,-1};
         std::deque<Sample> samples;
         bool seen = false;
+        unsigned mk = 1;
+    };
+    struct Exhaust {
+        glm::vec3 position, direction;
+        float thrust, scale;
+        glm::vec3 color;
+        unsigned mk;
     };
     struct Recoil {
         glm::vec3 direction;
@@ -132,12 +142,14 @@ private:
     std::vector<ShieldPulse> m_pulses;
     std::unordered_map<std::uint64_t, ShieldState> m_shields;
     std::unordered_map<std::uint64_t, Trail> m_trails;
+    std::vector<Exhaust> m_exhausts;
     std::unordered_map<std::uint64_t, Recoil> m_recoils;
     std::vector<CombatEffectBox> m_boxes;
     void box(glm::vec3 position, glm::vec3 extent, glm::vec3 color, float alpha,
         glm::quat orientation = {1,0,0,0});
     void drawBurst(const Burst& burst);
-    void drawProjectile(std::size_t gun, glm::vec3 position, glm::vec3 direction, float age = 0);
+    void drawProjectile(std::size_t gun, glm::vec3 position, glm::vec3 direction, float age, unsigned mk);
+    void drawExhaust(const Exhaust& exhaust);
     void drawShield(const ShieldEffectBody& body, glm::vec3 viewer, bool includeIdle,
         std::size_t boxBudget);
 };

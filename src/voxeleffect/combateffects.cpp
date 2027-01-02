@@ -7,12 +7,13 @@
 #include <glm/gtc/constants.hpp>
 #include <glm/gtx/quaternion.hpp>
 
+#include "equipment/gear.h"
 #include "physics/impactfeel.h"
 #include "utils/safenormalize.h"
 #include "settings/settingsstore.h"
 
 namespace {
-    constexpr std::size_t MaxBursts = 256, MaxPulses = 64, MaxTrails = 512;
+    constexpr std::size_t MaxBursts = 256, MaxPulses = 64, MaxTrails = 512, MaxExhausts = 256;
     const std::array<std::string, CombatEffectSettings::GunCount> Guns{{
         "pulselaser", "pulselasermk2", "heavyautocannon", "kineticrailgun",
         "plasmamortar", "scattercannon"
@@ -21,6 +22,8 @@ namespace {
         "pulselaser_bullet", "pulselasermk2_bullet", "heavyautocannon_bullet",
         "kineticrailgun_bullet", "plasmamortar_bullet", "scattercannon_bullet"
     }};
+    // Beat of the pulsing looks of gear::AccentMk and better, in radians per second.
+    float accentRate() { return 9.0f; }
     bool rail(std::size_t gun) { return gun == 3; }
     bool plasma(std::size_t gun) { return gun == 4; }
     bool kinetic(std::size_t gun) { return gun == 2 || gun == 5; }
@@ -164,7 +167,7 @@ glm::vec3 CombatEffectSettings::color(float hue) {
 }
 
 void CombatEffects::clear() {
-    m_bursts.clear(); m_pulses.clear(); m_shields.clear(); m_trails.clear(); m_recoils.clear(); m_boxes.clear();
+    m_bursts.clear(); m_pulses.clear(); m_shields.clear(); m_trails.clear(); m_recoils.clear(); m_boxes.clear(); m_exhausts.clear();
     m_time = 0;
     m_kick = 0;
 }
@@ -312,12 +315,14 @@ void CombatEffects::shields(const std::vector<ShieldEffectBody>& bodies) {
 }
 void CombatEffects::beginProjectiles() {
     for (auto& entry : m_trails) entry.second.seen = false;
+    m_exhausts.clear();
 }
 void CombatEffects::projectile(voxellancer::protocol::EntityId id, std::size_t gun,
-    glm::vec3 position, glm::vec3 direction) {
+    glm::vec3 position, glm::vec3 direction, unsigned mk) {
     if (!m_trails.count(entityIdKey(id)) && m_trails.size() >= MaxTrails) return;
     auto& trail = m_trails[entityIdKey(id)];
     trail.gun = gun;
+    trail.mk = mk;
     trail.direction = safeNormalize(direction,glm::vec3(0,0,-1));
     trail.seen = true;
     if (trail.samples.empty() || glm::distance(trail.samples.back().position,position) > 0.001f)
@@ -326,6 +331,21 @@ void CombatEffects::projectile(voxellancer::protocol::EntityId id, std::size_t g
     while (trail.samples.size() > 2 &&
         (trail.samples[1].time < m_time-duration || trail.samples.size() > 32))
         trail.samples.pop_front();
+}
+void CombatEffects::exhaust(glm::vec3 position, glm::vec3 direction, float thrust, float scale, glm::vec3 color,
+    unsigned mk) {
+    if (mk < 2 || thrust <= 0.02f || m_exhausts.size() >= MaxExhausts) return;
+    m_exhausts.push_back({position,safeNormalize(direction,glm::vec3(0,0,1)),std::min(thrust,1.0f),scale,color,mk});
+}
+void CombatEffects::drawExhaust(const Exhaust& e) {
+    // A hot core in a fainter, longer plume; the plume of the best thrusters beats.
+    const float beat = e.mk >= gear::AccentMk ? 1+0.18f*std::sin(m_time*accentRate()) : 1.0f;
+    const float length = (0.35f+0.4f*(e.mk-1))*e.thrust*e.scale*beat;
+    const float light = std::min(1.0f,0.3f*gear::tierGlow(e.mk))*(0.4f+0.6f*e.thrust);
+    const auto q = facing(e.direction);
+    box(e.position+e.direction*length*0.3f,{0.45f*e.scale,0.45f*e.scale,length*0.6f},
+        glm::mix(e.color,glm::vec3(1),0.5f),light,q);
+    box(e.position+e.direction*length*0.5f,{0.7f*e.scale,0.7f*e.scale,length},e.color,light*0.5f,q);
 }
 void CombatEffects::endProjectiles() {
     for (auto it = m_trails.begin(); it != m_trails.end();) {
@@ -417,14 +437,25 @@ void CombatEffects::drawBurst(const Burst& b) {
         }
     }
 }
-void CombatEffects::drawProjectile(std::size_t gun, glm::vec3 position, glm::vec3 direction, float age) {
+void CombatEffects::drawProjectile(std::size_t gun, glm::vec3 position, glm::vec3 direction, float age,
+    unsigned mk) {
     using S = CombatEffectSettings;
-    const float width = settings.value(gun,S::ProjectileSize);
-    const float length = settings.value(gun,S::ProjectileLength);
+    const float tier = gear::tierSize(mk);
+    const float width = settings.value(gun,S::ProjectileSize)*tier;
+    const float length = settings.value(gun,S::ProjectileLength)*tier;
     const auto color = S::color(settings.value(gun,S::Hue));
     const auto q = facing(direction);
-    box(position,{width,width,length},kinetic(gun) ? color*0.3f : glm::vec3(0.9f),0.9f,q);
+    box(position,{width,width,length},glm::mix(kinetic(gun) ? color*0.3f : glm::vec3(0.9f),glm::vec3(1),
+        std::min(0.5f,0.4f*(gear::tierGlow(mk)-1))),0.9f,q);
     box(position+direction*length*0.3f,{width*1.4f,width*1.4f,length*0.2f},color,0.95f,q);
+    if (mk >= gear::AccentMk) {
+        // The best guns are known by the ring that beats around their shots.
+        const float ring = width*(1.9f+0.5f*std::sin(age*accentRate()*2));
+        for (float side : {-1.0f,1.0f}) {
+            box(position+q*glm::vec3(side*ring,0,0),{width*0.3f,ring,width*0.5f},color,0.8f,q);
+            box(position+q*glm::vec3(0,side*ring,0),{ring,width*0.3f,width*0.5f},color,0.8f,q);
+        }
+    }
     if (gun == 1) {
         for (float side : {-1.0f,1.0f})
             box(position+q*glm::vec3(side*width*1.5f,0,0),
@@ -479,6 +510,8 @@ void CombatEffects::drawShield(const ShieldEffectBody& body, glm::vec3 viewer, b
     const auto baseColor = S::color(v(S::ShieldHue));
     const auto localViewer = body.transform.inverseApplyTo(viewer);
     const float sweepTime = v(S::SweepTime);
+    const float glow = gear::tierGlow(body.mk);
+    const float beat = body.mk >= gear::AccentMk ? 0.6f+0.4f*std::sin(m_time*accentRate()*0.35f) : 0.0f;
     const auto shieldState = m_shields.find(entityIdKey(body.id));
     const bool sweeping = shieldState != m_shields.end() &&
         shieldState->second.sweeping;
@@ -511,7 +544,7 @@ void CombatEffects::drawShield(const ShieldEffectBody& body, glm::vec3 viewer, b
         const float sweep = (point.position.x-body.center.x)/std::max(body.radius,0.1f);
         const float sweepBand = std::max(0.0f,1-std::abs(sweep-(phase*2.6f-1.3f))/0.08f);
         float light = includeIdle && body.fraction > 0 ?
-            v(S::IdleLight)*(0.15f+rim*rim) +
+            v(S::IdleLight)*(0.15f+rim*rim*(1+beat)) +
                 (sweeping ? sweepBand*v(S::SweepLight) : 0) : 0;
         glm::vec3 color = baseColor;
         float expansion = 0;
@@ -529,7 +562,7 @@ void CombatEffects::drawShield(const ShieldEffectBody& body, glm::vec3 viewer, b
                 const float width = std::max(point.size*1.2f,radius*0.18f);
                 if (distance < radius && ring < width) {
                     if (body.fraction > 0 && body.fraction < 0.25f && i%3 == 0) continue;
-                    light += (1-ring/width)*(1-t)*v(S::HitLight) *
+                    light += (1-ring/width)*(1-t)*v(S::HitLight)*glow *
                         glm::clamp(pulse.strength,0.5f,2.0f);
                     expansion += v(S::HitShake)*glm::clamp(pulse.strength,0.5f,2.0f)*(1-ring/width)*(1-t)*(1-t) *
                         std::sin(pulse.age*v(S::ShakeRate)*glm::two_pi<float>());
@@ -587,11 +620,11 @@ const std::vector<CombatEffectBox>& CombatEffects::build(glm::vec3 viewer, bool 
     for (const auto& entry : m_trails) {
         const auto& trail = entry.second;
         if (trail.samples.empty() || !visible(trail.samples.back().position)) continue;
-        if (trail.seen) drawProjectile(trail.gun,trail.samples.back().position,trail.direction,m_time);
-        float remaining = settings.value(trail.gun,S::TrailLength);
+        if (trail.seen) drawProjectile(trail.gun,trail.samples.back().position,trail.direction,m_time,trail.mk);
+        float remaining = settings.value(trail.gun,S::TrailLength)*gear::tierSize(trail.mk);
         const float duration = settings.value(trail.gun,S::TrailTime);
         const float spacing = std::max(0.1f,remaining/settings.value(trail.gun,S::TrailSegments));
-        const float width = settings.value(trail.gun,S::ProjectileSize)*0.55f;
+        const float width = settings.value(trail.gun,S::ProjectileSize)*0.55f*gear::tierSize(trail.mk);
         const auto color = S::color(settings.value(trail.gun,S::Hue));
         int emitted = 0;
         for (std::size_t i = trail.samples.size(); i > 1 && remaining > 0; --i) {
@@ -610,10 +643,10 @@ const std::vector<CombatEffectBox>& CombatEffects::build(glm::vec3 viewer, bool 
                 if (plasma(trail.gun)) {
                     const auto orbit = facing(delta)*glm::vec3(std::sin(emitted*2.4f),
                         std::cos(emitted*2.4f),0)*width;
-                    box(position+orbit,glm::vec3(width*fade*1.7f),color,fade*0.55f);
+                    box(position+orbit,glm::vec3(width*fade*1.7f),color,fade*0.55f*gear::tierGlow(trail.mk));
                 } else {
                     box(position,{width*fade,width*fade,part*0.65f},
-                        color,fade*0.55f,facing(delta));
+                        color,fade*0.55f*gear::tierGlow(trail.mk),facing(delta));
                 }
             }
             remaining -= length;
@@ -637,6 +670,7 @@ const std::vector<CombatEffectBox>& CombatEffects::build(glm::vec3 viewer, bool 
     for (std::size_t i = 0; i < shields.size(); ++i)
         drawShield(shields[i]->body,viewer,includeShieldIdle,
             (budget-m_boxes.size())/(shields.size()-i));
+    for (const auto& exhaust : m_exhausts) if (visible(exhaust.position)) drawExhaust(exhaust);
     return m_boxes;
 }
 

@@ -36,6 +36,7 @@ public:
     void onShieldImpact();
     WeaponProfile profile;
     float impactBudget = 1.0f;
+    std::uint8_t mk = 1;    // tier of the gun, for the looks of the shot
     bool impactCalibrated = false;
     float distanceTraveled = 0;
     glm::vec3 launchVelocity{0};

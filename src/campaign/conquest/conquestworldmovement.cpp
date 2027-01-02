@@ -184,6 +184,11 @@ void ConquestWorld::advanceFleet(Fleet& fleet, float seconds) {
         fleet.dockProgress = std::min(1.0f, fleet.dockProgress + seconds / DockSeconds);
         fleet.docked = fleet.dockProgress >= 1.0f;
     }
+    if (!fleet.roaming && fleet.slot && fleet.home && fleet.at != fleet.home) {
+        // A home fleet that was drawn into a fight returns to its base.
+        order(fleet.id, fleet.home);
+        return;
+    }
     if (!fleet.roaming || fleet.mission != Mission::None) return;
     fleet.restTimer -= seconds;
     if (fleet.restTimer > 0) return;

@@ -32,6 +32,9 @@ float fleetSpeedFactor(const FleetShips& ships);
 // quickly the fleet accelerates and how tightly it can turn.
 float fleetHandling(const FleetShips& ships);
 
+// A budget from this on is a capital fleet: it is built around a battleship if the faction has one.
+constexpr float CapitalFleetBudget = 30.0f;
+
 // Ships for a fleet of a sub faction: its role decides which archetypes it fields, its major
 // faction which hulls, and the budget (in rating) how many. Always at least one ship, the
 // strongest first. Hulls and loadouts are drawn from `random`.

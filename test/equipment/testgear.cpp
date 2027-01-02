@@ -7,15 +7,28 @@
 namespace bandit {
 go_bandit([]() {
     describe("Gear", []() {
-        it("scales power by 18% and price by 3x per Mk", []() {
+        it("scales power by 18% and price by 2x per Mk", []() {
             AssertThat(gear::shieldPower(1), Equals(1.0f));
             AssertThat(gear::shieldPower(5) > 1.9f && gear::shieldPower(5) < 2.0f, IsTrue());
             AssertThat(gear::price(100, 1), Equals(100u));
-            AssertThat(gear::price(100, 2), Equals(300u));
-            AssertThat(gear::price(100, 4), Equals(2700u));
+            AssertThat(gear::price(100, 2), Equals(200u));
+            AssertThat(gear::price(100, 4), Equals(800u));
             AssertThat(gear::gunEnergy(1), Equals(1.0f));
             AssertThat(gear::gunDamage(6) / gear::gunDamage(1) > gear::gunEnergy(6) / gear::gunEnergy(1), IsTrue());
             AssertThat(gear::rocketCost(6) / gear::rocketCost(1) > gear::rocketDamage(6) / gear::rocketDamage(1), IsTrue());
+        });
+
+        it("takes mods only from Mk III, rare ones from Mk V, and makes better tiers look bigger and brighter", []() {
+            AssertThat(gear::modMinMk(gear::Mod::None), Equals(1u));
+            AssertThat(gear::modMinMk(gear::Mod::HairTrigger), Equals(3u));
+            AssertThat(gear::modMinMk(gear::Mod::Redline), Equals(5u));
+            AssertThat(gear::modMinMk(gear::Mod::GamblersCore), Equals(5u));
+            AssertThat(gear::tierSize(1), Equals(1.0f));
+            AssertThat(gear::tierGlow(1), Equals(1.0f));
+            for (unsigned mk = 2; mk <= gear::MaxMk; ++mk) {
+                AssertThat(gear::tierSize(mk) > gear::tierSize(mk - 1), IsTrue());
+                AssertThat(gear::tierGlow(mk) > gear::tierGlow(mk - 1), IsTrue());
+            }
         });
 
         it("only lets Overcharge double the damage while the reactor is above half", []() {

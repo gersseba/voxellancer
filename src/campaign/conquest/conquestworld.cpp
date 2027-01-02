@@ -150,13 +150,15 @@ void ConquestWorld::replenish(bool free) {
         for (const auto& entry : m_fleets) alive += entry.second.slot == slot.id;
         auto& money = m_treasury[majorFaction(slot.faction)];
         for (; alive < slot.count; ++alive) {
-            if (!free && money < slot.budget * CostPerRating) {
-                ++m_stats.rebuildsDelayed;
+            const bool homeFleet = slot.budget >= CapitalFleetBudget;
+            const float most = homeFleet ? HomeFleetCost : MaxTreasury;
+            if (!free && money < std::min(most, slot.budget * CostPerRating)) {
+                if (!homeFleet) ++m_stats.rebuildsDelayed;
                 break;
             }
             auto ships = composeFleet(slot.faction, slot.budget, m_random, m_nodes.at(slot.home).base);
-            if (!free) money = std::max(0.0f, money - fleetRating(ships) * CostPerRating);
-            const auto id = addFleet(slot.faction, std::move(ships), slot.home, true);
+            if (!free) money = std::max(0.0f, money - std::min(most, fleetRating(ships) * CostPerRating));
+            const auto id = addFleet(slot.faction, std::move(ships), slot.home, !homeFleet);
             m_fleets[id].slot = slot.id;
             ++m_stats.fleetsBuilt;
         }

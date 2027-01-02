@@ -50,6 +50,12 @@ go_bandit([]() {
             AssertThat(weaponVisuals.color(), Equals(0x00FF00u));
             AssertThat(weaponVisuals.emissiveness(), Equals(0.3f));
 
+            // A better gun keeps its colour and glows brighter.
+            const auto better = remoteVoxelVisuals(voxel,
+                {{EquipmentSlotKind::Weapon, 0, voxel.cell, "pulselaser", 4}});
+            AssertThat(better.color(), Equals(weaponVisuals.color()));
+            AssertThat(better.emissiveness() > weaponVisuals.emissiveness(), IsTrue());
+
             const auto emptyEngineVisuals = remoteVoxelVisuals(
                 voxel,
                 {{

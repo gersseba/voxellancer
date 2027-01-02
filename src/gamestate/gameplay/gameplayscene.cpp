@@ -29,6 +29,9 @@
 #include "display/rendering/skybox.h"
 #include "display/rendering/worldtreerenderer.h"
 
+#include "equipment/engine.h"
+#include "equipment/engineslot.h"
+#include "equipment/gear.h"
 #include "equipment/shield.h"
 #include "equipment/shieldslot.h"
 #include "equipment/shieldtype.h"
@@ -74,6 +77,7 @@
 #include "voxel/voxelclusterbounds.h"
 #include "voxeleffect/voxelparticleengine.h"
 #include "voxeleffect/voxelparticlesetup.h"
+#include "voxel/specialvoxels/engineslotvoxel.h"
 #include "voxel/voxel.h"
 #include "voxel/voxelcluster.h"
 #include "voxeleffect/voxelexplosiongenerator.h"
@@ -101,6 +105,13 @@ struct GamePlayScene::RemoteVoxelProxy {
     std::string definitionKey;
     std::uint64_t geometryRevision = 0;
     ShieldType shieldType = ShieldType::None;
+    std::uint8_t mk = 1;
+
+    unsigned shieldMk() const {
+        for (const auto& slot : equipmentStates)
+            if (slot.kind == voxellancer::protocol::EquipmentSlotKind::Shield) return slot.mk;
+        return 1;
+    }
 };
 
 GamePlayScene::GamePlayScene(GamePlay& gamePlay):
@@ -371,6 +382,7 @@ void GamePlayScene::updateRemoteVoxelProxies() {
         proxy.definitionKey = content.definitionKey;
         if (rebuildCluster) ++proxy.geometryRevision;
         proxy.shieldType = content.shieldType;
+        proxy.mk = content.mk;
     };
 
     const auto changedContents = running.drainRemoteEntityContentChanges();
@@ -545,7 +557,7 @@ void GamePlayScene::updateRemoteVoxelProxies() {
                 const auto direction = state.orientation*glm::vec3(0,0,-1);
                 const float offset = Property<float>(mount.equipmentKey+".general.bulletSpawnOffset",1).get();
                 m_gamePlay.world().combatEffects().fire(*gun,firingPosition+direction*offset,
-                    direction,state.scale,event.entity);
+                    direction,state.scale*gear::tierSize(mount.mk),event.entity);
                 if (cockpit && event.entity == actor->id)
                     m_gamePlay.world().combatEffects().kick(m_gamePlay.world().combatEffects().fireShake(*gun));
             }
@@ -564,7 +576,7 @@ void GamePlayScene::updateCombatEffects() {
     const float distance = effects.settings.value(CombatEffectSettings::Global,
         CombatEffectSettings::ViewDistance);
     const auto addShield = [&](voxellancer::protocol::EntityId id, VoxelCluster& cluster,
-                               std::uint64_t revision, ShieldType type, float fraction) {
+                               std::uint64_t revision, ShieldType type, float fraction, unsigned mk) {
         if (type == ShieldType::None || glm::distance(viewer,cluster.transform().position()) > distance)
             return;
         const auto index = remoteEntityKey(id);
@@ -600,7 +612,17 @@ void GamePlayScene::updateCombatEffects() {
             cache.cluster = &cluster; cache.voxelRevision = revision;
             cache.voxelCount = cluster.voxelCount(); cache.type = type;
         }
-        shields.push_back({id,cluster.transform(),type,fraction,sphere.position(),sphere.radius(),cache.points});
+        shields.push_back({id,cluster.transform(),type,fraction,sphere.position(),sphere.radius(),cache.points,mk});
+    };
+    // Nozzles that point backwards and are free glow while the ship accelerates forward.
+    const auto addExhaust = [&](VoxelCluster& cluster, glm::ivec3 cell, glm::vec3 engineState, const std::string& key,
+                                unsigned mk) {
+        if (mk < 2 || engineState.z >= 0 || !cluster.voxel(cell) || cluster.voxel(cell+glm::ivec3(0,0,1))) return;
+        const auto color = Property<std::uint32_t>::get(key+".visuals.color");
+        const auto& transform = cluster.transform();
+        effects.exhaust(transform.applyTo(glm::vec3(cell)+glm::vec3(0,0,0.5f)),
+            transform.orientation()*glm::vec3(0,0,1),-engineState.z,transform.scale(),
+            glm::vec3((color>>16)&0xFF,(color>>8)&0xFF,color&0xFF)/255.0f,mk);
     };
     effects.beginProjectiles();
     if (running.remotePreviewActive()) {
@@ -609,10 +631,14 @@ void GamePlayScene::updateCombatEffects() {
             if (proxy == m_remoteVoxelProxyIndex.end() || !proxy->second->cluster) continue;
             if (state.kind == voxellancer::protocol::EntitySnapshot::Kind::Ship)
                 addShield(state.id,*proxy->second->cluster,proxy->second->geometryRevision,
-                    proxy->second->shieldType,state.shieldFraction);
+                    proxy->second->shieldType,state.shieldFraction,proxy->second->shieldMk());
+            if (state.kind == voxellancer::protocol::EntitySnapshot::Kind::Ship)
+                for (const auto& slot : proxy->second->equipmentStates)
+                    if (slot.kind == voxellancer::protocol::EquipmentSlotKind::Engine && !slot.equipmentKey.empty())
+                        addExhaust(*proxy->second->cluster,slot.cell,state.engineState,slot.equipmentKey,slot.mk);
             if (state.kind == voxellancer::protocol::EntitySnapshot::Kind::Bullet)
                 if (const auto gun = CombatEffectSettings::gun(proxy->second->definitionKey))
-                    effects.projectile(state.id,*gun,state.position,state.directionalVelocity);
+                    effects.projectile(state.id,*gun,state.position,state.directionalVelocity,proxy->second->mk);
         }
     } else {
         for (auto* object : world.worldObjects()) {
@@ -620,18 +646,25 @@ void GamePlayScene::updateCombatEffects() {
             if (!id) continue;
             if (object->objectType() == WorldObjectType::Bullet)
                 if (const auto gun = CombatEffectSettings::gun(object->info().definitionKey()))
-                    effects.projectile(*id,*gun,object->position(),object->physics().speed().directional());
+                    effects.projectile(*id,*gun,object->position(),object->physics().speed().directional(),
+                        static_cast<Projectile*>(object)->mk);
         }
         for (auto* ship : world.ships()) {
             float hp = 0, maximum = 0;
+            unsigned mk = 1;
+            for (const auto& slot : ship->components().engineSlots())
+                if (slot->engine() && slot->voxel())
+                    addExhaust(*ship,slot->voxel()->cell(),ship->components().engineState().directional(),
+                        slot->engine()->equipmentKey(),slot->engine()->mk());
             for (const auto& slot : ship->components().shieldSlots()) {
                 if (slot->shield()) {
+                    mk = slot->shield()->mk();
                     maximum += slot->shield()->maxHP();
                     if (!slot->shield()->depleted()) hp += slot->shield()->hp();
                 }
             }
             if (const auto id = world.entityId(ship))
-                addShield(*id,*ship,ship->voxelRevision(),ship->shieldType(),maximum > 0 ? hp/maximum : 0);
+                addShield(*id,*ship,ship->voxelRevision(),ship->shieldType(),maximum > 0 ? hp/maximum : 0,mk);
         }
     }
     effects.endProjectiles();

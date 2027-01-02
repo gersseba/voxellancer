@@ -20,7 +20,7 @@ namespace {
     constexpr float MaxCatchUpSeconds = 0.25f;
     constexpr float AutosaveSeconds = 30.0f;
     constexpr std::uint32_t SaveMagic = 0x51434c56;   // "VLCQ"
-    constexpr std::uint8_t SaveVersion = 10;
+    constexpr std::uint8_t SaveVersion = 11, SaveWithoutRenown = 10;
 
     std::int64_t unixNow() {
         return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
@@ -51,10 +51,12 @@ void ConquestHost::loadGame() {
     const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
     try {
         wire::Reader in(bytes);
-        if (in.get<std::uint32_t>() != SaveMagic || in.get<std::uint8_t>() != SaveVersion) return;
+        if (in.get<std::uint32_t>() != SaveMagic) return;
+        const auto version = in.get<std::uint8_t>();
+        if (version != SaveVersion && version != SaveWithoutRenown) return;
         const auto away = static_cast<float>(std::max<std::int64_t>(0, unixNow() - in.get<std::int64_t>()));
         const auto primary = in.get<std::uint64_t>();
-        if (!m_session.load(in, away)) return;
+        if (!m_session.load(in, away, version != SaveWithoutRenown)) return;
         m_primaryId = primary;
         for (auto count = in.get<std::uint32_t>(); count > 0; --count) {
             const auto id = in.get<std::uint64_t>();

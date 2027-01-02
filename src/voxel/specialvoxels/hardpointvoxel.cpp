@@ -1,11 +1,14 @@
 #include "hardpointvoxel.h"
 
+#include <algorithm>
+
 #include "property/property.h"
 
 #include "voxel/voxelcluster.h"
 
 #include "equipment/hardpoint.h"
 #include "equipment/weapon.h"
+#include "equipment/gear.h"
 #include "worldobject/worldobject.h"
 #include "worldobject/worldobjectcomponents.h"
 
@@ -18,9 +21,10 @@ HardpointVoxel::HardpointVoxel(const glm::ivec3& cell, int index):
 }
 
 Visuals HardpointVoxel::visuals() const {
-    return Visuals(
-        m_hardpoint->weapon() ? m_hardpoint->weapon()->visuals() : Voxel::visuals()
-    );
+    if (!m_hardpoint->weapon()) return Voxel::visuals();
+    auto visuals = m_hardpoint->weapon()->visuals();
+    visuals.setEmissiveness(std::min(1.0f, visuals.emissiveness() * gear::tierGlow(m_hardpoint->weapon()->mk())));
+    return visuals;
 }
 
 void HardpointVoxel::addToObject(WorldObject* worldObject) {

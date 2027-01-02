@@ -38,18 +38,33 @@ every other tier is computed by a function of `n = tier - 1`:
 | Rocket homing | `base * 1.04^n` | 1.00 | 1.04 | 1.08 | 1.12 | 1.17 | 1.22 |
 | Rocket cost | `base * 1.35^n` | 1.00 | 1.35 | 1.82 | 2.46 | 3.32 | 4.48 |
 | Shield / reactor capacity and regen | `base * 1.25^n` | 1.00 | 1.25 | 1.56 | 1.95 | 2.44 | 3.05 |
-| Item price | `base * 3^n` | 1 | 3 | 9 | 27 | 81 | 243 |
+| Item price | `base * 2^n` | 1 | 2 | 4 | 8 | 16 | 32 |
 
 * Gun damage rises slightly faster than energy, so a higher tier is a little more
   efficient but mostly raises output *and* power demand: it needs a reactor that
   can feed it.
 * Rocket cost rises faster than rocket damage, so top-tier rockets are powerful
   but poor value per shot.
-* **Availability:** shops sell Mk I-IV (`MaxSoldMk`); Mk V-VI only drop from
-  wrecks and bounties or from faction-exclusive military/yard stock.
+* **Availability:** shops sell Mk I-IV (`MaxSoldMk`). Mk V comes from corvette and
+  battleship wrecks, from destroying a wanted fleet (one gun as a trophy) and from
+  well supplied military bases for customers with a standing of 50 or more
+  (`ArsenalStanding`). Mk VI only drops from battleships.
+* **Mods need a tier** (`gear::modMinMk`): none at Mk I-II, common and uncommon ones
+  from Mk III, rare ones (Redline, Gambler's Core) from Mk V. Tiers bring no other
+  bonus than their curves. Gear that is replaced by a lower tier gives its mod back.
 * **Same item, many tiers:** "Pulse Laser Mk III" is the Pulse Laser family at
   tier 3. `pulselasermk2` (Pulse Repeater) and `thinshieldmk2` (Balanced Shield) remain
   separate families of their own, each with its own six tiers.
+
+### How a tier looks
+
+A tier shows on the equipment, never on the hull, whose shape and colours tell the
+faction. Colour keeps telling the kind of weapon; the tier is its size and light
+(`gear::tierSize`, +8% per Mk, and `gear::tierGlow`, +16% per Mk): gun mounts and nozzles
+glow brighter, shots, trails, muzzle flashes and impacts are larger, shield hits flash
+stronger, and thrusters from Mk II on show a plume that grows with the Mk. From Mk V
+(`gear::AccentMk`) on they also beat: a ring around the shots, the rim of the shield and
+the plume. This is presentation only; the collision size of a shot does not change.
 
 ## 3. Equipment families
 
@@ -98,6 +113,28 @@ and tier caps. Draft base values at Mk I (target ratios, tuned later):
 
 Speed and turn fall with class (superlinear, a battleship is ~40% of fighter
 speed and ~15% turn).
+
+### Buying a ship, and how many to lead
+
+A new ship costs its hull plus the gear it comes with (`newShipPrice`), so selling its
+parts never pays. Credits alone do not buy a large fleet: every ship takes command
+(`shipPower`: light fighter 1, heavy fighter and bomber 2.3, gunship 4, corvette 8,
+battleship 25, 25% more per variant step), and renown sets how much command the player has
+(`CommandRanks` in `conquesteconomy.h`):
+
+| Renown | 0 | 15 | 50 | 130 | 300 | 650 |
+|---|---|---|---|---|---|---|
+| Command | 6 | 10 | 16 | 28 | 45 | 70 |
+
+Renown comes from the rating of destroyed ships (as if newly built), jobs (hauling 2,
+fighting and escorts 5) and taken bases (15). It is never lost.
+
+### Where the strong ships are
+
+The world does not scale with the player; the place decides. Roaming patrols stay small.
+Military bases, pirate yards and hives are guarded by home fleets of budget 30, and planets of
+factions that build battleships by ones of budget 45 (`CapitalFleetBudget`). They hold a
+battleship, never leave their base and are rebuilt for at most `HomeFleetCost`.
 
 ## 5. Tier caps define role
 
@@ -151,7 +188,7 @@ role, not for a single-gun duel.
 
 1. `gear.h`: `MaxMk = 6`; add the section 2 functions (gun damage 1.30, gun
    energy 1.22, rocket damage 1.25 / range 1.03 / homing 1.04 / cost 1.35,
-   shield and reactor 1.25, price 3); update `testgear.cpp`.
+   shield and reactor 1.25, price 2); update `testgear.cpp`.
 2. `pulselasermk2` / `thinshieldmk2` stay separate families (decided during implementation).
 3. `data/campaign/equipment.ini`: families with Mk I base stats only; the
    tier functions compute the rest. No mount sizes: `mountClass` and the

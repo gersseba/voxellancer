@@ -16,7 +16,7 @@
 namespace voxellancer {
 namespace protocol {
 
-constexpr std::uint8_t ProtocolVersion = 41;
+constexpr std::uint8_t ProtocolVersion = 43;
 constexpr std::size_t EntityIdPacketSize = 10;
 constexpr std::size_t InputCommandPacketSize = 52;
 constexpr float MaxFirePointDistance = 10000.0f;
@@ -25,9 +25,10 @@ constexpr std::size_t SnapshotResyncRequestPacketSize = 2;
 constexpr std::size_t VoxelRemovalPacketSize = 22;
 constexpr std::size_t VoxelDamagePacketSize = 26;
 constexpr std::uint8_t MaxPilotMarks = 4;
-constexpr std::size_t EntityContentHeaderSize = 17;
+constexpr std::uint8_t MaxEquipmentMk = 6;
+constexpr std::size_t EntityContentHeaderSize = 18;
 constexpr std::size_t EntityVoxelStateSize = 28;
-constexpr std::size_t EntityEquipmentStateHeaderSize = 16;
+constexpr std::size_t EntityEquipmentStateHeaderSize = 17;
 constexpr std::size_t EntityEquipmentSnapshotHeaderSize = 12;
 constexpr std::size_t WeaponFiredEventPacketSize = 32;
 constexpr std::size_t ShieldHitEventPacketSize = 50;
@@ -164,6 +165,7 @@ struct EntityEquipmentState {
     std::uint16_t group = 0;
     glm::ivec3 cell{0};
     std::string equipmentKey;
+    std::uint8_t mk = 1;    // upgrade tier, for its looks
 
     bool operator==(const EntityEquipmentState& other) const;
 };
@@ -176,6 +178,8 @@ struct EntityContentSnapshot {
     ShieldType shieldType = ShieldType::None;
     // Rank of the AI pilot, 1 (Rookie) to 4 (Ace); 0 for none.
     std::uint8_t pilotMarks = 0;
+    // Tier of the gun that fired a projectile.
+    std::uint8_t mk = 1;
 };
 
 struct EntityEquipmentSnapshot {

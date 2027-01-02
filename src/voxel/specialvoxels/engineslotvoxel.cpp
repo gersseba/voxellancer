@@ -1,10 +1,13 @@
 #include "engineslotvoxel.h"
 
+#include <algorithm>
+
 #include "property/property.h"
 
 #include "voxel/voxelcluster.h"
 
 #include "equipment/engine.h"
+#include "equipment/gear.h"
 #include "equipment/engineslot.h"
 #include "worldobject/worldobject.h"
 #include "worldobject/worldobjectcomponents.h"
@@ -23,9 +26,10 @@ void EngineSlotVoxel::addToObject(WorldObject* worldObject) {
 }
 
 Visuals EngineSlotVoxel::visuals() const {
-    return Visuals(
-        m_engineSlot->engine() ? m_engineSlot->engine()->visuals() : Voxel::visuals()
-    );
+    if (!m_engineSlot->engine()) return Voxel::visuals();
+    auto visuals = m_engineSlot->engine()->visuals();
+    visuals.setEmissiveness(std::min(1.0f, visuals.emissiveness() * gear::tierGlow(m_engineSlot->engine()->mk())));
+    return visuals;
 }
 
 void EngineSlotVoxel::onRemoval() {

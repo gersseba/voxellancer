@@ -79,7 +79,7 @@ players, and combat missions started on demand.
   faction) form the hull table of `conquesteconomy`; each hull has default loadouts per
   archetype (guns, shield, energy tier) that fleets pick from for variation, and a shipyard
   only sells the hulls of its owner. The player starts in the Federation fighter. Every node
-  has an owner; some are exceptions or hidden until discovered. Patrol fleets travel by role.
+  has an owner; some are exceptions or hidden until discovered. Patrol fleets travel by role. A patrol slot with a budget of `CapitalFleetBudget` or more is a home fleet: it does not roam and returns to its base after a fight. Renown (`ConquestSession::earnRenown`) sets the command limit, which decides which captained ships are fielded (`fieldedIndices`); saves of version 10, from before renown, still load and start with the renown their fleet takes.
   **Server authority:** choosing Conquest > Singleplayer forks `voxellancer-server --scenario
   conquest`, whose `ConquestHost` runs the session at 30 Hz for one player (it exits when the
   player leaves). `ConquestClient` holds a replica `ConquestSession`: commands are sent to the
@@ -237,8 +237,9 @@ simulation and network polling on the same thread.
 The transport is an SFML TCP stream. TCP provides reliable, ordered delivery;
 there is no separate unreliable snapshot channel. Each application frame has a
 four-byte little-endian payload length followed by a packet with protocol
-version 40 and a message-type byte. There is no version negotiation: peers with
+version 43 and a message-type byte. There is no version negotiation: peers with
 different protocol versions reject each other's packets.
+Equipment states and projectile contents carry the gear tier (`mk`) for the client's looks only.
 
 On connection, the server assigns a generation-protected entity ID for a ship,
 sends that actor ID, then sends an initial snapshot and the content for newly

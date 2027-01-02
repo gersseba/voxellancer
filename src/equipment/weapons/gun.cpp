@@ -131,7 +131,7 @@ void Gun::fireAtPoint(const glm::vec3& point, bool checkFriendlyFire,
         if (const auto effect = CombatEffectSettings::gun(equipmentKey())) {
             const auto direction = safeNormalize(point-hardpoint()->voxel()->position(),glm::vec3(0,0,-1));
             world->combatEffects().fire(*effect,hardpoint()->voxel()->position() +
-                direction*bulletSpawnOffset(),direction,owner->transform().scale(),world->entityId(owner));
+                direction*bulletSpawnOffset(),direction,owner->transform().scale()*gear::tierSize(mk()),world->entityId(owner));
             if (world->player().ship() == owner) world->combatEffects().kick(world->combatEffects().fireShake(*effect));
         }
     }
@@ -185,6 +185,7 @@ void Gun::update(float deltaSec) {
 
 void Gun::setupBullet(Bullet* bullet, const glm::vec3& point) {
     bullet->profile = m_profile;
+    bullet->mk = mk();
     bullet->profile.shield *= m_gearDamage * m_shot.damage * m_shot.shield;
     bullet->profile.armor *= m_gearDamage * m_shot.damage * m_shot.hull;
     bullet->profile.normal *= m_gearDamage * m_shot.damage * m_shot.hull;

@@ -12,6 +12,7 @@
 struct WeaponFit {
     // Weapon catalog key; empty leaves the hardpoint without a weapon.
     std::string key;
+    std::uint8_t mk = 1;   // for its looks; the factors below are what the tier does
     float power = 1;
     gear::Mod mod = gear::Mod::None;
     float energyCost = 1;
@@ -35,6 +36,8 @@ struct ShipLoadout {
     float energyCapacity = 0, energyRegeneration = 0;
     // Thrust of the hull's engines as factors on its authored top speed and acceleration, and on its turning.
     float thrusterSpeed = 1, thrusterAcceleration = 1, thrusterTurn = 1;
+    // Tiers of the shield and the thrusters, for their looks.
+    std::uint8_t shieldMk = 1, thrusterMk = 1;
     gear::Mod reactorMod = gear::Mod::None;
     // Varies the reactor mod's random behaviour per ship.
     std::uint32_t reactorSeed = 0;

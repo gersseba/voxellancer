@@ -204,6 +204,7 @@ constexpr std::size_t EconomyNewsLimit = 40;
 constexpr float StartTreasury = 60.0f;
 constexpr float MaxTreasury = 150.0f;
 constexpr float CostPerRating = 5.0f;       // treasury a fleet costs per point of rating
+constexpr float HomeFleetCost = 90.0f;     // the most a home fleet costs to rebuild
 constexpr float LootShare = 0.5f;           // part of a beaten fleet's rating that raiders take as loot
 constexpr float ExhaustedTreasury = 4.0f;   // a lawful faction this poor ends its wars
 constexpr float MaxAwaySeconds = 600.0f; // the most time a world that was idle makes up for
@@ -335,7 +336,8 @@ public:
     NodeId addNode(std::string name, NodeKind kind, FactionId owner, Orbit orbit = {});
     // Roaming fleets wander between nodes on their own; others only follow orders.
     FleetId addFleet(FactionId faction, FleetShips ships, NodeId at, bool roaming = false);
-    // Keeps `count` roaming fleets of the faction based at a node; the first ones appear at once.
+    // Keeps `count` roaming fleets of the faction based at a node; the first ones appear at once. A fleet with a
+    // budget of CapitalFleetBudget or more is a home fleet: it guards its base and goes nowhere.
     // The first fleets are free; replacements cost their rating from the faction's treasury.
     void addPatrol(FactionId faction, float budget, NodeId home, unsigned count, bool free = true);
     void setHidden(NodeId node, bool hidden);

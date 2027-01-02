@@ -16,6 +16,7 @@
 #include "benchmark/benchmarkprofiler.h"
 #include "collision/collisiondetector.h"
 #include "collision/collisionfilter.h"
+#include "equipment/gear.h"
 #include "equipment/shield.h"
 #include "equipment/shieldslot.h"
 #include "equipment/weapons/projectile.h"
@@ -323,11 +324,13 @@ void Mover::moveProfiledProjectile(Projectile &projectile, float deltaSec, unsig
         } else {
             const float budgetBefore = projectile.impactBudget;
             push(profile.normal * budgetBefore, ImpactFeel::get().hullPush);
-            m_world.worldLogic().recordProjectileImpact(projectile,point,-direction,target->transform().scale());
+            m_world.worldLogic().recordProjectileImpact(projectile,point,-direction,
+                target->transform().scale()*gear::tierSize(projectile.mk));
 #ifndef VOXELLANCER_HEADLESS_SERVER
             if (m_world.hasPresentation()) {
                 if (const auto effect = CombatEffectSettings::gun(projectile.info().definitionKey()))
-                    m_world.combatEffects().impact(*effect,point,-direction,target->transform().scale());
+                    m_world.combatEffects().impact(*effect,point,-direction,
+                        target->transform().scale()*gear::tierSize(projectile.mk));
             }
 #endif
             std::list<DamageImpact> impacts;

@@ -224,6 +224,15 @@ const std::vector<Loadout>& loadouts(std::uint8_t hull);
 
 // A hull with one of its loadouts (modulo their number); the default is the starter fit.
 OwnedShip newShip(std::uint8_t hull, std::size_t loadout = 0);
+// How much fleet a player of some renown can lead, in shipPower: a small wing at first, a battleship from the
+// fourth rank on.
+struct CommandRank { float renown, limit; };
+constexpr std::array<CommandRank, 6> CommandRanks{{{0, 6}, {15, 10}, {50, 16}, {130, 28}, {300, 45}, {650, 70}}};
+unsigned commandRankOf(float renown);
+float commandLimitOf(unsigned rank);
+
+// What a new ship of this hull costs: the hull and the gear it is delivered with.
+std::uint32_t newShipPrice(std::uint8_t hull);
 // Hull price plus fitted equipment, at the catalog prices.
 std::uint32_t shipValue(const OwnedShip& ship);
 

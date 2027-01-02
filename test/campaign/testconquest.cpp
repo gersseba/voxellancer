@@ -950,6 +950,8 @@ go_bandit([] {
             AssertThat(session.world().fleet(*session.playerFleet())->ships.size(), Equals(std::size_t(2)));
             // A corvette wants a navigator: without one the fleet loses speed.
             session.debugGrant(500000);
+            AssertThat(session.buyShip(hullByKey("warden")), IsFalse());   // too big for an unknown captain
+            session.debugRenown(CommandRanks[2].renown);
             AssertThat(session.buyShip(hullByKey("warden")), IsTrue());
             AssertThat(session.fieldedShips().size(), Equals(std::size_t(2)));
             std::size_t captain = session.barOffers().size();
@@ -1113,6 +1115,99 @@ go_bandit([] {
             AssertThat(base.second.size() < yard.second.size(), IsTrue());
         });
 
+        it("never lets a yard sell a hull for less than it is worth in parts", [&] {
+            loadData();
+            for (std::size_t hull = 0; hull < hullCount(); ++hull) {
+                const auto id = static_cast<std::uint8_t>(hull);
+                AssertThat(newShipPrice(id) >= shipValue(newShip(id)), IsTrue());
+                AssertThat(newShipPrice(id) >= hullInfo(id).price, IsTrue());
+            }
+            ConquestSession session;
+            dockAtYard(session);
+            session.setDebugCommands(true);
+            session.debugGrant(1000000);
+            session.debugRenown(CommandRanks.back().renown);
+            for (const auto hull : session.shipsForSale()) {
+                const auto credits = session.credits();
+                AssertThat(session.buyShip(hull), IsTrue());
+                AssertThat(session.sellShip(session.ships().size() - 1), IsTrue());
+                AssertThat(session.credits() < credits, IsTrue());
+            }
+        });
+
+        it("raises the command limit with renown", [&] {
+            AssertThat(commandRankOf(0), Equals(0u));
+            AssertThat(commandRankOf(CommandRanks[2].renown), Equals(2u));
+            AssertThat(commandRankOf(1e9f), Equals(static_cast<unsigned>(CommandRanks.size() - 1)));
+            const float battleship = shipPower(hullByKey("capital"));
+            AssertThat(commandLimitOf(2) < battleship && commandLimitOf(3) >= battleship, IsTrue());
+            ConquestSession session;
+            session.setDebugCommands(true);
+            const auto before = session.commandLimit();
+            session.debugRenown(CommandRanks[1].renown);
+            AssertThat(session.commandRank(), Equals(1u));
+            AssertThat(session.commandLimit() > before, IsTrue());
+            AssertThat(session.commandUsed() <= session.commandLimit(), IsTrue());
+        });
+
+        it("keeps renown in a save and gives an older campaign what its fleet takes", [&] {
+            ConquestSession session;
+            session.setDebugCommands(true);
+            session.debugRenown(77);
+            wire::Writer out;
+            AssertThat(session.save(out), IsTrue());
+            ConquestSession loaded;
+            wire::Reader in(out.data());
+            AssertThat(loaded.load(in, 0), IsTrue());
+            AssertThat(loaded.renown(), Equals(session.renown()));
+            // Saves from before there was renown end where it is now.
+            auto bytes = out.data();
+            bytes.resize(bytes.size() - sizeof(float));
+            ConquestSession older;
+            wire::Reader old(bytes);
+            AssertThat(older.load(old, 0, false), IsTrue());
+            AssertThat(older.fieldedShips().size(), Equals(session.fieldedShips().size()));
+            AssertThat(older.commandLimit() >= older.commandUsed(), IsTrue());
+            // The same for a guest, whose data is stored on its own.
+            wire::Writer guest;
+            session.savePlayer(guest);
+            bytes = guest.data();
+            bytes.resize(bytes.size() - sizeof(float));
+            ConquestSession second(loaded, 2);
+            wire::Reader own(bytes);
+            AssertThat(second.loadPlayer(own), IsTrue());
+            AssertThat(second.commandLimit() >= second.commandUsed(), IsTrue());
+        });
+
+        it("guards arsenals and planets with home fleets around a battleship", [&] {
+            loadData();
+            ConquestSession session;
+            unsigned homes = 0;
+            for (const auto& entry : session.world().fleets()) {
+                const auto& fleet = entry.second;
+                if (fleet.roaming || !fleet.slot) continue;
+                AssertThat(fleet.at, Equals(fleet.home));
+                homes += std::any_of(fleet.ships.begin(), fleet.ships.end(), [](const auto& ship) {
+                    return std::string(hullInfo(ship.hull).archetype) == "Battleship"; });
+            }
+            AssertThat(homes >= 6u, IsTrue());
+        });
+
+        it("sells Mk V gear only at military bases and only to trusted customers", [&] {
+            ConquestSession session;
+            dockAtYard(session, "FLEET ARSENAL");
+            const auto best = [&] {
+                unsigned mk = 0;
+                for (const auto& item : session.armouryStock())
+                    if (item.kind != ConquestSession::Item::Mod) mk = std::max<unsigned>(mk, item.mk);
+                return mk;
+            };
+            const auto owner = session.world().node(session.dockedAt())->owner;
+            AssertThat(best() <= gear::MaxSoldMk, IsTrue());
+            const_cast<ConquestWorld&>(session.world()).adjustStanding(session.player(), owner, 100);
+            AssertThat(best(), Equals(gear::MaxSoldMk + 1u));
+        });
+
         it("builds fleets from the base they are stationed at", [] {
             loadData();
             const auto freighters = [](BaseType home) {
@@ -1140,8 +1235,21 @@ go_bandit([] {
             const auto slotKind = gear::modInfo(static_cast<gear::Mod>(stock[mod].id)).slot;
             const int slot = slotKind == gear::ModSlot::Weapon ? 0 : slotKind == gear::ModSlot::Shield ?
                 ConquestSession::ShieldSlot : ConquestSession::ReactorSlot;
+            // A mod needs better gear than a starter ship has.
             AssertThat(session.buyGear(mod), IsTrue());
-            AssertThat(session.fitGear(0, slot, 0), IsTrue());
+            AssertThat(session.fitGear(0, slot, 0), IsFalse());
+            const auto needed = gear::modMinMk(static_cast<gear::Mod>(stock[mod].id));
+            std::size_t part = stock.size();
+            for (std::size_t i = 0; i < stock.size() && part == stock.size(); ++i)
+                if (stock[i].mk >= needed && stock[i].kind == (slot == 0 ? ConquestSession::Item::Weapon :
+                        slot == ConquestSession::ShieldSlot ? ConquestSession::Item::Shield : ConquestSession::Item::Reactor)) part = i;
+            AssertThat(part < stock.size(), IsTrue());
+            AssertThat(session.buyGear(part), IsTrue());
+            AssertThat(session.fitGear(0, slot, session.inventory().size() - 1), IsTrue());
+            std::size_t held = session.inventory().size();
+            for (std::size_t i = 0; i < session.inventory().size(); ++i)
+                if (session.inventory()[i].kind == ConquestSession::Item::Mod) held = i;
+            AssertThat(session.fitGear(0, slot, held), IsTrue());
             session.undock();
             wire::Writer out;
             AssertThat(session.save(out), IsTrue());
@@ -2064,6 +2172,8 @@ go_bandit([] {
             bytes.insert(bytes.begin() + offset, both.data().begin(), both.data().end());
             wire::Reader in(bytes);
             AssertThat(session.load(in, 0), IsTrue());
+            session.setDebugCommands(true);
+            session.debugRenown(CommandRanks[3].renown);
         };
 
         // A battleship with its whole crew and the player as its captain, docked.

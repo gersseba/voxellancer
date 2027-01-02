@@ -18,6 +18,7 @@ namespace conquest {
 
 namespace {
     constexpr float CombatTimeoutSeconds = 600.0f;
+    constexpr float ClaimRenown = 15.0f;   // for taking a base
 }
 
 ConquestSession::ConquestSession(std::uint32_t seed):
@@ -47,6 +48,7 @@ void ConquestSession::resetPlayer() {
     m_dock = 0;
     m_pan = glm::vec2(0);
     m_credits = StartCredits;
+    m_renown = 0;
     m_cargo.fill(0);
     m_ships = {newShip(0)};
     m_ships.front().playerOwned = true;
@@ -335,7 +337,7 @@ void ConquestSession::undock() {
     m_mode = Mode::Map;
     if (m_virtualBase) return;
     const auto grounded = m_ships.size() - fieldedIndices().size();
-    m_message = grounded ? std::to_string(grounded) + " SHIP(S) STAY IN THE HANGAR: NO CAPTAIN. CLICK A SYSTEM TO SET COURSE."
+    m_message = grounded ? std::to_string(grounded) + " SHIP(S) STAY IN THE HANGAR: NO CAPTAIN OR BEYOND YOUR COMMAND. CLICK A SYSTEM TO SET COURSE."
                          : "UNDOCKED. CLICK A SYSTEM TO SET COURSE.";
 }
 
@@ -410,6 +412,7 @@ void ConquestSession::handleNotices(const std::vector<Event>& events) {
             pay = job == m_jobs.end() ? 0u : job->reward;
             m_credits += pay;
             m_world.adjustStanding(m_player, job == m_jobs.end() ? 0 : job->issuer, 3.0f);
+            earnRenown(FightRenown);
             text = "ESCORT COMPLETE: +" + std::to_string(pay) + " CREDITS";
         } else if (event.kind == EventKind::EscortAborted) {
             text = "ESCORT ABORTED: YOU LEFT THE CONVOY. NO PAY.";
@@ -502,6 +505,10 @@ void ConquestSession::setOptions(bool invulnerable, bool unlimitedFunds) {
 
 void ConquestSession::debugGrant(std::uint32_t credits) {
     if (m_debugCommands) m_credits += credits;
+}
+
+void ConquestSession::debugRenown(float renown) {
+    if (m_debugCommands) earnRenown(renown);
 }
 
 void ConquestSession::retreat() {
@@ -606,6 +613,14 @@ void ConquestSession::autoResolve() {
     if (m_mode == Mode::Report) m_message += casualties.text();
 }
 
+namespace {
+    // The ships as they were before they took damage, for what beating them is worth.
+    FleetShips newlyBuilt(FleetShips ships) {
+        for (auto& ship : ships) ship.health = 1.0f;
+        return ships;
+    }
+}
+
 void ConquestSession::concludeCombat(const CombatBriefing& brief, const FleetShips& destroyedShips, const FleetShips& enemyShips) {
     const unsigned destroyed = static_cast<unsigned>(destroyedShips.size());
     const auto player = *playerFleet();
@@ -633,6 +648,7 @@ void ConquestSession::concludeCombat(const CombatBriefing& brief, const FleetShi
     m_allyOutcomes.clear();
     m_world.completeCombat(brief.combatId, outcomes);
     handleNotices(m_world.takeEvents());
+    earnRenown(fleetRating(newlyBuilt(destroyedShips)));
     syncStrength();
 
     std::string bounty = advanceJobs(JobKind::Bounty, majorFaction(brief.faction), destroyed);
@@ -650,6 +666,14 @@ void ConquestSession::concludeCombat(const CombatBriefing& brief, const FleetShi
         const auto reward = scaleReward(static_cast<std::uint32_t>(notoriety * 60.0f));
         m_credits += reward;
         bounty += " WANTED FLEET DESTROYED: +" + std::to_string(reward) + ".";
+        // Whoever hunts the worst of them down may keep their best gun.
+        if (!destroyedShips.empty()) {
+            const auto fit = newShip(destroyedShips.front().hull, destroyedShips.front().loadout);
+            if (!fit.weapons.empty() && fit.weapons.front()) {
+                m_items.push_back({Item::Weapon, fit.weapons.front(), gear::MaxSoldMk + 1});
+                bounty += " TROPHY: " + itemLabel(Item::Weapon, fit.weapons.front(), gear::MaxSoldMk + 1) + ".";
+            }
+        }
     }
     if (destroyed && enemyLeft == 0 && criminal(brief.faction)) bounty += advanceJobs(JobKind::SearchDestroy, majorFaction(brief.faction), 1);
     if (destroyed && convoyRole(brief.faction)) bounty += advanceJobs(JobKind::Raid, majorFaction(brief.faction), 1);
@@ -762,6 +786,7 @@ bool ConquestSession::claim() {
         m_message = "YOUR FLEET WAS DESTROYED STORMING " + name + ".";
         return true;
     }
+    earnRenown(fleetRating(newlyBuilt(result.destroyed)) + (result.won ? ClaimRenown : 0.0f));
     rollLoot(result.destroyed, owner);
     syncStrength();
     m_message = std::string(result.won ? "YOU TOOK " : "THE ASSAULT ON ") + name + (result.won ? ". IT PAYS YOU EVERY YEAR." : " WAS REPELLED.") +

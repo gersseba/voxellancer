@@ -91,7 +91,7 @@ public:
     // campaign (a bad save starts a new one and returns false) and lets the world run for
     // `awaySeconds` of the time it was not played.
     bool save(wire::Writer& out) const;
-    bool load(wire::Reader& in, float awaySeconds);
+    bool load(wire::Reader& in, float awaySeconds, bool renown = true);
 
     virtual void update(float deltaSeconds);
     // With several players on one world, the host advances the world once with tickWorld() and then
@@ -108,7 +108,8 @@ public:
     // Starts the player over on the shared world (a new fleet at home).
     void respawn();
     void savePlayer(wire::Writer& out) const;
-    bool loadPlayer(wire::Reader& in);
+    // `renown`: whether the data holds it; a player of an older save gets what the fleet they own takes.
+    bool loadPlayer(wire::Reader& in, bool renown = true);
     Mode mode() const { return m_mode; }
     const ConquestWorld& world() const { return m_world; }
     // For headless simulation: removes the player and hands out the world, which then only
@@ -332,10 +333,20 @@ public:
     virtual bool joinFaction();
     virtual bool leaveFaction();
     static constexpr float JoinStanding = 20.0f;
+    // From this standing on a military base sells Mk V gear.
+    static constexpr float ArsenalStanding = 50.0f;
     const std::vector<CrewMember>& crewReserve() const { return m_reserve; }
     // Ships that can leave the hangar: the flagship and every ship with a captain. These fight and
     // sail with the fleet; the others wait in the hangar.
     std::vector<OwnedShip> fieldedShips() const;
+    std::vector<std::size_t> fieldedIndices() const;
+    // Renown is earned by beating fleets, finishing jobs and taking bases, and is never lost. It sets how much the
+    // player can lead: the ratings (shipPower) of the ships that sail may add up to the command limit.
+    float renown() const { return m_renown; }
+    unsigned commandRank() const { return commandRankOf(m_renown); }
+    // Unlimited funds (for trying things out) lift the limit as well.
+    float commandLimit() const { return m_unlimitedFunds ? CommandRanks.back().limit : commandLimitOf(commandRank()); }
+    float commandUsed() const;
     // Wages are due once a year (see conquestcalendar.h) while the world runs, and are paid at the next dock.
     std::uint32_t wageBillPerYear() const;
     std::uint32_t wageDebt() const { return m_debt; }
@@ -386,6 +397,7 @@ public:
     bool takeEndRequest() { const bool r = m_endRequested; m_endRequested = false; return r; }
     // Testing shortcut: adds credits (the server only honours it when debug commands are enabled).
     virtual void debugGrant(std::uint32_t credits);
+    void debugRenown(float renown);
     void setDebugCommands(bool enabled) { m_debugCommands = enabled; }
     // The player's cheat settings: an invulnerable flagship in combat and unlimited funds (every purchase is
     // free). A replica sends them to the server when they change; the server reports them back in its state.
@@ -462,7 +474,7 @@ protected:
     void deliverJobs();
     void refillOffers(NodeId node);
     std::uint32_t scaleReward(std::uint32_t reward) const;
-    std::vector<std::size_t> fieldedIndices() const;
+    void earnRenown(float amount);
     void autoCrew();
     // What became of the people at destroyed stations.
     struct Casualties {
@@ -529,6 +541,7 @@ protected:
     bool m_endRequested = false;
 
     std::uint32_t m_credits = 0;
+    float m_renown = 0;
     std::array<unsigned, GoodCount> m_cargo{};
     std::vector<OwnedShip> m_ships;
     std::vector<Item> m_items;

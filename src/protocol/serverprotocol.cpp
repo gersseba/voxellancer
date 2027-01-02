@@ -256,6 +256,7 @@ bool validateEquipmentStates(
         if (kind < static_cast<std::uint8_t>(EquipmentSlotKind::Engine) ||
             kind > static_cast<std::uint8_t>(EquipmentSlotKind::EnergyGenerator) ||
             state.equipmentKey.size() > MaxEquipmentKeyBytes ||
+            state.mk < 1 || state.mk > MaxEquipmentMk ||
             !equipmentSlots.emplace(
                 kind,
                 state.group,
@@ -286,6 +287,7 @@ void writeEquipmentStates(
             static_cast<std::uint32_t>(state.cell.z));
         encoded[offset + 15] =
             static_cast<std::uint8_t>(state.equipmentKey.size());
+        encoded[offset + 16] = state.mk;
         offset += EntityEquipmentStateHeaderSize;
         std::copy(
             state.equipmentKey.begin(),
@@ -318,9 +320,11 @@ DecodeError readEquipmentStates(
             readI32(data + offset + 7),
             readI32(data + offset + 11));
         const std::size_t keyLength = data[offset + 15];
+        state.mk = data[offset + 16];
         offset += EntityEquipmentStateHeaderSize;
         if (kind < static_cast<std::uint8_t>(EquipmentSlotKind::Engine) ||
             kind > static_cast<std::uint8_t>(EquipmentSlotKind::EnergyGenerator) ||
+            state.mk < 1 || state.mk > MaxEquipmentMk ||
             keyLength > MaxEquipmentKeyBytes) {
             return DecodeError::InvalidValue;
         }
@@ -423,6 +427,7 @@ bool EntityEquipmentState::operator==(
     return kind == other.kind &&
         group == other.group &&
         cell == other.cell &&
+        mk == other.mk &&
         equipmentKey == other.equipmentKey;
 }
 
@@ -1074,6 +1079,7 @@ bool encodeEntityContent(
         content.equipment.size() > MaxEntityEquipmentStates ||
         content.definitionKey.size() > MaxEntityDefinitionKeyBytes ||
         content.pilotMarks > MaxPilotMarks ||
+        content.mk < 1 || content.mk > MaxEquipmentMk ||
         (content.shieldType != ShieldType::None && content.shieldType != ShieldType::Hull &&
          content.shieldType != ShieldType::Sphere)) {
         return false;
@@ -1107,6 +1113,7 @@ bool encodeEntityContent(
     encoded[14] = static_cast<std::uint8_t>(content.definitionKey.size());
     encoded[15] = static_cast<std::uint8_t>(content.shieldType);
     encoded[16] = content.pilotMarks;
+    encoded[17] = content.mk;
     std::size_t offset = EntityContentHeaderSize;
     std::copy(
         content.definitionKey.begin(),
@@ -1151,7 +1158,8 @@ DecodeError decodeEntityContent(
         return DecodeError::InvalidCount;
     }
     if (definitionKeyLength > MaxEntityDefinitionKeyBytes ||
-        data[15] > static_cast<std::uint8_t>(ShieldType::Sphere) || data[16] > MaxPilotMarks) {
+        data[15] > static_cast<std::uint8_t>(ShieldType::Sphere) || data[16] > MaxPilotMarks ||
+        data[17] < 1 || data[17] > MaxEquipmentMk) {
         return DecodeError::InvalidValue;
     }
     const std::size_t minimumSize =
@@ -1164,6 +1172,7 @@ DecodeError decodeEntityContent(
     EntityContentSnapshot decoded;
     decoded.shieldType = static_cast<ShieldType>(data[15]);
     decoded.pilotMarks = data[16];
+    decoded.mk = data[17];
     decoded.id = EntityId{readU32(data + 2), readU32(data + 6)};
     if (!decoded.id.valid()) {
         return DecodeError::InvalidValue;

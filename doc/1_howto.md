@@ -79,6 +79,13 @@ value comes from `-join`, then `VL_JOIN_ADDRESS`, or defaults to `127.0.0.1`;
 edits last for the current session. Enter commits, Escape cancels, and Tab
 commits and moves focus. The current font does not support Unicode or IME input.
 
+In the campaign, **renown** sets how large a fleet you can lead. Destroyed ships, finished jobs and
+taken bases earn it, and it is never lost. Each ship takes some of your command (a light fighter 1, a corvette 8, a
+battleship 25); the station header shows COMMAND used/available and the shipyard your renown. A ship
+beyond your command stays in the hangar, and the yard does not sell a hull that is too big for you.
+Military bases, pirate yards and the planets of the great powers are guarded by battleships: strong
+enemies, and the source of the best gear. Mods need gear of Mk III, rare ones of Mk V.
+
 Conquest saves the campaign as it advances and when a pilot docks. Relaunching
 and choosing Conquest continues that saved world.
 
