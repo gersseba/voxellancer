@@ -66,6 +66,7 @@ void VoxelRenderer::prepareDraw(const Camera& camera, bool withBorder) {
 
     const bool lit = m_lighting.enabled;
     m_program->setUniform("mapLit", lit ? 1 : 0);
+    m_program->setUniform("fillLight", m_lighting.fill);
     if (lit) {
         const int lamps = std::min<int>(int(m_lighting.lamps.size()), VoxelLighting::MaxLamps);
         glm::vec4 positions[VoxelLighting::MaxLamps];

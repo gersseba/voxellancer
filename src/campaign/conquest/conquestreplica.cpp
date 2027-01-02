@@ -139,6 +139,18 @@ bool ConquestReplica::acceptJob(std::uint32_t id) {
     return send(cmd::AcceptJob{id});
 }
 
+bool ConquestReplica::abandonJob(std::uint32_t id) {
+    return send(cmd::AbandonJob{id});
+}
+
+bool ConquestReplica::flyShip(std::size_t ship) {
+    return send(cmd::FlyShip{ship});
+}
+
+void ConquestReplica::setPace(unsigned pace) {
+    send(cmd::SetPace{pace});
+}
+
 bool ConquestReplica::escortContact() {
     return send(cmd::Escort{});
 }

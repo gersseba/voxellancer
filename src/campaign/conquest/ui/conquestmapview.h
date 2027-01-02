@@ -8,6 +8,7 @@
 
 #include "campaign/conquest/conquestworld.h"
 #include "conquestmapeffects.h"
+#include "conquestmapstorms.h"
 #include "utils/handle/handle.h"
 #include "voxel/voxellighting.h"
 
@@ -34,16 +35,32 @@ public:
     void setEffects(const MapEffectSettings* effects) { m_effects = effects ? effects : &m_defaultEffects; }
     // The sun, the ambient glow and the lamps of visible bases for the camera the session shows.
     static VoxelLighting lighting(const ConquestSession& session);
+    // Nebulae and storms with their lightning; they are not made of voxels, MapCloudRenderer draws them.
+    const MapStorms& storms() const { return m_storms; }
 
 private:
     struct Entry {
         Handle<WorldObject> object;
         std::uint32_t tag = 0;
     };
+    struct FleetEntry : Entry {
+        float diameter = 1.0f;     // of the ship's voxel grid
+        float span = 1.0f;         // drawn length in scene units
+        glm::vec2 place{0};        // where it is drawn, see mapfleets::places
+    };
+    // A rock or piece of wreckage of a field; it keeps its place in the field and tumbles there.
+    struct Piece {
+        Handle<WorldObject> object;
+        glm::vec2 offset{0};       // map units
+        float size = 1.0f, angle = 0.0f, spin = 0.0f;
+        glm::vec3 axis{0, 1, 0};
+    };
 
     std::map<NodeId, Entry> m_nodes;
     std::map<NodeId, Entry> m_docks;   // the landing dock on each planet's sunward side
-    std::map<FleetId, Entry> m_fleets;
+    std::map<FleetId, FleetEntry> m_fleets;
+    std::map<NodeId, std::vector<Piece>> m_fields;
+    MapStorms m_storms;
     unsigned m_generation = 0;
 
     // Cosmetic particles: the sun's corona, engine exhaust and the shots of fleets in a fight.
@@ -74,7 +91,8 @@ private:
     void placeCamera(World& world);
     void syncNode(World& world, const ConquestSession& session, const Node& node);
     void syncDock(World& world, const ConquestSession& session, const Node& node);
-    void syncFleet(World& world, const ConquestSession& session, FleetId id, const Fleet& fleet);
+    void syncField(World& world, const ConquestSession& session, const Node& node);
+    void syncFleet(World& world, const ConquestSession& session, FleetId id, const Fleet& fleet, glm::vec2 place);
     void clear();
 };
 

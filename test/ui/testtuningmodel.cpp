@@ -53,6 +53,8 @@ go_bandit([]() {
             AssertThat(model.mapGroup(), Equals(MapEffectSettings::SunSparks));
             AssertThat(model.itemName(), Equals(mapEffects.name(MapEffectSettings::SunSparks)));
             model.step(1);
+            AssertThat(model.mapGroup(), Equals(MapEffectSettings::Lightning));
+            model.step(1);
             AssertThat(model.mapGroup(), Equals(MapEffectSettings::SunFlares));
             model.configuration().reset();
             AssertThat(mapEffects.value(MapEffectSettings::SunFlares, MapEffectSettings::FlareSize),

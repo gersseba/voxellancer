@@ -7,6 +7,7 @@
 #include <GLFW/glfw3.h>
 
 #include "campaign/conquest/conquestsession.h"
+#include "campaign/conquest/ui/conquestmapfleets.h"
 #include "campaign/conquest/ui/conquestmapspace.h"
 #include "gamestate/game.h"
 #include "gamestate/gameplay/gameplay.h"
@@ -138,10 +139,13 @@ bool UiScript::fleetPoint(Game& game, float& x, float& y) const {
     const auto* session = game.gamePlay().conquest();
     const auto* fleet = session ? session->world().fleet(m_fleet) : nullptr;
     if (!fleet) return false;
+    const auto places = conquest::mapfleets::places(*session);
+    const auto found = places.find(m_fleet);
+    if (found == places.end()) return false;
     GLFWwindow* window = glfwGetCurrentContext();
     int w = 1, h = 1;
     glfwGetWindowSize(window, &w, &h);
-    const auto at = conquest::mapspace::toScreen(fleet->position, float(w) / float(h),
+    const auto at = conquest::mapspace::toScreen(found->second, float(w) / float(h),
         {session->viewCenter(), session->viewZoom()});
     x = at.x;
     y = at.y;

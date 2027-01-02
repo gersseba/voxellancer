@@ -30,7 +30,7 @@ if(VOXELLANCER_BUILD_CLIENT)
     )
     # The network code the tests need, unless the engine sources already hold it.
     set(TCP_SOURCES "")
-    foreach(network_source server/tcpserver.cpp client/tcpclient.cpp client/inputpredictor.cpp client/snapshotinterpolator.cpp)
+    foreach(network_source server/tcpserver.cpp client/tcpclient.cpp client/inputpredictor.cpp client/predictedmotion.cpp client/snapshotinterpolator.cpp)
         if(NOT "${SRC_DIR}/${network_source}" IN_LIST SRC_FILES_EXCEPT_MAIN)
             list(APPEND TCP_SOURCES "${SRC_DIR}/${network_source}")
         endif()

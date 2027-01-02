@@ -1,5 +1,7 @@
 uniform float withBorder;
 uniform vec3 lightdir;
+// Combat: light from the side away from lightdir, and a lift for dark paint (0 = none).
+uniform float fillLight;
 
 // Lit scenes (the campaign map): a sun, an ambient colour and a few point lamps replace lightdir.
 const int MaxLamps = 24;
@@ -33,7 +35,15 @@ vec4 voxelFragmentColor(vec3 color, float emissiveness, vec3 normal, vec3 positi
     float diffuse = dot(n_normal, lightdir);
     diffuse = max(0.0, diffuse) + ambient;
 
-    return vec4(min(color * diffuse, vec3(1.0)) - vec3(border * float(withBorder)), 1.0);
+    vec3 lit = color * diffuse;
+    if (fillLight > 0.0) {
+        float back = max(0.0, -dot(n_normal, lightdir));
+        vec3 cool = vec3(0.75, 0.9, 1.15);
+        float darkness = 1.0 - smoothstep(0.0, 0.5, max(color.r, max(color.g, color.b)));
+        lit += fillLight * cool * (color * (0.35 + back) + vec3(0.16 * darkness * (0.4 + diffuse)));
+    }
+
+    return vec4(min(lit, vec3(1.0)) - vec3(border * float(withBorder)), 1.0);
 }
 
 vec3 mapLight(vec3 normal, vec3 position) {

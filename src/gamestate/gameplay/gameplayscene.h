@@ -35,7 +35,7 @@ class HudOverlay;
 #include "ui/hud/combattargets.h"
 #include "ui/hud/leadaim.h"
 class TuningModel;
-namespace conquest { class ConquestMap; class ConquestSession; }
+namespace conquest { class ConquestMap; class ConquestSession; class MapCloudRenderer; }
 #include "voxeleffect/combateffects.h"
 class CombatEffectRenderer;
 
@@ -81,6 +81,7 @@ protected:
     std::unique_ptr<WorldTreeRenderer> m_worldTreeRenderer;
 
     Property<glm::vec3> m_defaultLightDir;
+    Property<float> m_fillLight;
     float m_fps;
     mutable std::unique_ptr<HudOverlay> m_hudOverlay;
     bool inCampaign() const;
@@ -100,6 +101,7 @@ protected:
     std::unique_ptr<conquest::ConquestMap> m_conquestMap;
     bool m_conquestMapShown = false;
     std::unique_ptr<CombatEffectRenderer> m_effectRenderer;
+    std::unique_ptr<conquest::MapCloudRenderer> m_cloudRenderer;
     float m_effectPreviewTime = 0;
     struct RemoteVoxelProxy;
     std::vector<std::unique_ptr<RemoteVoxelProxy>> m_remoteVoxelProxies;

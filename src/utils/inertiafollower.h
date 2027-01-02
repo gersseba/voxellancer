@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include <glm/glm.hpp>
 #include <glm/gtx/quaternion.hpp>
 
@@ -28,4 +30,7 @@ protected:
 
     glm::quat m_orientation;
     float m_angularInertia;
+
+    std::optional<glm::vec3> m_targetPosition; // Where the target was in the last frame.
+    std::optional<glm::quat> m_targetOrientation;
 };

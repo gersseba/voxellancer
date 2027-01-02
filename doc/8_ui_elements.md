@@ -18,6 +18,7 @@ configuration and interaction rules.
 | Mission/general notification | `HUD` with `TimedNotice`: replacement message with an eight-second lifetime; also used by input configuration. |
 | Combat contact data | `ui/hud/combatcontacts`: hostile ships, equipment and own guns in the protocol's snapshot form. `GamePlayScene` fills it from server snapshots, or from the world in local fights (`localCombat*`). |
 | Selected-enemy markers | `CombatHud`: normal/selected corner brackets and directional arrows; markers that enter the lower-centre player-ship area are redirected to a nearby edge cue. Used by Conquest combat and local scenarios. |
+| Ally markers | `CombatHud`: green markers on wingmen, from `CombatContacts::allies`. |
 | Hostile list | `CombatHud`: distance-sorted rows, hull bars, selection highlight, total and overflow count; L minimizes it. Up to six rows are displayed, not a scrollable list. |
 | Ship detail panel | `CombatHud`: target/own title, functional-color rotating damage preview, hull/shield and optional energy percentages; V minimizes, B changes subject. |
 | Own ship resource bars | `CombatHud`: shield, hull and weapon-energy fractions, low-energy emphasis. |
@@ -27,7 +28,7 @@ configuration and interaction rules.
 | Focusable information window | `HudOverlay`: text lines, primary action, hide, close, minimize/restore, drag and resize; takes pointer focus explicitly. |
 | Remote diagnostic readouts | `updateRemoteInfoOverlay`: server position, hull/shield, engine axes and up to six equipment rows, with overflow count. |
 | Lobby/loading state | `GamePlayScene::draw`: connecting, waiting for players and session-ended labels. |
-| FPS readout | `GamePlayScene::draw`: frame-rate text. |
+| FPS readout | `GamePlayScene::draw`: frame-rate text, only with `vfx.showfps`. |
 | Weapon-range instructions/selection | `GamePlayScene::draw`: hotkeys and temporary selected-gun label. The range shows the same `CombatHud` as conquest (`GamePlayScene::combatHud()`). Launchers are fitted from the outfitter's FIT list. |
 | AI comparison overlay | `GamePlayScene::draw`: A/B markers, watched-pair selection, experiment/skill values, shots/hits, win/hull results, time limit and controls. |
 
@@ -58,7 +59,7 @@ library rather than a second UI system.
 | Stat comparisons and equipment cards | Conquest's trade screen uses vendor-left/owned-right columns with pending moves and a totals bar; category filters cover commodities, weapons, rockets/equipment and pilots. The armoury shows the ship as transparent voxels with clickable mounts and special voxels, and sliders to assign parts (doc/13_inventory_concept.md). |
 | Ship/equipment preview | Shared `ShipPreview` (`ui/shippreview.h`): draws a voxel model with the world's `VoxelRenderer` inside a screen rectangle, in paint or role colours, with see-through missing voxels. `ShipView` holds area, rotation and zoom and projects cells for markers and hit tests; `ShipModel` loads the voxels and mount cells. Used by the station hangar, `DeveloperConsole`, `CombatHud` and the ship viewer. |
 | Gun/rocket/effect configuration | `ConquestStation::drawTuning` (the virtual base's tuning tab, state in `TuningModel`): sliders, selected field, reset/save, feedback and effect preview; uses `ConfigurationMenu`. |
-| Strategic map and standing/report panels | `ConquestMap` / `ConquestMapView`: world-space map, pan/zoom, labels, picking, fleet/contact actions, briefing/results and faction standings. Not a basic widget. |
+| Strategic map and standing/report panels | `ConquestMap` / `ConquestMapView`: world-space map, pan/zoom, name plates with the owner's banner (`drawBanner`, filled shapes through `UiPainter::polygon`), faction rings under the fleets, marks for fights, picking, fleet/contact actions, briefing/results and faction standings. Labels keep clear of ships, stations, emblems and each other where there is room. Not a basic widget. |
 | Image/background panels | Menu/station screens: textured backgrounds, tint and transition/zoom. Not yet a common image widget. |
 | Status/error/pending feedback | Menu connection/save errors, outfitter acknowledgement/pending errors and command results. Existing inline labels, not a shared notification system. |
 | Ship-viewer controls | Ship/faction selection, visual/functional toggle and view/reset controls in `shipviewer/main.cpp`; another screen-specific consumer. |

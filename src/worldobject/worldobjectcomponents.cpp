@@ -403,6 +403,7 @@ void WorldObjectComponents::addCrew(CrewRole role, CrewVoxel* voxel) {
 }
 
 void WorldObjectComponents::removeEmptyStation(CrewVoxel* station) {
+    if (station->station() >= 0 && station->station() < 32) m_emptyStations |= 1u << station->station();
     m_worldObject->removeVoxel(station);
     m_startedWithGunners = crew(CrewRole::Gunner) > 0;
 }

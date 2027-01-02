@@ -15,7 +15,9 @@
 namespace conquest {
 
 namespace {
-    constexpr float LingerSeconds = 2.0f;
+    constexpr float LingerSeconds = 5.0f;
+    // How long a player watches the wreck of their ship before they take over a wingman.
+    constexpr float TakeOverSeconds = 2.0f;
     constexpr float InterestRadius = 1500.0f;
 
     // Only tells the server which ships are enemies, so the client can mark and lead them.
@@ -23,8 +25,12 @@ namespace {
     public:
         using Claim = std::function<std::optional<Join>()>;
         using Release = std::function<bool(EntityId)>;
-        FightCampaign(const ConquestCombatScenario& scenario, Claim claim, Release release):
-            m_scenario(scenario), m_claim(std::move(claim)), m_release(std::move(release)) {}
+        using Watches = std::function<bool(EntityId)>;
+        using View = std::function<EntityId(EntityId)>;
+        FightCampaign(const ConquestCombatScenario& scenario, Claim claim, Release release, Watches watches, View view):
+            m_scenario(scenario), m_claim(std::move(claim)), m_release(std::move(release)), m_watches(std::move(watches)),
+            m_view(std::move(view)) {}
+        bool staysWithoutShip(EntityId actor) const override { return m_watches(actor); }
         std::optional<Join> nextJoin() override { return m_claim(); }
         bool releasePlayer(EntityId actor) override { return m_release(actor); }
         void update() override {}
@@ -32,7 +38,7 @@ namespace {
         void removePlayer(EntityId) override {}
         bool combatActive() const override { return true; }
         EntityId controlledActor(EntityId player) const override { return player; }
-        EntityId viewActor(EntityId player) const override { return player; }
+        EntityId viewActor(EntityId player) const override { return m_view(player); }
         bool isHostile(EntityId actor) const override { return m_scenario.isHostile(actor); }
         bool handleAction(EntityId, const std::uint8_t*, std::size_t, std::vector<EntityId>&) override { return false; }
         std::vector<std::uint8_t> statusPacket(EntityId) const override { return {}; }
@@ -40,6 +46,8 @@ namespace {
         const ConquestCombatScenario& m_scenario;
         Claim m_claim;
         Release m_release;
+        Watches m_watches;
+        View m_view;
     };
 
     constexpr float GuestWaitSeconds = 10.0f;
@@ -56,7 +64,7 @@ ConquestArena::ConquestArena(ConquestCombatScenario::Plan plan, float joinTimeou
     m_scenario->load();
     const auto player = m_world->entityId(m_scenario->playerShip());
     if (!player) throw std::runtime_error("The conquest flagship has no entity.");
-    m_player = *player;
+    m_player = m_flying = *player;
     // A one-player lobby: the client shows its world only after the server announces that it started.
     m_server = std::make_unique<TcpServer>(*m_world, *m_simulation, 0, InterestRadius, player, 1, std::unique_ptr<LocalStream>(), remote);
     m_server->enableCampaign(std::make_unique<FightCampaign>(*m_scenario,
@@ -69,6 +77,10 @@ ConquestArena::ConquestArena(ConquestCombatScenario::Plan plan, float joinTimeou
             return std::nullopt;
         },
         [this](voxellancer::protocol::EntityId actor) {
+            if (actor == m_flying && !(m_flying == m_player)) {
+                m_scenario->resumeAi(actor);
+                return true;
+            }
             for (auto& guest : m_guests) {
                 if (guest.role == Role::Spectator || !guest.claimed || guest.left || !(guest.actor == actor)) continue;
                 guest.left = true;
@@ -76,6 +88,23 @@ ConquestArena::ConquestArena(ConquestCombatScenario::Plan plan, float joinTimeou
                 return true;
             }
             return false;
+        },
+        // Who came with a fleet watches the rest of it fight.
+        [this](voxellancer::protocol::EntityId actor) {
+            return actor == m_flying || std::any_of(m_guests.begin(), m_guests.end(), [&](const Guest& guest) {
+                return guest.role == Role::Fleet && !guest.left && guest.actor == actor; });
+        },
+        [this](voxellancer::protocol::EntityId actor) {
+            if (m_world->worldObject(actor)) return actor;
+            for (std::size_t i = 1; i < m_plan.fleet.size(); ++i)
+                if (const auto wingman = m_scenario->wingman(i)) return *wingman;
+            for (const auto id : m_scenario->groupActors(0))
+                if (m_world->worldObject(id)) return id;
+            for (const auto& guest : m_guests)
+                if (guest.role == Role::Fleet)
+                    for (const auto id : m_scenario->groupActors(guest.fleet))
+                        if (m_world->worldObject(id)) return id;
+            return actor;
         }));
     if (remote) m_server->allowLateJoiners(8);
 }
@@ -118,6 +147,7 @@ void ConquestArena::update(float elapsedSeconds) {
             if (guest.role != Role::Spectator) m_scenario->resumeAi(guest.actor);
         }
     }
+    takeOverWingman(elapsedSeconds);
     // The runner follows the world's updates and tells onCombatFinished when the fight is over.
     m_simulation->advance(elapsedSeconds);
 }
@@ -147,6 +177,32 @@ bool ConquestArena::flagshipAlive() const {
     return !m_dropped && (neverJoined() || m_scenario->playerAlive());
 }
 
+bool ConquestArena::playerFlying() const {
+    return neverJoined() || m_world->worldObject(m_flying) != nullptr;
+}
+
+std::optional<voxellancer::protocol::EntityId> ConquestArena::freeWingman() const {
+    for (std::size_t i = 1; i < m_plan.fleet.size(); ++i) {
+        const auto actor = m_scenario->wingman(i);
+        if (!actor || *actor == m_flying) continue;
+        const bool taken = std::any_of(m_guests.begin(), m_guests.end(), [&](const Guest& guest) {
+            return guest.role == Role::Wingman && !guest.left && guest.actor == *actor;
+        });
+        if (!taken) return actor;
+    }
+    return std::nullopt;
+}
+
+void ConquestArena::takeOverWingman(float elapsedSeconds) {
+    if (m_world->worldObject(m_flying)) {
+        m_shipless = 0;
+        return;
+    }
+    m_shipless += elapsedSeconds;
+    if (m_shipless < TakeOverSeconds) return;
+    if (const auto next = freeWingman(); next && m_server->reassignPlayer(m_flying, *next)) m_flying = *next;
+}
+
 float ConquestArena::nearestHostileDistance() const {
     float nearest = -1.0f;
     const auto* player = m_world->worldObject(m_player);
@@ -165,36 +221,18 @@ bool ConquestArena::running() const {
 }
 
 std::optional<glm::vec3> ConquestArena::flagshipPosition() const {
-    const auto* player = m_world->worldObject(m_player);
+    const auto* player = m_world->worldObject(m_flying);
     if (!player) return std::nullopt;
     return player->position();
 }
 
-bool ConquestArena::wingmanFree() const {
-    for (std::size_t i = 1; i < m_plan.fleet.size(); ++i) {
-        const auto actor = m_scenario->wingman(i);
-        if (!actor) continue;
-        const bool taken = std::any_of(m_guests.begin(), m_guests.end(), [&](const Guest& guest) {
-            return guest.role == Role::Wingman && !guest.left && guest.actor == *actor;
-        });
-        if (!taken) return true;
-    }
-    return false;
-}
+bool ConquestArena::wingmanFree() const { return freeWingman().has_value(); }
 
 std::optional<std::size_t> ConquestArena::addGuest(Role role, const Force& fleet) {
     if (!running()) return std::nullopt;
     Guest guest{role, m_player};
     if (role == Role::Wingman) {
-        std::optional<voxellancer::protocol::EntityId> chosen;
-        for (std::size_t i = 1; i < m_plan.fleet.size() && !chosen; ++i) {
-            const auto actor = m_scenario->wingman(i);
-            if (!actor) continue;
-            const bool taken = std::any_of(m_guests.begin(), m_guests.end(), [&](const Guest& other) {
-                return other.role == Role::Wingman && !other.left && other.actor == *actor;
-            });
-            if (!taken) chosen = actor;
-        }
+        const auto chosen = freeWingman();
         if (!chosen) return std::nullopt;
         guest.actor = *chosen;
     } else if (role == Role::Fleet) {

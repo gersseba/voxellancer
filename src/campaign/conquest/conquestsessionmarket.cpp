@@ -138,6 +138,7 @@ unsigned ConquestSession::cargoCapacity() const {
 
 bool ConquestSession::buy(Good good, unsigned amount) {
     if (m_mode != Mode::Docked || amount == 0) return false;
+    if (wantedHere(good)) return fail("THIS BASE COLLECTS THAT GOOD ITSELF AND SELLS NONE");
     auto* store = m_world.market(m_dock);
     if (store->available(good) < amount) return fail("NOT ENOUGH STOCK");
     if (amount * CargoScale > cargoFree()) return fail("CARGO HOLD FULL");
@@ -154,6 +155,7 @@ bool ConquestSession::sell(Good good, unsigned amount) {
     if (m_mode != Mode::Docked || amount == 0) return false;
     auto& held = m_cargo[static_cast<std::size_t>(good)];
     if (held < amount) return fail("NOT ENOUGH CARGO");
+    if (sellable(good) < amount) return fail("THAT CARGO BELONGS TO A DELIVERY JOB. GIVE THE JOB UP TO RETURN IT");
     auto* store = m_world.market(m_dock);
     const auto income = quote(*store, good, amount, false, priceFactor(false));
     m_credits += income;
@@ -259,15 +261,20 @@ bool ConquestSession::sellShip(std::size_t index) {
     // The crew of the ship moves into the hold; only the player rides along for free.
     const auto crew = static_cast<unsigned>(std::count_if(m_ships[index].crew.begin(), m_ships[index].crew.end(),
         [](const CrewMember& member) { return !isPlayer(member); }));
-    if (cargoLoad() + crew * CargoScale > capacity * CargoScale) return fail("SELL CARGO FIRST: THE HOLD WOULD OVERFLOW");
+    // The player moves on to another ship, and if all of them have captains one of those makes room.
+    bool replaced = hasPlayer(m_ships[index]);
+    for (std::size_t i = 0; i < m_ships.size(); ++i) replaced = replaced && (i == index || hasCaptain(m_ships[i]));
+    if (cargoLoad() + (crew + replaced) * CargoScale > capacity * CargoScale) return fail("SELL CARGO FIRST: THE HOLD WOULD OVERFLOW");
     m_credits += shipValue(m_ships[index]) / 2;
     for (auto member : m_ships[index].crew) {
         member.station = NoStation;
         m_reserve.push_back(member);
     }
+    const bool flown = hasPlayer(m_ships[index]);
     m_ships.erase(m_ships.begin() + static_cast<std::ptrdiff_t>(index));
+    if (flown) ensurePlayer();
     syncStrength();
-    m_message = "SHIP SOLD";
+    m_message = flown ? std::string("SHIP SOLD. YOU NOW FLY THE ") + hullInfo(m_ships.front().hull).name : "SHIP SOLD";
     return true;
 }
 

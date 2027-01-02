@@ -1,5 +1,6 @@
 #include <bandit/bandit.h>
 
+#include "ai/character.h"
 #include "campaign/conquest/conquestarena.h"
 #include "campaign/conquest/conquestbalance.h"
 #include "campaign/conquest/conquestbattle.h"
@@ -317,6 +318,7 @@ go_bandit([] {
         it("reports a combat process's state in one message", [&] {
             instancewire::Status status;
             status.finished = true;
+            status.playerFlying = false;
             status.alliesSurvived = 2;
             status.hostilesRemaining = 3;
             status.fleet = {{true, false}, {{{1, 4}}, {}}, {5u, ~0u}};
@@ -327,6 +329,7 @@ go_bandit([] {
             AssertThat(int(in.get<std::uint8_t>()), Equals(int(instancewire::FromInstance::Status)));
             const auto read = instancewire::decodeStatus(in);
             AssertThat(read.finished, IsTrue());
+            AssertThat(read.playerFlying, IsFalse());
             AssertThat(read.alliesSurvived, Equals(2u));
             AssertThat(read.hostilesRemaining, Equals(3u));
             AssertThat(read.fleet.rockets.size(), Equals(2u));
@@ -503,6 +506,28 @@ go_bandit([] {
             AssertThat(arena.guestReport(*guest).alive == std::vector<bool>({false, true}), IsTrue());
             AssertThat(arena.guestFlying(*guest), IsFalse());
             AssertThat(arena.guestGone(*guest), IsFalse());
+        });
+
+        it("hands a player who lost the flagship the next wingman and fights on", [&] {
+            ConquestArena arena({1, {newShip(0), newShip(hullByKey("lance"))}, {newShip(hullByKey("scrapper"))}}, 5.0f);
+            auto player = std::make_unique<TcpClient>();
+            AssertThat(player->connectLocal(arena.port()), IsTrue());
+            until(arena, {player.get()}, [&] { return arena.running() && player->actor().has_value(); });
+            const auto flagship = player->actor();
+            AssertThat(arena.playerFlying(), IsTrue());
+            auto& world = *World::instance(World::Mode::Server);
+            world.god().scheduleRemoval(world.worldObject(*flagship));
+            world.god().remove();
+            AssertThat(arena.playerFlying(), IsFalse());
+            until(arena, {player.get()}, [&] { return !(player->actor() == flagship); });
+            AssertThat(player->actor() == flagship, IsFalse());
+            AssertThat(arena.playerFlying(), IsTrue());
+            AssertThat(arena.finished(), IsFalse());
+            AssertThat(arena.flagshipAlive(), IsFalse());
+            // The wingman answers to the player's input.
+            auto* wingman = dynamic_cast<Ship*>(world.worldObject(*player->actor()));
+            AssertThat(wingman != nullptr, IsTrue());
+            AssertThat(wingman->character()->task() == nullptr, IsTrue());
         });
 
         it("sends the hostiles at an idle player", [&] {

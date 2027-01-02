@@ -43,4 +43,6 @@ public:
     virtual std::optional<Join> nextJoin() { return std::nullopt; }
     // A player who took over a ship left; true when the campaign keeps the ship in the world.
     virtual bool releasePlayer(EntityId) { return false; }
+    // A player whose ship is gone stays connected and sees what viewActor() names, until they get another ship.
+    virtual bool staysWithoutShip(EntityId) const { return false; }
 };

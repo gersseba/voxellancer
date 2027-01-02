@@ -36,7 +36,8 @@ namespace instancewire {
     };
     // Everything the host reads about the fight between two reports.
     struct Status {
-        bool finished = false, neverJoined = false, running = false, wingmanFree = false, flagshipAlive = true;
+        bool finished = false, neverJoined = false, running = false, wingmanFree = false, flagshipAlive = true,
+            playerFlying = true;
         unsigned alliesSurvived = 0, hostilesRemaining = 0, pendingGuests = 0;
         FleetReport fleet;
         std::map<std::uint32_t, std::vector<bool>> allies;   // by the number the host got from addAllies
@@ -70,6 +71,7 @@ public:
     void forceResult(bool victory) override;
     void abort() override;
     bool flagshipAlive() const override { return !m_lost && m_status.flagshipAlive; }
+    bool playerFlying() const override { return m_status.playerFlying; }
     unsigned alliesSurvived() const override { return m_status.alliesSurvived; }
     unsigned hostilesRemaining() const override { return m_lost ? 0 : m_status.hostilesRemaining; }
     FleetReport fleetReport() const override { return m_status.fleet; }

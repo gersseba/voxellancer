@@ -20,6 +20,7 @@ namespace {
     const glm::vec3 Accent(0.30f, 0.83f, 0.90f), Muted(0.48f, 0.63f, 0.71f);
     const glm::vec3 PanelColor(0.035f, 0.065f, 0.10f), Surface(0.055f, 0.105f, 0.15f);
     const glm::vec3 Hostile(1.0f, 0.32f, 0.22f), Selected(1.0f, 0.82f, 0.30f);
+    const glm::vec3 Friend(0.42f, 0.88f, 0.52f);
     const glm::vec3 Energy(0.65f, 0.65f, 1.0f);
     constexpr uint32_t Destroyed = 0xFF1F1F;
     const glm::vec3 HullColor(0.45f, 0.95f, 0.45f);
@@ -148,10 +149,11 @@ void CombatHud::drawAim(const CombatHudFrame& frame) {
 }
 
 std::string CombatHud::crewLosses(const ShipModel& model,
-        const std::vector<voxellancer::protocol::EntityVoxelState>& voxels) {
+        const std::vector<voxellancer::protocol::EntityVoxelState>& voxels, std::uint32_t emptyStations) {
     std::array<unsigned, CrewRoleCount> posts{}, alive{};
     for (const auto& voxel : model.voxels) {
         if (voxel.part != ShipModel::Part::Crew) continue;
+        if (voxel.station >= 0 && voxel.station < 32 && (emptyStations >> voxel.station & 1u)) continue;
         const auto role = static_cast<std::size_t>(voxel.role);
         ++posts[role];
         alive[role] += std::any_of(voxels.begin(), voxels.end(),
@@ -173,6 +175,18 @@ void CombatHud::rankMarks(unsigned marks, glm::vec2 position, float height, glm:
 }
 
 void CombatHud::drawMarkers(const CombatHudFrame& frame) {
+    // Friends are marked small and green, under everything that says something about the enemy.
+    for (const auto& ally : frame.allies) {
+        const glm::vec2 p = ally.screen;
+        if (!ally.onScreen) {
+            arrow(p, 0.012f, Friend);
+            continue;
+        }
+        const float half = 0.017f / m_aspect;
+        rectangle({p.x - half, p.y - 0.036f, half * 2, 0.003f}, Friend * 0.35f, 0.8f);
+        rectangle({p.x - half, p.y - 0.036f, half * 2 * glm::clamp(ally.hull, 0.0f, 1.0f), 0.003f}, Friend, 0.95f);
+        text(ally.name + " " + distanceText(ally.distance), {p.x - half, p.y - 0.054f}, 0.0115f, Friend, 0.16f);
+    }
     for (const auto& contact : frame.contacts) {
         const bool selected = frame.selected && *frame.selected == contact.id;
         const glm::vec3 color = selected ? Selected : Hostile;
@@ -260,7 +274,7 @@ void CombatHud::drawPanel(const CombatHudFrame& frame) {
         rankMarks(ship.pilotMarks, {area.x + area.z - 0.008f, area.y + 0.008f}, 0.013f, accent);
     }
     if (ship.voxels && !ship.definitionKey.empty()) {
-        const auto losses = crewLosses(model(ship.definitionKey), *ship.voxels);
+        const auto losses = crewLosses(model(ship.definitionKey), *ship.voxels, ship.emptyStations);
         if (!losses.empty()) text(losses, {area.x + 0.008f, area.y + area.w - 0.046f}, 0.012f, glm::vec3(1, 0.72f, 0.3f), area.z - 0.016f);
     }
     if (!frame.target && !own) return;
@@ -297,7 +311,7 @@ void CombatHud::drawOwnStatus(const CombatHudShip& own) {
     row("HULL", own.hull, HullColor);
     if (own.hasEnergy) row("ENERGY", own.energy, own.energy < 0.25f ? glm::vec3(1, 0.72f, 0.3f) : Energy);
     if (own.voxels && !own.definitionKey.empty()) {
-        const auto losses = crewLosses(model(own.definitionKey), *own.voxels);
+        const auto losses = crewLosses(model(own.definitionKey), *own.voxels, own.emptyStations);
         if (!losses.empty()) text(losses, {x + 0.012f, top - 0.022f}, 0.014f, glm::vec3(1, 0.72f, 0.3f), width);
     }
     if (own.rocketRounds) {

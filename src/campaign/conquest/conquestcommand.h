@@ -24,7 +24,7 @@ enum class CommandKind : std::uint8_t {
     EndCombat, JoinFaction, LeaveFaction,
     BuyItems, SellItems, AssignParts, LoadRockets, UnloadRockets,
     AssignCrew, UnassignCrew,
-    BuyModSlot
+    AbandonJob, FlyShip, SetPace, BuyModSlot
 };
 
 struct Command {
@@ -82,6 +82,9 @@ namespace cmd {
     struct UnloadRockets { std::size_t ship; std::size_t stack; unsigned count; };
     struct AssignCrew { std::size_t ship; std::size_t reserveIndex; std::size_t station; };
     struct UnassignCrew { std::size_t ship; std::size_t crewIndex; };
+    struct AbandonJob { std::uint32_t job; };
+    struct FlyShip { std::size_t ship; };
+    struct SetPace { unsigned pace; };
     struct BuyModSlot { std::size_t ship; int slot; };
     struct JoinFaction {};
     struct LeaveFaction {};
@@ -91,7 +94,7 @@ namespace cmd {
         FitGear, UnfitGear, Hire, Dismiss, DebugGrant, Options, Salvage, Claim, BuyRocket, SellRocket,
         MoveRocket, Demand, RansomCaptives, JoinFight, Escort, JoinEngagement, EndCombat, JoinFaction, LeaveFaction,
         BuyItems, SellItems, AssignParts, LoadRockets, UnloadRockets, AssignCrew, UnassignCrew,
-        BuyModSlot>;
+        AbandonJob, FlyShip, SetPace, BuyModSlot>;
 
     Command encode(const Typed& command);
     // Null for a command that is malformed (unknown kind, a value out of range, a non-finite point).

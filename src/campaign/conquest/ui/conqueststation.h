@@ -60,6 +60,7 @@ private:
     std::array<std::size_t, 2> m_tradeScroll{0, 0};
     int m_slot = 0;
     ConquestSession::Tab m_shownTab = ConquestSession::Tab::Market;
+    std::string m_staleMessage;
 
     enum Category : std::uint8_t { Commodities, Weapons, Equipment, Pilots };
     // One kind of ware as the trade screen shows it: what the vendor offers and what the fleet holds.
@@ -72,6 +73,8 @@ private:
         FactionId faction{};
         ConquestSession::Item item;
         unsigned vendorQty = 0, ownQty = 0;
+        unsigned locked = 0;        // held for a delivery job on top of ownQty
+        bool wanted = false;        // the base has posted a job to collect it
         unsigned space = 0;         // fiftieths of a hold space per unit
         bool unlimited = false;     // the vendor makes as many as are asked for
     };
@@ -92,6 +95,7 @@ private:
     ShipPreview m_preview;
     // The bar shows the crew market, the news of the base and the surroundings, or the pressure heat map.
     int m_barView = 0;
+    std::uint32_t m_abandon = 0;    // the job that one more click gives up
     TuningModel* m_tuning = nullptr;
 
     void drawStation(ConquestSession& session);
@@ -113,6 +117,7 @@ private:
     void drawArmouryShip(const OwnedShip& ship, glm::vec4 area);
     void drawJobs(ConquestSession& session);
     void drawShipyard(ConquestSession& session);
+    void drawHullSheet(std::uint8_t hull, glm::vec4 area);
     void drawArmoury(ConquestSession& session);
     void drawBar(ConquestSession& session);
     void drawTuning(ConquestSession& session);

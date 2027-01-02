@@ -54,6 +54,9 @@ public:
     bool assignCrew(std::size_t ship, std::size_t reserveIndex, std::size_t station = NoStation) override;
     bool unassignCrew(std::size_t ship, std::size_t crewIndex) override;
     bool acceptJob(std::uint32_t id) override;
+    bool abandonJob(std::uint32_t id) override;
+    bool flyShip(std::size_t ship) override;
+    void setPace(unsigned pace) override;
     bool escortContact() override;
     void beginCombat() override;
     void debugEndCombat(bool victory) override;

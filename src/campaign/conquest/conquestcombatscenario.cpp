@@ -41,6 +41,8 @@
 
 namespace {
     constexpr float EnemyDepth = 520.0f;
+    // Cover stays this far from the lines the fleets start at.
+    constexpr float CoverClearance = 100.0f;
     // No two starts are alike: how far the ships stand from their place in the formation.
     constexpr float StartJitter = 40.0f;
     const float StartYawJitter = glm::radians(10.0f);
@@ -98,6 +100,14 @@ namespace {
             ship.ai = aiAt(plan.hostileAi, i, hostileFits[i]);
             setup.ships.push_back(std::move(ship));
         }
+        setup.coverLayout = plan.cover;
+        setup.coverSeed = plan.coverSeed;
+        setup.coverArena.nearZ = -CoverClearance;
+        setup.coverArena.farZ = -EnemyDepth + CoverClearance;
+        setup.coverArena.halfWidth = 420.0f;
+        setup.coverArena.halfHeight = 70.0f;
+        for (const auto& ship : setup.ships)
+            setup.coverArena.keepOut.push_back({ship.position, ship.loadout.spacing * 0.5f + StartJitter});
         return setup;
     }
 }
@@ -148,6 +158,30 @@ unsigned ConquestCombatScenario::hostilesRemaining() const {
 
 std::optional<voxellancer::protocol::EntityId> ConquestCombatScenario::wingman(std::size_t fleetIndex) const {
     return fleetIndex == 0 ? std::nullopt : groupMember(0, fleetIndex);
+}
+
+bool ConquestCombatScenario::keepPlayerFlying(float elapsedSeconds) {
+#ifndef VOXELLANCER_HEADLESS_SERVER
+    constexpr float TakeOverSeconds = 2.0f;
+    auto& player = m_world->player();
+    if (player.ship()) {
+        m_shipless = 0;
+        return true;
+    }
+    m_shipless += elapsedSeconds;
+    if (m_shipless < TakeOverSeconds) return false;
+    for (std::size_t i = 1; i < m_plan.fleet.size(); ++i) {
+        const auto id = wingman(i);
+        auto* ship = id ? dynamic_cast<Ship*>(m_world->worldObject(*id)) : nullptr;
+        if (!ship) continue;
+        ship->character()->setTask(nullptr);
+        player.setShip(ship);
+        return true;
+    }
+#else
+    (void)elapsedSeconds;
+#endif
+    return false;
 }
 
 std::size_t ConquestCombatScenario::addFleet(const std::vector<conquest::OwnedShip>& fleet,

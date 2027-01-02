@@ -110,7 +110,9 @@ delay is a family trait (Flux fast/low, Bulwark slow/high), not a tier trait.
 A ship's shield **base** scales with its hull (class), tier is the multiplier.
 
 ### Reactors (energy capacity and recharge)
-Capacity and regeneration `base * 1.25^n` from the hull's base energy. Weapon
+Capacity and regeneration `base * 1.25^n` from the hull's base energy. Reactors of
+more than `bulkFrom` voxels recharge slower per voxel, by
+`(bulkFrom / voxels)^bulkLoss` (`data/equipment/energy.ini`), so large ships drain. Weapon
 draw grows `1.22^n` per weapon tier, so matching reactor tier to weapon tier
 keeps a ship sustained; a mismatch means burst-then-starve. This is the main lever for role
 differences (see 5).

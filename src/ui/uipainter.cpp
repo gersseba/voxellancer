@@ -216,12 +216,20 @@ void UiPainter::crosshair(glm::vec2 p, float size, glm::vec3 color) {
     rectangle({p.x - thickness / m_aspect / 2, p.y - size, thickness / m_aspect, size * 2}, color);
 }
 
-void UiPainter::lines(const std::vector<glm::vec2>& points, glm::vec4 color) {
+void UiPainter::primitives(const std::vector<glm::vec2>& points, glm::vec4 color, unsigned mode) {
     if (points.empty()) return;
     m_wire->use();
     m_wire->setUniform("lineColor", color);
     m_buffer->setData(points.size() * sizeof(glm::vec2), points.data(), GL_DYNAMIC_DRAW);
-    m_array->drawArrays(GL_LINES, 0, static_cast<GLsizei>(points.size()));
+    m_array->drawArrays(mode, 0, static_cast<GLsizei>(points.size()));
+}
+
+void UiPainter::lines(const std::vector<glm::vec2>& points, glm::vec4 color) { primitives(points, color, GL_LINES); }
+
+void UiPainter::polygon(const std::vector<glm::vec2>& corners, glm::vec3 color, float opacity) {
+    std::vector<glm::vec2> points;
+    for (const auto& corner : corners) points.push_back({corner.x * 2 - 1, 1 - corner.y * 2});
+    primitives(points, {color, opacity}, GL_TRIANGLE_FAN);
 }
 
 void UiPainter::image(glow::Texture& texture, glm::vec4 b, glm::vec2 uvScale, glm::vec2 uvCenter) {

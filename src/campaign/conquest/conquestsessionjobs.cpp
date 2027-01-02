@@ -57,6 +57,45 @@ bool ConquestSession::acceptJob(std::uint32_t id) {
     return true;
 }
 
+unsigned ConquestSession::consigned(Good good) const {
+    unsigned amount = 0;
+    for (const auto& job : m_jobs)
+        if (job.accepted && job.kind == JobKind::Deliver && job.good == good) amount += job.amount;
+    return amount;
+}
+
+bool ConquestSession::wantedHere(Good good) const {
+    return m_mode == Mode::Docked && !m_virtualBase && std::any_of(m_jobs.begin(), m_jobs.end(), [&](const Job& job) {
+        return job.kind == JobKind::Collect && job.good == good && job.destination == m_dock;
+    });
+}
+
+bool ConquestSession::abandonJob(std::uint32_t id) {
+    const auto found = std::find_if(m_jobs.begin(), m_jobs.end(), [&](const Job& job) { return job.id == id; });
+    if (m_mode != Mode::Docked || found == m_jobs.end() || !found->accepted) return false;
+    const auto job = *found;
+    m_message = "JOB GIVEN UP.";
+    if (job.kind == JobKind::Deliver) {
+        // Other shipments of the same good keep theirs.
+        const unsigned others = consigned(job.good) - job.amount;
+        auto& held = m_cargo[static_cast<std::size_t>(job.good)];
+        const unsigned back = std::min(job.amount, held - std::min(held, others));
+        held -= back;
+        const auto owed = std::min(m_credits, (job.amount - back) * goodInfo(job.good).basePrice * 2);
+        if (owed) {
+            m_credits -= owed;
+            m_message += " YOU PAID " + std::to_string(owed) + " CR FOR THE MISSING CARGO.";
+        } else {
+            m_message += " THE SHIPMENT WAS RETURNED.";
+        }
+    }
+    m_jobs.erase(found);
+    m_world.adjustStanding(m_player, job.issuer, -4.0f);
+    if (job.kind == JobKind::Escort) m_world.abortEscort(m_player);
+    refillOffers(job.offeredAt);
+    return true;
+}
+
 // Job pay grows with the player's net worth, so a rich fleet still finds work worth taking.
 std::uint32_t ConquestSession::scaleReward(std::uint32_t reward) const {
     double worth = m_credits;
@@ -67,9 +106,13 @@ std::uint32_t ConquestSession::scaleReward(std::uint32_t reward) const {
 void ConquestSession::refillOffers(NodeId node) {
     const auto* offerer = m_world.node(node);
     const FactionId issuer = offerer ? ruler(*offerer) : 0;
+    // Nobody sends a pilot to a secret base: players do not know it, and the client is not even told of it.
+    const auto reachable = [&](const Node& target) {
+        return target.trades && target.id != node && (!target.hidden || target.revealed);
+    };
     std::vector<NodeId> traders;
     for (const auto& entry : m_world.nodes())
-        if (entry.second.trades && entry.first != node) traders.push_back(entry.first);
+        if (reachable(entry.second)) traders.push_back(entry.first);
     const auto offered = [&] {
         return static_cast<unsigned>(std::count_if(m_jobs.begin(), m_jobs.end(),
             [&](const Job& job) { return job.offeredAt == node && !job.accepted; }));
@@ -88,7 +131,7 @@ void ConquestSession::refillOffers(NodeId node) {
     NodeId strained = 0;
     float strain = 0.3f;
     for (const auto& entry : m_world.nodes())
-        if (entry.second.trades && entry.first != node && entry.second.pressure >= strain) { strained = entry.first; strain = entry.second.pressure; }
+        if (reachable(entry.second) && entry.second.pressure >= strain) { strained = entry.first; strain = entry.second.pressure; }
     const auto sane = [](Good good, Good fallback) { return good == Good::Contraband ? fallback : good; };
     while (offered() < slots && !traders.empty()) {
         Job job;
@@ -109,7 +152,7 @@ void ConquestSession::refillOffers(NodeId node) {
                 job.faction = blockader;
                 job.destination = strained;
                 job.amount = 1 + m_random() % 2;
-                job.reward = scaleReward(static_cast<std::uint32_t>((job.amount * 150 + 100) * (2.0f + hot->pressure)));
+                job.reward = scaleReward(static_cast<std::uint32_t>((job.amount * 300 + 150) * (2.0f + hot->pressure)));
                 m_jobs.push_back(job);
                 continue;
             }
@@ -125,7 +168,11 @@ void ConquestSession::refillOffers(NodeId node) {
         if (m_random() % 100 < deliverShare) {
             job.good = static_cast<Good>(m_random() % LegalGoodCount);
             if (offerer && offerer->pressure >= 0.3f && m_random() % 100 < 60) job.good = sane(offerer->worst, job.good);
-            if (m_random() % 100 < 30) {
+            const bool collect = m_random() % 100 < 30;
+            // A base asks for what it is short of, not for what fills its stores.
+            for (int tries = 0; collect && offerer && tries < 6 && offerer->market.shortage(job.good) <= 0; ++tries)
+                job.good = static_cast<Good>(m_random() % LegalGoodCount);
+            if (collect) {
                 // Get X of Y: the goods can be bought elsewhere or looted from convoys.
                 job.kind = JobKind::Collect;
                 job.amount = 6 + m_random() % 7;
@@ -154,7 +201,7 @@ void ConquestSession::refillOffers(NodeId node) {
             job.kind = JobKind::Raid;
             job.faction = victims[m_random() % victims.size()];
             job.amount = 2 + m_random() % 2;
-            job.reward = scaleReward(job.amount * 220 + 120);
+            job.reward = scaleReward(job.amount * 450 + 200);
         } else {
             // The issuer wants its enemies hunted; anybody may want criminals gone.
             std::vector<FactionId> enemies;
@@ -165,11 +212,11 @@ void ConquestSession::refillOffers(NodeId node) {
             if (criminal(job.faction)) {
                 job.kind = JobKind::SearchDestroy;
                 job.amount = 1 + m_random() % 2;
-                job.reward = scaleReward(job.amount * 300 + 150);
+                job.reward = scaleReward(job.amount * 900 + 300);
             } else {
                 job.kind = JobKind::Bounty;
                 job.amount = 2 + m_random() % 3;
-                job.reward = scaleReward(job.amount * 150 + 100);
+                job.reward = scaleReward(job.amount * 350 + 150);
             }
         }
         m_jobs.push_back(job);
@@ -187,7 +234,9 @@ void ConquestSession::deliverJobs() {
         }
         auto& held = m_cargo[static_cast<std::size_t>(it->good)];
         const bool haul = it->kind == JobKind::Deliver || it->kind == JobKind::Collect;
-        if (!it->accepted || !haul || it->destination != m_dock || held < it->amount) {
+        // The shipments of other jobs do not count towards a collection.
+        const unsigned usable = it->kind == JobKind::Collect ? sellable(it->good) : held;
+        if (!it->accepted || !haul || it->destination != m_dock || usable < it->amount) {
             ++it;
             continue;
         }

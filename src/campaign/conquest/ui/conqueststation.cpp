@@ -2,6 +2,7 @@
 #include "world/handler/splash.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -40,6 +41,8 @@ namespace {
         return session.virtualBase() && tab == Tab::Bar ? "TUNING" : TabNames[static_cast<std::size_t>(tab)];
     }
 
+    std::string plural(unsigned count, const char* word) { return std::string(word) + (count == 1 ? "" : "S"); }
+
     std::string credits(std::uint32_t value) { return std::to_string(value) + " CR"; }
 
     // Command as the player counts it: whole points, with one decimal where a small ship needs it.
@@ -56,24 +59,27 @@ namespace {
     }
 
     std::string jobText(const ConquestSession& session, const Job& job) {
+        // Jobs of older campaigns may lead to a secret base, which the client does not know before it is found.
+        const auto* target = session.world().node(job.destination);
+        const std::string place = target ? target->name : "AN UNKNOWN BASE";
         switch (job.kind) {
         case JobKind::Deliver:
             return "DELIVER " + std::to_string(job.amount) + " " + goodInfo(job.good).name + " TO " +
-                session.world().node(job.destination)->name;
+                place;
         case JobKind::Collect:
             return "COLLECT " + std::to_string(job.amount) + " " + goodInfo(job.good).name + " FOR " +
-                session.world().node(job.destination)->name + " (BUY OR LOOT)";
+                place + " (BUY ELSEWHERE OR LOOT)";
         case JobKind::Raid:
-            return "RAID " + std::to_string(job.amount) + " " + ConquestSession::factionName(job.faction) + " CONVOYS (ROB OR DESTROY)";
+            return "RAID " + std::to_string(job.amount) + " " + ConquestSession::factionName(job.faction) + plural(job.amount, " CONVOY") + " (ROB OR DESTROY)";
         case JobKind::SearchDestroy:
-            return "SEARCH AND DESTROY " + std::to_string(job.amount) + " " + ConquestSession::factionName(job.faction) + " FLEETS";
+            return "SEARCH AND DESTROY " + std::to_string(job.amount) + " " + ConquestSession::factionName(job.faction) + plural(job.amount, " FLEET");
         case JobKind::Blockade:
-            return "BREAK THE BLOCKADE OF " + session.world().node(job.destination)->name + ": DESTROY " + std::to_string(job.amount) + " " +
-                ConquestSession::factionName(job.faction) + " SHIPS";
+            return "BREAK THE BLOCKADE OF " + place + ": DESTROY " + std::to_string(job.amount) + " " +
+                ConquestSession::factionName(job.faction) + plural(job.amount, " SHIP");
         case JobKind::Escort:
-            return "ESCORT A CONVOY TO " + session.world().node(job.destination)->name + " (RISKY)";
+            return "ESCORT A CONVOY TO " + place + " (RISKY)";
         default:
-            return "DESTROY " + std::to_string(job.amount) + " " + ConquestSession::factionName(job.faction) + " SHIPS";
+            return "DESTROY " + std::to_string(job.amount) + " " + ConquestSession::factionName(job.faction) + plural(job.amount, " SHIP");
         }
     }
 
@@ -280,17 +286,46 @@ void ConquestStation::drawArmouryShip(const OwnedShip& ship, glm::vec4 area) {
             shield ? ship.shieldGear.mk : energy ? ship.energyGear.mk : ship.thrusterGear.mk, seen[kind]++);
         rectangle({point - extent * 0.25f, extent * 0.5f}, mkColors[std::min(mk, 4)], 0.95f);
     }
-    for (std::size_t i = 0; i < shape.mounts.size() && i < ship.weapons.size(); ++i) {
-        const glm::vec2 point = m_preview.view.project(glm::vec3(shape.mounts[i]));
-        const glm::vec4 bounds{point.x - 0.012f, point.y - 0.018f, 0.024f, 0.036f};
+    // Tiles of the mounts, pushed apart where guns sit close together; a line leads back to the mount.
+    const std::size_t mounts = std::min(shape.mounts.size(), ship.weapons.size());
+    const bool crowded = mounts > 10;
+    const glm::vec2 tile = crowded ? glm::vec2(0.027f, 0.058f) : glm::vec2(0.033f, 0.072f);
+    std::vector<glm::vec2> anchors, centers;
+    for (std::size_t i = 0; i < mounts; ++i) {
+        anchors.push_back(m_preview.view.project(glm::vec3(shape.mounts[i])));
+        centers.push_back(anchors.back());
+    }
+    for (int pass = 0; pass < 80; ++pass) {
+        for (std::size_t a = 0; a < mounts; ++a)
+            for (std::size_t b = a + 1; b < mounts; ++b) {
+                const glm::vec2 apart = centers[b] - centers[a];
+                const glm::vec2 overlap = tile * 1.06f - glm::abs(apart);
+                if (overlap.x <= 0 || overlap.y <= 0) continue;
+                // Along the axis that needs the smaller push; equal places part sideways.
+                glm::vec2 push(0);
+                if (overlap.x / tile.x < overlap.y / tile.y) push.x = (apart.x < 0 ? -0.5f : 0.5f) * overlap.x;
+                else push.y = (apart.y < 0 ? -0.5f : 0.5f) * overlap.y;
+                centers[a] -= push;
+                centers[b] += push;
+            }
+        for (auto& center : centers)
+            center = glm::clamp(center, glm::vec2(area.x, area.y) + tile * 0.5f,
+                glm::vec2(area.x + area.z, area.y + area.w - 0.08f) - tile * 0.5f);
+    }
+    std::vector<glm::vec2> leads;
+    for (std::size_t i = 0; i < mounts; ++i)
+        if (glm::length(centers[i] - anchors[i]) > tile.x * 0.5f)
+            for (const auto end : {anchors[i], centers[i]}) leads.push_back({end.x * 2 - 1, 1 - end.y * 2});
+    m_painter.lines(leads, glm::vec4(Accent, 0.7f));
+    for (std::size_t i = 0; i < mounts; ++i) {
         const bool selected = m_slot == static_cast<int>(i);
         const Item weapon{Item::Weapon, ship.weapons[i], ship.weaponGearAt(i).mk};
-        const glm::vec4 frame{point.x - 0.0165f, point.y - 0.057f, 0.033f, 0.075f};
-        rectangle(frame, selected ? Warn : Accent, 0.9f);
-        rectangle({frame.x + 0.002f, frame.y + 0.002f, frame.z - 0.004f, frame.w - 0.004f}, glm::vec3(0.02f, 0.05f, 0.08f), 0.95f);
-        icon(weapon, {point.x - 0.0105f, point.y - 0.0535f}, 0.034f);
-        rectangle(bounds, selected ? Warn : Accent, 0.95f);
-        text(std::to_string(i + 1), {point.x - (i >= 9 ? 0.008f : 0.004f), point.y - 0.008f}, 0.014f, Panel, 0.03f);
+        const glm::vec4 frame{centers[i] - tile * 0.5f, tile};
+        const float numberHeight = crowded ? 0.018f : 0.022f, iconHeight = tile.y - numberHeight - 0.008f;
+        rectangle(frame, selected ? Warn : Accent, 0.95f);
+        rectangle({frame.x + 0.0015f, frame.y + 0.002f, frame.z - 0.003f, frame.w - numberHeight - 0.002f}, glm::vec3(0.02f, 0.05f, 0.08f), 0.95f);
+        icon(weapon, {centers[i].x - iconHeight * 0.5f / m_painter.aspect(), frame.y + 0.004f}, iconHeight);
+        text(std::to_string(i + 1), {centers[i].x - (i >= 9 ? 0.007f : 0.0035f), frame.y + frame.w - numberHeight + 0.004f}, 0.013f, Panel, 0.03f);
         m_hits.push_back({frame, [this, i](ConquestSession&) { m_slot = static_cast<int>(i); m_assign.clear(); m_listScroll = 0; }, {}});
     }
     // Legend of the part mixes: how many voxels carry which Mk, the inner square colors on the ship.
@@ -412,8 +447,10 @@ std::vector<ConquestStation::Ware> ConquestStation::wares(const ConquestSession&
             ware.id = "c:" + std::to_string(i);
             ware.category = Commodities;
             ware.good = static_cast<Good>(i);
-            ware.vendorQty = market->available(ware.good);
-            ware.ownQty = session.cargo(ware.good);
+            ware.wanted = session.wantedHere(ware.good);
+            ware.vendorQty = ware.wanted ? 0 : market->available(ware.good);
+            ware.ownQty = session.sellable(ware.good);
+            ware.locked = session.cargo(ware.good) - ware.ownQty;
             ware.space = ConquestSession::CargoScale;
             list.push_back(ware);
         }
@@ -583,8 +620,8 @@ void ConquestStation::drawMarket(ConquestSession& session) {
             if (ware.category != m_category) continue;
             if (ware.type == Ware::Gear && m_filter > 0 && ware.item.kind != filters[m_filter].kind) continue;
             const int moved = pendingOf(ware);
-            const bool offered = vendor ? ware.unlimited || static_cast<int>(ware.vendorQty) - moved > 0 :
-                static_cast<int>(ware.ownQty) + moved > 0;
+            const bool offered = vendor ? ware.wanted || ware.unlimited || static_cast<int>(ware.vendorQty) - moved > 0 :
+                ware.locked > 0 || static_cast<int>(ware.ownQty) + moved > 0;
             if (offered) shown.push_back(&ware);
         }
         const auto unitPrice = [&](const Ware* ware) { return price(session, *ware, ware->type != Ware::Captive, 1); };
@@ -633,6 +670,8 @@ void ConquestStation::drawMarket(ConquestSession& session) {
                 detail = itemDetail(ware.item);
             }
             detail += (detail.empty() ? "" : "  ") + spaces(ware.space) + " SPACE";
+            if (vendor && ware.wanted) detail = "WANTED HERE FOR A JOB: NONE FOR SALE";
+            if (!vendor && ware.locked) detail += "  + " + std::to_string(ware.locked) + " JOB SHIPMENT, NOT YOURS TO SELL";
             const bool mod = ware.type == Ware::Gear && ware.item.kind == Item::Mod;
             const float indent = ware.type == Ware::Gear && !mod ? 0.044f : 0.0f;
             if (ware.type == Ware::Gear) icon(ware.item, {left + 0.012f, y + 0.002f}, 0.038f);
@@ -648,10 +687,10 @@ void ConquestStation::drawMarket(ConquestSession& session) {
                 text((shownMove > 0 ? "+" : "") + std::to_string(shownMove), {left + 0.30f, y + 0.026f}, 0.012f,
                     shownMove > 0 ? Positive : Warn, 0.07f);
             }
-            // Parts are priced for a handful of voxels so that the cents of one show.
-            const unsigned batch = ware.type == Ware::Gear && ware.item.stacks() ? 10 : 1;
+            // Parts are priced for a hundred voxels so that the cents of one show.
+            const unsigned batch = ware.type == Ware::Gear && ware.item.stacks() ? 100 : 1;
             char each[32];
-            std::snprintf(each, sizeof each, batch > 1 ? "%.1f CR" : "%.0f CR", price(session, ware, vendor, batch) / static_cast<float>(batch));
+            std::snprintf(each, sizeof each, batch > 1 ? "%.2f CR" : "%.0f CR", price(session, ware, vendor, batch) / static_cast<float>(batch));
             text(vendor && virtualBase ? "FREE" : sellable ? each : "-", {left + 0.36f, y + 0.005f}, 0.015f,
                 vendor ? Accent : Positive, 0.11f);
         }
@@ -718,47 +757,106 @@ void ConquestStation::drawJobs(ConquestSession& session) {
         std::string detail;
         if (job.kind == JobKind::Collect) detail = "  HELD " + std::to_string(session.cargo(job.good)) + "/" + std::to_string(job.amount);
         else if (job.kind != JobKind::Deliver && job.kind != JobKind::Escort) detail = "  " + std::to_string(job.progress) + "/" + std::to_string(job.amount);
-        text(jobText(session, job) + detail, {0.06f, y + 0.016f}, 0.018f, Accent, 0.7f);
-        text("+" + credits(job.reward), {0.80f, y + 0.016f}, 0.018f, Positive, 0.12f);
+        text(jobText(session, job) + detail, {0.06f, y + 0.016f}, 0.018f, Accent, 0.62f);
+        text("+" + credits(job.reward), {0.69f, y + 0.016f}, 0.018f, Positive, 0.12f);
+        // Giving a job up takes a second click.
+        const auto id = job.id;
+        button({0.82f, y + 0.007f, 0.12f, RowHeight - 0.02f}, m_abandon == id ? "REALLY?" : "ABANDON", true, [id, this](ConquestSession& s) {
+            if (m_abandon == id) s.abandonJob(id);
+            m_abandon = m_abandon == id ? 0 : id;
+        });
         y += RowHeight;
     }
+    text("GIVING UP A JOB HANDS ITS SHIPMENT BACK, WHAT IS MISSING OF IT IS PAID FOR, AND COSTS SOME STANDING.", {0.06f, y + 0.01f}, 0.012f, Muted, 0.88f);
 }
 
 void ConquestStation::drawShipyard(ConquestSession& session) {
+    constexpr float Row = 0.0505f;
     const std::size_t fleet = session.ships().size();
     m_fleetScroll = std::min(m_fleetScroll, fleet > VisibleRows ? fleet - VisibleRows : 0);
-    sidePanel({0.035f, 0.19f, 0.47f, 0.62f}, "SHIPYARD: FOR SALE", true);
-    sidePanel({0.515f, 0.19f, 0.45f, 0.62f}, "YOUR FLEET " + std::to_string(fleet) + renownText(session), false);
+    sidePanel({0.035f, 0.19f, 0.31f, 0.62f}, "FOR SALE, WITHOUT CREW", true);
+    sidePanel({0.61f, 0.19f, 0.355f, 0.62f}, "YOUR FLEET " + std::to_string(fleet) + renownText(session), false);
     const auto sailing = session.fieldedIndices();
-    text("NEW SHIPS COME WITHOUT CREW" + std::string(fleet > VisibleRows ? "   PAGE UP / DOWN SCROLLS" : ""), {0.70f, 0.198f}, 0.011f, White, 0.26f);
+    if (fleet > VisibleRows) text("PAGE UP / DOWN SCROLLS", {0.81f, 0.198f}, 0.011f, White, 0.15f);
+    const auto hovered = [&](glm::vec4 b) {
+        return m_pointer.x >= b.x && m_pointer.x <= b.x + b.z && m_pointer.y >= b.y && m_pointer.y <= b.y + b.w;
+    };
     const auto forSale = session.shipsForSale();
+    std::optional<std::uint8_t> shown;
+    if (m_row < forSale.size()) shown = forSale[m_row];
     for (std::size_t i = 0; i < forSale.size(); ++i) {
         const auto hull = forSale[i];
-        const float y = ListTop + i * RowHeight;
+        const float y = ListTop + i * Row;
         const auto& info = hullInfo(hull);
         const auto price = session.hullBuyPrice(hull);
+        const glm::vec4 bounds{0.04f, y, 0.30f, Row - 0.005f};
+        row(bounds, m_row == i, [i, this](ConquestSession&) { m_row = i; });
+        if (hovered(bounds)) shown = hull;
+        text(info.name, {0.05f, y + 0.006f}, 0.016f, White, 0.18f);
+        text("GUNS " + std::to_string(info.hardpoints) + "  CARGO " + std::to_string(info.cargo), {0.05f, y + 0.027f}, 0.012f, Muted, 0.18f);
         const bool commands = shipPower(hull) <= session.commandLimit();
-        row({0.04f, y, 0.46f, RowHeight - 0.006f}, m_row == i, [i, this](ConquestSession&) { m_row = i; });
-        text(info.name, {0.055f, y + 0.008f}, 0.017f, White, 0.3f);
-        text("GUNS " + std::to_string(info.hardpoints) + "  CARGO " + std::to_string(info.cargo),
-            {0.055f, y + 0.032f}, 0.013f, Muted, 0.3f);
-        button({0.32f, y + 0.010f, 0.16f, RowHeight - 0.02f}, commands ? credits(price) : "COMMAND " + command(shipPower(hull)),
+        button({0.235f, y + 0.007f, 0.10f, Row - 0.019f}, commands ? credits(price) : "COMMAND " + command(shipPower(hull)),
             commands && session.canAfford(price),
             [hull](ConquestSession& s) { s.buyShip(hull); });
     }
     for (std::size_t n = 0; n < VisibleRows && m_fleetScroll + n < fleet; ++n) {
         const std::size_t i = m_fleetScroll + n;
-        const float y = ListTop + n * RowHeight;
+        const float y = ListTop + n * Row;
         const auto& ship = session.ships()[i];
-        rectangle({0.52f, y, 0.44f, RowHeight - 0.006f}, Panel, 0.6f);
-        text((i == 0 ? "FLAGSHIP  " : "") + shipName(ship), {0.535f, y + 0.006f}, 0.017f, i == 0 ? Accent : White, 0.3f);
+        const glm::vec4 bounds{0.615f, y, 0.345f, Row - 0.005f};
+        rectangle(bounds, Panel, 0.6f);
+        if (hovered(bounds)) shown = ship.hull;
+        const bool yours = hasPlayer(ship);
+        text((i == 0 ? "FLAGSHIP  " : "") + shipName(ship), {0.625f, y + 0.006f}, 0.016f, i == 0 ? Accent : White, 0.165f);
         const bool beyond = hasCaptain(ship) && std::find(sailing.begin(), sailing.end(), i) == sailing.end();
-        text(beyond ? "STAYS: BEYOND YOUR COMMAND" : "VALUE " + credits(shipValue(ship)) + "  MOUNTS " + std::to_string(ship.weapons.size()) +
-            (fullyCrewed(ship) ? "  CREWED" : "  NEEDS " + missingCrew(ship)) + (hasPlayer(ship) ? "  YOU" : ""),
-            {0.535f, y + 0.031f}, 0.013f, beyond ? Warn : Muted, 0.3f);
-        button({0.80f, y + 0.010f, 0.14f, RowHeight - 0.02f}, "SELL " + credits(shipValue(ship) / 2),
-            session.ships().size() > 1, [i](ConquestSession& s) { s.sellShip(i); });
+        text(beyond ? "STAYS: BEYOND YOUR COMMAND" :
+            (yours ? "YOU  " : "") + std::string(fullyCrewed(ship) ? "CREWED" : "NEEDS " + missingCrew(ship)),
+            {0.625f, y + 0.027f}, 0.012f, hasCaptain(ship) && !beyond ? Muted : Warn, 0.165f);
+        button({0.795f, y + 0.007f, 0.045f, Row - 0.019f}, "FLY", !yours, [i](ConquestSession& s) { s.flyShip(i); });
+        button({0.845f, y + 0.007f, 0.11f, Row - 0.019f}, "SELL " + std::to_string(shipValue(ship) / 2),
+            fleet > 1, [i](ConquestSession& s) { s.sellShip(i); });
     }
+    if (!shown && fleet) shown = session.ships().front().hull;
+    if (shown) drawHullSheet(*shown, {0.355f, 0.19f, 0.245f, 0.62f});
+}
+
+// A hull as the yard presents it: its looks and how it compares to the best of all hulls.
+void ConquestStation::drawHullSheet(std::uint8_t hull, glm::vec4 area) {
+    const auto& info = hullInfo(hull);
+    rectangle(area, Panel, 0.8f);
+    rectangle({area.x, area.y, area.z, 0.003f}, Accent);
+    text(info.name, {area.x + 0.012f, area.y + 0.012f}, 0.018f, Accent, area.z - 0.02f);
+    text(std::string(info.archetype) + "  CREW " + std::to_string(stationCount(info.archetype)), {area.x + 0.012f, area.y + 0.036f}, 0.012f, Muted, area.z - 0.02f);
+    m_preview.show(model(hull));
+    m_preview.view.area = {area.x + 0.008f, area.y + 0.055f, area.z - 0.016f, 0.27f};
+    m_preview.view.aspect = m_painter.aspect();
+    m_preview.draw();
+
+    struct Value { const char* name; float (*of)(const HullInfo&); };
+    static const Value values[]{
+        {"GUNS", [](const HullInfo& h) { return static_cast<float>(h.hardpoints); }},
+        {"HULL", [](const HullInfo& h) { return static_cast<float>(h.voxels); }},
+        {"SHIELD", [](const HullInfo& h) { return static_cast<float>(h.shieldVoxels); }},
+        {"ENERGY", [](const HullInfo& h) { return static_cast<float>(h.energyVoxels); }},
+        {"SPEED", [](const HullInfo& h) { return h.speed; }},
+        {"TURNING", [](const HullInfo& h) { return h.turn; }},
+        {"CARGO", [](const HullInfo& h) { return static_cast<float>(h.cargo); }}};
+    float y = area.y + 0.335f;
+    for (const auto& value : values) {
+        float best = 0;
+        for (std::size_t i = 0; i < hullCount(); ++i) best = std::max(best, value.of(hullInfo(static_cast<std::uint8_t>(i))));
+        const float own = value.of(info);
+        char number[16];
+        std::snprintf(number, sizeof number, own < 10 && own != std::floor(own) ? "%.2f" : "%.0f", own);
+        text(value.name, {area.x + 0.012f, y}, 0.0125f, Muted, 0.07f);
+        rectangle({area.x + 0.075f, y + 0.001f, 0.11f, 0.012f}, {0.10f, 0.16f, 0.21f});
+        // The root keeps the small hulls apart beside the giants.
+        rectangle({area.x + 0.075f, y + 0.001f, 0.11f * (best > 0 ? std::sqrt(own / best) : 0.0f), 0.012f}, Accent * 0.8f);
+        text(number, {area.x + 0.193f, y}, 0.0125f, White, 0.05f);
+        y += 0.0255f;
+    }
+    text("GUNS UP TO " + mk(info.weapon.high) + "  SHIELD " + mk(info.shieldTier.high), {area.x + 0.012f, y + 0.008f}, 0.0115f, Muted, area.z - 0.02f);
+    text("REACTOR " + mk(info.reactor.high) + "  THRUSTER " + mk(info.thruster.high), {area.x + 0.012f, y + 0.03f}, 0.0115f, Muted, area.z - 0.02f);
 }
 
 unsigned ConquestStation::amount(std::size_t key, unsigned maxValue) const {
@@ -1022,6 +1120,8 @@ void ConquestStation::drawArmoury(ConquestSession& session) {
     const auto select = [this](int slot) { return [this, slot](ConquestSession&) { m_slot = slot; m_assign.clear(); m_listScroll = 0; }; };
     button({0.04f, 0.195f, 0.06f, 0.04f}, "PREV", fleet > 1,
         [this, fleet](ConquestSession&) { m_ship = (m_ship + fleet - 1) % fleet; m_slot = 0; m_assign.clear(); });
+    button({0.68f, 0.195f, 0.17f, 0.04f}, hasPlayer(ship) ? "YOU FLY THIS SHIP" : "FLY THIS SHIP", !hasPlayer(ship) && !session.virtualBase(),
+        [this](ConquestSession& s) { if (s.flyShip(m_ship)) m_ship = 0; });
     button({0.37f, 0.195f, 0.06f, 0.04f}, "NEXT", fleet > 1,
         [this, fleet](ConquestSession&) { m_ship = (m_ship + 1) % fleet; m_slot = 0; m_assign.clear(); });
     text((m_ship == 0 ? "FLAGSHIP  " : "") + shipName(ship), {0.108f, 0.203f}, 0.018f, Accent, 0.26f);
@@ -1341,6 +1441,7 @@ void ConquestStation::drawStation(ConquestSession& session) {
     m_pointer = {cursorX / std::max(w, 1), cursorY / std::max(h, 1)};
     m_hits.clear();
     if (session.tab() != Tab::Market) m_pending.clear();
+    if (session.tab() != Tab::Jobs) m_abandon = 0;
     // A slider follows the pointer while the button is held.
     if (m_dragKey) {
         if (glfwGetMouseButton(glfwGetCurrentContext(), GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
@@ -1397,9 +1498,8 @@ void ConquestStation::drawStation(ConquestSession& session) {
             active ? Panel : White, 0.115f);
         m_hits.push_back({bounds, [target, this](ConquestSession& s) { s.setTab(target); m_row = 0; m_fleetScroll = 0; }, {}});
     }
-    const auto problem = session.undockProblem();
     button(seeThrough ? glm::vec4(0.33f, 0.03f, 0.12f, 0.045f) : glm::vec4(0.82f, 0.115f, 0.14f, 0.05f),
-        virtualBase ? "F3 CLOSE" : "U UNDOCK", problem.empty(), [](ConquestSession& s) { s.undock(); });
+        virtualBase ? "F3 CLOSE" : "U UNDOCK", true, [](ConquestSession& s) { s.undock(); });
 
     switch (session.tab()) {
     case Tab::Market: drawMarket(session); break;
@@ -1410,16 +1510,22 @@ void ConquestStation::drawStation(ConquestSession& session) {
     case Tab::Bar: drawBar(session); break;
     }
 
-    if (!seeThrough) text(session.message(), {0.04f, 0.905f}, 0.018f, White, 0.92f);
+    // What was said on another tab is old news here.
+    if (session.tab() != m_shownTab) {
+        m_shownTab = session.tab();
+        m_staleMessage = session.message();
+    }
+    if (!seeThrough && session.message() != m_staleMessage) text(session.message(), {0.04f, 0.905f}, 0.018f, White, 0.92f);
     if (!seeThrough) text(session.tab() == Tab::Market ? std::string(virtualBase ? "1-3 TABS   " : "1-5 TABS   ") +
             (virtualBase ? "LEFT/RIGHT FILTER   ENTER CONFIRM   BACKSPACE RESET   WHEEL SCROLLS   F3 CLOSE" :
                 "LEFT/RIGHT FILTER   ENTER CONFIRM   BACKSPACE RESET   WHEEL SCROLLS   U UNDOCK") :
         virtualBase ? "1-3 TABS   CLICK MOUNTS AND COLOURED VOXELS   PAGE UP/DOWN OR WHEEL SCROLL LISTS   F3 / U CLOSE" :
-        "1-5 TABS   UP/DOWN SELECT   ENTER ACCEPT / HIRE   S SELL   U UNDOCK   PAGE UP/DOWN SCROLL LISTS",
+        "1-5 TABS   UP/DOWN SELECT   ENTER ACCEPT / BUY / HIRE   S SELL SHIP (ARMOURY)   U UNDOCK   PAGE UP/DOWN SCROLL LISTS",
         {0.04f, 0.945f}, 0.013f, Muted, 0.92f);
 }
 
 bool ConquestStation::key(int key, ConquestSession& session) {
+    m_staleMessage.clear();
     const auto tabs = visibleTabs(session);
     const auto tabCount = static_cast<int>(tabs.size());
     const bool tuning = session.virtualBase() && session.tab() == Tab::Bar && m_tuning;
@@ -1468,7 +1574,7 @@ bool ConquestStation::key(int key, ConquestSession& session) {
         return true;
     case GLFW_KEY_N:
         if (session.tab() != Tab::Bar || session.virtualBase()) return false;
-        m_barView = (m_barView + 1) % 3;
+        m_barView = (m_barView + 1) % 4;
         return true;
     case GLFW_KEY_U: session.undock(); return true;
     case GLFW_KEY_ENTER:
@@ -1488,8 +1594,7 @@ bool ConquestStation::key(int key, ConquestSession& session) {
         }
         return true;
     case GLFW_KEY_S:
-        if (!session.virtualBase() && (session.tab() == Tab::Hangar || session.tab() == Tab::Shipyard))
-            session.sellShip(session.tab() == Tab::Hangar ? m_ship : std::min(m_row, session.ships().size() - 1));
+        if (!session.virtualBase() && session.tab() == Tab::Hangar) session.sellShip(m_ship);
         return true;
     default: return false;
     }
@@ -1517,6 +1622,7 @@ bool ConquestStation::mouse(int button, int action, glm::vec2 pointer, ConquestS
         }
     }
     if (action != GLFW_PRESS) return true;
+    m_staleMessage.clear();
     const bool secondary = button == GLFW_MOUSE_BUTTON_RIGHT;
     if (button != GLFW_MOUSE_BUTTON_LEFT && !secondary) return true;
     // Later hits sit on top of earlier ones.

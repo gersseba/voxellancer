@@ -70,8 +70,11 @@ public:
     conquest::ConquestSession* conquest() const;
     // Whether a Conquest fight is running that the player can end from the menu, and ending it.
     bool conquestCombatRunning() const;
+    // The player has lost their ship in a fight that goes on.
+    bool shipLost() const;
     void endConquestCombat();
     bool conquestMapVisible() const;
+    const conquest::ConquestMapView* conquestView() const { return m_conquestView.get(); }
     // The tunable effects of the campaign map (the developer menu edits them, the map view reads them).
     conquest::MapEffectSettings& mapEffects() { return m_mapEffects; }
     // The multiplayer client while it waits in the lobby or watches as a guest; null otherwise.

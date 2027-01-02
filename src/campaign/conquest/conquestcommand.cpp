@@ -64,7 +64,10 @@ Command encode(const Typed& command) {
         else if constexpr (std::is_same_v<T, JoinFight>) return {CommandKind::JoinFight, c.assist};
         else if constexpr (std::is_same_v<T, Escort>) return {CommandKind::Escort};
         else if constexpr (std::is_same_v<T, JoinEngagement>) return {CommandKind::JoinEngagement, static_cast<std::int32_t>(c.engagement), c.firstSide ? 0 : 1};
+        else if constexpr (std::is_same_v<T, AbandonJob>) return {CommandKind::AbandonJob, static_cast<std::int32_t>(c.job)};
+        else if constexpr (std::is_same_v<T, FlyShip>) return {CommandKind::FlyShip, wire(c.ship)};
         else if constexpr (std::is_same_v<T, BuyModSlot>) return {CommandKind::BuyModSlot, wire(c.ship), c.slot};
+        else if constexpr (std::is_same_v<T, SetPace>) return {CommandKind::SetPace, wire(c.pace)};
         else return {CommandKind::EndCombat};
     }, command);
 }
@@ -139,6 +142,9 @@ std::optional<Typed> decode(const Command& command) {
         if (command.a <= 0 || (command.b != 0 && command.b != 1)) return std::nullopt;
         return JoinEngagement{static_cast<std::uint32_t>(command.a), command.b == 0};
     case CommandKind::EndCombat: return EndCombat{};
+    case CommandKind::AbandonJob: return AbandonJob{count(command.a)};
+    case CommandKind::FlyShip: return FlyShip{index(command.a)};
+    case CommandKind::SetPace: return SetPace{count(command.a)};
     case CommandKind::BuyModSlot: return BuyModSlot{index(command.a), command.b};
     }
     return std::nullopt;

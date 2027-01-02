@@ -19,6 +19,9 @@ struct VoxelLighting {
     };
 
     bool enabled = false;
+    // For the classic light only: a cool light from behind plus a lift of dark paint, so that dark
+    // ships stand out against space. 0 leaves the classic shading as it is.
+    float fill = 0.0f;
     // The sun shines from the horizontal direction of its position, raised by `sunElevation` radians, so
     // surfaces seen from straight above still catch light wherever they are on the map.
     glm::vec3 sunPosition{0};

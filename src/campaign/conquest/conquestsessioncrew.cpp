@@ -42,8 +42,10 @@ std::uint32_t ConquestSession::wageBillPerYear() const {
 }
 
 std::size_t ConquestSession::openPlace(std::uint8_t role) const {
+    // The captain's place on the flagship is kept for a player who is aboard no ship.
+    const bool waiting = std::any_of(m_reserve.begin(), m_reserve.end(), [](const CrewMember& member) { return isPlayer(member); });
     for (std::size_t i = 0; i < m_ships.size(); ++i)
-        if (openStation(m_ships[i], static_cast<CrewRole>(role))) return i;
+        if (!(waiting && role == 0 && i == 0) && openStation(m_ships[i], static_cast<CrewRole>(role))) return i;
     return m_ships.size();
 }
 
@@ -308,11 +310,33 @@ bool ConquestSession::unassignCrew(std::size_t ship, std::size_t crewIndex) {
     return true;
 }
 
-std::string ConquestSession::undockProblem() const {
-    if (m_virtualBase) return "";
-    if (std::none_of(m_ships.begin(), m_ships.end(), [](const OwnedShip& ship) { return hasPlayer(ship); }))
-        return "ASSIGN YOURSELF TO A SHIP IN THE ARMOURY";
-    return "";
+bool ConquestSession::flyShip(std::size_t ship) {
+    if (m_mode != Mode::Docked || ship >= m_ships.size()) return false;
+    if (hasPlayer(m_ships[ship])) return fail("YOU FLY THIS SHIP ALREADY");
+    if (stationLost(m_ships[ship], 0)) return fail("THE COMMAND STATION OF THIS SHIP IS DESTROYED");
+    const auto isYou = [](const CrewMember& member) { return isPlayer(member); };
+    auto& target = m_ships[ship];
+    const auto* captain = memberAt(target, 0);
+    auto current = std::find_if(m_ships.begin(), m_ships.end(), [](const OwnedShip& other) { return hasPlayer(other); });
+    if (captain && current == m_ships.end() && cargoFree() < CargoScale) return fail("NO CARGO SPACE FOR THE CREW: FREE A SPACE FIRST");
+    auto player = playerMember();
+    auto& from = current == m_ships.end() ? m_reserve : current->crew;
+    if (const auto found = std::find_if(from.begin(), from.end(), isYou); found != from.end()) {
+        player = *found;
+        from.erase(found);
+    }
+    if (captain) {
+        auto moved = *captain;
+        target.crew.erase(target.crew.begin() + (captain - target.crew.data()));
+        moved.station = NoStation;
+        if (current == m_ships.end()) m_reserve.push_back(moved);
+        else board(*current, moved, 0);
+    }
+    board(target, player, 0);
+    std::rotate(m_ships.begin(), m_ships.begin() + static_cast<std::ptrdiff_t>(ship), m_ships.begin() + static_cast<std::ptrdiff_t>(ship) + 1);
+    syncStrength();
+    m_message = std::string("YOU NOW FLY THE ") + hullInfo(m_ships.front().hull).name;
+    return true;
 }
 
 void ConquestSession::payWages() {

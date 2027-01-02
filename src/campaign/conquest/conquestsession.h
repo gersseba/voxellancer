@@ -1,13 +1,16 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <map>
 #include <optional>
 #include <random>
+#include <set>
 #include <string>
 #include <vector>
 
+#include "procedural/coverlayout.h"
 #include "conquestcalendar.h"
 #include "conquestcommand.h"
 #include "conquesteconomy.h"
@@ -141,6 +144,13 @@ public:
     // False if the node is unknown or cannot be a destination.
     virtual bool travel(NodeId destination);
     virtual bool travelTo(glm::vec2 point);
+    // How many times faster than normal the map runs, 1 to MaxPace. It falls back to normal when the fleet arrives or
+    // stops, and once for every hostile fleet that comes close. With several players on the map it stays normal.
+    static constexpr unsigned MaxPace = 6;
+    virtual void setPace(unsigned pace);
+    unsigned pace() const { return m_pace; }
+    // Seconds at normal speed until the fleet arrives where it is heading, if that can be told.
+    std::optional<float> arrivalSeconds() const;
     // Join either side of a live AI engagement and convert it into a played combat.
     virtual bool joinEngagement(std::uint32_t engagement, bool firstSide);
     // Only on the map: sail up to another fleet and follow it. On arrival the mode becomes
@@ -206,6 +216,8 @@ public:
     // the shelf. Undocking leaves it like any other base.
     void enterVirtualBase(std::uint8_t hull);
     bool virtualBase() const { return m_virtualBase; }
+    // Ships without a captain stay in the hangar, any other station may be empty. A player who is aboard no ship takes
+    // one over.
     virtual void undock();
     // A hidden wreck, once found, can be salvaged once for rare gear; a base of someone else can
     // be stormed with the whole fleet and then pays its yearly tax to the player.
@@ -320,14 +332,14 @@ public:
     // `station` is the crew voxel to serve at; whoever holds it moves into the hold. Without one it is the first
     // free station of their role.
     virtual bool assignCrew(std::size_t ship, std::size_t reserveIndex, std::size_t station = NoStation);
+    // The player takes over this ship, which leads the fleet from then on. Its captain changes to the ship the player
+    // leaves.
+    virtual bool flyShip(std::size_t ship);
     // Moves a crew member of the ship into the hold; they take a cargo space (the player does not).
     virtual bool unassignCrew(std::size_t ship, std::size_t crewIndex);
     // Injured crew recover by real time, docked or not. Once fit they return to the station that is kept for them,
     // if it is repaired and the fleet is not in a fight.
     void heal(float seconds);
-    // Why the fleet cannot leave the station (the player is aboard no ship); empty if it can. Ships without a
-    // captain stay in the hangar, any other station may be empty.
-    std::string undockProblem() const;
     // Crew in the hold take one cargo space each; the player does not.
     unsigned crewInHold() const;
     // Faction membership: one at a time, joined at the bar of a base the faction owns, left for free.
@@ -364,9 +376,33 @@ public:
 
     const std::vector<Job>& jobs() const { return m_jobs; }
     virtual bool acceptJob(std::uint32_t id);
+    // Gives an accepted job back at any base. A shipment is handed over again, and what is missing of it is paid for;
+    // the issuer thinks worse of the player.
+    virtual bool abandonJob(std::uint32_t id);
+    // Shipments of accepted delivery jobs belong to somebody else: they cannot be sold or used for another job.
+    unsigned consigned(Good good) const;
+    unsigned sellable(Good good) const { return cargo(good) - std::min(cargo(good), consigned(good)); }
+    // The docked base has posted a job to collect this good, so it sells none of it.
+    bool wantedHere(Good good) const;
     unsigned activeJobs() const;
 
+    // What came of the last fight, line by line, for the report.
+    struct Debrief {
+        enum class Tone : std::uint8_t { Plain, Good, Bad };
+        struct Line {
+            std::string label, value;
+            Tone tone = Tone::Plain;
+        };
+        std::string title;
+        Tone outcome = Tone::Plain;
+        std::vector<Line> lines;
+    };
+    const Debrief& debrief() const { return m_debrief; }
+
     const CombatBriefing* briefing() const { return m_briefing ? &*m_briefing : nullptr; }
+    // What lies between the fleets where the briefed fight takes place: rocks in belts and rings, wreckage in debris
+    // fields, now and then a stray line of rocks in open space.
+    procedural::CoverLayout combatCover() const;
     virtual void beginCombat();
     // The fleet breaks off; only from the briefing.
     virtual void retreat();
@@ -436,6 +472,9 @@ protected:
     bool run(const cmd::BuyGear&);
     bool run(const cmd::SellGear&);
     bool run(const cmd::AcceptJob&);
+    bool run(const cmd::AbandonJob&);
+    bool run(const cmd::FlyShip&);
+    bool run(const cmd::SetPace&);
     bool run(const cmd::BeginCombat&);
     bool run(const cmd::Retreat&);
     bool run(const cmd::AutoResolve&);
@@ -512,7 +551,12 @@ protected:
     // Moves the accepted jobs of a kind against `faction` on by `count`; returns what was paid.
     std::string advanceJobs(JobKind kind, FactionId faction, unsigned count);
     void syncStrength();
+    // Slows a fast map down where the player has to decide something.
+    void watchPace();
     void concludeCombat(const CombatBriefing& brief, const FleetShips& destroyedShips, const FleetShips& enemyShips);
+    void writeDebrief(const CombatBriefing& brief, const FleetShips& destroyed, unsigned enemyLeft, std::uint32_t salvage,
+        const std::string& rewards);
+    void reportCasualties(const Casualties& casualties);
     bool pay(std::uint32_t amount);
     bool fail(const char* reason);
 
@@ -558,6 +602,9 @@ protected:
     std::map<FactionId, unsigned> m_captives;
     std::uint32_t m_debt = 0, m_lastYear = 0, m_hiredEpoch = 0;
     std::string m_loot;
+    Debrief m_debrief;
+    unsigned m_pace = 1;
+    std::set<FleetId> m_alarmed;    // hostile fleets that have slowed the map down already
     std::vector<Job> m_jobs;
     std::uint32_t m_nextJob = 1;
     void collectIncome();

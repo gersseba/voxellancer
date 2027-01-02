@@ -1,6 +1,7 @@
 #include "conquestloadout.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "equipment/shieldcatalog.h"
 #include "equipment/weaponcatalog.h"
@@ -50,7 +51,9 @@ ShipLoadout toLoadout(const OwnedShip& owned) {
     const float reactor = partPower(owned, gear::ModSlot::Reactor);
     // The reserve is the hull's energy generator voxels times what one supplies, with the reactor on top.
     loadout.energyCapacity = hull.energyVoxels * curves.energyPerVoxel * tier.capacity * reactor * reactorMod.capacity;
-    loadout.energyRegeneration = hull.energyVoxels * curves.energyRegenPerVoxel * tier.regeneration * reactor *
+    // Big reactors hold a lot but recharge slowly for their size, so a battleship has to choose when to fire everything.
+    const float bulk = std::pow(std::min(1.0f, curves.energyBulkFrom / std::max(1.0f, static_cast<float>(hull.energyVoxels))), curves.energyBulkLoss);
+    loadout.energyRegeneration = bulk * hull.energyVoxels * curves.energyRegenPerVoxel * tier.regeneration * reactor *
         reactorMod.regeneration * powerRatio(owned);
     const auto& thruster = thrusterTier(owned.thruster);
     const float thrust = partPower(owned, gear::ModSlot::Thruster);

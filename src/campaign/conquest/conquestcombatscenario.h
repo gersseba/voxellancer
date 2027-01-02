@@ -41,6 +41,9 @@ public:
         std::vector<CombatAi> fleetAi, hostileAi;
         // How the two sides fight together.
         FleetStyle friendlyStyle{FleetTactic::WingPairs}, hostileStyle{FleetTactic::WingPairs};
+        // Rocks or wreckage between the fleets to hide behind, the same for a seed.
+        procedural::CoverLayout cover = procedural::CoverLayout::Empty;
+        std::uint64_t coverSeed = 0;
         // Repeats a fight (see CombatSetup::seed); unset: every start plays out differently.
         std::optional<std::uint64_t> seed;
     };
@@ -64,6 +67,9 @@ public:
     }
     // The fighting wingman of the player's fleet (index 1 and up) while it is alive, otherwise nothing.
     std::optional<voxellancer::protocol::EntityId> wingman(std::size_t fleetIndex) const;
+    // For fights without a server: seconds after the player's ship is lost they fly the next wingman. True while they
+    // have a ship.
+    bool keepPlayerFlying(float elapsedSeconds);
     // Another player's fleet joins the fight beside the first one; returns its index. The ships fly under
     // AI until a player takes the flagship over (fleetActors()[0]).
     std::size_t addFleet(const std::vector<conquest::OwnedShip>& fleet, const std::vector<CombatAi>& ai = {});
@@ -81,5 +87,6 @@ public:
 
 private:
     Plan m_plan;
+    float m_shipless = 0;
     unsigned m_arrivals = 0;
 };

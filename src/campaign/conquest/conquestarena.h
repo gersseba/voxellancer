@@ -45,6 +45,7 @@ public:
     // The player ended the fight: the state at that moment is reported and the enemy party counts as defeated.
     void abort() override;
     bool flagshipAlive() const override;
+    bool playerFlying() const override;
     unsigned alliesSurvived() const override;
     FleetReport fleetReport() const override { return m_scenario->report(); }
     unsigned hostilesRemaining() const override;
@@ -76,6 +77,11 @@ private:
     World* m_world = nullptr;
     std::unique_ptr<SimulationSession> m_simulation;
     voxellancer::protocol::EntityId m_player;
+    // The ship the player flies now: the flagship or the wingman they took over, and how long it is lost.
+    voxellancer::protocol::EntityId m_flying;
+    float m_shipless = 0;
+    void takeOverWingman(float elapsedSeconds);
+    std::optional<voxellancer::protocol::EntityId> freeWingman() const;
     void onCombatFinished(const CombatResult& result) override;
     std::unique_ptr<ConquestCombatScenario> m_scenario;
     std::unique_ptr<TcpServer> m_server;

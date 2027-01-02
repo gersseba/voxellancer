@@ -44,6 +44,8 @@ public:
 
     // The outcome. Valid once finished() is true; the report is about the player's fleet.
     virtual bool flagshipAlive() const = 0;
+    // The player has a ship: the flagship, or the wingman they took over after losing it.
+    virtual bool playerFlying() const = 0;
     virtual unsigned alliesSurvived() const = 0;
     virtual unsigned hostilesRemaining() const = 0;
     virtual FleetReport fleetReport() const = 0;

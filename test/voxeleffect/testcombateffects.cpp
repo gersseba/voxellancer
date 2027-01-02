@@ -93,6 +93,19 @@ go_bandit([]() {
                 AssertThat(boxes[i].position.z >= -20.0f,IsTrue());
             }
         });
+        it("widens distant shots so they stay visible, up to a limit",[]() {
+            CombatEffects effects;
+            effects.beginProjectiles();
+            effects.projectile({1,1},0,{0,0,0},{0,0,-1});
+            effects.endProjectiles();
+            const auto width = effects.settings.value(0,S::ProjectileSize);
+            AssertThat(effects.build({0,0,20}).front().extent.x,Equals(width));
+            const auto far = effects.build({0,0,200}).front().extent.x;
+            AssertThat(far > width,IsTrue());
+            AssertThat(effects.build({0,0,1500}).front().extent.x <= width*5.001f,IsTrue());
+            effects.settings.set(0,S::ProjectileSize,0);
+            AssertThat(effects.build({0,0,200}).empty(),IsTrue());
+        });
         it("shows the tier of a gun and of thrusters by size and light, and beats from the accent tier on",[]() {
             const auto shot = [](unsigned mk) {
                 CombatEffects effects;

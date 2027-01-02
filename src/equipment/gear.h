@@ -24,6 +24,8 @@ struct Curves {
     // regeneration per second, cargo units.
     float shieldPerVoxel = 20.0f, shieldRegenPerVoxel = 2.0f;
     float energyPerVoxel = 20.0f, energyRegenPerVoxel = 8.0f;
+    // A reactor beyond `energyBulkFrom` voxels recharges slower per voxel: by (from / voxels) ^ energyBulkLoss.
+    float energyBulkFrom = 25.0f, energyBulkLoss = 0.7f;
     float cargoPerVoxel = 1.0f;
     // Shields, reactors and thrusters are priced per voxel they serve: the shop price of an item (authored for a
     // ship of ten such voxels) is multiplied by voxels * voxelPrice.

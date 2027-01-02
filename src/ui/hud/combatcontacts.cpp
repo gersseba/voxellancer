@@ -49,12 +49,14 @@ std::optional<CombatContacts> localCombatContacts(World& world) {
         return CombatContact{entitySnapshot(id, ship), ship.info().definitionKey(),
             ship.bounds().sphere().radius(), ship.pilotMarks()};
     };
-    CombatContacts contacts{contact(*ownId, *ownShip), {}};
+    CombatContacts contacts{contact(*ownId, *ownShip), {}, {}};
     for (Ship* ship : world.ships()) {
-        if (ship == ownShip || world.factionMatrix().getRelationToPlayer(
-                ship->character()->faction()).type() != FactionRelationType::Enemy) continue;
+        if (ship == ownShip) continue;
+        const auto relation = world.factionMatrix().getRelationToPlayer(ship->character()->faction()).type();
         const auto id = world.entityId(ship);
         if (!id) continue;
+        if (relation == FactionRelationType::Friend) contacts.allies.push_back(contact(*id, *ship));
+        if (relation != FactionRelationType::Enemy) continue;
         contacts.hostiles.push_back(contact(*id, *ship));
         contacts.hostiles.back().snapshot.hostile = true;
     }

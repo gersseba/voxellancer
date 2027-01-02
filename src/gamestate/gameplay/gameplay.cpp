@@ -329,6 +329,12 @@ bool GamePlay::conquestCombatRunning() const {
     return session && session->canEndCombat();
 }
 
+bool GamePlay::shipLost() const {
+    const auto* session = conquest();
+    return session && session->mode() == conquest::ConquestSession::Mode::Combat && m_runningState->spectating() &&
+        session->assisting() != conquest::ConquestSession::Assist::Spectator;
+}
+
 void GamePlay::endConquestCombat() {
     if (auto* session = conquest()) session->requestEndCombat();
 }
@@ -367,8 +373,8 @@ void GamePlay::updateConquest(float deltaSec) {
         if (!combat) return;
         if (session->takeEndRequest()) combat->abort();
         if (!m_conquestClient) {
-            // Without a flagship the pilot watches the rest of the fleet fight from a free camera.
-            const bool lost = !combat->finished() && !combat->playerAlive();
+            // Without a ship the pilot watches from a free camera until they take over the next wingman.
+            const bool lost = !combat->finished() && !combat->keepPlayerFlying(deltaSec);
             if (lost != m_runningState->spectating()) {
                 m_runningState->setSpectating(lost);
                 setFreecamActive(lost);

@@ -55,6 +55,7 @@
 #include "campaign/conquest/ui/conquestmap.h"
 #include "ui/hud/combatcontacts.h"
 #include "campaign/conquest/ui/conquestmapview.h"
+#include "campaign/conquest/ui/mapcloudrenderer.h"
 #include "campaign/conquest/ui/conqueststation.h"
 #include "ui/hud/combathud.h"
 #include "ui/hud/combattargets.h"
@@ -121,6 +122,7 @@ GamePlayScene::GamePlayScene(GamePlay& gamePlay):
     m_worldTreeRendererEnabled(false),
     m_worldTreeRenderer(new WorldTreeRenderer([this]() -> World& { return m_gamePlay.world(); })),
     m_defaultLightDir("vfx.lightdir"),
+    m_fillLight("vfx.filllight", 0.6f),
     m_fps(0.0f)
     , m_hudOverlay(new HudOverlay())
     , m_combatHud(new CombatHud())
@@ -130,6 +132,7 @@ GamePlayScene::GamePlayScene(GamePlay& gamePlay):
     m_hudOverlay->setFocusChangedCallback(
         [this]() { m_gamePlay.refreshMouseCursorMode(); });
     m_effectRenderer = std::make_unique<CombatEffectRenderer>();
+    m_cloudRenderer = std::make_unique<conquest::MapCloudRenderer>();
     m_conquestMap = std::make_unique<conquest::ConquestMap>([this] { m_gamePlay.launchConquestCombat(); });
     m_tuning = std::make_unique<TuningModel>(m_gamePlay.game()->settings(), m_gamePlay.world().combatEffects(), m_gamePlay.mapEffects(), [this]() -> World& { return m_gamePlay.world(); });
     m_virtualMap = std::make_unique<conquest::ConquestMap>([] {});
@@ -813,11 +816,11 @@ std::optional<CombatContacts> GamePlayScene::combatContacts() const {
                 ? proxy->second->cluster->bounds().sphere().radius() : 0.0f,
             content != contents.end() ? content->pilotMarks : 0u};
     };
-    CombatContacts contacts{contact(*actor), {}};
+    CombatContacts contacts{contact(*actor), {}, {}};
     for (const auto& snapshot : running.remoteReplicaSnapshots()) {
-        if (snapshot.hostile && snapshot.id != actor->id &&
+        if (snapshot.id != actor->id &&
             snapshot.kind == voxellancer::protocol::EntitySnapshot::Kind::Ship) {
-            contacts.hostiles.push_back(contact(snapshot));
+            (snapshot.hostile ? contacts.hostiles : contacts.allies).push_back(contact(snapshot));
         }
     }
     return contacts;
@@ -935,6 +938,13 @@ void GamePlayScene::drawCombatContacts(const Camera& camera) const {
             drawTargetModules(camera, aimed, *targetDetails, marker.position);
         }
     }
+    for (const auto& contact : m_combatContacts->allies) {
+        const auto marker = projectContactMarker(camera.viewProjection() * glm::vec4(contact.snapshot.position, 1.0f));
+        const auto name = combatContactName(contact.definitionKey);
+        frame.allies.push_back({name == "ENEMY" ? "WINGMAN" : name,
+            glm::distance(own.snapshot.position, contact.snapshot.position), marker.position, marker.onScreen,
+            contact.snapshot.hullFraction});
+    }
     if (leadAim()) frame.aimed = m_gamePlay.world().player().hud().crosshairScreen();
     std::sort(frame.contacts.begin(), frame.contacts.end(),
         [](const auto& a, const auto& b) { return a.distance < b.distance; });
@@ -960,7 +970,7 @@ void GamePlayScene::drawTargetModules(const Camera& camera,
         if (!module.onScreen) continue;
         font->drawScreen("o", module.position - glm::vec2(0, 0.009f), 0.018f, color, FontAlign::CENTER);
     }
-    font->drawScreen("o: GUN", legend + glm::vec2(0, 0.04f), 0.013f, color, FontAlign::CENTER);
+    font->drawScreen("o: GUN", legend + glm::vec2(0, 0.088f), 0.013f, color, FontAlign::CENTER);
 }
 
 bool GamePlayScene::conquestCombat() const {
@@ -984,7 +994,10 @@ CombatHudShip GamePlayScene::combatHudShip(const CombatContact& contact,
     ship.rocketRounds = own ? contact.snapshot.rocketRounds : 0;
     ship.rocketReady = contact.snapshot.rocketReady;
     ship.definitionKey = contact.definitionKey;
-    if (details) ship.voxels = &details->content->voxels;
+    if (details) {
+        ship.voxels = &details->content->voxels;
+        ship.emptyStations = details->content->emptyStations;
+    }
     if (!own) ship.title = combatContactName(contact.definitionKey);
     ship.pilotMarks = own ? 0 : contact.pilotMarks;
     return ship;
@@ -1178,6 +1191,8 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
         BenchmarkGpuScope gpuScope(BenchmarkMetric::SkyboxDraw);
         m_gamePlay.world().skybox().draw(visualCamera);
     }
+    const auto* map = m_gamePlay.conquestMapVisible() ? m_gamePlay.conquestView() : nullptr;
+    if (map) m_cloudRenderer->draw(map->storms().clouds(), visualCamera.viewProjection());
 
     m_voxelRenderer->program()->setUniform("lightdir", m_defaultLightDir.get());
 
@@ -1186,6 +1201,11 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
         BenchmarkGpuScope gpuScope(BenchmarkMetric::WorldObjectDraw);
         if (m_gamePlay.conquestMapVisible())
             m_voxelRenderer->setLighting(conquest::ConquestMapView::lighting(*m_gamePlay.conquest()));
+        else {
+            VoxelLighting combat;
+            combat.fill = m_fillLight.get();
+            m_voxelRenderer->setLighting(combat);
+        }
         m_voxelRenderer->prepareDraw(visualCamera);
         UiFont::instance()->setCamera(camera);
         if (!m_gamePlay.running().remotePreviewActive()) {
@@ -1209,6 +1229,7 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
     m_voxelRenderer->afterDraw();
 
     m_effectRenderer->draw(m_gamePlay.world().combatEffects().boxes(),visualCamera.viewProjection());
+    if (map) m_effectRenderer->draw(map->storms().bolts(), visualCamera.viewProjection());
     {
         BenchmarkCpuScope cpuScope(BenchmarkMetric::HudDraw);
         BenchmarkGpuScope gpuScope(BenchmarkMetric::HudDraw);
@@ -1223,13 +1244,17 @@ void GamePlayScene::drawImpl(const Camera& camera) const {
             {
                 m_gamePlay.world().player().hud().draw();
             }
-            fpsText << "FPS: " << std::fixed << std::setprecision(1) << m_fps;
+            if (Property<bool>::get("vfx.showfps", false))
+                fpsText << "FPS: " << std::fixed << std::setprecision(1) << m_fps;
         }
         glDisable(GL_DEPTH_TEST);
         if (!waitingForRemoteWorld) {
             UiFont::instance()->drawScreen(
                 fpsText.str(), glm::vec2(0.025f, 0.025f), 0.0225f);
         }
+        if (!waitingForRemoteWorld && m_gamePlay.shipLost())
+            UiFont::instance()->drawScreen("YOUR SHIP IS LOST. YOUR WINGMEN FIGHT ON, YOU TAKE OVER THE NEXT SHIP THAT IS LEFT.",
+                glm::vec2(0.5f, 0.12f), 0.02f, glm::vec4(1.0f, 0.72f, 0.3f, 1.0f), FontAlign::CENTER, 0.9f);
         if (!waitingForRemoteWorld) {
             drawCombatContacts(visualCamera);
         } else {

@@ -344,9 +344,7 @@ bool TcpClient::processFrames() {
             break;
         }
         case 1: {
-            if (m_actor) {
-                return fail("Server attempted to assign more than one actor.");
-            }
+            // A later assignment hands the player another ship of the same fight.
             voxellancer::protocol::EntityId actor;
             if (voxellancer::protocol::decodeEntityId(
                     packet, packetSize, actor) !=

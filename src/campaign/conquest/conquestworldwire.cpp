@@ -101,6 +101,7 @@ void ConquestWorld::writeState(wire::Writer& out, PlayerKey player) const {
         out.put(fleet.follow);
         out.put(fleet.destination);
         out.put(static_cast<std::uint8_t>(fleet.state));
+        out.put(fleet.grace);
         out.put(fleet.dockProgress);
         out.put(fleet.docked);
         out.put(fleet.chase);
@@ -189,6 +190,7 @@ void ConquestWorld::readState(wire::Reader& in, PlayerKey player) {
         fleet.follow = in.get<NodeId>();
         fleet.destination = in.getVec2();
         fleet.state = static_cast<FleetState>(in.get<std::uint8_t>());
+        fleet.grace = in.get<float>();
         fleet.dockProgress = in.get<float>();
         fleet.docked = in.getBool();
         fleet.chase = in.get<FleetId>();

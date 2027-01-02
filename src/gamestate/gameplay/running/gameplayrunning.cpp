@@ -30,7 +30,6 @@
 namespace {
     constexpr std::size_t MaxPendingRemoteInputCommands = 128;
     constexpr std::uint64_t RemoteInputLeadTicks = 2;
-    constexpr std::uint64_t RemoteInputPredictionTicks = 1;
     constexpr double RemoteInterpolationDelaySeconds = 0.05;
 
     std::int16_t quantizeInputAxis(float value) {
@@ -44,14 +43,6 @@ namespace {
                 RemoteInputLeadTicks
             ? std::numeric_limits<std::uint64_t>::max()
             : tick + RemoteInputLeadTicks;
-    }
-
-    std::uint64_t predictionTargetTick(std::uint64_t tick) {
-        const std::uint64_t commandTick = inputTargetTick(tick);
-        return commandTick > std::numeric_limits<std::uint64_t>::max() -
-                RemoteInputPredictionTicks
-            ? std::numeric_limits<std::uint64_t>::max()
-            : commandTick + RemoteInputPredictionTicks;
     }
 }
 
@@ -100,6 +91,7 @@ bool GamePlayRunning::connectRemotePreview(std::unique_ptr<TcpClient> client) {
     m_remotePreview = std::move(client);
     m_remoteConnectionError.clear();
     m_remoteRenderTick.reset();
+    m_remoteMotion.reset();
     m_remoteInputSequence = 0;
     m_lastRemoteInputSnapshotSequence = 0;
     m_lastRemoteInputCommand.reset();
@@ -116,6 +108,7 @@ void GamePlayRunning::disconnectRemotePreview() {
     m_remoteReplicaSnapshots.clear();
     m_remoteViewActor.reset();
     m_remoteRenderTick.reset();
+    m_remoteMotion.reset();
     m_remoteInputCommands.clear();
     m_remoteAppliedInputCommand.reset();
     m_lastRemoteInputCommand.reset();
@@ -135,6 +128,7 @@ void GamePlayRunning::setLocalScenarioActive(bool active) {
     m_remoteReplicaSnapshots.clear();
     m_remoteViewActor.reset();
     m_remoteRenderTick.reset();
+    m_remoteMotion.reset();
     m_remoteInputCommands.clear();
     m_remoteAppliedInputCommand.reset();
     m_lastRemoteInputCommand.reset();
@@ -364,6 +358,7 @@ void GamePlayRunning::update(float deltaSec) {
             m_remotePreviewSnapshot.reset();
             m_remoteReplicaSnapshots.clear();
             m_remoteRenderTick.reset();
+            m_remoteMotion.reset();
             return;
         }
         if (m_localScenarioActive) {
@@ -424,6 +419,7 @@ void GamePlayRunning::update(float deltaSec) {
             m_remoteInputEnginePower = EnginePower();
             m_remotePreviewSnapshot.reset();
             m_remoteRenderTick.reset();
+            m_remoteMotion.reset();
         }
         m_remoteReplicaSnapshots.clear();
         if (actor && m_remotePreview->snapshotSequence() != 0) {
@@ -527,14 +523,16 @@ void GamePlayRunning::update(float deltaSec) {
                 {
                     BenchmarkCpuScope scope(
                         BenchmarkMetric::ClientInputPrediction);
-                    predicted = m_remoteInputPredictor.predict(
-                        *authoritativeActor,
-                        tick,
-                        predictionTargetTick(tick),
-                        commands,
-                        inputPower,
-                        directionalDampening,
-                        angularDampening);
+                    predicted = m_remoteMotion.advance(tick, deltaSec, [&](std::uint64_t targetTick) {
+                        return m_remoteInputPredictor.predict(
+                            *authoritativeActor,
+                            tick,
+                            targetTick,
+                            commands,
+                            inputPower,
+                            directionalDampening,
+                            angularDampening);
+                    });
                 }
                 if (predicted) {
                     const auto actorSnapshot = std::find_if(
@@ -575,6 +573,7 @@ void GamePlayRunning::update(float deltaSec) {
         } else {
             m_remotePreviewSnapshot.reset();
             m_remoteRenderTick.reset();
+            m_remoteMotion.reset();
         }
         m_gamePlay->world().player().update(deltaSec);
     }

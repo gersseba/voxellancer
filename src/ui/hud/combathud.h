@@ -32,10 +32,21 @@ struct CombatHudShip {
     unsigned rocketRounds = 0;
     float rocketReady = 1.0f;
     unsigned pilotMarks = 0;
+    std::uint32_t emptyStations = 0; // See EntityContentSnapshot.
+};
+
+// A ship that fights on the player's side.
+struct CombatHudAlly {
+    std::string name;
+    float distance = 0;
+    glm::vec2 screen{0.5f};
+    bool onScreen = false;
+    float hull = 1;
 };
 
 struct CombatHudFrame {
     std::vector<CombatHudContact> contacts; // Nearest first.
+    std::vector<CombatHudAlly> allies;
     std::optional<voxellancer::protocol::EntityId> selected;
     CombatHudShip own;
     std::optional<CombatHudShip> target;
@@ -64,9 +75,10 @@ public:
     static std::vector<ShipPreview::Cell> damageCells(const ShipModel& model,
         const std::vector<voxellancer::protocol::EntityVoxelState>& voxels);
 
-    // What the ship can no longer do because of the crew it has lost, empty if everybody lives.
+    // What the ship can no longer do because of the crew it has lost, empty if everybody lives. `emptyStations` has a
+    // bit per station that was never manned.
     static std::string crewLosses(const ShipModel& model,
-        const std::vector<voxellancer::protocol::EntityVoxelState>& voxels);
+        const std::vector<voxellancer::protocol::EntityVoxelState>& voxels, std::uint32_t emptyStations = 0);
 
 private:
     bool m_listMinimized = false, m_panelMinimized = false, m_showOwn = false;

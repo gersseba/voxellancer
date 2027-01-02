@@ -70,6 +70,7 @@ namespace instancewire {
         out.put(status.running);
         out.put(status.wingmanFree);
         out.put(status.flagshipAlive);
+        out.put(status.playerFlying);
         out.put(status.alliesSurvived);
         out.put(status.hostilesRemaining);
         out.put(status.pendingGuests);
@@ -96,6 +97,7 @@ namespace instancewire {
         status.running = in.getBool();
         status.wingmanFree = in.getBool();
         status.flagshipAlive = in.getBool();
+        status.playerFlying = in.getBool();
         status.alliesSurvived = in.get<unsigned>();
         status.hostilesRemaining = in.get<unsigned>();
         status.pendingGuests = in.get<unsigned>();
@@ -318,6 +320,7 @@ int runCombatInstance(std::uint16_t hostPort) {
         status.running = arena->running();
         status.wingmanFree = arena->wingmanFree();
         status.flagshipAlive = arena->flagshipAlive();
+        status.playerFlying = arena->playerFlying();
         status.alliesSurvived = arena->alliesSurvived();
         status.hostilesRemaining = arena->hostilesRemaining();
         status.pendingGuests = static_cast<unsigned>(arena->pendingGuests());

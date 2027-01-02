@@ -34,9 +34,12 @@ go_bandit([]() {
             const auto scan = std::get<cmd::Demand>(*cmd::decode(cmd::encode(cmd::Demand{cmd::Demand::Kind::Scan})));
             AssertThat(scan.kind == cmd::Demand::Kind::Scan, IsTrue());
 
+            AssertThat(std::get<cmd::AbandonJob>(*cmd::decode(cmd::encode(cmd::AbandonJob{12}))).job, Equals(12u));
+            AssertThat(std::get<cmd::FlyShip>(*cmd::decode(cmd::encode(cmd::FlyShip{3}))).ship, Equals(3u));
             const auto modSlot = std::get<cmd::BuyModSlot>(*cmd::decode(cmd::encode(cmd::BuyModSlot{2, 102})));
             AssertThat(modSlot.ship, Equals(2u));
             AssertThat(modSlot.slot, Equals(102));
+            AssertThat(std::get<cmd::SetPace>(*cmd::decode(cmd::encode(cmd::SetPace{6}))).pace, Equals(6u));
         });
 
         it("rejects malformed commands", []() {
@@ -74,9 +77,13 @@ go_bandit([]() {
             plan.hostileAi[0].pilot = PilotRank::Ace;
             plan.hostileAi[0].stations = {{true, {0.1f, 0.2f, 0.3f}}, {false, {}}};
             plan.hostileStyle = {FleetTactic::Swarm, 0.85f, 1.25f};
+            plan.cover = procedural::CoverLayout::AsteroidField;
+            plan.coverSeed = 77;
 
             const auto copy = decodePlan(encodePlan(plan));
             AssertThat(copy.hostiles, Equals(3u));
+            AssertThat(copy.cover == procedural::CoverLayout::AsteroidField, IsTrue());
+            AssertThat(copy.coverSeed, Equals(77u));
             AssertThat(copy.invulnerable, IsTrue());
             AssertThat(copy.engagementRange, Equals(450.0f));
             AssertThat(copy.fleet.size(), Equals(2u));

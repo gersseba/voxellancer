@@ -5,6 +5,7 @@
 #include <cmath>
 #include <functional>
 #include <limits>
+#include <map>
 #include <sstream>
 #include <stdexcept>
 
@@ -62,6 +63,9 @@ void ConquestSession::resetPlayer() {
     m_world.leaveFaction(m_player);
     m_lastYear = yearOf(m_world.time());
     m_loot.clear();
+    m_debrief = Debrief();
+    m_pace = 1;
+    m_alarmed.clear();
     m_jobs.clear();
     m_nextJob = 1;
     m_message.clear();
@@ -258,7 +262,7 @@ void ConquestSession::leaveContact() {
     if (m_mode != Mode::Contact) return;
     m_mode = Mode::Map;
     m_contact = 0;
-    m_message = "YOU LEFT THE FLEET ALONE. CLICK A SYSTEM TO SET COURSE.";
+    m_message = "YOU LEFT THE FLEET ALONE.";
 }
 
 
@@ -289,8 +293,9 @@ bool ConquestSession::dock() {
     if (!canDock()) {
         const auto fleet = playerFleet();
         const auto* node = fleet && m_mode == Mode::Map ? m_world.node(m_world.fleet(*fleet)->at) : nullptr;
-        if (node && node->trades) return fail("DOCKING REFUSED: THE OWNERS OF THIS STATION ARE HOSTILE TO YOU");
-        return false;
+        if (node && node->trades && m_world.hostileToPlayer(m_player, node->owner))
+            return fail("DOCKING REFUSED: THE OWNERS OF THIS STATION ARE HOSTILE TO YOU");
+        return m_mode == Mode::Map ? fail("THERE IS NO BASE HERE TO DOCK AT. SAIL TO ONE FIRST") : false;
     }
     if (const auto* mission = m_world.escort(m_player); mission && mission->state == EscortState::Underway) m_world.abortEscort(m_player);
     m_dock = m_world.fleet(*playerFleet())->at;
@@ -329,11 +334,8 @@ void ConquestSession::enterVirtualBase(std::uint8_t hull) {
 
 void ConquestSession::undock() {
     if (m_mode != Mode::Docked) return;
-    const auto problem = undockProblem();
-    if (!problem.empty()) {
-        m_message = "CANNOT UNDOCK: " + problem;
-        return;
-    }
+    ensurePlayer();
+    syncStrength();
     m_mode = Mode::Map;
     if (m_virtualBase) return;
     const auto grounded = m_ships.size() - fieldedIndices().size();
@@ -347,8 +349,46 @@ void ConquestSession::undock() {
 void ConquestSession::update(float deltaSeconds) {
     updateView(deltaSeconds);
     if (m_notice.remaining > 0) m_notice.remaining = std::max(0.0f, m_notice.remaining - deltaSeconds);
-    if (m_mode != Mode::Map) return;
-    advanceWorld(deltaSeconds);
+    for (unsigned i = 0; i < m_pace && m_mode == Mode::Map; ++i) advanceWorld(deltaSeconds);
+}
+
+void ConquestSession::setPace(unsigned pace) {
+    const auto id = playerFleet();
+    const auto* ours = id ? m_world.fleet(*id) : nullptr;
+    if (pace > 1 && m_mode == Mode::Map && ours && !ours->moving && !ours->chase) fail("SET A COURSE FIRST, THEN FAST FORWARD");
+    m_pace = m_mode == Mode::Map && ours && (ours->moving || ours->chase) ? std::clamp(pace, 1u, MaxPace) : 1u;
+}
+
+void ConquestSession::watchPace() {
+    const auto id = playerFleet();
+    const auto* ours = id ? m_world.fleet(*id) : nullptr;
+    if (!ours || m_mode != Mode::Map) {
+        m_pace = 1;
+        return;
+    }
+    if (m_pace == 1) return;
+    if (!ours->moving && !ours->chase) {
+        m_pace = 1;
+        return;
+    }
+    constexpr float AlarmRange = 0.7f;
+    for (const auto& entry : m_world.fleets()) {
+        const auto& other = entry.second;
+        if (other.docked || other.state != FleetState::Idle || other.grace > 0 || entry.first == ours->chase || !m_world.hostile(*ours, other) ||
+            glm::length(other.position - ours->position) > AlarmRange || !fleetVisible(entry.first) || !m_alarmed.insert(entry.first).second) continue;
+        m_pace = 1;
+        m_message = "HOSTILE FLEET NEARBY. BACK TO NORMAL SPEED.";
+    }
+}
+
+std::optional<float> ConquestSession::arrivalSeconds() const {
+    const auto id = playerFleet();
+    const auto* ours = id ? m_world.fleet(*id) : nullptr;
+    if (!ours || !ours->moving || ours->chase || ours->speed <= 0) return std::nullopt;
+    const auto* node = m_world.node(ours->follow);
+    const auto goal = node ? node->dockPoint() : ours->destination;
+    const float distance = std::max(0.0f, glm::length(goal - ours->position) - (node ? arriveRange(node->kind) : 0.0f));
+    return distance / ours->speed;
 }
 
 void ConquestSession::advanceWorld(float deltaSeconds) {
@@ -438,6 +478,7 @@ void ConquestSession::advance(const std::vector<Event>& events) {
         chargeYear();
     }
     handleEvents(events);
+    watchPace();
     const auto fleet = playerFleet();
     if (const auto* combat = ownCombat()) {
         const auto opponent = combat->first == *fleet ? combat->second : combat->first;
@@ -448,6 +489,7 @@ void ConquestSession::advance(const std::vector<Event>& events) {
             static_cast<unsigned>(fieldedIndices().size()) - 1,
             winChance(battleSide(fieldedShips(), fleetOf(fieldedShips())), battleSide(enemy->ships))};
         m_mode = Mode::Briefing;
+        m_pace = 1;
     }
 }
 
@@ -544,7 +586,7 @@ void ConquestSession::endCombat(bool flagshipAlive, unsigned alliesLeft, unsigne
     if (!flagshipAlive) lost.push_back(0);
     const auto casualties = settleFleet(report, fielded, lost, hostilesLeft == 0);
     concludeCombat(brief, destroyedShips, enemyShips);
-    if (m_mode == Mode::Report) m_message += casualties.text();
+    reportCasualties(casualties);
 }
 
 bool ConquestSession::closeToFight(const ConquestSession& other) const {
@@ -592,6 +634,20 @@ void ConquestSession::endAssist(const FleetReport& report, bool won) {
     m_message = "THE FIGHT IS OVER. " + std::to_string(m_ships.size()) + " SHIP(S) LEFT." + casualties.text();
 }
 
+procedural::CoverLayout ConquestSession::combatCover() const {
+    using procedural::CoverLayout;
+    const auto id = playerFleet();
+    const auto* fleet = id ? m_world.fleet(*id) : nullptr;
+    if (!fleet || !m_briefing) return CoverLayout::Empty;
+    const auto* node = m_world.node(m_briefing->node);
+    if (node && node->kind == NodeKind::Belt) return CoverLayout::AsteroidField;
+    switch (m_world.biomeTypeAt(fleet->position)) {
+    case BiomeType::AsteroidField: case BiomeType::Trojan: case BiomeType::Ring: return CoverLayout::AsteroidField;
+    case BiomeType::DebrisField: return CoverLayout::DebrisCluster;
+    default: return m_briefing->combatId % 4 == 0 ? CoverLayout::AsteroidLine : CoverLayout::Empty;
+    }
+}
+
 void ConquestSession::autoResolve() {
     if (m_mode != Mode::Briefing || !m_briefing) return;
     const auto player = *playerFleet();
@@ -610,7 +666,7 @@ void ConquestSession::autoResolve() {
         if (report.second[i] <= 0) destroyedShips.push_back(enemyBefore[i]);
     // The wave size is only a combat concept; here the whole fleet fought.
     concludeCombat(brief, destroyedShips, enemyLeft);
-    if (m_mode == Mode::Report) m_message += casualties.text();
+    reportCasualties(casualties);
 }
 
 namespace {
@@ -627,11 +683,11 @@ void ConquestSession::concludeCombat(const CombatBriefing& brief, const FleetShi
     const auto& combat = *ownCombat();
     const auto opponent = combat.first == player ? combat.second : combat.first;
     const unsigned enemyLeft = static_cast<unsigned>(enemyShips.size());
-    // Salvage is a quarter of what the destroyed ships were worth.
+    // Salvage is a tenth of what the destroyed ships were worth, so that hunting for a job pays more than hunting alone.
     std::uint32_t before = 0, after = 0;
     for (const auto& ship : m_world.fleet(opponent)->ships) before += shipValue(newShip(ship.hull, ship.loadout));
     for (const auto& ship : enemyShips) after += shipValue(newShip(ship.hull, ship.loadout));
-    const std::uint32_t salvage = before > after ? (before - after) / 4 : 0u;
+    const std::uint32_t salvage = before > after ? (before - after) / 10 : 0u;
     m_credits += salvage;
     // Shooting down a faction's ships costs its goodwill (police take it hardest) and pleases its enemies.
     if (destroyed) {
@@ -687,6 +743,7 @@ void ConquestSession::concludeCombat(const CombatBriefing& brief, const FleetShi
         if (!--m_captives.begin()->second) m_captives.erase(m_captives.begin());
     }
 
+    writeDebrief(brief, destroyedShips, enemyLeft, salvage, bounty);
     if (m_ships.empty() && m_shared) {
         recoverFleet();
         m_mode = Mode::Report;
@@ -696,11 +753,58 @@ void ConquestSession::concludeCombat(const CombatBriefing& brief, const FleetShi
         m_message = "YOUR FLEET WAS DESTROYED AT " + brief.place + ".";
     } else {
         m_mode = Mode::Report;
-        m_message = std::string(enemyLeft ? "SURVIVED " : "VICTORY AT ") + brief.place + ". " +
-            std::to_string(destroyed) + " DESTROYED (+" + std::to_string(salvage) + " SALVAGE)." +
-            (enemyLeft ? " " + std::to_string(enemyLeft) + " HOSTILE(S) REMAIN." : std::string()) +
-            " " + std::to_string(m_ships.size()) + " SHIP(S) LEFT." + bounty + m_loot;
+        m_message = m_debrief.title + " AT " + brief.place + ".";
     }
+}
+
+namespace {
+    // "2 SCRAPPER, 1 HAULER"
+    std::string shipNames(const std::vector<std::uint8_t>& hulls) {
+        std::map<std::string, unsigned> counts;
+        for (const auto hull : hulls) ++counts[hullInfo(hull).name];
+        std::string text;
+        for (const auto& entry : counts) text += (text.empty() ? "" : ", ") + std::to_string(entry.second) + " " + entry.first;
+        return text.empty() ? "NONE" : text;
+    }
+
+    std::string trimmed(std::string text) {
+        const auto first = text.find_first_not_of(' ');
+        return first == std::string::npos ? std::string() : text.substr(first);
+    }
+}
+
+void ConquestSession::writeDebrief(const CombatBriefing& brief, const FleetShips& destroyed, unsigned enemyLeft,
+        std::uint32_t salvage, const std::string& rewards) {
+    using Tone = Debrief::Tone;
+    // The ships that came back, by what is missing from the fleet of before the fight.
+    std::vector<std::uint8_t> lost, beaten;
+    for (const auto& ship : m_beforeCombat) lost.push_back(ship.hull);
+    for (const auto& ship : m_ships)
+        if (const auto found = std::find(lost.begin(), lost.end(), ship.hull); found != lost.end()) lost.erase(found);
+    for (const auto& ship : destroyed) beaten.push_back(ship.hull);
+    const bool routed = lost.size() > brief.allies;
+    m_debrief = Debrief();
+    m_debrief.title = !enemyLeft ? "VICTORY" : routed ? "DEFEAT" : beaten.size() >= brief.hostiles ? "ENEMY DRIVEN OFF" : "FIGHT BROKEN OFF";
+    m_debrief.outcome = !enemyLeft ? Tone::Good : routed ? Tone::Bad : Tone::Plain;
+    const auto add = [&](const char* label, std::string value, Tone tone = Tone::Plain) {
+        if (!value.empty()) m_debrief.lines.push_back({label, std::move(value), tone});
+    };
+    add("DESTROYED", shipNames(beaten), beaten.empty() ? Tone::Plain : Tone::Good);
+    if (enemyLeft) add("STILL OUT THERE", std::to_string(enemyLeft) + (enemyLeft == 1 ? " ENEMY SHIP" : " ENEMY SHIPS"));
+    add("YOUR LOSSES", shipNames(lost), lost.empty() ? Tone::Good : Tone::Bad);
+    if (salvage) add("SALVAGE", "+" + std::to_string(salvage) + " CR", Tone::Good);
+    add("REWARDS", trimmed(rewards), Tone::Good);
+    // The loot note reads " LOOT: a, b."
+    const auto loot = trimmed(m_loot);
+    add("LOOT", loot.rfind("LOOT: ", 0) == 0 ? loot.substr(6) : loot);
+    if (!destroyed.empty()) add("STANDING", std::string(factionName(majorFaction(brief.faction))) + " AND THEIR FRIENDS THINK WORSE OF YOU");
+}
+
+void ConquestSession::reportCasualties(const Casualties& casualties) {
+    if (m_mode != Mode::Report) return;
+    if (const auto text = trimmed(casualties.text()); !text.empty())
+        m_debrief.lines.insert(m_debrief.lines.begin() + std::min<std::ptrdiff_t>(3, static_cast<std::ptrdiff_t>(m_debrief.lines.size())),
+            {"CREW", text, Debrief::Tone::Bad});
 }
 
 void ConquestSession::acknowledge() {
@@ -733,7 +837,7 @@ bool ConquestSession::canSalvage() const {
 }
 
 bool ConquestSession::salvage() {
-    if (!canSalvage()) return false;
+    if (!canSalvage()) return m_mode == Mode::Map ? fail("THERE IS NO WRECK HERE TO SALVAGE") : false;
     const auto* node = fleetNode();
     const auto id = node->id;
     const auto found = m_wrecks.find(id);
@@ -763,7 +867,12 @@ bool ConquestSession::canClaim() const {
 }
 
 bool ConquestSession::claim() {
-    if (!canClaim()) return false;
+    if (!canClaim()) {
+        if (m_mode != Mode::Map) return false;
+        const auto* here = fleetNode();
+        if (!here || !here->trades) return fail("SAIL TO A BASE TO TAKE IT OVER");
+        return fail(here->owner == PlayerFaction ? "THIS BASE IS YOURS ALREADY" : "THIS BASE CANNOT BE TAKEN OVER");
+    }
     const auto* node = fleetNode();
     const auto id = node->id;
     const auto name = node->name;

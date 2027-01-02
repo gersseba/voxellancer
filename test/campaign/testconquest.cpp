@@ -1,5 +1,7 @@
 #include <bandit/bandit.h>
 
+#include "campaign/conquest/conquestloadout.h"
+#include "voxel/voxelclusterbounds.h"
 #include "campaign/conquest/conquestarena.h"
 #include "campaign/conquest/conquestarenaplan.h"
 #include "campaign/conquest/conquestbalance.h"
@@ -24,6 +26,8 @@
 #include "property/propertymanager.h"
 #include "world/world.h"
 #include "campaign/conquest/conquestworld.h"
+#include "campaign/conquest/ui/conquestmapfleets.h"
+#include "campaign/conquest/ui/conquestmapspace.h"
 #include "campaign/conquest/ui/conquestmapview.h"
 #include "campaign/conquest/ui/factionemblems.h"
 #include "campaign/conquest/ui/conquestmapspace.h"
@@ -661,6 +665,23 @@ go_bandit([] {
             AssertThat(ConquestSession::compliance(3.f) > ConquestSession::compliance(1.f), IsTrue());
         });
 
+        it("never offers a job that leads to a secret base", [&] {
+            unsigned secret = 0;
+            for (std::uint32_t seed = 1; seed <= 20; ++seed) {
+                ConquestSession session(seed);
+                for (const auto& entry : session.world().nodes()) secret += entry.second.trades && entry.second.hidden;
+                session.dock();
+                AssertThat(session.mode() == ConquestSession::Mode::Docked, IsTrue());
+                AssertThat(session.jobs().empty(), IsFalse());
+                for (const auto& job : session.jobs()) {
+                    const auto* target = session.world().node(job.destination);
+                    // A secret base may ask for goods itself: whoever reads that is docked there.
+                    if (target && job.destination != job.offeredAt) AssertThat(target->hidden && !target->revealed, IsFalse());
+                }
+            }
+            AssertThat(secret > 0, IsTrue());
+        });
+
         it("starts without captives and refuses demands on non-convoys", [&] {
             ConquestSession session;
             AssertThat(session.captiveCount(), Equals(0u));
@@ -873,14 +894,83 @@ go_bandit([] {
         it("trades cargo at the docked market and respects hold and wallet", [&] {
             ConquestSession session;
             AssertThat(session.dock(), IsTrue());
+            // A good that nobody here has posted a job to collect.
+            auto good = Good::Ore;
+            for (const auto other : {Good::Ore, Good::Food, Good::Fuel})
+                if (!session.wantedHere(other)) good = other;
             const auto start = session.credits();
-            AssertThat(session.buy(Good::Ore, 100), IsFalse());
-            AssertThat(session.buy(Good::Ore, 4), IsTrue());
+            AssertThat(session.buy(good, 100), IsFalse());
+            AssertThat(session.buy(good, 4), IsTrue());
             AssertThat(session.credits() < start, IsTrue());
-            AssertThat(session.cargo(Good::Ore), Equals(4u));
-            AssertThat(session.sell(Good::Ore, 4), IsTrue());
+            AssertThat(session.cargo(good), Equals(4u));
+            AssertThat(session.sell(good, 4), IsTrue());
             AssertThat(session.credits() < start, IsTrue());
-            AssertThat(session.sell(Good::Ore, 1), IsFalse());
+            AssertThat(session.sell(good, 1), IsFalse());
+        });
+
+        it("keeps the shipment of a delivery job from being sold and takes it back when the job is given up", [&] {
+            ConquestSession session;
+            session.dock();
+            const auto offer = std::find_if(session.jobs().begin(), session.jobs().end(), [&](const Job& job) {
+                return job.offeredAt == session.dockedAt() && job.kind == JobKind::Deliver; });
+            AssertThat(offer != session.jobs().end(), IsTrue());
+            const Job job = *offer;
+            const auto credits = session.credits();
+            const auto standing = session.standing(job.issuer);
+            AssertThat(session.abandonJob(job.id), IsFalse());   // not accepted yet
+            AssertThat(session.acceptJob(job.id), IsTrue());
+            AssertThat(session.consigned(job.good), Equals(job.amount));
+            AssertThat(session.sellable(job.good), Equals(0u));
+            AssertThat(session.sell(job.good, 1), IsFalse());
+            AssertThat(session.abandonJob(job.id), IsTrue());
+            AssertThat(session.activeJobs(), Equals(0u));
+            AssertThat(session.cargo(job.good), Equals(0u));
+            AssertThat(session.credits(), Equals(credits));
+            AssertThat(session.standing(job.issuer) < standing, IsTrue());
+        });
+
+        it("sells no goods at the base that has posted a job to collect them", [&] {
+            bool tried = false;
+            for (std::uint32_t seed = 1; seed < 30 && !tried; ++seed) {
+                ConquestSession session(seed);
+                session.dock();
+                for (const auto& job : session.jobs()) {
+                    if (job.kind != JobKind::Collect || job.destination != session.dockedAt()) continue;
+                    AssertThat(session.wantedHere(job.good), IsTrue());
+                    AssertThat(session.buy(job.good, 1), IsFalse());
+                    tried = true;
+                }
+            }
+            AssertThat(tried, IsTrue());
+        });
+
+        it("fast-forwards the map until the fleet arrives and tells when that is", [&] {
+            const auto voyage = [](unsigned pace, std::optional<float>& eta) {
+                ConquestSession session(3);
+                const auto target = session.world().fleet(*session.playerFleet())->position + glm::vec2(0, -0.6f);
+                session.travelTo(target);
+                session.update(0.1f);
+                session.setPace(pace);
+                int steps = 0;
+                for (; steps < 3000 && session.world().fleet(*session.playerFleet())->moving; ++steps) {
+                    if (steps * pace == 60) eta = session.arrivalSeconds();
+                    session.update(0.1f);
+                }
+                if (session.mode() == ConquestSession::Mode::Map) AssertThat(session.pace(), Equals(1u));
+                return steps;
+            };
+            std::optional<float> eta, fastEta;
+            const int normal = voyage(1, eta), fast = voyage(ConquestSession::MaxPace, fastEta);
+            AssertThat(fast * 2, IsLessThan(normal));
+            AssertThat(eta.has_value(), IsTrue());
+            // A turn and the braking at the end are not part of the estimate.
+            AssertThat(std::abs(*eta - (normal - 60) * 0.1f) < 8.0f, IsTrue());
+
+            ConquestSession docked;
+            docked.dock();
+            docked.setPace(6);
+            AssertThat(docked.pace(), Equals(1u));
+            AssertThat(docked.arrivalSeconds().has_value(), IsFalse());
         });
 
         it("buys and sells ships", [&] {
@@ -1324,6 +1414,11 @@ go_bandit([] {
             session.autoResolve();
             const auto mode = session.mode();
             AssertThat(mode == ConquestSession::Mode::Report || mode == ConquestSession::Mode::Ended, IsTrue());
+            // The report lists what the fight cost and brought.
+            const auto& report = session.debrief();
+            AssertThat(report.title.empty(), IsFalse());
+            AssertThat(report.lines.empty(), IsFalse());
+            AssertThat(report.lines.front().label, Equals("DESTROYED"));
     
         it("keeps a wave-fought fleet alive at reduced strength", [&] {
             ConquestSession session;
@@ -1919,6 +2014,45 @@ go_bandit([] {
         });
     });
 
+    describe("ConquestCombatScenario cover and energy", [] {
+        before_each([] { loadData(); });
+
+        it("puts rocks between the fleets and none near a ship", [&] {
+            World world(World::Mode::Server);
+            ConquestCombatScenario::Plan plan;
+            plan.fleet = {newShip(0), newShip(0)};
+            plan.hostileShips = {newShip(hullByKey("scrapper")), newShip(hullByKey("capital"))};
+            plan.cover = procedural::CoverLayout::AsteroidField;
+            plan.coverSeed = 5;
+            plan.seed = 1;
+            ConquestCombatScenario scenario(world, plan);
+            scenario.load();
+            unsigned rocks = 0;
+            for (auto* object : world.worldObjects()) {
+                if (object->objectType() != WorldObjectType::Other) continue;
+                ++rocks;
+                for (auto* ship : world.ships())
+                    AssertThat(glm::distance(ship->position(), object->position()) >
+                        ship->bounds().sphere().radius() + object->bounds().sphere().radius(), IsTrue());
+            }
+            AssertThat(rocks >= 5u, IsTrue());
+        });
+
+        it("lets small ships sustain their stock guns while a battleship runs dry", [&] {
+            const auto sustained = [](const char* key) {
+                const auto loadout = toLoadout(newShip(hullByKey(key)));
+                float drain = 0;
+                for (const auto& gun : loadout.weapons)
+                    if (!gun.key.empty()) drain += Property<float>(gun.key + ".general.energyCost").get() * gun.energyCost /
+                        Property<float>(gun.key + ".general.cooldownTime").get();
+                return loadout.energyRegeneration / drain;
+            };
+            AssertThat(sustained("swift") > 1.0f, IsTrue());
+            AssertThat(sustained("capital") < 0.8f, IsTrue());
+            AssertThat(sustained("capital") > 0.3f, IsTrue());
+        });
+    });
+
     describe("ConquestCombatScenario rockets", [] {
         before_each([] { loadData(); });
         it("loads the bay of a ship, fires from it and reports what is left", [] {
@@ -2079,35 +2213,59 @@ go_bandit([] {
             loadData();
             ConquestSession session;
             session.dock();
-            AssertThat(session.undockProblem().empty(), IsTrue());
             AssertThat(session.buyShip(hullByKey("shuttle")), IsTrue());
             AssertThat(session.ships().back().crew.empty(), IsTrue());
-            AssertThat(session.undockProblem().empty(), IsTrue());
             AssertThat(session.fieldedShips().size(), Equals(1u));
 
             const auto shuttle = session.ships().back().hull;
             AssertThat(session.unassignCrew(0, 0), IsTrue());
-            AssertThat(session.undockProblem().empty(), IsFalse());
             AssertThat(session.assignCrew(1, 0), IsTrue());
             AssertThat(session.ships().front().hull, Equals(shuttle));
             AssertThat(hasPlayer(session.ships().front()), IsTrue());
             AssertThat(session.dismiss(0, 0), IsFalse());
         });
 
-        it("puts the crew of a sold ship into the hold", [&] {
+        it("moves the player to the ship that is left when theirs is sold", [&] {
             loadData();
             ConquestSession session;
             session.dock();
             AssertThat(session.buyShip(hullByKey("shuttle")), IsTrue());
-            AssertThat(session.unassignCrew(0, 0), IsTrue());
-            AssertThat(session.assignCrew(1, 0), IsTrue());
+            AssertThat(session.flyShip(1), IsTrue());
             const auto load = session.cargoLoad();
             AssertThat(session.sellShip(0), IsTrue());
             AssertThat(session.ships().size(), Equals(1u));
-            AssertThat(session.undockProblem().empty(), IsFalse());
+            AssertThat(hasPlayer(session.ships().front()), IsTrue());
             AssertThat(session.cargoLoad(), Equals(load));  // the player takes no cargo space
-            AssertThat(session.assignCrew(0, 0), IsTrue());
-            AssertThat(session.undockProblem().empty(), IsTrue());
+        });
+
+        it("swaps the player with the captain of the ship they take over", [&] {
+            loadData();
+            ConquestSession session;
+            session.dock();
+            session.debugGrant(5000);
+            AssertThat(session.buyShip(hullByKey("shuttle")), IsTrue());
+            AssertThat(session.hire(0), IsTrue());   // the first offer is always a captain
+            const auto captain = session.ships()[1].crew.front().seed;
+            const auto shuttle = session.ships()[1].hull, old = session.ships()[0].hull;
+            AssertThat(session.flyShip(0), IsFalse());
+            AssertThat(session.flyShip(1), IsTrue());
+            AssertThat(session.ships()[0].hull, Equals(shuttle));
+            AssertThat(hasPlayer(session.ships()[0]), IsTrue());
+            AssertThat(session.ships()[1].hull, Equals(old));
+            AssertThat(memberAt(session.ships()[1], 0)->seed, Equals(captain));
+            AssertThat(session.fieldedShips().size(), Equals(2u));
+            session.undock();
+            AssertThat(session.flyShip(1), IsFalse());
+        });
+
+        it("takes a player who is aboard no ship back on board when the fleet undocks", [&] {
+            loadData();
+            ConquestSession session;
+            session.dock();
+            AssertThat(session.unassignCrew(0, 0), IsTrue());
+            session.undock();
+            AssertThat(session.mode() == ConquestSession::Mode::Map, IsTrue());
+            AssertThat(hasPlayer(session.ships().front()), IsTrue());
         });
     });
 
@@ -2251,7 +2409,6 @@ go_bandit([] {
                 dead += 2 - static_cast<unsigned>(ship.held.size());
                 injured += static_cast<unsigned>(ship.held.size());
                 const bool survived = heldStation(ship, 2) != nullptr;
-                AssertThat(session.undockProblem().empty(), IsTrue());
 
                 // Well again, but the station is still a hole.
                 session.heal(InjurySeconds - 1);
@@ -2284,7 +2441,6 @@ go_bandit([] {
                 AssertThat(session.crewReserve().size(), Equals(std::size_t(1)));
                 AssertThat(session.assignCrew(1, 0, 2), IsFalse());
                 // The fleet may leave with the empty station, and a save keeps the injury.
-                AssertThat(session.undockProblem().empty(), IsTrue());
                 session.heal(100);
                 wire::Writer out;
                 AssertThat(session.save(out), IsTrue());
@@ -2457,6 +2613,48 @@ go_bandit([] {
 
     describe("ConquestMapView", [] {
         before_each([] { loadData(); });
+        it("spreads fleets that would cover each other and leaves the player's where it is", [] {
+            ConquestSession session;
+            for (int i = 0; i < 20; ++i) session.update(0.1f);
+            const auto own = *session.playerFleet();
+            const auto places = mapfleets::places(session);
+            AssertThat(places.size() > 1u, IsTrue());
+            AssertThat(glm::length(places.at(own) - session.world().fleet(own)->position), Equals(0.0f));
+            const float screen = session.viewZoom() * mapspace::Scale;
+            float closest = 1e9f;
+            for (const auto& a : places)
+                for (const auto& b : places)
+                    if (a.first < b.first) closest = std::min(closest, glm::length(a.second - b.second) * screen);
+            AssertThat(closest > mapfleets::shipSpan(session.viewZoom()) * 0.7f, IsTrue());
+        });
+
+        it("lets lightning strike inside the clouds only, and none when it is turned off", [] {
+            ConquestSession session;
+            session.setZoom(ConquestSession::MinZoom);
+            for (int i = 0; i < 100; ++i) session.update(0.1f);
+            MapEffectSettings settings;
+            MapStorms storms;
+            std::mt19937 random(3);
+            unsigned strikes = 0, bolts = 0;
+            for (int i = 0; i < 1200; ++i) {
+                storms.update(session, settings, 0.05f, random);
+                for (const auto& strike : storms.lightning()) {
+                    const auto& cloud = *session.world().node(strike.node);
+                    AssertThat(MapStorms::strikes(cloud), IsTrue());
+                    AssertThat(glm::length(strike.position) <= cloud.extent, IsTrue());
+                    for (const auto& segment : strike.bolt) AssertThat(glm::length(segment.to) <= cloud.extent * 1.1f, IsTrue());
+                    ++strikes;
+                }
+                bolts += static_cast<unsigned>(storms.bolts().size());
+            }
+            AssertThat(storms.clouds().empty(), IsFalse());
+            AssertThat(strikes > 0u && bolts > 0u, IsTrue());
+            settings.set(MapEffectSettings::Lightning, MapEffectSettings::LightningRate, 0);
+            storms.clear();
+            for (int i = 0; i < 200; ++i) storms.update(session, settings, 0.1f, random);
+            AssertThat(storms.lightning().empty(), IsTrue());
+        });
+
         it("builds and updates the voxel map quickly", [] {
             loadData();
             auto& world = *World::instance(World::Mode::Client);

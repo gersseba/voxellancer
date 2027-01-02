@@ -322,8 +322,8 @@ void ConquestHost::publish() {
         const std::uint16_t port = m_arena && (m_fighting == session || assisting) ? m_arena->port() : 0;
         const std::uint8_t halted = m_paused ? (m_allDocked ? 2 : 1) : 0;
         // Bit 7 tells a spectator's client not to predict or send input for a ship it does not fly.
-        // A flagship that was lost turns its pilot into a spectator while the rest of the fleet fights on.
-        bool flagshipLost = m_arena && m_fighting == session && !m_arena->finished() && !m_arena->flagshipAlive();
+        // A flagship that was lost turns its pilot into a spectator until they take over a wingman.
+        bool flagshipLost = m_arena && m_fighting == session && !m_arena->finished() && !m_arena->playerFlying();
         if (m_arena && peer.arenaGuest && session->assisting() == ConquestSession::Assist::Fleet) {
             const auto alive = m_arena->guestReport(*peer.arenaGuest).alive;
             flagshipLost = !alive.empty() && !alive.front();
@@ -436,6 +436,8 @@ void ConquestHost::updateCombat(float elapsedSeconds) {
             try {
                 ConquestCombatScenario::Plan plan{session->briefing()->hostiles, session->fieldedShips(), session->hostileWave(), session->invulnerable()};
                 plan.hostileStyle = fleetStyle(session->briefing()->faction, static_cast<std::uint32_t>(session->briefing()->combatId));
+                plan.cover = session->combatCover();
+                plan.coverSeed = session->briefing()->combatId;
                 if (!m_combatProcess.empty()) {
                     try {
                         m_arena = std::make_unique<RemoteCombatInstance>(m_combatProcess, plan, 30.0f, m_multiplayer);
@@ -500,8 +502,15 @@ void ConquestHost::step(float seconds) {
         for (auto& peer : m_peers) peer.dirty = true;
     }
     if (paused) return;
-    const auto events = m_session.tickWorld(seconds);
-    for (auto* session : all) session->advance(events);
+    // Nobody decides for the others how fast their time runs.
+    const unsigned pace = all.size() == 1 ? all.front()->pace() : 1;
+    for (auto* session : all)
+        if (all.size() > 1) session->setPace(1);
+    for (unsigned i = 0; i < pace; ++i) {
+        const auto events = m_session.tickWorld(seconds);
+        for (auto* session : all) session->advance(events);
+        if (all.size() == 1 && all.front()->mode() != ConquestSession::Mode::Map) break;
+    }
 }
 
 void ConquestHost::update(float elapsedSeconds) {

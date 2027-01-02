@@ -22,6 +22,8 @@ constexpr float TopMapSpeed = 0.1f;
 // A fleet of handling 1 takes this long to reach top speed and turns in this radius (map units).
 constexpr float AccelerationSeconds = 5.0f;
 constexpr float TurnRadius = 0.05f;
+// A player who follows a fleet pushes the engines, or a stern chase after an equally fast fleet would never end.
+constexpr float PlayerChaseBoost = 1.25f;
 // Braking is firmer than accelerating; a braking fleet never creeps slower than this share of top speed.
 constexpr float BrakeFactor = 1.5f;
 constexpr float CrawlShare = 0.4f;

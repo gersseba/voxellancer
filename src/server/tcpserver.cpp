@@ -233,7 +233,7 @@ void TcpServer::poll() {
         Connection& connection = m_connections[index];
         const char* failure = nullptr;
         if (connection.actor.valid() &&
-            !(m_campaign && m_campaign->contains(connection.actor)) &&
+            !(m_campaign && (m_campaign->contains(connection.actor) || m_campaign->staysWithoutShip(connection.actor))) &&
             !m_world.worldObject(connection.actor)) {
             failure = "assigned actor no longer exists";
         } else if (connection.actor.valid() && !receiveInput(connection)) {
@@ -942,6 +942,22 @@ void TcpServer::removeConnection(std::size_t index, const char* reason) {
         std::cerr << "Could not queue disconnected actor removal.\n";
     }
     m_connections.erase(m_connections.begin() + static_cast<std::ptrdiff_t>(index));
+}
+
+bool TcpServer::reassignPlayer(voxellancer::protocol::EntityId from, voxellancer::protocol::EntityId to) {
+    const auto connection = std::find_if(m_connections.begin(), m_connections.end(),
+        [&](const Connection& candidate) { return !candidate.spectator && candidate.actor == from; });
+    WorldObject* object = m_world.worldObject(to);
+    if (connection == m_connections.end() || !object || object->objectType() != WorldObjectType::Ship ||
+        m_controlledActors.count(entityIdKey(to))) return false;
+    voxellancer::protocol::EntityIdPacket packet{};
+    if (!voxellancer::protocol::encodeEntityId(to, packet) ||
+        !queuePacket(*connection, packet.data(), packet.size())) return false;
+    static_cast<Ship*>(object)->character()->setTask(nullptr);
+    m_controlledActors.erase(entityIdKey(from));
+    m_controlledActors.insert(entityIdKey(to));
+    connection->actor = to;
+    return true;
 }
 
 void TcpServer::allowLateJoiners(std::size_t maxClients) {

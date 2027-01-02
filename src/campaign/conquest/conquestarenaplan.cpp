@@ -9,7 +9,7 @@
 namespace conquest {
 
 namespace {
-    constexpr std::uint8_t PlanVersion = 4;
+    constexpr std::uint8_t PlanVersion = 5;
     constexpr std::uint16_t MaxShips = 512;
     constexpr std::uint8_t MaxStations = 32;
 
@@ -121,6 +121,8 @@ std::vector<std::uint8_t> encodePlan(const ConquestCombatScenario::Plan& campaig
     putStyle(out, plan.hostileStyle);
     out.put(plan.seed.has_value());
     out.put(plan.seed.value_or(0));
+    out.put(static_cast<std::uint8_t>(plan.cover));
+    out.put(plan.coverSeed);
     return out.data();
 }
 
@@ -144,6 +146,10 @@ ConquestCombatScenario::Plan decodePlan(const std::vector<std::uint8_t>& bytes) 
     const bool hasSeed = in.getBool();
     const auto seed = in.get<std::uint64_t>();
     if (hasSeed) plan.seed = seed;
+    const auto cover = in.get<std::uint8_t>();
+    if (cover > static_cast<std::uint8_t>(procedural::CoverLayout::DebrisChunk)) throw std::runtime_error("bad plan");
+    plan.cover = static_cast<procedural::CoverLayout>(cover);
+    plan.coverSeed = in.get<std::uint64_t>();
     return plan;
 }
 

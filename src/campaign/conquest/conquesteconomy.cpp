@@ -114,6 +114,8 @@ namespace {
             else if (section.name == "base") {
                 curves.energyPerVoxel = section.number_of("capacity");
                 curves.energyRegenPerVoxel = section.number_of("regeneration");
+                curves.energyBulkFrom = section.number_of("bulkFrom");
+                curves.energyBulkLoss = section.number_of("bulkLoss");
             } else if (section.name == "variant")
                 EnergyTiers.push_back({section.text("name"), section.number_of("capacity"), section.number_of("regeneration")});
             else section.fail("unknown section");
@@ -129,6 +131,8 @@ namespace {
             throw std::runtime_error("data/equipment: tier growth must be at least 1.");
         if (curves.shieldPerVoxel <= 0 || curves.shieldRegenPerVoxel <= 0 || curves.energyPerVoxel <= 0 || curves.energyRegenPerVoxel <= 0)
             throw std::runtime_error("data/equipment: per-voxel base values must be positive.");
+        if (curves.energyBulkFrom < 1 || curves.energyBulkLoss < 0 || curves.energyBulkLoss >= 1)
+            throw std::runtime_error("data/equipment/energy.ini: bulkFrom must be at least 1 and bulkLoss in [0, 1).");
         if (EnergyTiers.empty() || ThrusterTiers.empty()) throw std::runtime_error("data/equipment needs energy and thruster variants.");
         if (EnergyTiers.size() > 255 || ThrusterTiers.size() > 255) throw std::runtime_error("data/equipment has too many variants.");
         gear::setCurves(curves);

@@ -161,6 +161,8 @@ public:
     void removeEmptyStation(CrewVoxel* station);
     // A bit per crew station that is there, by CrewVoxel::station().
     std::uint32_t stationBits() const;
+    // The same for the stations nobody was sent to (removeEmptyStation): they were never lost.
+    std::uint32_t emptyStations() const { return m_emptyStations; }
     bool startedWithGunners() const { return m_startedWithGunners; }
     // Whether the object had guns or energy generators and has none left.
     bool lostAllGuns() const;
@@ -223,6 +225,7 @@ protected:
     std::array<std::vector<CrewVoxel*>, CrewRoleCount> m_crew;
     std::array<std::size_t, CrewRoleCount> m_crewPosts{};
     bool m_startedWithGunners = false;
+    std::uint32_t m_emptyStations = 0;
     bool m_lostGun = false;
 
     std::unique_ptr<ComponentsInfo> m_componentsInfo;

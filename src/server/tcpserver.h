@@ -57,6 +57,9 @@ public:
     std::vector<ClientStatistics> clientStatistics() const;
     void poll();
     // Hosts the system that wraps combat scenes (see Campaign).
+    // The player who flies (or has lost) `from` flies `to` from now on, a ship of the running world that no other
+    // player controls. False if there is no such player or ship.
+    bool reassignPlayer(voxellancer::protocol::EntityId from, voxellancer::protocol::EntityId to);
     void enableCampaign(std::unique_ptr<Campaign> meta);
     // Lets the campaign hand players that connect after the world started (see Campaign::nextJoin).
     void allowLateJoiners(std::size_t maxClients);

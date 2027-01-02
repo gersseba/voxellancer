@@ -131,6 +131,19 @@ BiomeEffect ConquestWorld::biomeAt(glm::vec2 point, const FleetShips& ships) con
     return total;
 }
 
+BiomeType ConquestWorld::biomeTypeAt(glm::vec2 point) const {
+    BiomeType type = BiomeType::None;
+    float extent = 0;
+    for (const auto& entry : m_nodes) {
+        const auto& node = entry.second;
+        if (node.biome == BiomeType::None || glm::distance(node.position, point) > node.extent) continue;
+        if (type != BiomeType::None && node.extent >= extent) continue;
+        type = node.biome;
+        extent = node.extent;
+    }
+    return type;
+}
+
 float ConquestWorld::concealmentAt(glm::vec2 point) const {
     return biomeAt(point, {}).concealment;
 }

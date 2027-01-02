@@ -162,7 +162,7 @@ void ConquestWorld::advanceFleet(Fleet& fleet, float seconds) {
                 return;
             }
             const auto aim = steer(fleet.position, target->second.position, 0);
-            flyToward(fleet, aim, distance - InteractRange * 0.5f, seconds, 1.0f, false);
+            flyToward(fleet, aim, distance - InteractRange * 0.5f, seconds, fleet.player ? PlayerChaseBoost : 1.0f, false);
             return;
         }
     }

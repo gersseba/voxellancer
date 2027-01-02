@@ -12,5 +12,6 @@ void main() {
     float shade = 0.7 + 0.3 * abs(dot(n,normalize(vec3(1,2,3))));
     fragColor = vec4(f_color.rgb * shade,f_color.a);
     normalz = vec4(0);
-    emissiveness = vec4(f_color.rgb * 0.3,f_color.a);
+    // Solid boxes (shots, flashes) glow, faint ones (idle shield cells) hardly do.
+    emissiveness = vec4(f_color.rgb * mix(0.3,0.55,f_color.a * f_color.a),f_color.a);
 }

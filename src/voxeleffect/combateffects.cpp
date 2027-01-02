@@ -22,6 +22,13 @@ namespace {
         "pulselaser_bullet", "pulselasermk2_bullet", "heavyautocannon_bullet",
         "kineticrailgun_bullet", "plasmamortar_bullet", "scattercannon_bullet"
     }};
+    // A shot is thinner than a pixel at fighting range, so it is drawn at least this wide (as a share
+    // of its distance, about three pixels), but never more than MaxShotGrowth times its own width. One that
+    // passes close to the camera is drawn smaller instead, so that it does not fill the view.
+    constexpr float MinShotAngle = 0.004f, MaxShotAngle = 0.07f, MaxShotGrowth = 5.0f;
+    float shotGrowth(float width, float distance) {
+        return width > 0 ? std::min(glm::clamp(distance*MinShotAngle/width,1.0f,MaxShotGrowth),distance*MaxShotAngle/width) : 1.0f;
+    }
     // Beat of the pulsing looks of gear::AccentMk and better, in radians per second.
     float accentRate() { return 9.0f; }
     bool rail(std::size_t gun) { return gun == 3; }
@@ -53,15 +60,15 @@ CombatEffectSettings::CombatEffectSettings() {
     const float hues[]{188,196,32,265,285,42};
     for (std::size_t g = 0; g < GunCount; ++g) {
         m_fields[g] = {
-            {"MUZZLE SIZE",0,3,rail(g) ? 0.5f : 0.8f,false,"muzzleSize"},
+            {"MUZZLE SIZE",0,3,rail(g) ? 0.8f : 1.2f,false,"muzzleSize"},
             {"MUZZLE SECONDS",0.02f,0.3f,kinetic(g) || plasma(g) ? 0.13f : 0.08f,false,"muzzleTime"},
-            {"MUZZLE BRIGHTNESS",0,2,0.9f,false,"muzzleLight"},
-            {"PROJECTILE WIDTH",0,2,g == 5 ? 0.10f : plasma(g) ? 0.45f : 0.18f,false,"projectileSize"},
-            {"PROJECTILE LENGTH",0.1f,12,rail(g) ? 3.0f : plasma(g) ? 0.8f : 0.9f,false,"projectileLength"},
+            {"MUZZLE BRIGHTNESS",0,2,1.2f,false,"muzzleLight"},
+            {"PROJECTILE WIDTH",0,2,g == 5 ? 0.18f : plasma(g) ? 0.65f : 0.3f,false,"projectileSize"},
+            {"PROJECTILE LENGTH",0.1f,12,rail(g) ? 5.0f : plasma(g) ? 1.2f : 2.0f,false,"projectileLength"},
             {"TRAIL LENGTH U",0,100,rail(g) ? 4.0f : plasma(g) ? 1.5f : 0.75f,false,"trailLength"},
             {"TRAIL SECONDS",0.01f,0.5f,rail(g) ? 0.16f : 0.08f,false,"trailTime"},
             {"TRAIL SEGMENTS",1,32,rail(g) ? 16.0f : 4.0f,true,"trailSegments"},
-            {"IMPACT SIZE",0,5,plasma(g) ? 1.7f : kinetic(g) ? 1.1f : 0.6f,false,"impactSize"},
+            {"IMPACT SIZE",0,5,plasma(g) ? 2.4f : kinetic(g) ? 1.6f : 1.1f,false,"impactSize"},
             {"IMPACT SECONDS",0.03f,1,plasma(g) ? 0.5f : 0.4f,false,"impactTime"},
             {"IMPACT SPARKS",0,24,plasma(g) ? 16.0f : kinetic(g) ? 12.0f : 7.0f,true,"sparkCount"},
             {"COLOR HUE",0,360,hues[g],false,"hue"},
@@ -438,15 +445,14 @@ void CombatEffects::drawBurst(const Burst& b) {
     }
 }
 void CombatEffects::drawProjectile(std::size_t gun, glm::vec3 position, glm::vec3 direction, float age,
-    unsigned mk) {
+    float growth, unsigned mk) {
     using S = CombatEffectSettings;
     const float tier = gear::tierSize(mk);
-    const float width = settings.value(gun,S::ProjectileSize)*tier;
-    const float length = settings.value(gun,S::ProjectileLength)*tier;
+    const float width = settings.value(gun,S::ProjectileSize)*growth*tier;
+    const float length = settings.value(gun,S::ProjectileLength)*growth*tier;
     const auto color = S::color(settings.value(gun,S::Hue));
     const auto q = facing(direction);
-    box(position,{width,width,length},glm::mix(kinetic(gun) ? color*0.3f : glm::vec3(0.9f),glm::vec3(1),
-        std::min(0.5f,0.4f*(gear::tierGlow(mk)-1))),0.9f,q);
+    box(position,{width,width,length},glm::mix(color,glm::vec3(1),std::min(0.85f,0.45f*gear::tierGlow(mk))),1.0f,q);
     box(position+direction*length*0.3f,{width*1.4f,width*1.4f,length*0.2f},color,0.95f,q);
     if (mk >= gear::AccentMk) {
         // The best guns are known by the ring that beats around their shots.
@@ -620,11 +626,13 @@ const std::vector<CombatEffectBox>& CombatEffects::build(glm::vec3 viewer, bool 
     for (const auto& entry : m_trails) {
         const auto& trail = entry.second;
         if (trail.samples.empty() || !visible(trail.samples.back().position)) continue;
-        if (trail.seen) drawProjectile(trail.gun,trail.samples.back().position,trail.direction,m_time,trail.mk);
-        float remaining = settings.value(trail.gun,S::TrailLength)*gear::tierSize(trail.mk);
+        const float growth = shotGrowth(settings.value(trail.gun,S::ProjectileSize),
+            glm::distance(viewer,trail.samples.back().position));
+        if (trail.seen) drawProjectile(trail.gun,trail.samples.back().position,trail.direction,m_time,growth,trail.mk);
+        float remaining = settings.value(trail.gun,S::TrailLength)*growth*gear::tierSize(trail.mk);
         const float duration = settings.value(trail.gun,S::TrailTime);
         const float spacing = std::max(0.1f,remaining/settings.value(trail.gun,S::TrailSegments));
-        const float width = settings.value(trail.gun,S::ProjectileSize)*0.55f*gear::tierSize(trail.mk);
+        const float width = settings.value(trail.gun,S::ProjectileSize)*0.55f*growth*gear::tierSize(trail.mk);
         const auto color = S::color(settings.value(trail.gun,S::Hue));
         int emitted = 0;
         for (std::size_t i = trail.samples.size(); i > 1 && remaining > 0; --i) {

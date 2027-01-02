@@ -26,7 +26,7 @@ constexpr std::size_t VoxelRemovalPacketSize = 22;
 constexpr std::size_t VoxelDamagePacketSize = 26;
 constexpr std::uint8_t MaxPilotMarks = 4;
 constexpr std::uint8_t MaxEquipmentMk = 6;
-constexpr std::size_t EntityContentHeaderSize = 18;
+constexpr std::size_t EntityContentHeaderSize = 22;
 constexpr std::size_t EntityVoxelStateSize = 28;
 constexpr std::size_t EntityEquipmentStateHeaderSize = 17;
 constexpr std::size_t EntityEquipmentSnapshotHeaderSize = 12;
@@ -178,6 +178,8 @@ struct EntityContentSnapshot {
     ShieldType shieldType = ShieldType::None;
     // Rank of the AI pilot, 1 (Rookie) to 4 (Ace); 0 for none.
     std::uint8_t pilotMarks = 0;
+    // A bit per crew station that was never manned, so its missing voxel is no loss.
+    std::uint32_t emptyStations = 0;
     // Tier of the gun that fired a projectile.
     std::uint8_t mk = 1;
 };

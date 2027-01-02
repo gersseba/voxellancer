@@ -526,6 +526,7 @@ go_bandit([]() {
                 "bolt",
                 ShieldType::Sphere,
                 3,
+                0x80000005u,
                 5
             };
             std::vector<std::uint8_t> packet;
@@ -562,6 +563,7 @@ go_bandit([]() {
             AssertThat(decoded.definitionKey, Equals(original.definitionKey));
             AssertThat(decoded.shieldType == ShieldType::Sphere,IsTrue());
             AssertThat(int(decoded.pilotMarks), Equals(3));
+            AssertThat(decoded.emptyStations, Equals(0x80000005u));
             AssertThat(decoded.voxels, Equals(original.voxels));
             AssertThat(decoded.mk, Equals(original.mk));
             AssertThat(decoded.equipment, Equals(original.equipment));

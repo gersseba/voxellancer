@@ -148,7 +148,8 @@ private:
     void box(glm::vec3 position, glm::vec3 extent, glm::vec3 color, float alpha,
         glm::quat orientation = {1,0,0,0});
     void drawBurst(const Burst& burst);
-    void drawProjectile(std::size_t gun, glm::vec3 position, glm::vec3 direction, float age, unsigned mk);
+    void drawProjectile(std::size_t gun, glm::vec3 position, glm::vec3 direction, float age,
+        float growth, unsigned mk);
     void drawExhaust(const Exhaust& exhaust);
     void drawShield(const ShieldEffectBody& body, glm::vec3 viewer, bool includeIdle,
         std::size_t boxBudget);

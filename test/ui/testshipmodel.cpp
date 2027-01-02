@@ -66,6 +66,12 @@ go_bandit([]() {
                 states.push_back({voxel.cell});
             }
             AssertThat(CombatHud::crewLosses(model, states), Equals(std::string("LOST: CAPTAIN  GUNNER 2/3")));
+            // Stations nobody was sent to are no losses.
+            std::uint32_t empty = 0;
+            for (const auto& voxel : model.voxels)
+                if (voxel.part == ShipModel::Part::Crew && std::none_of(states.begin(), states.end(),
+                    [&](const auto& state) { return state.cell == voxel.cell; })) empty |= 1u << voxel.station;
+            AssertThat(CombatHud::crewLosses(model, states, empty), Equals(std::string()));
         });
 
         it("places cells on the screen where the preview draws them", []() {

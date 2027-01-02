@@ -12,6 +12,8 @@ namespace conquest::mapspace {
 constexpr glm::vec2 Center(0.5f, 0.48f);
 // Screen heights per map unit: an inner orbit (radius 1) spans 0.31 of the screen height.
 constexpr float Scale = 0.31f;
+// The map shows between the title bar and the bar of hints (screen UV).
+constexpr float MapTop = 0.10f, MapBottom = 0.855f;
 constexpr float CameraHeight = 1000.0f;
 constexpr float FovyDegrees = 60.0f;
 
@@ -35,6 +37,9 @@ inline glm::vec2 fromScreen(glm::vec2 screen, float aspect, const Frame& frame =
 // is 2 * CameraHeight * tan(fovy / 2).
 inline float unit() { return Scale * 2.0f * CameraHeight * std::tan(glm::radians(FovyDegrees) * 0.5f); }
 
+// The camera looks at the middle of the screen, the map is centred a little above it.
+inline glm::vec3 centerOffset() { return {(Center.x - 0.5f) * unit() / Scale, 0.0f, (Center.y - 0.5f) * unit() / Scale}; }
+
 struct FrameChange {
     float scale;
     glm::vec3 translation;
@@ -42,16 +47,14 @@ struct FrameChange {
 
 inline FrameChange change(const Frame& from, const Frame& to) {
     const glm::vec2 shift = (from.center - to.center) * (to.zoom * unit());
-    return {
-        to.zoom / from.zoom,
-        glm::vec3(shift.x, 0.0f, shift.y)
-    };
+    const float scale = to.zoom / from.zoom;
+    return {scale, glm::vec3(shift.x, 0.0f, shift.y) + centerOffset() * (1.0f - scale)};
 }
 
-// Position in the 3D scene. The camera never moves; zooming scales the scene about the centre.
+// Position in the 3D scene. The camera never moves; zooming scales the scene about the map centre.
 inline glm::vec3 toWorld(glm::vec2 point, const Frame& frame = {}) {
     const glm::vec2 local = (point - frame.center) * frame.zoom * unit();
-    return {local.x, 0.0f, local.y};
+    return glm::vec3(local.x, 0.0f, local.y) + centerOffset();
 }
 
 }

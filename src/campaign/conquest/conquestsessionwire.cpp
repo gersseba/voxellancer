@@ -299,6 +299,9 @@ bool ConquestSession::run(const cmd::SellShip& c) { return sellShip(c.ship); }
 bool ConquestSession::run(const cmd::BuyGear& c) { return buyGear(c.stockIndex, c.forShip); }
 bool ConquestSession::run(const cmd::SellGear& c) { return sellGear(c.inventoryIndex); }
 bool ConquestSession::run(const cmd::AcceptJob& c) { return acceptJob(c.job); }
+bool ConquestSession::run(const cmd::AbandonJob& c) { return abandonJob(c.job); }
+bool ConquestSession::run(const cmd::FlyShip& c) { return flyShip(c.ship); }
+bool ConquestSession::run(const cmd::SetPace& c) { setPace(c.pace); return true; }
 bool ConquestSession::run(const cmd::BeginCombat&) { beginCombat(); return true; }
 bool ConquestSession::run(const cmd::Retreat&) { retreat(); return true; }
 bool ConquestSession::run(const cmd::AutoResolve&) { autoResolve(); return true; }
@@ -366,6 +369,15 @@ void ConquestSession::writeState(wire::Writer& out) const {
     out.put(m_contact);
     out.put(m_dock);
     out.put(m_message);
+    out.put(static_cast<std::uint8_t>(m_pace));
+    out.put(m_debrief.title);
+    out.put(static_cast<std::uint8_t>(m_debrief.outcome));
+    out.put(static_cast<std::uint8_t>(m_debrief.lines.size()));
+    for (const auto& line : m_debrief.lines) {
+        out.put(line.label);
+        out.put(line.value);
+        out.put(static_cast<std::uint8_t>(line.tone));
+    }
     out.put(m_notice.text);
     out.put(m_notice.kind);
     out.put(m_notice.remaining);
@@ -416,6 +428,15 @@ void ConquestSession::readState(wire::Reader& in) {
     m_contact = in.get<FleetId>();
     m_dock = in.get<NodeId>();
     m_message = in.getString();
+    m_pace = std::clamp<unsigned>(in.get<std::uint8_t>(), 1, MaxPace);
+    m_debrief.title = in.getString();
+    m_debrief.outcome = static_cast<Debrief::Tone>(std::min<std::uint8_t>(in.get<std::uint8_t>(), 2));
+    m_debrief.lines.assign(in.get<std::uint8_t>(), Debrief::Line());
+    for (auto& line : m_debrief.lines) {
+        line.label = in.getString();
+        line.value = in.getString();
+        line.tone = static_cast<Debrief::Tone>(std::min<std::uint8_t>(in.get<std::uint8_t>(), 2));
+    }
     m_notice.text = in.getString();
     m_notice.kind = in.get<std::uint8_t>();
     m_notice.remaining = in.get<float>();

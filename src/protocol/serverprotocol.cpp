@@ -1113,7 +1113,8 @@ bool encodeEntityContent(
     encoded[14] = static_cast<std::uint8_t>(content.definitionKey.size());
     encoded[15] = static_cast<std::uint8_t>(content.shieldType);
     encoded[16] = content.pilotMarks;
-    encoded[17] = content.mk;
+    writeU32(encoded.data() + 17, content.emptyStations);
+    encoded[21] = content.mk;
     std::size_t offset = EntityContentHeaderSize;
     std::copy(
         content.definitionKey.begin(),
@@ -1159,7 +1160,7 @@ DecodeError decodeEntityContent(
     }
     if (definitionKeyLength > MaxEntityDefinitionKeyBytes ||
         data[15] > static_cast<std::uint8_t>(ShieldType::Sphere) || data[16] > MaxPilotMarks ||
-        data[17] < 1 || data[17] > MaxEquipmentMk) {
+        data[21] < 1 || data[21] > MaxEquipmentMk) {
         return DecodeError::InvalidValue;
     }
     const std::size_t minimumSize =
@@ -1172,7 +1173,8 @@ DecodeError decodeEntityContent(
     EntityContentSnapshot decoded;
     decoded.shieldType = static_cast<ShieldType>(data[15]);
     decoded.pilotMarks = data[16];
-    decoded.mk = data[17];
+    decoded.emptyStations = readU32(data + 17);
+    decoded.mk = data[21];
     decoded.id = EntityId{readU32(data + 2), readU32(data + 6)};
     if (!decoded.id.valid()) {
         return DecodeError::InvalidValue;

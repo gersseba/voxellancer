@@ -188,6 +188,7 @@ voxellancer::protocol::EntityContentSnapshot entityContent(
     {
         content.shieldType = static_cast<Ship&>(worldObject).shieldType();
         content.pilotMarks = static_cast<Ship&>(worldObject).pilotMarks();
+        content.emptyStations = worldObject.components().emptyStations();
     }
     if (worldObject.objectType() == WorldObjectType::Bullet)
         content.mk = static_cast<const Projectile&>(worldObject).mk;

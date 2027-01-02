@@ -16,10 +16,11 @@ namespace conquest {
  */
 class MapEffectSettings {
 public:
-    static constexpr std::size_t SunFlares = 0, SunSparks = 1, GroupCount = 2;
+    static constexpr std::size_t SunFlares = 0, SunSparks = 1, Lightning = 2, GroupCount = 3;
     enum FlareField { FlareCount, FlareIntervalMin, FlareIntervalMax, FlareDuration, FlareSpan, FlareReach,
         FlareSize, FlareTrail, FlareDetail };
     enum SparkField { SparkRate, SparkSize, SparkSpeed, SparkLife };
+    enum LightningField { LightningRate, LightningBrightness, LightningSize };
     using Field = ConfigurationField;
 
     MapEffectSettings();

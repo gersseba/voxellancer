@@ -25,6 +25,7 @@ struct CombatContact {
 struct CombatContacts {
     CombatContact own;
     std::vector<CombatContact> hostiles;
+    std::vector<CombatContact> allies;
 };
 
 // The costlier part, only needed for the own ship and the selected target.

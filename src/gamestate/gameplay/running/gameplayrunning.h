@@ -14,6 +14,7 @@
 #include "protocol/serverprotocol.h"
 #include "simulation/simulationsession.h"
 #include "client/inputpredictor.h"
+#include "client/predictedmotion.h"
 
 
 class GamePlay;
@@ -92,6 +93,7 @@ protected:
     std::optional<voxellancer::protocol::EntitySnapshot> m_remotePreviewSnapshot;
     std::vector<voxellancer::protocol::EntitySnapshot> m_remoteReplicaSnapshots;
     InputPredictor m_remoteInputPredictor;
+    PredictedMotion m_remoteMotion;
     std::optional<double> m_remoteRenderTick;
     std::uint64_t m_remoteInputSequence = 0;
     std::uint64_t m_lastRemoteInputSnapshotSequence = 0;
